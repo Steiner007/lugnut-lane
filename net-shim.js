@@ -78,6 +78,7 @@
     n = cleanName(n); if (!n) return;
     try { localStorage.setItem(NAME_KEY, n); } catch (e) { /* */ }
     if (bootRef) { names[bootRef.uid] = n; bootRef.F.setDoc(bootRef.F.doc(bootRef.fs, 'names/' + bootRef.uid), { name: n, t: Date.now() }).catch(function () {}); }
+    try { window.dispatchEvent(new Event('lugnut-name')); } catch (e) { /* */ }
   }
   function askName(force) {
     var have = ''; try { have = localStorage.getItem(NAME_KEY) || ''; } catch (e) { /* */ }
@@ -107,8 +108,8 @@
         return Promise.all(ids.map(function (id) {
           if (names[id]) return Promise.resolve([id, names[id]]);
           return b.F.getDoc(b.F.doc(b.fs, 'names/' + id)).then(function (s) {
-            var n = s.exists() ? cleanName(s.data().name) : ''; if (n) names[id] = n; return [id, n || 'A friend'];
-          }).catch(function () { return [id, 'A friend']; });
+            var n = s.exists() ? cleanName(s.data().name) : ''; if (n) names[id] = n; return [id, n];
+          }).catch(function () { return [id, '']; });
         })).then(function (rows) { var o = {}; rows.forEach(function (r) { o[r[0]] = { name: r[1] }; }); return o; });
       }
     };

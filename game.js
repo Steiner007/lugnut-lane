@@ -1588,7 +1588,7 @@ function updateCurb() {
   const keys = new Set(S.curb.map((c) => c.key));
   for (const [k, e] of curbCars) if (!keys.has(k)) { if (!e.taken) driveOff(e.car); e.label.remove(); curbCars.delete(k); }
   S.curb.forEach((c) => {
-    if (curbCars.has(c.key)) { const e = curbCars.get(c.key); const left = (c.expires - t) / 1000; e.label.set(`<div class="say ${left < 90 ? 'ex' : ''}">${esc(jobById(c.job).name)}<small>+30% tip · ${fmtT(left)}</small></div>`); return; }
+    if (curbCars.has(c.key)) return; // the car just waits at the curb; tap it to start its job
     const car = makeCar(c.model, { paint: c.paint }); world.add(car.root);
     const p = CURB[c.spot];
     const fresh = t - c.arrived < 4000;
@@ -1598,7 +1598,7 @@ function updateCurb() {
     } else { car.root.position.copy(p); car.root.rotation.y = Math.PI / 2; }
     const label = makeLabel('', () => tapCurb(c.key)); label.pos.set(p.x, 2.1, p.z);
     curbCars.set(c.key, { car, label });
-    curbCars.get(c.key).label.set(`<div class="say">${esc(jobById(c.job).name)}<small>+30% tip</small></div>`);
+    label.show = false; // no floating job bubble over waiting cars
   });
 }
 function driveOff(car) {
@@ -2533,6 +2533,7 @@ function openRace() {
     ${driverRow()}
     <p class="note">Tap GAS on green. Tap SHIFT in the green zone. Hit the thin light-blue Elite band for a small boost. It moves every shift, so watch the bar. Jump the light and you lose.</p><p class="note">Races are Street, Off-road or Drift. Green means your car suits it, red means it'll be slower.</p>
     <div class="list">${RACE_TIERS.map((t) => { const lock = t.l > S.level; return `<div class="row ${lock ? 'lock' : ''}"><span class="ic">${ICON.flag}</span><span class="mid"><b>${esc(t.name)}</b> ${typeTag(t.type || 'street')}<small>${lock ? `Level ${t.l}` : `${fitTag(car, t.type || 'street')}</small><small>Rivals PI ${t.pi[0]} to ${t.pi[1]}${t.fee ? ` · entry ${t.fee}` : ''}`}</small></span><span class="end">${lock ? `<span class="tag t">Lv ${t.l}</span>` : `<span class="tag c">${fmt(t.purse)}</span>${t.gems ? `<span class="tag g">${t.gems}</span>` : ''}<button class="btn sm red" data-act="raceGo" data-a="${t.id}" ${away ? 'disabled' : ''}>Race</button>`}</span></div>`; }).join('')}</div>
+    ${cashSection(car, away)}
     ${blSection()}
     <div class="sec">Minigames</div>
     <div class="row"><span class="ic">${ICON.wrench}</span><span class="mid"><b>Pit Stop</b><small>Spin off 20 lug nuts as fast as you can. Gold under 8s. Uses 1 fuel.</small><small>${S.mg.pitBest ? `Best ${S.mg.pitBest.toFixed(2)}s` : 'No time yet'}${ownsCar('burrito-taco') ? '' : ' · Gold wins the Taco Rocket'}</small></span><span class="end"><button class="btn sm gold" data-act="pitGo">Play</button></span></div>
@@ -2544,6 +2545,15 @@ function openRace() {
   });
   camFocus(new THREE.Vector3(-14, 0, -2), 1.3);
 }
+/* ---- cash runs: race again and again for coins. No fuel, no entry fee, a win pays CASH_CUT of the purse */
+const CASH_CUT = 0.6;
+const cashPay = (t) => Math.round(t.purse * CASH_CUT / 10) * 10;
+function cashSection(car, away) {
+  const open = RACE_TIERS.filter((t) => t.l <= S.level);
+  return `<div class="sec">Cash runs</div><p class="note">Race as much as you like for coins. No fuel and no entry fee. A win pays ${Math.round(CASH_CUT * 100)}% of the normal purse and a little XP.</p>
+  <div class="list">${open.map((t) => `<div class="row"><span class="ic">${ICON.coin}</span><span class="mid"><b>${esc(t.name)} cash run</b> ${typeTag(t.type || 'street')}<small>${fitTag(car, t.type || 'street')}</small></span><span class="end"><span class="tag c">${fmt(cashPay(t))}</span><button class="btn sm gold" data-act="cashGo" data-a="${t.id}" ${away ? 'disabled' : ''}>Go</button></span></div>`).join('')}</div>`;
+}
+ACTS.cashGo = (id) => { const t = RACE_TIERS.find((x) => x.id === id); if (!t || t.l > S.level) return; closeSheet(); startRace(t, { cash: true }); };
 ACTS.raceSwap = () => { closeSheet(); openCars(S.activeCar); };
 ACTS.refuel = () => { if (!spendGems(1)) return; S.fuel = { n: FUEL_MAX, last: now() }; AU.buy(); renderSheet(); saveSoon(); };
 ACTS.raceGo = (id) => {
@@ -3362,7 +3372,7 @@ async function startRace(tier, opts = {}) {
   await need(['car:' + md.model, 'car:' + oppDef.model]);
   R = {
     tier, phase: 'pre', t: 0, light: -1, me: makeRacer(ms.hp * myFit.mult * dMult, me.tires, me.gear, me.nitro, null, bmOf(me)), op: bl ? makeRacer(ohp * FIT[fitFor(oppDef.model, rtype)].mult, bl.tires, bl.gear, bl.nitro, bl.ai, bl.bm) : makeRacer(ohp, look ? look.tires : 1, look ? look.gear : 1, 0, tier.ai), bl,
-    live: opts.live ? { ...opts.live } : null,
+    live: opts.live ? { ...opts.live } : null, cash: !!opts.cash && !opts.bl && !opts.live,
     oppName: bl ? `#${bl.rank} ${bl.name}` : opts.opp ? opts.opp.name : pick(RIVALS), oppPi: opi, jump: false, greenAt: 0, result: null, msgT: 0,
   };
   R.me.harder = tier.harder || 1; RP.newZone(R.me); RP.newZone(R.op);
@@ -3512,8 +3522,8 @@ function finishRace(reason) {
   if (win && t.id === 'legend') S.stats.legendWins = (S.stats.legendWins || 0) + 1;
   if (win && t.id === 'live') S.stats.liveWins = (S.stats.liveWins || 0) + 1;
   if (R.live) { if (reason === 'jump') { R.jump = true; liveReport(); } else liveReport(); }
-  if (win) { S.stats.wins++; purse = t.purse; if (!S.stats.best || me.et < S.stats.best) S.stats.best = me.et; }
-  R.reward = { purse, xp: win ? t.xp : Math.round(t.xp * 0.25), gems: win ? t.gems : 0 };
+  if (win) { S.stats.wins++; purse = R.cash ? cashPay(t) : t.purse; if (!S.stats.best || me.et < S.stats.best) S.stats.best = me.et; }
+  R.reward = R.cash ? { purse, xp: win ? Math.round(t.xp * 0.25) : 0, gems: 0 } : { purse, xp: win ? t.xp : Math.round(t.xp * 0.25), gems: win ? t.gems : 0 };
   setTimeout(() => {
     if (!R) return;
     AU.stopEngine();
@@ -3530,7 +3540,7 @@ function finishRace(reason) {
       <p>${reason === 'jump' ? 'You left before the green. Wait for it next time.' : win ? `${esc(R.oppName)} is buying the sodas.` : (gap < 0.6 ? `${esc(R.oppName)} edged you out by ${gap.toFixed(2)}s. Tighter shifts!` : `${esc(R.oppName)} won by ${gap.toFixed(1)}s. An engine or gearbox upgrade will help.`)}</p>
       ${reason === 'jump' ? '' : `<div class="res"><span>Your time</span><span>${me.et.toFixed(3)}s</span><span>Rival time</span><span>${op.et ? op.et.toFixed(3) + 's' : '—'}</span><span>Reaction</span><span>${me.react.toFixed(3)}s</span><span>Trap speed</span><span>${Math.round(me.trap * 2.237)} mph</span><span>Elite shifts</span><span>${perfect} / ${me.shifts.length}</span></div>`}
       ${win ? `<div class="big">+${fmt(purse)}</div>` : ''}
-      <div class="acts">${blWin ? `<button class="btn gold" data-act="blCards">Flip a card</button>` : `<button class="btn ghost" data-act="raceLeave">Back to garage</button>${R.live || t.id === 'ghost' ? '' : `<button class="btn red" data-act="raceAgain">${R.bl ? 'Rematch' : 'Race again'} (fuel ${fuelNow().n})</button>`}`}</div>`);
+      <div class="acts">${blWin ? `<button class="btn gold" data-act="blCards">Flip a card</button>` : `<button class="btn ghost" data-act="raceLeave">Back to garage</button>${R.live || t.id === 'ghost' ? '' : (R.cash ? `<button class="btn gold" data-act="raceAgain">Cash run again</button>` : `<button class="btn red" data-act="raceAgain">${R.bl ? 'Rematch' : 'Race again'} (fuel ${fuelNow().n})</button>`)}`}</div>`);
 
     }, 1300);
   }, reason === 'jump' ? 200 : 900);
@@ -3545,7 +3555,8 @@ function payRace() {
   saveSoon();
 }
 ACTS.raceLeave = () => { delete $('#modal').dataset.lock; closeModal(); endRaceMode(); };
-ACTS.raceAgain = () => { delete $('#modal').dataset.lock; closeModal(); const t = R.tier, blAgain = R.bl; payRace(); if (fuelNow().n < 1) { toast(`Out of race fuel. +1 in ${fmtT(fuelNext())}`, 'bad'); endRaceMode(); return; } if (t.fee && !spend(t.fee)) { endRaceMode(); return; } S.fuel.n--; if (S.fuel.n === FUEL_MAX - 1) S.fuel.last = now(); $('#rBtn').style.visibility = ''; startRace(t, blAgain ? { bl: blAgain } : {}); };
+ACTS.raceAgain = () => { delete $('#modal').dataset.lock; closeModal(); const t = R.tier, blAgain = R.bl; payRace();
+  if (R.cash) { $('#rBtn').style.visibility = ''; startRace(t, { cash: true }); return; } if (fuelNow().n < 1) { toast(`Out of race fuel. +1 in ${fmtT(fuelNext())}`, 'bad'); endRaceMode(); return; } if (t.fee && !spend(t.fee)) { endRaceMode(); return; } S.fuel.n--; if (S.fuel.n === FUEL_MAX - 1) S.fuel.last = now(); $('#rBtn').style.visibility = ''; startRace(t, blAgain ? { bl: blAgain } : {}); };
 async function endRaceMode() {
   if (R && R.live) setPresence({ busy: false, race: null, acc: null, chal: null });
   if (R && R.leaving) return; if (R) R.leaving = true;
@@ -4137,8 +4148,9 @@ function cleanCar(x) {
 }
 const nameOf = (id) => (id && NET.names[id]) || 'A friend';
 async function resolveNames(ids) {
-  ids = [...new Set(ids.filter((id) => id && !NET.names[id]))]; if (!ids.length || !NET.user) return;
-  try { const ps = await NET.user.profiles(ids); for (const id of ids) NET.names[id] = (ps && ps[id] && ps[id].name) || 'A friend'; } catch (e) { /* */ }
+  ids = [...new Set(ids.filter((id) => id && !(id in NET.names)))]; if (!ids.length || !NET.user) return;
+  for (const id of ids) NET.names[id] = undefined; // asked once; '' afterwards means they never picked a name
+  try { const ps = await NET.user.profiles(ids); for (const id of ids) { const n = ps && ps[id] && ps[id].name; NET.names[id] = n && n !== 'A friend' ? n : ''; } } catch (e) { for (const id of ids) delete NET.names[id]; }
   if (UI.view && UI.view.title === 'Friends') renderSheet();
 }
 async function netInit() {
@@ -4149,7 +4161,7 @@ async function netInit() {
     if (NET.db && NET.me) {
       NET.ready = true; setTimeout(() => S.cv.list.forEach((x) => { cvWatch(x); if (x.mine > 0) cvPush(x); }), 0);
       NET.db.collection('players').onSnapshot((snap) => {
-        NET.players = snap.docs.map((d) => d.data()).filter((p) => p && typeof p.uid === 'string');
+        NET.players = snap.docs.map((d) => d.data()).filter((p) => p && typeof p.uid === 'string'); NET.players.forEach((p) => { if (typeof p.nm === 'string' && p.nm.trim()) NET.names[p.uid] = p.nm.trim().slice(0, 20); });
         resolveNames(NET.players.map((p) => p.uid));
         if (UI.view && UI.view.title === 'Friends' && !UI.pressing) renderSheet();
         if (NET.visit) { const vp = NET.players.find((x) => x.uid === NET.visit.uid); if (vp) visitLive(vp); }
@@ -4161,6 +4173,7 @@ async function netInit() {
         refreshFriendDot();
       }, () => {});
       publishProfile(); setInterval(publishProfile, 90e3);
+      window.addEventListener('lugnut-name', () => { NET.lastPub = ''; publishProfile(); });
     }
     NET.room = await claude.use('room');
     if (NET.room) {
@@ -4171,9 +4184,19 @@ async function netInit() {
   } catch (e) { console.warn('multiplayer off', e); }
   refreshFriendDot();
 }
+const FRIEND_STALE_MS = 21 * 864e5;
+const myName = () => { try { return (localStorage.getItem('lugnut-name') || '').trim().toLowerCase(); } catch (e) { return ''; } };
+function realFriend(p) {
+  if (!p || p.uid === NET.me) return false;
+  const n = (p.nm || NET.names[p.uid] || '').trim();
+  if (!n) return false; // never picked a name: an unfinished or test copy of the game
+  if (Date.now() - (Number(p.t) || 0) > FRIEND_STALE_MS) return false;
+  const me = myName(); if (me && n.toLowerCase() === me) return false; // my own game on another browser or the home screen
+  return true;
+}
 function profileDoc() {
   const show = [S.cars.find((c) => c.uid === S.activeCar), ...S.cars.filter((c) => c.uid !== S.activeCar).sort((a, b) => carStats(b).pi - carStats(a).pi)].filter(Boolean).slice(0, 5);
-  return { uid: NET.me, v: 1, lvl: S.level, bays: S.bays.length, jobs: S.bays.slice(0, 12).map((b) => (b.job && b.job.id ? String(b.job.id).slice(0, 24) : '')), decor: S.decor.map((d) => d.id).slice(0, 8), style: S.style ? { floor: S.style.floor, wall: S.style.wall } : null, cars: show.map(lookOf), nCars: S.cars.length,
+  return { uid: NET.me, v: 1, nm: (() => { try { return (localStorage.getItem('lugnut-name') || '').slice(0, 20); } catch (e) { return ''; } })(), lvl: S.level, bays: S.bays.length, jobs: S.bays.slice(0, 12).map((b) => (b.job && b.job.id ? String(b.job.id).slice(0, 24) : '')), decor: S.decor.map((d) => d.id).slice(0, 8), style: S.style ? { floor: S.style.floor, wall: S.style.wall } : null, cars: show.map(lookOf), nCars: S.cars.length,
     st: { wins: S.stats.wins, races: S.stats.races, best: S.stats.best || null, dash: S.mg.dashBest || 0, pit: S.mg.pitBest || null, shows: S.stats.showWins || 0, rare: S.cars.filter((c) => carDef(c.id).special).length } };
 }
 // friends see changes to this shop within a few seconds: publish shortly after each save (at most every 8 s)
@@ -4183,7 +4206,7 @@ function publishSoon() {
   pubTimer = setTimeout(() => { pubTimer = 0; pubLast = Date.now(); publishProfile(); }, Math.max(1500, pubLast + 8000 - Date.now()));
 }
 async function publishProfile() {
-  if (!NET.ready) return;
+  if (!NET.ready || !myName()) return;
   const d = profileDoc(), key = JSON.stringify(d); if (key === NET.lastPub) return;
   try { await NET.db.doc('players/' + NET.me).set({ ...d, t: Date.now() }); NET.lastPub = key; NET.canWrite = true; } catch (e) { NET.canWrite = false; }
 }
@@ -4269,7 +4292,7 @@ function openFriends(tab) {
 let boardKind = 'lvl';
 function friendsView(tab) {
   if (!NET.ready && !NET.roomReady) return `<div class="empty">Online play isn't set up yet, or you're offline. Once it's on, send your friends the game's link and you can race each other live, visit garages, compare scores and send each other cars.</div>`;
-  const others = NET.players.filter((p) => p.uid !== NET.me);
+  const others = NET.players.filter(realFriend);
   if (tab === 'online') {
     const ps = onlinePeers();
     return `<p class="note">Friends playing right now. Challenge one to a live drag race: no fuel needed, the winner takes the purse.</p>${ps.length ? `<div class="list">${ps.map((p) => { const c = p.presence.car && carDef(p.presence.car.id); return `<div class="row"><span class="ic"><span class="av live"></span></span><span class="mid"><b>${esc(peerName(p))}</b><small>Level ${Number(p.presence.lvl) || '?'}${c ? ` · ${esc(c.name)} · PI ${Number(p.presence.car.pi) || '?'}` : ''}${p.presence.busy ? ' · busy' : ''}</small></span><span class="end"><button class="btn sm red" data-act="challenge" data-a="${esc(p.peer)}" ${p.presence.busy || NET.myChal ? 'disabled' : ''}>${NET.myChal && NET.myChal.to === p.peer ? 'Waiting…' : 'Race'}</button></span></div>`; }).join('')}</div>` : `<div class="empty">Nobody else is playing right now. Visit their garages or race their ghosts in the Garages tab.</div>`}`;
@@ -4280,7 +4303,7 @@ function friendsView(tab) {
   }
   if (tab === 'board') {
     const kinds = [['lvl', 'Level'], ['best', 'Drag time'], ['dash', 'Highway Dash'], ['pit', 'Pit Stop'], ['rare', 'Rare cars']];
-    const all = [...NET.players]; if (!all.some((p) => p.uid === NET.me) && NET.me) all.push({ ...profileDoc() });
+    const all = NET.players.filter(realFriend); if (NET.me) all.push({ ...profileDoc() });
     const val = (p) => { const st = p.st || {}; return boardKind === 'lvl' ? Number(p.lvl) || 0 : boardKind === 'best' ? Number(st.best) || null : boardKind === 'dash' ? Number(st.dash) || 0 : boardKind === 'pit' ? Number(st.pit) || null : Number(st.rare) || 0; };
     const low = boardKind === 'best' || boardKind === 'pit';
     const rows = all.filter((p) => val(p) !== null && val(p) !== 0).sort((a, b) => (low ? val(a) - val(b) : val(b) - val(a))).slice(0, 30);

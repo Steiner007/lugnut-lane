@@ -16,7 +16,29 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261210f">
+<script>
+/* iPhone home-screen app: iOS can report a screen height that is short by about the status bar's height,
+   which left a strip of page background under the game. When that happens, use the full screen height. */
+(function () {
+  var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var app = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches);
+  if (!ios || !app) return;
+  var d = Object.getOwnPropertyDescriptor(window, 'innerHeight') || Object.getOwnPropertyDescriptor(Window.prototype, 'innerHeight');
+  if (!d || !d.get) return;
+  function real() { return d.get.call(window); }
+  function full() {
+    var land = (screen.orientation && /landscape/.test(screen.orientation.type)) || Math.abs(window.orientation || 0) === 90;
+    var sh = land ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height), r = real();
+    return sh - r > 0 && sh - r < 130 ? sh : r;
+  }
+  try { Object.defineProperty(window, 'innerHeight', { configurable: true, get: full }); } catch (e) { /* keep the browser's value */ }
+  function apply() { var s = document.documentElement.style; s.setProperty('--app-h', full() + 'px'); document.documentElement.classList.add('ios-app'); }
+  apply();
+  window.addEventListener('resize', apply);
+  window.addEventListener('orientationchange', function () { setTimeout(apply, 300); });
+})();
+</script>
+<link rel="stylesheet" href="style.css?v=20261210h">
 </head>
 <body>
 <div id="app">
@@ -110,8 +132,8 @@
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.182.0/examples/jsm/"}}</script>
 <script src="firebase-config.js"></script>
-<script src="net-shim.js"></script>
-<script type="module" src="game.js?v=20261210c"></script>
+<script src="net-shim.js?v=20261210"></script>
+<script type="module" src="game.js?v=20261210e"></script>
 <script src="pwa.js?v=20261210"></script>
 </body>
 </html>

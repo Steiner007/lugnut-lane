@@ -544,3 +544,10 @@ input.plate{flex:1;min-width:0;height:42px;border:3px solid var(--ink);border-ra
 #a2guide.a2-top .a2-arrow{transform:rotate(180deg);align-self:flex-end;margin-right:18px;animation-name:a2bobUp}
 @keyframes a2bob{50%{transform:translateY(10px)}}
 @keyframes a2bobUp{0%,100%{transform:rotate(180deg) translateY(0)}50%{transform:rotate(180deg) translateY(10px)}}
+
+/* iPhone home-screen app: fill the whole screen even when iOS reports it short (see index.html) */
+html.ios-app,html.ios-app body{height:var(--app-h,100%);background:#1d2b44}
+html.ios-app #app{bottom:auto;height:var(--app-h,100%)}
+
+/* jobs don't bounce or flash: finished-job coins sit still, waiting curb cars have no bubble */
+#labels .bubble,#labels .say{animation:none}
