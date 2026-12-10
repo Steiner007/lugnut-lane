@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261210b">
+<link rel="stylesheet" href="style.css?v=20261210e">
 </head>
 <body>
 <div id="app">
@@ -75,12 +75,39 @@
     <button id="rQuit" class="iconbtn" aria-label="Leave race"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
   </div>
 
+  <div id="intro" role="button" aria-label="Skip intro">
+    <div class="in-s1">
+      <div class="in-nut"><svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,6 88,28 88,72 50,94 12,72 12,28" fill="url(#inG)" stroke="#1f2633" stroke-width="6" stroke-linejoin="round"/><circle cx="50" cy="50" r="17" fill="#1d2b44" stroke="#1f2633" stroke-width="5"/><defs><linearGradient id="inG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0a6"/><stop offset=".45" stop-color="#ffc533"/><stop offset="1" stop-color="#d98c00"/></linearGradient></defs></svg></div>
+      <div class="in-by">Created by</div>
+      <div class="in-name">Jordan</div>
+      <div class="in-sub">Small PP Boy</div>
+    </div>
+    <div class="in-s2"><div class="logo">Lugnut<br>Lane</div></div>
+    <div class="in-tap">Tap to skip</div>
+  </div>
   <div id="loading">
     <div class="logo">Lugnut<br>Lane</div>
     <div class="bar"><b id="loadBar"></b></div>
     <p id="loadTxt">Warming up the shop…</p>
   </div>
 </div>
+<script>
+/* intro: "Created by Jordan", then the Lugnut Lane logo, over the loading screen; a tap skips it.
+   Phones that allow it (Android, iPad) also go full screen on that first tap. */
+(function () {
+  var el = document.getElementById('intro'); if (!el) return;
+  var gone = false;
+  function goFull() {
+    var d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen;
+    var standalone = (window.matchMedia && matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) || navigator.standalone;
+    if (f && !standalone && !document.fullscreenElement && !document.webkitFullscreenElement) { try { var r = f.call(d, { navigationUI: 'hide' }); if (r && r.catch) r.catch(function () {}); } catch (e) { /* not allowed here */ } }
+  }
+  function hide() { if (gone) return; gone = true; el.classList.add('out'); setTimeout(function () { el.remove(); }, 500); }
+  el.addEventListener('pointerdown', function () { goFull(); hide(); });
+  setTimeout(hide, 5200);
+  document.addEventListener('pointerdown', function first() { goFull(); document.removeEventListener('pointerdown', first, true); }, true);
+})();
+</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.182.0/examples/jsm/"}}</script>
 <script src="firebase-config.js"></script>
 <script src="net-shim.js"></script>

@@ -10,7 +10,7 @@ LAYOUT: HUD strip on top, nav dock at the bottom, bottom sheets for menus (max 5
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#8fd0f5;color:var(--ink);font:600 15px/1.4 Nunito,system-ui,sans-serif;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-action:manipulation}
-#app{position:fixed;inset:0;overflow:hidden}
+#app{position:fixed;inset:0;overflow:hidden;width:100%;height:100%;height:100dvh}
 #c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .racing #labels,.racing #hint{display:none}
@@ -496,3 +496,30 @@ input.plate{flex:1;min-width:0;height:42px;border:3px solid var(--ink);border-ra
 #rBtn.hot{background:radial-gradient(circle at 36% 28%,#fff6c4 0%,#ffc533 48%,#d98c00 100%);text-shadow:0 1px 0 rgba(255,255,255,.6)}
 #rBtn:active{box-shadow:inset 0 4px 0 rgba(255,255,255,.4),inset 0 -6px 0 rgba(0,0,0,.18),0 2px 0 var(--ink)}
 #rNos{background:radial-gradient(circle at 36% 28%,#c9f2ff 0%,#3cc8ff 50%,#1287bd 100%);box-shadow:inset 0 3px 0 rgba(255,255,255,.45),inset 0 -4px 0 rgba(0,0,0,.18),0 4px 0 var(--ink)}
+
+/* ------------------------------------------------------------------ intro: Created by Jordan, then Lugnut Lane */
+#intro{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;
+  background:radial-gradient(circle at 50% 42%,#2e4a75 0%,#1d2b44 55%,#111a2b 100%);cursor:pointer;transition:opacity .5s;overflow:hidden}
+#intro.out{opacity:0;pointer-events:none}
+#intro::before{content:"";position:absolute;width:160vmax;height:160vmax;left:50%;top:42%;margin:-80vmax 0 0 -80vmax;
+  background:repeating-conic-gradient(rgba(255,197,51,.07) 0 10deg,transparent 10deg 20deg);animation:inSpin 18s linear infinite}
+.in-s1,.in-s2{grid-area:1/1;position:relative;display:flex;flex-direction:column;align-items:center;gap:6px}
+.in-s1{animation:inFade 2.6s ease both}
+.in-s2{opacity:0;animation:inFadeIn .7s 2.6s ease both}
+.in-s2 .logo{animation:inPop .8s 2.6s cubic-bezier(.2,1.5,.4,1) both}
+.in-nut{width:104px;height:104px;animation:inNut 1s cubic-bezier(.2,1.4,.4,1) both,inTurn 2.4s .9s ease-in-out infinite;filter:drop-shadow(0 6px 0 #1f2633)}
+.in-nut svg{width:100%;height:100%}
+.in-by{margin-top:16px;color:#cfe0ff;font:900 16px Nunito,system-ui,sans-serif;letter-spacing:4px;text-transform:uppercase;animation:inUp .6s .45s both}
+.in-name{position:relative;font:400 clamp(54px,17vw,92px)/1 Bungee,sans-serif;color:transparent;
+  background:linear-gradient(180deg,#fff6c4 0%,#ffd04d 40%,#ffb81f 70%,#e39500 100%);-webkit-background-clip:text;background-clip:text;
+  -webkit-text-stroke:3px #1f2633;filter:drop-shadow(0 6px 0 #1f2633);animation:inPop .7s .7s cubic-bezier(.2,1.5,.4,1) both;transform:rotate(-4deg)}
+.in-sub{color:#fff;font:900 18px Nunito,system-ui,sans-serif;letter-spacing:1px;animation:inUp .5s 1.2s both}
+.in-tap{position:absolute;left:0;right:0;text-align:center;bottom:calc(var(--sb) + 34px);color:rgba(255,255,255,.55);font:800 13px Nunito,system-ui,sans-serif;animation:inUp .5s 1.4s both}
+@keyframes inSpin{to{transform:rotate(360deg)}}
+@keyframes inNut{from{transform:scale(0) rotate(-200deg)}to{transform:scale(1) rotate(0)}}
+@keyframes inTurn{50%{transform:rotate(60deg)}}
+@keyframes inUp{from{opacity:0;transform:translateY(14px)}}
+@keyframes inPop{from{opacity:0;transform:scale(.3) rotate(-14deg)}}
+@keyframes inFade{0%{opacity:0}15%{opacity:1}82%{opacity:1}100%{opacity:0}}
+@keyframes inFadeIn{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){#intro *,#intro::before{animation-duration:.01s!important}}
