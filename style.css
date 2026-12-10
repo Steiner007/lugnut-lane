@@ -431,3 +431,68 @@ input.plate{flex:1;min-width:0;height:42px;border:3px solid var(--ink);border-ra
 .torque .ticks i.on{background:var(--mint)}
 .shake{animation:shk .3s}
 @keyframes shk{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+
+/* ------------------------------------------------------------------ coin finish
+   Buttons, tabs and the nav dock get the same shine as the coin and gem icons:
+   a light-to-dark fill, a gloss highlight across the top, an inner rim and the hard ink shadow. */
+:root{--gloss:linear-gradient(180deg,rgba(255,255,255,.62),rgba(255,255,255,.08));
+--mint-g:linear-gradient(180deg,#6ff0d2 0%,#22b89a 55%,#14846c 100%);
+--red-g:linear-gradient(180deg,#ff9a78 0%,#ff5a36 55%,#cf3615 100%);
+--gold-g:linear-gradient(180deg,#fff0a6 0%,#ffd04d 38%,#ffb81f 70%,#e39500 100%);
+--sky-g:linear-gradient(180deg,#9be6ff 0%,#3cc8ff 55%,#1595cf 100%);
+--paper-g:linear-gradient(180deg,#ffffff 0%,#f6f8fb 55%,#e4e9f0 100%);
+--rim:inset 0 2px 0 rgba(255,255,255,.6),inset 0 -3px 0 rgba(0,0,0,.16)}
+
+/* buttons */
+.btn{position:relative;overflow:hidden;isolation:isolate;background:var(--mint-g);border-radius:16px;
+  box-shadow:var(--rim),0 3px 0 var(--ink);text-shadow:0 1.5px 0 rgba(0,0,0,.28);letter-spacing:.2px}
+.btn::before{content:"";position:absolute;left:6px;right:6px;top:3px;height:44%;border-radius:12px 12px 40% 40%/12px 12px 10px 10px;background:var(--gloss);pointer-events:none;z-index:-1}
+.btn.mint{background:var(--mint-g)}
+.btn.red{background:var(--red-g)}
+.btn.gold{background:var(--gold-g);color:#4a3300;text-shadow:0 1px 0 rgba(255,255,255,.6);box-shadow:inset 0 0 0 2px rgba(201,138,0,.55),var(--rim),0 3px 0 var(--ink)}
+.btn.ghost{background:var(--paper-g);color:var(--ink);text-shadow:0 1px 0 #fff}
+.btn.sm{border-radius:13px}
+.btn.sm::before{left:4px;right:4px;top:2px}
+.btn[disabled]{background:linear-gradient(180deg,#e2e5eb,#c3c8d2);color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.15);box-shadow:inset 0 2px 0 rgba(255,255,255,.5)}
+.btn[disabled]::before{display:none}
+.btn:active,.iconbtn:active{box-shadow:var(--rim),0 1px 0 var(--ink)}
+.btn.gold:active{box-shadow:inset 0 0 0 2px rgba(201,138,0,.55),var(--rim),0 1px 0 var(--ink)}
+
+/* round icon buttons and the HUD */
+.iconbtn{position:relative;overflow:hidden;background:var(--paper-g);border-radius:15px;box-shadow:var(--rim),0 3px 0 var(--ink)}
+.iconbtn::before{content:"";position:absolute;left:4px;right:4px;top:3px;height:40%;border-radius:10px 10px 8px 8px;background:var(--gloss);pointer-events:none}
+.iconbtn svg{position:relative}
+#goalBtn,#friendsBtn{overflow:visible}
+#goalBtn .dot,#friendsBtn .dot{z-index:2}
+.pill,.lvl{background:var(--paper-g);box-shadow:var(--rim),0 3px 0 var(--ink)}
+.pill{position:relative}
+.pill::after,.lvl::after{content:"";position:absolute;left:14px;right:14px;top:3px;height:35%;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,0));pointer-events:none}
+.lvl{position:relative}
+.lvl .star{background:radial-gradient(circle at 35% 30%,#ffa184 0%,#ff5a36 50%,#c8320f 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.45);text-shadow:0 2px 0 rgba(0,0,0,.3);position:relative;z-index:1}
+.lvl b{background:linear-gradient(180deg,#6ff0d2,#22b89a 60%,#16907a)}
+
+/* tabs and option pickers */
+#tabs{gap:7px;padding-top:2px;padding-bottom:10px}
+#tabs button,.opt{position:relative;overflow:hidden;background:var(--paper-g);color:var(--ink);border:2.5px solid var(--ink);border-radius:13px;box-shadow:var(--rim),0 2px 0 var(--ink)}
+#tabs button::before,.opt::before{content:"";position:absolute;left:4px;right:4px;top:2px;height:42%;border-radius:9px 9px 6px 6px;background:var(--gloss);pointer-events:none}
+#tabs button.on,.opt.on{background:var(--gold-g);color:#4a3300;text-shadow:0 1px 0 rgba(255,255,255,.6);box-shadow:inset 0 0 0 2px rgba(201,138,0,.5),var(--rim),0 2px 0 var(--ink)}
+#tabs button:active,.opt:active{transform:translateY(2px);box-shadow:var(--rim),0 0 0 var(--ink)}
+.chip{background:var(--paper-g);box-shadow:var(--rim),0 2px 0 var(--ink)}
+.chip.on{background:var(--mint-g);text-shadow:0 1px 0 rgba(0,0,0,.25)}
+
+/* bottom nav dock */
+#nav{background:linear-gradient(180deg,#ffffff,#eef2f7);box-shadow:inset 0 2px 0 #fff,0 4px 0 var(--ink)}
+#nav button{transition:background .15s,color .15s}
+#nav button.on{background:var(--gold-g);color:#4a3300;border:2.5px solid var(--ink);box-shadow:inset 0 0 0 2px rgba(201,138,0,.45),var(--rim),0 2px 0 var(--ink);overflow:hidden}
+#nav button.on::before,#nav button.big::before{content:"";position:absolute;left:5px;right:5px;top:3px;height:40%;border-radius:10px 10px 7px 7px;background:var(--gloss);pointer-events:none}
+#nav button.on svg,#nav button.big svg,#nav button.on span,#nav button.big span{position:relative}
+#nav button.big{background:var(--red-g);box-shadow:var(--rim),0 3px 0 var(--ink);text-shadow:0 1.5px 0 rgba(0,0,0,.3);overflow:visible}
+#nav button.big.on{background:var(--red-g);color:#fff;border-width:3px}
+#nav button .dot{z-index:2}
+
+/* race pedals: round and shiny like a coin */
+#rBtn{background:radial-gradient(circle at 36% 28%,#8ff5dc 0%,#22b89a 48%,#117a63 100%);box-shadow:inset 0 4px 0 rgba(255,255,255,.4),inset 0 -6px 0 rgba(0,0,0,.18),0 6px 0 var(--ink);text-shadow:0 2px 0 rgba(0,0,0,.3)}
+#rBtn.shift{background:radial-gradient(circle at 36% 28%,#ffb299 0%,#ff5a36 48%,#c22f0e 100%)}
+#rBtn.hot{background:radial-gradient(circle at 36% 28%,#fff6c4 0%,#ffc533 48%,#d98c00 100%);text-shadow:0 1px 0 rgba(255,255,255,.6)}
+#rBtn:active{box-shadow:inset 0 4px 0 rgba(255,255,255,.4),inset 0 -6px 0 rgba(0,0,0,.18),0 2px 0 var(--ink)}
+#rNos{background:radial-gradient(circle at 36% 28%,#c9f2ff 0%,#3cc8ff 50%,#1287bd 100%);box-shadow:inset 0 3px 0 rgba(255,255,255,.45),inset 0 -4px 0 rgba(0,0,0,.18),0 4px 0 var(--ink)}
