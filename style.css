@@ -523,3 +523,24 @@ input.plate{flex:1;min-width:0;height:42px;border:3px solid var(--ink);border-ra
 @keyframes inFade{0%{opacity:0}15%{opacity:1}82%{opacity:1}100%{opacity:0}}
 @keyframes inFadeIn{to{opacity:1}}
 @media (prefers-reduced-motion:reduce){#intro *,#intro::before{animation-duration:.01s!important}}
+
+/* ------------------------------------------------------------------ Add to home screen (corner button + guide) */
+#a2hs{position:absolute;right:10px;top:calc(var(--st) + 64px);z-index:7;display:flex;align-items:center;gap:5px;height:32px;padding:0 11px 0 6px;
+  border:2.5px solid var(--ink);border-radius:999px;background:var(--gold-g);color:#4a3300;font:900 12px Nunito,system-ui,sans-serif;
+  text-shadow:0 1px 0 rgba(255,255,255,.6);box-shadow:inset 0 0 0 2px rgba(201,138,0,.5),var(--rim),0 2px 0 var(--ink);animation:a2in .5s 1s both}
+#a2hs svg{width:18px;height:18px;flex:none;color:var(--ink)}
+#a2hs:active{transform:translateY(2px);box-shadow:var(--rim),0 0 0 var(--ink)}
+.racing #a2hs,#mg:not([hidden])~#a2hs{display:none}
+@keyframes a2in{from{opacity:0;transform:translateY(-8px)}}
+#a2guide{position:fixed;inset:0;z-index:9000;background:rgba(10,20,40,.6);display:flex;flex-direction:column;align-items:center;padding:calc(var(--st) + 16px) 14px calc(var(--sb) + 16px)}
+#a2guide.a2-bottom{justify-content:flex-end}
+#a2guide.a2-top{justify-content:flex-start;flex-direction:column-reverse}
+.a2-card{width:min(92vw,380px);background:var(--paper);border:3px solid var(--ink);border-radius:22px;box-shadow:0 4px 0 var(--ink);padding:16px 16px 14px;color:var(--ink)}
+.a2-title{font:400 18px/1.15 Bungee,sans-serif;margin-bottom:8px}
+.a2-card ol{margin:0 0 12px;padding-left:22px;display:flex;flex-direction:column;gap:8px;font-weight:800;font-size:15px}
+.a2-ic{width:20px;height:20px;vertical-align:-4px;color:#1a73e8}
+.a2-key{display:inline-block;padding:0 6px;border:2px solid var(--ink);border-radius:8px;font-size:13px;line-height:18px;background:var(--soft)}
+.a2-arrow{font:400 54px/1 Bungee,sans-serif;color:var(--gold);-webkit-text-stroke:3px var(--ink);text-shadow:0 4px 0 var(--ink);margin:6px 0;animation:a2bob .9s ease-in-out infinite}
+#a2guide.a2-top .a2-arrow{transform:rotate(180deg);align-self:flex-end;margin-right:18px;animation-name:a2bobUp}
+@keyframes a2bob{50%{transform:translateY(10px)}}
+@keyframes a2bobUp{0%,100%{transform:rotate(180deg) translateY(0)}50%{transform:rotate(180deg) translateY(10px)}}

@@ -2,7 +2,7 @@
 
 A little 3D garage game for phones: fix cars in your bays, hire a crew, race your friends and grow your shop.
 
-Play it in a phone browser, or add it to your home screen (Safari: Share, then Add to Home Screen) so it opens full screen.
+Play it in a phone browser, or add it to your home screen so it opens full screen with no browser bars. The game shows an **Add to home screen** button in the top corner: on Android it installs in one tap, and on iPhone it shows where to tap (Share, then Add to Home Screen). The button goes away once the game runs from the home screen.
 
 ## Your save
 
@@ -30,6 +30,7 @@ The game writes your garage card only when it changes, your online save copy at 
 
 - `index.html`, `game.js`, `data.js`, `race.js`, `style.css`: the game
 - `net-shim.js`: connects the game to Firebase
+- `pwa.js`: the Add to home screen button and its guide
 - `firebase-config.js`: your Firebase project settings
 - `firestore.rules`: who can read and write what
 - `cars/`, `chars/`, `furn/`, `arcade/`: 3D models
