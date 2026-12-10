@@ -20,6 +20,8 @@ One-time setup in the Firebase console for the project:
 
 That's it. Each player picks a name the first time online play starts.
 
+With online play on, each player keeps their own shop. Your garage card (level, bays and which are working, decor, show cars) updates for your friends a few seconds after you change something, and theirs update for you. If you're visiting a friend's garage when they change it, you see the change right away. Your own save also keeps an online copy, and the save code under Menu still works as a backup.
+
 ## How much it uses
 
 The game writes your garage card only when it changes, your online save copy at most every 15 seconds, and a "still here" note every 30 seconds. During a live race each player sends about 3 updates a second. Four friends playing a couple of hours a day stay well inside Firebase's free daily limits.

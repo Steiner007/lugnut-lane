@@ -195,6 +195,7 @@ function save() {
   lsSet(SAVE_KEY, json);
   if (++saveCount % 10 === 1) lsSet(SAVE_KEY + '-backup', json);
   cloudSoon();
+  if (typeof publishSoon === 'function') publishSoon();
 }
 
 /* ------------------------------------------------------------------ cloud copy of the save
@@ -4151,6 +4152,7 @@ async function netInit() {
         NET.players = snap.docs.map((d) => d.data()).filter((p) => p && typeof p.uid === 'string');
         resolveNames(NET.players.map((p) => p.uid));
         if (UI.view && UI.view.title === 'Friends' && !UI.pressing) renderSheet();
+        if (NET.visit) { const vp = NET.players.find((x) => x.uid === NET.visit.uid); if (vp) visitLive(vp); }
       }, () => { NET.ready = false; });
       NET.db.collection('gifts').onSnapshot((snap) => {
         const mine = []; snap.docs.forEach((d) => { const g = d.data(); if (!g || !Array.isArray(g.list)) return; g.list.forEach((x) => { if (x && x.to === NET.me && typeof x.gid === 'string' && !(S.gotGifts || []).includes(x.gid)) { const car = cleanCar(x.car); if (car) mine.push({ gid: x.gid, from: g.from, car }); } }); });
@@ -4171,8 +4173,14 @@ async function netInit() {
 }
 function profileDoc() {
   const show = [S.cars.find((c) => c.uid === S.activeCar), ...S.cars.filter((c) => c.uid !== S.activeCar).sort((a, b) => carStats(b).pi - carStats(a).pi)].filter(Boolean).slice(0, 5);
-  return { uid: NET.me, v: 1, lvl: S.level, bays: S.bays.length, decor: S.decor.map((d) => d.id).slice(0, 8), style: S.style ? { floor: S.style.floor, wall: S.style.wall } : null, cars: show.map(lookOf), nCars: S.cars.length,
+  return { uid: NET.me, v: 1, lvl: S.level, bays: S.bays.length, jobs: S.bays.slice(0, 12).map((b) => (b.job && b.job.id ? String(b.job.id).slice(0, 24) : '')), decor: S.decor.map((d) => d.id).slice(0, 8), style: S.style ? { floor: S.style.floor, wall: S.style.wall } : null, cars: show.map(lookOf), nCars: S.cars.length,
     st: { wins: S.stats.wins, races: S.stats.races, best: S.stats.best || null, dash: S.mg.dashBest || 0, pit: S.mg.pitBest || null, shows: S.stats.showWins || 0, rare: S.cars.filter((c) => carDef(c.id).special).length } };
+}
+// friends see changes to this shop within a few seconds: publish shortly after each save (at most every 8 s)
+let pubTimer = 0, pubLast = 0;
+function publishSoon() {
+  if (!NET.ready || pubTimer) return;
+  pubTimer = setTimeout(() => { pubTimer = 0; pubLast = Date.now(); publishProfile(); }, Math.max(1500, pubLast + 8000 - Date.now()));
 }
 async function publishProfile() {
   if (!NET.ready) return;
@@ -4294,6 +4302,20 @@ ACTS.ghost = async (uid) => {
   await startRace({ ...GHOST_TIER, purse: 120 + S.level * 18 }, { opp: { name: nameOf(uid) + "'s ghost", look: car, pi: carStats(car).pi } });
 };
 // ---- visit a friend's garage: their cars and style appear on your lot for a while
+const visitKey = (p) => JSON.stringify([p.cars || [], p.style || null, p.lvl, p.bays, p.jobs || []]);
+function visitBarText(p) {
+  const busy = (Array.isArray(p.jobs) ? p.jobs : []).filter(Boolean).length, bays = Number(p.bays) || 1;
+  return `${NET.visit.name}'s garage · Level ${clamp(Number(p.lvl) || 1, 1, MAX_LEVEL)} · ${busy} of ${bays} bay${bays === 1 ? '' : 's'} working`;
+}
+function showVisit(p, cars, first) {
+  NET.visit.cars.forEach((c) => disposeCar(c)); NET.visit.cars = [];
+  cars.forEach((c, i) => { const car = makeCar(carDef(c.id).model, c); car.root.position.copy(LOT[i]); world.add(car.root); NET.visit.cars.push(car); if (first && i === 0) sparkle(car.root.position); });
+  const fl = FLOORS.find((f) => f.id === (p.style && p.style.floor)), wl = WALLS.find((w) => w.id === (p.style && p.style.wall));
+  if (STYLE3D.floor && fl) { STYLE3D.floor.map = floorTex(fl.id); STYLE3D.floor.needsUpdate = true; }
+  if (STYLE3D.wall && wl) { STYLE3D.wall.map = wallTex(wl.id); STYLE3D.wall.needsUpdate = true; }
+  $('#visitName').textContent = visitBarText(p);
+  NET.visit.list = cars; NET.visit.key = visitKey(p);
+}
 ACTS.visit = async (uid) => {
   const p = NET.players.find((x) => x.uid === uid); if (!p) return;
   const cars = (p.cars || []).map(cleanCar).filter(Boolean).slice(0, LOT.length);
@@ -4301,14 +4323,22 @@ ACTS.visit = async (uid) => {
   endVisit(true);
   NET.visit = { uid, cars: [], name: nameOf(uid) };
   lotCars.forEach((e) => { e.car.root.visible = false; }); lotLabels.forEach((L) => { L.show = false; });
-  cars.forEach((c, i) => { const car = makeCar(carDef(c.id).model, c); car.root.position.copy(LOT[i]); world.add(car.root); NET.visit.cars.push(car); if (i === 0) sparkle(car.root.position); });
-  const fl = FLOORS.find((f) => f.id === (p.style && p.style.floor)), wl = WALLS.find((w) => w.id === (p.style && p.style.wall));
-  if (STYLE3D.floor && fl) { STYLE3D.floor.map = floorTex(fl.id); STYLE3D.floor.needsUpdate = true; }
-  if (STYLE3D.wall && wl) { STYLE3D.wall.map = wallTex(wl.id); STYLE3D.wall.needsUpdate = true; }
-  const bn = $('#visitBar'); bn.hidden = false; $('#visitName').textContent = `${NET.visit.name}'s garage · Level ${clamp(Number(p.lvl) || 1, 1, MAX_LEVEL)}`;
+  $('#visitBar').hidden = false;
+  showVisit(p, cars, true);
   camFocus(new THREE.Vector3(-14, 0, -1), 1.15); AU.open();
-  NET.visit.list = cars;
 };
+// their shop changed while you're looking at it: show the new cars, style and bays live
+async function visitLive(p) {
+  if (!NET.visit || NET.visit.loading || visitKey(p) === NET.visit.key) return;
+  const uid = NET.visit.uid, cars = (p.cars || []).map(cleanCar).filter(Boolean).slice(0, LOT.length);
+  NET.visit.loading = true;
+  try { await need(cars.map((c) => 'car:' + carDef(c.id).model)); } catch (e) { /* show what loaded */ }
+  if (!NET.visit || NET.visit.uid !== uid) return;
+  NET.visit.loading = false;
+  const fresh = NET.players.find((x) => x.uid === uid) || p;
+  showVisit(fresh, (fresh.cars || []).map(cleanCar).filter(Boolean).slice(0, LOT.length), false);
+  toast(`${NET.visit.name} just changed their shop`);
+}
 function endVisit(quiet) {
   if (!NET.visit) return;
   NET.visit.cars.forEach((c) => disposeCar(c)); NET.visit = null; $('#visitBar').hidden = true;
