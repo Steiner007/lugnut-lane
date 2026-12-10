@@ -1,0 +1,88 @@
+// Drag race physics, shared by the game and the balance tests. No DOM, no three.js.
+export const DIST = 402;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = (a, b, r = Math.random) => a + r() * (b - a);
+
+// Tuning knobs (from the design doc: Elite band is 10% of green stock, 40% fully upgraded; each Elite saves about 0.05 s)
+export const SHIFT = {
+  greenBase: 600, greenPerGear: 100, // green zone width in rpm, + per gearbox level
+  greenTop: 6950, // green zone ends here; limiter at 7000
+  eliteBase: 0.02, elitePerGear: 0.05, // Elite band as a share of the green zone
+  shiftTime: 0.28, shiftPerGear: 0.05, // clutch time
+  eliteSave: 0.05, eliteBoost: [0.6, 1.08], // Elite: clutch 0.05 s quicker + small surge
+  earlyPenalty: 0.10, latePenalty: 0.06,
+};
+
+export function makeRacer(hp, tires, gear, nitro, ai, bm = null) {
+  const top = 40 + hp * 0.045; // m/s
+  return {
+    hp, tires, gear, nitro, nitroLeft: nitro ? (bm === 'twinshot' ? 2 : 1) : 0, nitroT: 0, top, v: 0, x: 0, g: 1, rpm: 1000,
+    shifting: 0, boost: 0, launched: false, finished: false, t: 0, react: 0, shifts: [], ai, et: 0, trap: 0, limiter: 0,
+    bm, harder: 1, zone: null,
+  };
+}
+export const GEARS = [0.3, 0.47, 0.64, 0.82, 1.0];
+export const GEAR_MULT = [1.55, 1.22, 1.0, 0.82, 0.68];
+export function torque(rpm) { const k = clamp((rpm - 1000) / 5200, 0, 1); return 0.45 + 0.55 * Math.pow(k, 0.8) - (rpm > 6600 ? (rpm - 6600) / 2000 : 0); }
+
+// New green + Elite zone for the current gear. The Elite band lands somewhere new every shift.
+export function newZone(r, rng = Math.random) {
+  let w = (SHIFT.greenBase + SHIFT.greenPerGear * r.gear + (r.bm === 'shortshift' ? 150 : 0)) * r.harder;
+  const hi = SHIFT.greenTop, lo = hi - w;
+  let ef = (SHIFT.eliteBase + SHIFT.elitePerGear * r.gear) * (r.bm === 'staticbox' ? 1.5 : 1);
+  const ew = Math.max(8, w * Math.min(ef, 0.7));
+  const elo = lo + rng() * (w - ew);
+  r.zone = { lo, hi, elo, ehi: elo + ew };
+  return r.zone;
+}
+export function stepRacer(r, dt) {
+  if (!r.launched || r.finished) return;
+  r.t += dt;
+  const vmax = r.top * GEARS[r.g - 1];
+  let a = 0;
+  if (r.shifting > 0) { r.shifting -= dt; a = -0.4; }
+  else {
+    a = 3.8 * Math.pow(r.hp / 150, 0.6) * torque(r.rpm) * GEAR_MULT[r.g - 1];
+    const grip = r.tires + (r.bm === 'stickies' ? 2 : 0);
+    if (r.t < 1.3) a *= Math.min(1, 0.7 + 0.08 * grip + (r.t / 1.3) * (0.3 - 0.08 * grip));
+    if (r.bm === 'ecu' && r.g >= 3) a *= 1.08;
+    if (r.boost > 0) { r.boost -= dt; a *= r.boostMul || 1.08; }
+    if (r.nitroT > 0) { r.nitroT -= dt; a *= 1.4; }
+    if (r.rpm >= 6990) { a = Math.min(a, 0); r.limiter += dt; }
+  }
+  a -= 0.00045 * r.v * r.v;
+  r.v = Math.max(0, r.v + a * dt);
+  r.v = Math.min(r.v, vmax * 1.0005);
+  r.x += r.v * dt;
+  if (r.shifting <= 0) r.rpm = clamp(1000 + 6000 * (r.v / vmax), 1000, 7000);
+  if (r.x >= DIST && !r.finished) { r.finished = true; r.et = r.t + r.react; r.trap = r.v; }
+}
+export function gradeOf(z, rpm) { return rpm >= z.elo && rpm <= z.ehi ? 'Elite' : rpm >= z.lo && rpm <= z.hi ? 'Good' : rpm < z.lo ? 'Early' : 'Late'; }
+export function doShift(r, rng = Math.random) {
+  if (r.g >= 5 || r.shifting > 0) return null;
+  const z = r.zone || newZone(r, rng);
+  const grade = gradeOf(z, r.rpm);
+  r.shifts.push(grade);
+  let t = SHIFT.shiftTime - r.gear * SHIFT.shiftPerGear - (r.bm === 'ghost' ? 0.03 : 0);
+  if (grade === 'Elite') { t -= SHIFT.eliteSave; r.boost = SHIFT.eliteBoost[0]; r.boostMul = SHIFT.eliteBoost[1]; }
+  else if (grade === 'Early') t += SHIFT.earlyPenalty;
+  else if (grade === 'Late') t += SHIFT.latePenalty;
+  r.g++; r.shifting = Math.max(0.05, t);
+  const vmax = r.top * GEARS[r.g - 1]; r.rpm = clamp(1000 + 6000 * (r.v / vmax), 1000, 7000);
+  newZone(r, rng);
+  return grade;
+}
+// AI shift target for this gear. ai = [reactMin, reactMax, pGood, pElite]
+export function aiTarget(r, rng = Math.random) {
+  const z = r.zone || newZone(r, rng); const p = rng(); const pe = r.ai[3] || 0.04;
+  if (p < pe) return (z.elo + z.ehi) / 2;
+  if (p < pe + r.ai[2]) return rnd(z.lo + 10, z.hi - 10, rng);
+  return rng() < 0.6 ? rnd(z.lo - 900, z.lo - 40, rng) : rnd(z.hi + 10, 6995, rng);
+}
+export function aiStep(r, rng = Math.random) {
+  if (!r.launched || r.finished || r.shifting > 0 || r.g >= 5) return;
+  if (r.aiTarget == null) r.aiTarget = aiTarget(r, rng);
+  if (r.rpm >= r.aiTarget) { doShift(r, rng); r.aiTarget = null; }
+}
+// AI nitrous: fire after the 2nd shift (and again after the 4th with two shots)
+export function aiNos(r) { if (r.nitroLeft > 0 && r.nitroT <= 0 && r.shifting <= 0 && (r.g === 3 || r.g === 5)) { r.nitroLeft--; r.nitroT = 2.2; } }

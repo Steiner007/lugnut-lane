@@ -1,0 +1,49 @@
+rules_version = '2';
+// Lugnut Lane: every player signs in anonymously. Anyone signed in can see the shared garages,
+// gifts, convoys and who is online, but each player can only write their own entries.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function small() { return request.resource.data.size() <= 40; }
+
+    // the name friends see
+    match /names/{uid} {
+      allow read: if signedIn();
+      allow write: if isMe(uid) && request.resource.data.name is string && request.resource.data.name.size() <= 20;
+    }
+    // shared garage card: level, show cars, scores
+    match /players/{uid} {
+      allow read: if signedIn();
+      allow write: if isMe(uid) && request.resource.data.uid == uid && small();
+    }
+    // cars a player has sent; the receiver reads them from here
+    match /gifts/{uid} {
+      allow read: if signedIn();
+      allow write: if isMe(uid) && request.resource.data.from == uid && small();
+    }
+    // who is playing right now, and live race positions
+    match /room/{uid} {
+      allow read: if signedIn();
+      allow write, delete: if isMe(uid);
+    }
+    // convoys: the starter writes the convoy, each member writes only their own part
+    match /convoys/{code} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.by == request.auth.uid && small();
+      allow update: if signedIn() && resource.data.by == request.auth.uid && request.resource.data.by == request.auth.uid;
+      match /parts/{uid} {
+        allow read: if signedIn();
+        allow write: if isMe(uid) && small();
+      }
+    }
+    // the online copy of each player's own save: only they can read or write it
+    match /data/users/{uid}/{doc} {
+      allow read, write: if isMe(uid);
+    }
+    // anything else is closed
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

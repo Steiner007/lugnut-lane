@@ -1,0 +1,353 @@
+// Game data for Lugnut Lane. All cars, names and brands are fictional.
+
+// Jobs: t = seconds, c = coins, x = xp, l = unlock level
+export const JOBS = [
+  { id: 'fresh',   name: 'Air Freshener',      t: 10, c: 7, x: 2,   l: 1,  blurb: 'Pine-scented miracle' },
+  { id: 'wash',    name: 'Quick Wash',         t: 30, c: 18, x: 4,   l: 1,  blurb: 'Suds, rinse, shine' },
+  { id: 'oil',     name: 'Oil Change',         t: 60, c: 34, x: 7,  l: 2,  blurb: 'Fresh 5W-30, hold the drama' },
+  { id: 'tires',   name: 'New Tires',          t: 180, c: 80, x: 15,  l: 3,  blurb: 'Four round things, balanced' },
+  { id: 'detail',  name: 'Full Detail',        t: 360, c: 143, x: 25,  l: 4,  blurb: 'Cupholder archaeology included' },
+  { id: 'brakes',  name: 'Brake Job',          t: 720, c: 250, x: 40,  l: 5,  blurb: 'Stopping is underrated' },
+  { id: 'paint',   name: 'Paint Touch-up',     t: 1500, c: 433, x: 64, l: 7,  blurb: 'Goodbye, shopping-cart dings' },
+  { id: 'exhaust', name: 'Exhaust Swap',       t: 3000, c: 753, x: 100, l: 9,  blurb: 'Neighbors will notice' },
+  { id: 'turbo',   name: 'Turbo Install',      t: 5400, c: 1256, x: 156, l: 11, blurb: 'Pssshhh, but legally' },
+  { id: 'rebuild', name: 'Engine Rebuild',     t: 10800, c: 2000, x: 240, l: 13, blurb: 'Every bolt, by hand' },
+  { id: 'jet',     name: 'Jet Engine Retrofit',t: 21600, c: 3600, x: 400, l: 16, blurb: 'Questionable. Lucrative.' },
+];
+
+// Cars you can own. hp drives race performance, seats drives road trips.
+export const CARS = [
+  { id: 'plodder', rarity: 'common',   name: 'Plodder 4-Door',    model: 'sedan',            price: 0,     l: 1,  hp: 110, seats: 4, paint: '#5b8def', blurb: 'Beige soul, blue paint. It starts every time.' },
+  { id: 'cabbie', rarity: 'common',    name: 'Cabbie Classic',    model: 'taxi',             price: 900,   l: 2,  hp: 135, seats: 4, paint: '#ffc21a', blurb: 'Retired from the city. Still knows a shortcut.' },
+  { id: 'zippa', rarity: 'common',     name: 'Zippa GTi',         model: 'hatchback-sports', price: 2500,  l: 3,  hp: 185, seats: 4, paint: '#e84a3c', blurb: 'Small, loud, and very proud of it.' },
+  { id: 'vanilla', rarity: 'common',   name: 'Vanilla Cargo',     model: 'van',              price: 3200,  l: 4,  hp: 140, seats: 6, paint: '#f2f2f2', blurb: 'Six seats. Road-trip royalty.' },
+  { id: 'trailhound', rarity: 'common',name: 'Trailhound 4x4',    model: 'suv',              price: 5500,  l: 5,  hp: 225, seats: 5, paint: '#3f9e6b', blurb: 'Has never seen a trail. Dreams of one.' },
+  { id: 'burrito', rarity: 'common',   name: 'Burrito Bus',       model: 'delivery',         price: 7000,  l: 6,  hp: 150, seats: 2, paint: '#ff8a2b', blurb: 'Smells amazing. Pizza runs pay double.', perk: 'pizza' },
+  { id: 'furrow', rarity: 'common',    name: 'Furrow King',       model: 'tractor',          price: 9000,  l: 6,  hp: 95,  seats: 1, paint: '#3fae49', blurb: 'Top speed: eventually. Crowd favorite.' },
+  { id: 'vexo', rarity: 'rare',      name: 'Vexo Sprint RS',    model: 'sedan-sports',     price: 12000, l: 7,  hp: 300, seats: 4, paint: '#2d3a8c', blurb: 'The wing is load-bearing. Probably.' },
+  { id: 'interceptor', rarity: 'rare',name:'Ex-Interceptor',    model: 'police',           price: 16000, l: 8,  hp: 345, seats: 4, paint: '#f5f5f5', blurb: 'Lights removed. Attitude kept.' },
+  { id: 'hank', rarity: 'rare',      name: "Hank's Hauler",     model: 'truck',            price: 18000, l: 9,  hp: 320, seats: 3, paint: '#b0372d', blurb: 'Tows boats, moves couches, wins friends.' },
+  { id: 'monarch', rarity: 'epic',   name: 'Monarch Lux',       model: 'suv-luxury',       price: 24000, l: 10, hp: 380, seats: 5, paint: '#1b1d22', blurb: 'Heated seats. Heated opinions.' },
+  { id: 'trashpanda', rarity: 'rare',name: 'Trash Panda',       model: 'garbage-truck',    price: 26000, l: 11, hp: 280, seats: 3, paint: '#4f8f3a', blurb: "One garage's trash is another's treasure." },
+  { id: 'weewoo', rarity: 'rare',    name: 'Wee-Woo Wagon',     model: 'ambulance',        price: 30000, l: 11, hp: 300, seats: 6, paint: '#ffffff', blurb: 'Ex-ambulance. Great for big crews.' },
+  { id: 'pumper', rarity: 'epic',    name: 'Big Red Pumper',    model: 'firetruck',        price: 38000, l: 13, hp: 420, seats: 6, paint: '#d8312a', blurb: 'Ladder sold separately. Siren not included.' },
+  { id: 'falcata', rarity: 'epic',   name: 'Falcata GT',        model: 'race',             price: 45000, l: 12, hp: 520, seats: 2, paint: '#e8e8e8', blurb: 'Low, wide, and slightly rude.' },
+  { id: 'vector', rarity: 'legendary',    name: 'Neon Vector X',     model: 'race-future',      price: 90000, l: 15, hp: 760, seats: 2, paint: '#1fd1b2', blurb: 'From a future with better tires.' },
+
+  // Rare special editions: never sold at the dealer. Found in Barn Finds or earned in events.
+  { id: 'cabbie-midnight', rarity: 'rare', special: 'barn', name: 'Midnight Cabbie',          model: 'taxi',             price: 6000,  l: 3,  hp: 190, seats: 4, paint: '#3a2470', finish: 'pearl',  blurb: 'Only drives after dark. Meter runs on vibes.' },
+  { id: 'zippa-chrome',    rarity: 'rare', special: 'barn', name: 'Zippa GTi Chrome',         model: 'hatchback-sports', price: 8000,  l: 3,  hp: 240, seats: 4, paint: '#cfd6df', finish: 'chrome', blurb: 'You can check your hair in the doors.' },
+  { id: 'trailhound-ghost',rarity: 'rare', special: 'dash', name: 'Trailhound Desert Ghost',  model: 'suv',              price: 10000, l: 4,  hp: 290, seats: 5, paint: '#cdb98e', finish: 'matte',  blurb: 'Earned on the highway. Sand-colored and silent.', how: 'Score 1,500 in Highway Dash' },
+  { id: 'burrito-taco',    rarity: 'rare', special: 'pit',  name: 'Taco Rocket',              model: 'delivery',         price: 10000, l: 4,  hp: 240, seats: 2, paint: '#ff4a3d', finish: 'metal',  blurb: 'Pizza runs pay double. Tacos are implied.', perk: 'pizza', how: 'Finish a Pit Stop in under 8 seconds' },
+  { id: 'plodder-gold',    rarity: 'epic', special: 'barn', name: 'Plodder Golden Anniversary', model: 'sedan',          price: 15000, l: 5,  hp: 170, seats: 4, paint: '#ffd04a', finish: 'gold',   blurb: 'Fifty years of being fine. Now in gold.' },
+  { id: 'vexo-carbon',     rarity: 'epic', special: 'barn', name: 'Vexo RS Carbon',           model: 'sedan-sports',     price: 22000, l: 7,  hp: 390, seats: 4, paint: '#2a2d33', finish: 'matte',  blurb: 'Lighter, louder, and very matte.' },
+  { id: 'interceptor-x',   rarity: 'epic', special: 'race', name: 'Pursuit Special',          model: 'police',           price: 26000, l: 8,  hp: 430, seats: 4, paint: '#1d2d55', finish: 'metal',  blurb: 'Retired chase car. Still very good at chasing.', how: 'Win 15 drag races' },
+  { id: 'monarch-onyx',    rarity: 'epic', special: 'barn', name: 'Monarch Onyx',             model: 'suv-luxury',       price: 32000, l: 9,  hp: 460, seats: 5, paint: '#202228', finish: 'chrome', blurb: 'Black chrome. The valet cried.' },
+  { id: 'falcata-pearl',   rarity: 'epic', special: 'show', name: 'Falcata GT Pearl',         model: 'race',             price: 55000, l: 10, hp: 610, seats: 2, paint: '#f4f1ff', finish: 'pearl',  blurb: 'Shifts color when you walk past it.', how: 'Win Best in Show 5 times' },
+  { id: 'furrow-midas',    rarity: 'legendary', special: 'barn', name: 'Furrow King Midas',   model: 'tractor',          price: 40000, l: 6,  hp: 170, seats: 1, paint: '#ffd04a', finish: 'gold',   blurb: 'A solid gold tractor. Nobody asked. Everyone wants it.' },
+  { id: 'pumper-inferno',  rarity: 'legendary', special: 'barn', name: 'Inferno Pumper',      model: 'firetruck',        price: 60000, l: 11, hp: 540, seats: 6, paint: '#ff3b1f', finish: 'metal',  blurb: 'Puts out fires. Starts rumors.' },
+  { id: 'vector-prism',    rarity: 'legendary', special: 'legend', name: 'Vector X Prism',    model: 'race-future',      price: 150000,l: 12, hp: 880, seats: 2, paint: '#9be7ff', finish: 'prism',  blurb: 'Every color at once. Every race at once.', how: 'Win Legends Night 3 times' },
+];
+
+export const CUSTOMER_MODELS = ['sedan', 'taxi', 'hatchback-sports', 'van', 'suv', 'sedan-sports', 'suv-luxury', 'truck', 'delivery', 'police'];
+
+export const PAINTS = ['#e84a3c', '#ff8a2b', '#ffc21a', '#3fae49', '#1fd1b2', '#5b8def', '#2d3a8c', '#8b5cf6', '#ff5fa2', '#f5f5f5', '#9aa3ad', '#1b1d22', '#7a4b2a', '#c9a227'];
+export const GLOWS = ['#22e3ff', '#ff3df2', '#44ff6a', '#ffcf3d', '#ff4a3d', '#8f6bff'];
+export const RIDES = [
+  { id: 'lifted',  name: 'Lifted',  y: 0.16 },
+  { id: 'stock',   name: 'Stock',   y: 0 },
+  { id: 'lowered', name: 'Lowered', y: -0.06 },
+  { id: 'slammed', name: 'Slammed', y: -0.11 },
+];
+export const RIMS = [
+  { id: 'stock',  name: 'Stock',  tint: '#ffffff' },
+  { id: 'black',  name: 'Black',  tint: '#3a3d44' },
+  { id: 'gold',   name: 'Gold',   tint: '#f0bf45' },
+  { id: 'chrome', name: 'Chrome', tint: '#d8f0ff' },
+  { id: 'candy',  name: 'Candy',  tint: '#ff6b6b' },
+  { id: 'blue',   name: 'Blue',   tint: '#4d8dff' },
+  { id: 'bronze', name: 'Bronze', tint: '#c08a4a' },
+  { id: 'neon',   name: 'Neon',   tint: '#5dff7a' },
+  { id: 'white',  name: 'Snow',   tint: '#f4f6fa' },
+];
+// Body parts. Each has a price and unlock level. Built from simple shapes that hug each car's shape.
+export const PARTS = {
+  livery:  [{ id: 'none', name: 'None', price: 0, l: 1 }, { id: 'twin', name: 'Racing stripes', price: 600, l: 1 }, { id: 'center', name: 'Center stripe', price: 500, l: 1 }, { id: 'offset', name: 'Rally stripe', price: 700, l: 3 }, { id: 'side', name: 'Side stripes', price: 900, l: 4 }],
+  spoiler: [{ id: 'none', name: 'None', price: 0, l: 1 }, { id: 'lip', name: 'Ducktail', price: 700, l: 2 }, { id: 'gt', name: 'GT wing', price: 1800, l: 4 }, { id: 'big', name: 'Big wing', price: 4000, l: 7 }],
+  roof:    [{ id: 'none', name: 'None', price: 0, l: 1 }, { id: 'rack', name: 'Roof rack', price: 600, l: 2 }, { id: 'box', name: 'Cargo box', price: 1200, l: 3 }, { id: 'lights', name: 'Light bar', price: 2200, l: 5 }, { id: 'scoop', name: 'Roof scoop', price: 3000, l: 7 }],
+  exhaust: [{ id: 'none', name: 'Stock', price: 0, l: 1 }, { id: 'dual', name: 'Dual tips', price: 500, l: 1 }, { id: 'quad', name: 'Quad tips', price: 1400, l: 4 }, { id: 'cannon', name: 'Cannon', price: 2500, l: 6 }],
+  bumper:  [{ id: 'none', name: 'Stock', price: 0, l: 1 }, { id: 'splitter', name: 'Front splitter', price: 900, l: 3 }, { id: 'bull', name: 'Bull bar', price: 1300, l: 4 }, { id: 'skirts', name: 'Side skirts', price: 1600, l: 5 }],
+};
+export const PART_COLORS = [{ id: 'body', name: 'Body color' }, { id: '#1b1d22', name: 'Carbon' }, { id: '#f5f5f5', name: 'White' }, { id: '#ffc21a', name: 'Yellow' }, { id: '#e84a3c', name: 'Red' }, { id: '#d8f0ff', name: 'Chrome' }];
+export const SMOKES = ['#d9dde4', '#ff5a5a', '#5ab4ff', '#7dff8a', '#ffd84a', '#c27dff', '#ff8ad8'];
+export const COSMETIC_COST = { paint: 150, glow: 800, ride: 300, rims: 400, custom: 400, stripe: 150, partCol: 200, smoke: 500, plate: 100 };
+
+// Performance upgrades: max level and cost factor
+export const UPGRADES = [
+  { id: 'eng',   name: 'Engine tune',  max: 5, desc: '+12% power per stage' },
+  { id: 'tires', name: 'Sticky tires', max: 3, desc: 'Better launch grip' },
+  { id: 'gear',  name: 'Short-shift gearbox', max: 3, desc: 'Faster shifts, wider sweet spot' },
+  { id: 'nitro', name: 'Nitrous kit',  max: 1, desc: 'One big push per race' },
+];
+
+export const RARITY = {
+  common:    { name: 'Common',    col: '#9aa3ad', score: 0 },
+  rare:      { name: 'Rare',      col: '#3d8bff', score: 6 },
+  epic:      { name: 'Epic',      col: '#a35cff', score: 12 },
+  legendary: { name: 'Legendary', col: '#ff9d1a', score: 20 },
+};
+// Paint finishes. r = roughness, m = metalness, cc = clearcoat, ir = iridescence (pearl shimmer)
+export const FINISHES = [
+  { id: 'gloss',  name: 'Gloss',    price: 0,    l: 1, r: 0.34, m: 0.08, cc: 0.9, score: 0 },
+  { id: 'matte',  name: 'Matte',    price: 1200, l: 3, r: 0.9,  m: 0.0,  cc: 0,   score: 5 },
+  { id: 'metal',  name: 'Metallic', price: 2000, l: 4, r: 0.3,  m: 0.65, cc: 0.7, score: 7 },
+  { id: 'pearl',  name: 'Pearl',    price: 4500, l: 6, r: 0.28, m: 0.25, cc: 1,   ir: 1, score: 10 },
+  { id: 'chrome', name: 'Chrome',   price: 8000, l: 9, r: 0.1,  m: 0.82, cc: 0.5, score: 13 },
+  { id: 'gold',   name: 'Gold',     price: 0,    l: 1, r: 0.22, m: 0.62, cc: 0.8, score: 15, rare: true },
+  { id: 'prism',  name: 'Prism',    price: 0,    l: 1, r: 0.12, m: 0.7,  cc: 1,   ir: 1, wide: true, score: 18, rare: true },
+];
+export const BARN = { cost: (lvl) => 2500 + lvl * 350, cooldown: 3600e3, odds: { rare: 0.65, epic: 0.28, legendary: 0.07 }, unlock: 3 };
+
+// Garage upgrade tree: three branches, buy tiers in order. Bought with coins.
+export const SHOP_TREE = [
+  { id: 'speed', name: 'Crew speed', icon: 'bolt', each: 'Jobs finish 10% faster', tiers: [
+    { name: 'Impact Gun', c: 300, l: 1, desc: 'Jobs 10% faster. Your crew swaps the tire iron for an impact gun.' }, { name: 'Two-Post Lifts', c: 1500, l: 3, desc: 'Jobs 10% faster. Floor jacks go, cars go up on lifts.' }, { name: 'Pro Impact Gun', c: 5000, l: 6, desc: 'Jobs 10% faster. A faster, higher-pitched impact gun.' },
+    { name: 'Pit Crew Training', c: 15000, l: 9 }, { name: 'Robot Helpers', c: 45000, l: 13 } ] },
+  { id: 'money', name: 'Earnings', icon: 'coin', each: 'Jobs and trips pay 8% more', tiers: [
+    { name: 'Loyalty Cards', c: 500, l: 2 }, { name: 'Online Reviews', c: 2500, l: 4 }, { name: 'Premium Parts', c: 8000, l: 7 },
+    { name: 'Fleet Contracts', c: 22000, l: 10 }, { name: 'Celebrity Clients', c: 60000, l: 14 } ] },
+  { id: 'hustle', name: 'Shop perks', icon: 'star', tiers: [
+    { name: 'Coffee Machine', c: 800, l: 2, desc: 'On-time bonus window lasts twice as long' },
+    { name: 'Waiting Room', c: 3000, l: 4, desc: 'Walk-in customers show up twice as often' },
+    { name: 'Gem Deals', c: 7000, l: 6, desc: 'Rushing a job costs fewer gems' },
+    { name: 'Bigger Lounge', c: 15000, l: 8, desc: 'Lounge decor holds 12 hours of coins' },
+    { name: 'Express Routes', c: 35000, l: 11, desc: 'Road trips finish 25% faster' } ] },
+];
+
+// Passive income decor. rate = coins per interval (seconds). cap = intervals stored.
+export const DECOR = [
+  { id: 'plant',   name: 'Potted Fern',        file: 'furn/pottedPlant',          s: 2.6, price: 120,   l: 1,  rate: 2,   every: 300,  cap: 0 },
+  { id: 'vending', name: 'Soda Machine',       file: 'arcade/vending-machine',    s: 2.0, price: 400,   l: 1,  rate: 6,   every: 600,  cap: 0 },
+  { id: 'coffee',  name: 'Coffee Bar',         file: 'furn/kitchenCoffeeMachine', s: 2.2, price: 300,   l: 2,  rate: 4,   every: 300,  cap: 0, base: true },
+  { id: 'radio',   name: 'Shop Radio',         file: 'furn/radio',                s: 2.4, price: 700,   l: 2,  rate: 8,   every: 600,  cap: 0, base: true },
+  { id: 'arcade',  name: 'Arcade Cabinet',     file: 'arcade/arcade-machine',     s: 2.0, price: 1200,  l: 3,  rate: 15,  every: 900,  cap: 0 },
+  { id: 'hockey',  name: 'Air Hockey Table',   file: 'arcade/air-hockey',         s: 1.8, price: 2500,  l: 5,  rate: 26,  every: 1200, cap: 0 },
+  { id: 'lounge',  name: 'Waiting Lounge',     file: 'furn/loungeSofa',           s: 1.7, price: 3000,  l: 6,  rate: 30,  every: 1800, cap: 0 },
+  { id: 'pinball', name: 'Pinball Machine',    file: 'arcade/pinball',            s: 2.0, price: 4000,  l: 7,  rate: 45,  every: 1800, cap: 0 },
+  { id: 'claw',    name: 'Claw Machine',       file: 'arcade/claw-machine',       s: 2.0, price: 6500,  l: 9,  rate: 90,  every: 3600, cap: 0 },
+  { id: 'hoops',   name: 'Hoops Game',         file: 'arcade/basketball-game',    s: 1.8, price: 8000,  l: 10, rate: 120, every: 3600, cap: 0 },
+  { id: 'dance',   name: 'Dance Machine',      file: 'arcade/dance-machine',      s: 1.8, price: 10000, l: 12, rate: 160, every: 3600, cap: 0 },
+  { id: 'wheel',   name: 'Prize Wheel',        file: 'arcade/prize-wheel',        s: 2.0, price: 16000, l: 14, rate: 260, every: 3600, cap: 0 },
+];
+
+export const BAY_PRICES = [0, { c: 400, l: 2 }, { c: 1500, l: 3 }, { c: 6000, l: 6 }, { c: 18000, l: 9 }, { c: 45000, l: 13 }];
+export const DECOR_SLOTS = 8;
+
+// AI crew: perk types coin / speed / xp / trip
+export const CREW = [
+  { id: 'rosa', name: 'Rosa',    model: 'character-female-a', perk: 'coin',  v: 0.10, cost: 500,   l: 2,  color: '#ff5a36', bio: 'Talks to engines. They talk back.' },
+  { id: 'dex',  name: 'Dex',     model: 'character-male-b',   perk: 'speed', v: 0.10, cost: 0,     l: 1,  color: '#2d6cdf', bio: 'Fastest wrench in the county.' },
+  { id: 'mo',   name: 'Mo',      model: 'character-male-c',   perk: 'xp',    v: 0.15, cost: 800,   l: 3,  color: '#22b89a', bio: 'Reads repair manuals for fun.' },
+  { id: 'june', name: 'Juniper', model: 'character-female-c', perk: 'coin',  v: 0.12, cost: 2500,  l: 5,  color: '#e0a400', bio: 'Upsells wiper fluid like a pro.' },
+  { id: 'pia',  name: 'Pia',     model: 'character-female-d', perk: 'trip',  v: 0.25, cost: 4000,  l: 6,  color: '#ff5fa2', bio: 'Knows every diner on every highway.' },
+  { id: 'lou',  name: 'Big Lou', model: 'character-male-e',   perk: 'speed', v: 0.15, cost: 6000,  l: 7,  color: '#7a4b2a', bio: 'Lifts the car. The lift is for show.' },
+  { id: 'kai',  name: 'Kai',     model: 'character-male-d',   perk: 'xp',    v: 0.20, cost: 12000, l: 9,  color: '#8b5cf6', bio: 'Former pit crew. Never blinks.' },
+  { id: 'nell', name: 'Nell',    model: 'character-female-e', perk: 'trip',  v: 0.35, cost: 15000, l: 10, color: '#1fa3d1', bio: 'Brings snacks. Everyone wants Nell.' },
+  { id: 'vee',  name: 'Vee',     model: 'character-female-b', perk: 'coin',  v: 0.18, cost: 20000, l: 11, color: '#d8312a', bio: 'Negotiates in her sleep.' },
+  { id: 'gus',  name: 'Gus',     model: 'character-male-f',   perk: 'speed', v: 0.20, cost: 30000, l: 13, color: '#4f8f3a', bio: 'Forty years, zero stripped bolts.' },
+];
+export const PERK_TXT = { coin: 'coins', speed: 'faster jobs', xp: 'XP', trip: 'trip rewards' };
+
+export const TRIPS = [
+  { id: 'pizza', name: 'Pizza Run',      t: 90, c: 22, x: 6,  l: 1,  blurb: 'Hot pies, cold soda, quick cash' },
+  { id: 'parts', name: 'Parts Pickup',   t: 480, c: 93, x: 18,  l: 2,  blurb: 'The junkyard has a sale' },
+  { id: 'beach', name: 'Beach Cruise',   t: 1800, c: 300, x: 50, l: 4,  blurb: 'Windows down, sand everywhere' },
+  { id: 'mtn',   name: 'Mountain Pass',  t: 5400, c: 780, x: 112, l: 7,  blurb: 'Switchbacks and a scenic overlook' },
+  { id: 'xc',    name: 'Cross-Country',  t: 14400, c: 1960, x: 245, l: 10, blurb: 'Coast to coast, one tank at a time' },
+];
+
+export const RACE_TIERS = [
+  { id: 'street', type: 'street', name: 'Street Night',   l: 1,  pi: [150, 330], purse: 200,  xp: 20,  fee: 0,   gems: 0, ai: [0.22, 0.45, 0.35] },
+  { id: 'mud',    type: 'offroad', name: 'Mud Run',       l: 2,  pi: [150, 360], purse: 260,  xp: 24,  fee: 0,   gems: 0, ai: [0.21, 0.43, 0.38] },
+  { id: 'canyon', type: 'drift', name: 'Canyon Drift',    l: 3,  pi: [170, 380], purse: 300,  xp: 26,  fee: 20,  gems: 0, ai: [0.2, 0.42, 0.4] },
+  { id: 'pro',    type: 'street', name: 'Pro Circuit',    l: 5,  pi: [360, 560], purse: 650,  xp: 45,  fee: 50,  gems: 0, ai: [0.17, 0.36, 0.55] },
+  { id: 'ridge',  type: 'offroad', name: 'Ridge Rally',   l: 7,  pi: [380, 600], purse: 800,  xp: 55,  fee: 70,  gems: 0, ai: [0.16, 0.34, 0.6] },
+  { id: 'legend', type: 'street', name: 'Legends Night',  l: 10, pi: [600, 880], purse: 2000, xp: 100, fee: 200, gems: 1, ai: [0.12, 0.28, 0.75] },
+];
+export const RIVALS = ['Skid Vicious', 'Lil Torque', 'Rev Gearhart', 'Turbo Tina', 'Diesel Dan', 'Burnout Bev', 'Coupe de Grace', 'Muffler Mike', 'Nitro Nadia', 'Clutch Cassidy', 'Baron von Brake', 'Sprocket Sam'];
+
+export const MAX_LEVEL = 30;
+export const xpNeed = (L) => Math.round(25 * Math.pow(L, 1.8) + 15);
+
+export const CLASSES = [
+  { c: 'D', max: 250, col: '#7a8191' }, { c: 'C', max: 400, col: '#3fae49' }, { c: 'B', max: 550, col: '#2d6cdf' },
+  { c: 'A', max: 700, col: '#8b5cf6' }, { c: 'S', max: 900, col: '#ff5a36' }, { c: 'X', max: 1e9, col: '#1f2633' },
+];
+
+/* ---------------- Redline 100: ranked street racers (working name for Jordan's "blacklist") */
+export const BL_NAME = 'Redline 100';
+// ai = [reaction min, reaction max, chance of a green shift, chance of an Elite shift]
+const A1 = [0.15, 0.21, 0.8, 0.15], A2 = [0.145, 0.2, 0.83, 0.17], AB = [0.14, 0.19, 0.86, 0.2];
+export const BL_TIER1 = [
+  { rank: 100, type: 'street', name: 'Mags Okafor',    car: 'cabbie',  eng: 3, tires: 3, gear: 3, nitro: 1, ai: A1, cash: 900,  bm: 'feather',    paint: '#2d3a8c', line: 'Nice car. Shame about the driver.' },
+  { rank: 99, type: 'offroad',  name: 'Tully Vance',    car: 'vanilla', eng: 3, tires: 3, gear: 3, nitro: 1, ai: A1, cash: 1000, bm: 'stickies',   paint: '#1b1d22', line: 'My van has done this before.' },
+  { rank: 98, type: 'offroad',  name: 'Rook Delgado',   car: 'burrito', eng: 3, tires: 3, gear: 3, nitro: 1, ai: A1, cash: 1100, bm: 'shortshift', paint: '#e84a3c', line: 'Smell that? That is victory. And tacos.' },
+  { rank: 97, type: 'drift',  name: 'Penny Quill',    car: 'cabbie',  eng: 5, tires: 3, gear: 3, nitro: 1, ai: A1, cash: 1250, bm: 'ghost',      paint: '#ff5fa2', line: 'Meter is running, rookie.' },
+  { rank: 96, type: 'offroad',  name: 'Bo Hatchet',     car: 'vanilla', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A2, cash: 1400, bm: 'ram',        paint: '#9aa3ad', line: 'Six seats. All of them faster than you.' },
+  { rank: 95, type: 'drift',  name: 'Juno Park',      car: 'zippa',   eng: 1, tires: 2, gear: 2, nitro: 1, ai: A2, cash: 1550, bm: 'staticbox',  paint: '#ffc21a', line: 'Blink and you lose.' },
+  { rank: 94, type: 'street',  name: 'Cass Morrow',    car: 'zippa',   eng: 2, tires: 3, gear: 3, nitro: 1, ai: A2, cash: 1700, bm: 'ecu',        paint: '#1fd1b2', line: 'I tuned it myself. Twice.' },
+  { rank: 93, type: 'offroad',  name: 'Gideon Lark',    car: 'burrito', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A2, cash: 1900, bm: 'block',      paint: '#8b5cf6', line: 'Delivery in under fifteen seconds.' },
+  { rank: 92, type: 'drift',  name: 'Wren Calloway',  car: 'zippa',   eng: 4, tires: 3, gear: 3, nitro: 1, ai: A2, cash: 2100, bm: 'twinshot',   paint: '#f5f5f5', line: 'One more name and you meet the boss.' },
+  { rank: 91, type: 'offroad',  name: 'Sable Kincaid',  car: 'trailhound', eng: 4, tires: 3, gear: 3, nitro: 1, ai: AB, cash: 3000, bm: 'twinshot', paint: '#1b1d22', boss: true, line: 'You made it this far. Cute.' },
+];
+export const BL_UNLOCK = { level: 3, wins: 3 }; // what opens #100
+// Black market parts: only from Redline 100 card flips. One fitted per car.
+export const BLACK_MARKET = {
+  feather:    { name: 'Featherweight Hood', desc: '+5% power' },
+  staticbox:  { name: 'Static Gearbox', desc: 'Elite band 50% wider' },
+  stickies:   { name: 'Drag Radials', desc: 'Launch grip like two extra tire stages' },
+  shortshift: { name: 'Short Throw Kit', desc: 'Green zone 150 rpm wider' },
+  ghost:      { name: 'Ghost Clutch', desc: 'Every shift 0.03 s quicker' },
+  ram:        { name: 'Ram Air Intake', desc: '+6% power' },
+  ecu:        { name: 'Street ECU', desc: '+8% pull in 3rd gear and up' },
+  block:      { name: 'Forged Block', desc: '+8% power' },
+  twinshot:   { name: 'Twin-Shot Nitrous', desc: 'Two nitrous shots instead of one (needs nitrous fitted)' },
+};
+// Card flip after a Redline win. Easy to change: how many cards you may flip, pink slip odds, guaranteed slip by this many wins against one racer.
+export const CARD_RULES = { pick: 1, slipOdds: 1 / 3, pityWins: 3 };
+
+/* ---------------- car tiers (by stock power) */
+export const TIERS = [
+  { t: 'F', max: 130, col: '#9aa3ad' }, { t: 'D', max: 200, col: '#7a8191' }, { t: 'C', max: 300, col: '#3fae49' },
+  { t: 'B', max: 400, col: '#2d6cdf' }, { t: 'A', max: 550, col: '#8b5cf6' }, { t: 'S', max: 1e9, col: '#ff5a36' },
+];
+export const MAX_CARS = 10; // cars you can own in one run (one shop)
+
+/* ---------------- prestige: move to a bigger shop */
+export const SHOPS = [
+  { name: 'Corner Garage',      startBays: 1, cost: 0,      l: 1,  pay: 1 },
+  { name: 'Main Street Motors', startBays: 6, cost: 40000,  l: 7,  pay: 1.25 },
+  { name: 'Highway Auto Works', startBays: 6, cost: 150000, l: 11, pay: 1.5 },
+  { name: 'Speedway Row',       startBays: 6, cost: 400000, l: 15, pay: 1.8 },
+];
+export const PERKS = [
+  { id: 'hands', name: 'Quick Hands', desc: 'Jobs finish 15% faster, for good' },
+  { id: 'cash',  name: 'Big Tickets', desc: 'Jobs pay 15% more, for good' },
+  { id: 'keep',  name: 'Car Collector', desc: 'Keep one extra car every time you move' },
+];
+
+/* ---------------- custom orders: vague requests, build to match */
+// want: paint = list of acceptable colors, finish/rims/spoiler/ride = acceptable ids. Each part scores if it matches.
+export const ORDERS = [
+  { who: 'Dale', model: 'truck', text: 'I like trucks that are plain and black. Nothing flashy.', want: { paint: ['#1b1d22'], finish: ['gloss', 'matte'], rims: ['stock', 'black'], spoiler: ['none'], ride: ['stock', 'lifted'] } },
+  { who: 'Priya', model: 'sedan-sports', text: 'Something sporty and luxurious. Make heads turn at the country club.', want: { paint: ['#f5f5f5', '#1b1d22', '#2d3a8c', '#9aa3ad'], finish: ['metal', 'pearl'], rims: ['chrome', 'gold'], spoiler: ['lip', 'gt'], ride: ['lowered'] } },
+  { who: 'Marco', model: 'hatchback-sports', text: 'Loud and angry. Red, a big wing, low to the ground.', want: { paint: ['#e84a3c'], finish: ['gloss', 'metal'], rims: ['black', 'candy'], spoiler: ['gt', 'big'], ride: ['lowered', 'slammed'] } },
+  { who: 'Gwen', model: 'van', text: 'A happy van for the beach. Bright and fun, wheels up high.', want: { paint: ['#ffc21a', '#1fd1b2', '#ff8a2b', '#ff5fa2'], finish: ['gloss'], rims: ['stock', 'blue', 'candy'], spoiler: ['none'], ride: ['lifted'] } },
+  { who: 'Theo', model: 'suv-luxury', text: 'Quiet money. Dark, smooth, expensive looking.', want: { paint: ['#1b1d22', '#2d3a8c', '#9aa3ad'], finish: ['pearl', 'metal', 'matte'], rims: ['chrome', 'black'], spoiler: ['none'], ride: ['stock', 'lowered'] } },
+  { who: 'Ruby', model: 'sedan', text: 'Grandma car, but make it cool. Purple or pink, please.', want: { paint: ['#8b5cf6', '#ff5fa2'], finish: ['gloss', 'pearl'], rims: ['chrome', 'stock'], spoiler: ['none', 'lip'], ride: ['stock'] } },
+  { who: 'Hank', model: 'suv', text: 'Off-road ready. Green or tan, tall, tough wheels.', want: { paint: ['#3fae49', '#7a4b2a', '#c9a227'], finish: ['matte', 'gloss'], rims: ['black', 'stock'], spoiler: ['none'], ride: ['lifted'] } },
+  { who: 'Nia', model: 'sedan-sports', text: 'Make it look fast just sitting still. Blue, wing, shiny wheels.', want: { paint: ['#5b8def', '#2d3a8c'], finish: ['gloss', 'metal', 'pearl'], rims: ['chrome', 'blue'], spoiler: ['lip', 'gt', 'big'], ride: ['lowered', 'slammed'] } },
+];
+
+
+/* ---------------------------------------------------------------- race types
+   Each race is street, off-road or drift. Each car body fits each type well, OK or poorly,
+   which changes its power in that race. Change the numbers here to rebalance. */
+export const RACE_TYPES = {
+  street:  { name: 'Street',   color: '#2d6cdf', blurb: 'Smooth pavement. Low, light cars do best.' },
+  offroad: { name: 'Off-road', color: '#a0662b', blurb: 'Dirt and ruts. Trucks and 4x4s do best.' },
+  drift:   { name: 'Drift',    color: '#c43ad6', blurb: 'Tight canyon turns. Nimble sporty cars do best.' },
+};
+export const FIT = {
+  great: { name: 'Great fit', mult: 1.06, color: '#3fae49' },
+  ok:    { name: 'OK fit',    mult: 1.0,  color: '#d99a1a' },
+  poor:  { name: 'Poor fit',  mult: 0.88, color: '#e0473a' },
+};
+// by car body: [street, offroad, drift]
+export const MODEL_FIT = {
+  sedan: ['ok', 'poor', 'ok'], taxi: ['ok', 'poor', 'ok'], 'hatchback-sports': ['great', 'poor', 'great'],
+  van: ['poor', 'ok', 'poor'], suv: ['ok', 'great', 'poor'], delivery: ['poor', 'ok', 'poor'], tractor: ['poor', 'great', 'poor'],
+  'sedan-sports': ['great', 'poor', 'great'], police: ['great', 'ok', 'ok'], truck: ['ok', 'great', 'poor'],
+  'suv-luxury': ['ok', 'great', 'poor'], 'garbage-truck': ['poor', 'ok', 'poor'], ambulance: ['ok', 'ok', 'poor'],
+  firetruck: ['poor', 'ok', 'poor'], race: ['great', 'poor', 'great'], 'race-future': ['great', 'poor', 'ok'],
+};
+export const fitFor = (model, type) => { const f = MODEL_FIT[model]; return f ? f[['street', 'offroad', 'drift'].indexOf(type)] || 'ok' : 'ok'; };
+
+/* ---------------------------------------------------------------- convoys
+   Team goals over a day or a week. Anyone can start one from the board and share its code;
+   everyone who helps gets the reward when it fills. Three offers a day, picked from this list.
+   kind: build = send cars of these bodies from your lot (you get the car's dealer price back),
+         repair = every bay job you finish counts,
+         custom = build cars to the request in the custom editor (free parts), a 60%+ match counts. */
+export const CONVOYS = [
+  { id: 'harbor',  kind: 'build',  l: 2, who: 'Harbor Freight Co.',  ask: 'needs work vans and trucks for the docks', models: ['van', 'delivery', 'truck', 'garbage-truck'], goal: 8,  days: 7, coins: 9000,  xp: 400, perk: { car: 'vanilla' } },
+  { id: 'cabs',    kind: 'build',  l: 2, who: 'Metro Cab Co.',       ask: 'is rebuilding its taxi fleet', models: ['taxi', 'sedan'], goal: 6, days: 3, coins: 4500, xp: 220, perk: { gems: 5 } },
+  { id: 'ranch',   kind: 'build',  l: 5, who: 'Big Sky Ranch',       ask: 'needs 4x4s and tractors before winter', models: ['suv', 'tractor', 'truck'], goal: 6, days: 7, coins: 14000, xp: 600, perk: { car: 'trailhound' } },
+  { id: 'fleet1',  kind: 'repair', l: 1, who: 'City Works Dept.',    ask: 'sent its whole fleet in for service', goal: 25, days: 1, coins: 2500, xp: 150, perk: { gems: 3 } },
+  { id: 'fleet7',  kind: 'repair', l: 2, who: 'County Bus Lines',    ask: 'needs a week of repairs done', goal: 120, days: 7, coins: 12000, xp: 700, perk: { part: 'stickies' } },
+  { id: 'rental',  kind: 'repair', l: 3, who: 'Rent-a-Ride',         ask: 'has a lot full of cars due for service', goal: 50, days: 3, coins: 6000, xp: 320, perk: { gems: 6 } },
+  { id: 'blackout',kind: 'custom', l: 2, who: 'Night Owl Security',  order: 0, ask: 'wants plain black trucks for the night shift', goal: 5, days: 3, coins: 5000, xp: 260, perk: { part: 'ghost' } },
+  { id: 'clubcars',kind: 'custom', l: 3, who: 'Fairway Country Club', order: 1, ask: 'wants classy sport sedans for valet', goal: 5, days: 7, coins: 8000, xp: 380, perk: { car: 'zippa' } },
+  { id: 'redwing', kind: 'custom', l: 4, who: 'Redline Rally Team',  order: 2, ask: 'wants loud red hot hatches with big wings', goal: 6, days: 7, coins: 9500, xp: 420, perk: { part: 'twinshot' } },
+];
+export const CONVOY_MAX = 3; // how many you can run at once
+
+// ---- workers: types, stats and repair skill (all names and facts are original)
+// stats run 0-100 and show as grades F D C B A S
+export const STAFF_TYPES = {
+  mech:   { name: 'Mechanic',          stat: 'wrench', color: '#2d6cdf', does: 'Fast on service jobs and the only ones who can do the hardest repairs' },
+  custom: { name: 'Custom specialist', stat: 'style',  color: '#e0a400', does: 'Fast on washes, details and paint, and customers tip more' },
+  racer:  { name: 'Racer',             stat: 'drive',  color: '#d8312a', does: 'Drives your races for a power boost, then needs a rest' },
+  desk:   { name: 'Hiring specialist', stat: 'scout',  color: '#22b89a', does: 'Sits at the front desk and shows you more about each applicant' },
+};
+export const STAT_NAMES = { wrench: 'Wrench', style: 'Style', drive: 'Driving', speed: 'Hustle', scout: 'Scouting' };
+export const GRADES = [['F', 0], ['D', 20], ['C', 35], ['B', 50], ['A', 65], ['S', 80]];
+// which stat a repair uses, the grade a lead worker needs, and how many helpers fit
+export const JOB_SKILL = {
+  fresh:   { stat: 'style',  need: 0,  help: 1 },
+  wash:    { stat: 'style',  need: 0,  help: 1 },
+  oil:     { stat: 'wrench', need: 0,  help: 1 },
+  tires:   { stat: 'wrench', need: 0,  help: 1 },
+  detail:  { stat: 'style',  need: 35, help: 2 },
+  brakes:  { stat: 'wrench', need: 35, help: 2 },
+  paint:   { stat: 'style',  need: 50, help: 2 },
+  exhaust: { stat: 'wrench', need: 50, help: 2 },
+  turbo:   { stat: 'wrench', need: 60, help: 3 },
+  rebuild: { stat: 'wrench', need: 65, help: 3 },
+  jet:     { stat: 'wrench', need: 80, help: 3 },
+};
+export const FIRST_NAMES = ['Benny', 'Marisol', 'Tito', 'Gwen', 'Ozzie', 'Priya', 'Dante', 'Lulu', 'Hank', 'Noor', 'Rocco', 'Trish', 'Jojo', 'Imani', 'Clem', 'Yuki', 'Moose', 'Bea', 'Sal', 'Kiki', 'Duke', 'Wren', 'Pablo', 'Fern', 'Ike', 'Tamsin', 'Boone', 'Rhea', 'Cyrus', 'Dot', 'Mack', 'Zelda', 'Raffi', 'Opal', 'Teddy', 'Esme', 'Vik', 'Pearl', 'Gordo', 'Lena'];
+export const LAST_NAMES = ['Sprocket', 'Malone', 'Ruiz', 'Okafor', 'Pistonberg', 'Quill', 'Hatch', 'Delgado', 'Nakamura', 'Fenwick', 'Grease', 'Barlow', 'Tran', 'Kowalski', 'Bright', 'Castellano', 'Wexley', 'Dunmore', 'Adeyemi', 'Lugsworth', 'Carver', 'Pham', 'Ballard', 'Moreno', 'Strickland', 'Vance', 'Holloway', 'Sato', 'Torque', 'Mbeki'];
+export const NICKS = ['the Torque Whisperer', 'Two Wrenches', 'the Pit Ghost', 'Grandma Gearbox', 'the Chrome Prophet', 'Lightning Lou', 'the Bolt Oracle', 'Hot Lap', 'the Detail Queen', 'Sideways Sam'];
+export const FACTS = [
+  'Once fixed a car using only a spoon and confidence.',
+  'Names every wrench. The 10mm is called Gerald.',
+  'Has lost 14 sockets this year and suspects ghosts.',
+  'Can tell a car\'s mood by the sound of the horn.',
+  'Brings soup to work every day, even in summer.',
+  'Claims to have raced a goose and lost fair and square.',
+  'Hums sea shanties while changing oil.',
+  'Owns more air fresheners than socks.',
+  'Got a speeding ticket on a riding lawnmower.',
+  'Can parallel park a bus on the first try.',
+  'Says the secret to a good wax is talking to it nicely.',
+  'Was a mall Santa for six years. Still has the beard.',
+  'Allergic to beige cars. Not really. Just hates them.',
+  'Taught a parrot to say "check engine light".',
+  'Wears sunglasses indoors because the chrome is that bright.',
+  'Has a tattoo of a spark plug on one elbow.',
+  'Ate a whole pizza during a tire change once. Still won.',
+  'Can sleep standing up next to an impact wrench.',
+  'Grew up in a junkyard and calls it "the library".',
+  'Drives to work in reverse on Fridays, for luck.',
+  'Keeps a lucky lug nut in every pocket.',
+  'Once detailed a car so clean a bird refused to land on it.',
+  'Writes poems about torque specs.',
+  'Thinks every car is named Kevin until told otherwise.',
+];
+export const LEGEND_FACTS = [
+  'Built a race car from a shopping cart and won the county fair.',
+  'Rumored to have rebuilt an engine during a single commercial break.',
+  'Retired from the big leagues to "find peace" in a small shop.',
+  'Every car they touch gets a little faster out of respect.',
+];

@@ -1,0 +1,33 @@
+# Lugnut Lane
+
+A little 3D garage game for phones: fix cars in your bays, hire a crew, race your friends and grow your shop.
+
+Play it in a phone browser, or add it to your home screen (Safari: Share, then Add to Home Screen) so it opens full screen.
+
+## Your save
+
+The game saves in the browser on each device. To move a save, open Menu, then **Back up or move my save**, copy the code, and paste it on the other device. A home-screen copy on iPhone keeps its own save apart from Safari, so move your save in with the code once.
+
+## Online play (Firebase)
+
+Online play (live races, visiting garages, gifts, convoys, leaderboards) uses a free Firebase project. The settings are in `firebase-config.js`. Set it to `null` and the game runs on its own.
+
+One-time setup in the Firebase console for the project:
+
+1. **Build > Authentication > Get started > Sign-in method:** turn on **Anonymous**.
+2. **Build > Firestore Database > Create database:** pick a location near you and start in **production mode**.
+3. **Firestore Database > Rules:** replace everything with the contents of `firestore.rules` from this repo, then **Publish**.
+
+That's it. Each player picks a name the first time online play starts.
+
+## How much it uses
+
+The game writes your garage card only when it changes, your online save copy at most every 15 seconds, and a "still here" note every 30 seconds. During a live race each player sends about 3 updates a second. Four friends playing a couple of hours a day stay well inside Firebase's free daily limits.
+
+## Files
+
+- `index.html`, `game.js`, `data.js`, `race.js`, `style.css`: the game
+- `net-shim.js`: connects the game to Firebase
+- `firebase-config.js`: your Firebase project settings
+- `firestore.rules`: who can read and write what
+- `cars/`, `chars/`, `furn/`, `arcade/`: 3D models
