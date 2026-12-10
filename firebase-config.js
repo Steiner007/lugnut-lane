@@ -20,5 +20,5 @@ window.LUGNUT_FIREBASE = {
   projectId: "lugnut-lane",
   storageBucket: "lugnut-lane.firebasestorage.app",
   messagingSenderId: "268541699148",
-  appId: "1:268541699148:web:ea19635d960bc36c9bc0e9"
+  appId: "1:268541699148:web:5d8a581705e644c49bc0e9"
 };
