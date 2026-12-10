@@ -6,6 +6,12 @@ Play it in a phone browser, or add it to your home screen so it opens full scree
 
 **Cash runs** (Race & Games) let you race as often as you like for coins: no fuel and no entry fee, and a win pays 60% of that race's normal purse. Customers wait at the curb in their cars with no pop-up bubbles; tap a car to start its job. The friends list only shows players who picked a name and played in the last 3 weeks.
 
+Customers park in the lot on the right side of the shop. Tap a car to see what they want, then pick **Do it yourself** or **Assign worker**; the bay door rolls up and the car drives in. Tap any area (bays, car storage, lounge, parking, front yard) to zoom to it, and tap again or press **Overview** to zoom back out. Custom work (custom orders, custom convoys, custom specialists) opens at level 5, and build work (build convoys, racers and hiring specialists) at level 8. Job applicants walk in about once an hour.
+
+## Credits
+
+- Workers: [Mini Characters](https://kenney.nl/assets/mini-characters) by Kenney (kenney.nl), CC0 1.0 (public domain), including their walk, idle, work and cheer animations. Files in `chars/`.
+
 ## Your save
 
 The game saves in the browser on each device. To move a save, open Menu, then **Back up or move my save**, copy the code, and paste it on the other device. A home-screen copy on iPhone keeps its own save apart from Safari, so move your save in with the code once.
