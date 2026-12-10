@@ -244,8 +244,6 @@ async function cloudInit() {
     CLOUD.ready = true; cloudPush();
   } catch (e) { /* no cloud copy this time; the browser save still works */ }
 }
-ACTS.cloudUse = () => { const r = CLOUD.pendingRemote; if (!r) return; delete r._at; noSave = true; lsSet(SAVE_KEY, JSON.stringify(r)); location.reload(); };
-ACTS.cloudKeep = () => { CLOUD.pendingRemote = null; CLOUD.ready = true; closeModal(); cloudPush(); };
 function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 400); }
 
 /* ------------------------------------------------------------------ audio (synthesized, no files) */
@@ -1732,6 +1730,9 @@ window.addEventListener('pointerup', () => setTimeout(() => { UI.pressing = fals
 $('#sheetClose').onclick = () => { AU.click(); closeSheet(); };
 // tiny action dispatcher: data-act="name" data-a="arg"
 const ACTS = {};
+// Newer save found: the choices on that card (defined here because ACTS must exist first)
+ACTS.cloudUse = () => { const r = CLOUD.pendingRemote; if (!r) return; delete r._at; noSave = true; lsSet(SAVE_KEY, JSON.stringify(r)); location.reload(); };
+ACTS.cloudKeep = () => { CLOUD.pendingRemote = null; CLOUD.ready = true; closeModal(); cloudPush(); };
 function bindActions(root) {
   root.querySelectorAll('[data-act]').forEach((el) => {
     el.addEventListener('click', (e) => { e.stopPropagation(); if (el.disabled) return; AU.init(); const f = ACTS[el.dataset.act]; if (f) f(el.dataset.a, el.dataset.b, el); });
