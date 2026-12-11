@@ -939,7 +939,7 @@ function makeHomeChar(model, scale = 2, color = '#2d6cdf') { // fallback if the 
   return ch;
 }
 function updateMech(ch, dt) {
-  if (ch.kenney) { ch.mixer.update(dt * (ch.cur === 'walk' ? 1.25 : 1)); if (ch.yesT > 0) { ch.yesT -= dt; if (ch.yesT <= 0) ch.play('idle'); } return; }
+  if (ch.kenney) { ch.mixer.update(dt * (ch.cur === 'walk' ? 1.25 : 1)); if (ch.yesT > 0) { ch.yesT -= dt; if (ch.yesT <= 0) ch.play('idle'); } if (ch.gag) gagTick(ch, dt); return; }
   ch.t += dt; const t = ch.t, L = (a, b, k) => a + (b - a) * Math.min(1, k);
   let bodyY = 0.78, legA = 0, armLA = 0.05, armRA = -0.05, armRX = 0, headY = 0, crouch = 0;
   if (ch.cur === 'walk') { const s = Math.sin(t * 11); legA = s * 0.6; armLA = 0; armRA = 0; armRX = -s * 0.5; bodyY += Math.abs(Math.cos(t * 11)) * 0.04; ch.armL.rotation.x = s * 0.5; }
@@ -1017,7 +1017,7 @@ function buildWorld() {
   // customer parking: darker asphalt, white bays, curbs and a sign
   const cp = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 7.2), new THREE.MeshStandardMaterial({ map: TEX.lot, color: '#7f8692', roughness: 0.95 }));
   cp.rotation.x = -Math.PI / 2; cp.position.set(20.7, 0.006, 1.1); cp.receiveShadow = true; world.add(cp);
-  const drive = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 3.2), new THREE.MeshStandardMaterial({ map: TEX.asphalt, color: '#80868f', roughness: 0.95 }));
+  const drive = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 3.2), new THREE.MeshStandardMaterial({ map: TEX.lot, color: '#80868f', roughness: 0.95 })); // plain asphalt: the street texture's center line squeezed into a shimmering stripe here
   drive.rotation.x = -Math.PI / 2; drive.position.set(20.7, 0.004, 6.0); drive.receiveShadow = true; world.add(drive);
   const lineM = new THREE.MeshBasicMaterial({ color: '#f4f1e8' });
   for (let k = 0; k <= 3; k++) { const s = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 4.4), lineM); s.rotation.x = -Math.PI / 2; s.position.set(16.8 + k * 2.6, 0.013, 1.4); world.add(s); }
@@ -1073,6 +1073,7 @@ function buildWorld() {
   place('furn:rugRectangle', 10.0, -0.2, 3.2, 0, 0.01);
   place('furn:bookcaseClosedWide', 13.8, -6.0, 1.8, 0);
   place('furn:plantSmall1', 15.0, -5.9, 2.2);
+  box(1.0, 0.9, 0.55, mat('#3a3f4a'), 8.6, 0, -5.95); place('furn:kitchenCoffeeMachine', 8.6, -5.95, 1.6, 0, 0.9); // the crew's coffee corner
   // street props: lamps, trees, far buildings
   const poleM = mat('#2b2f38', { metalness: 0.4, roughness: 0.5 });
   for (let x = -40; x <= 40; x += 13) {
@@ -1327,7 +1328,8 @@ const FUTURE_INFO = { custom: { name: 'LUGNUT CUSTOMS', level: 5, color: '#7c3ae
 function livenStreet(sideM, fenceM) {
   // near sidewalk the whole length of the street, with a painted walking strip across the shop's driveway
   const walkM = mat('#ddd6c8', { roughness: 1 });
-  const sw = new THREE.Mesh(new THREE.PlaneGeometry(200, 1.9), walkM); sw.rotation.x = -Math.PI / 2; sw.position.set(0, 0.004, 6.45); sw.receiveShadow = true; world.add(sw);
+  // two pieces with a gap at the customer parking driveway, and below the driveway's height so the two never flicker
+  [[-100, 16.5], [24.9, 100]].forEach(([x0, x1]) => { const sw = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, 1.9), walkM); sw.rotation.x = -Math.PI / 2; sw.position.set((x0 + x1) / 2, 0.002, 6.45); sw.receiveShadow = true; world.add(sw); });
   // crosswalk to the park side
   const zebra = mat('#f4f1e8', { roughness: 0.8 });
   for (let k = 0; k < 7; k++) box(0.45, 0.02, 4.6, zebra, -11.6 + k * 0.8 - 2.4, 0.01, 10.15, world, false);
@@ -1344,7 +1346,7 @@ function livenStreet(sideM, fenceM) {
   [-36, -29, 29, 36, 43].forEach((x) => { box(1.1, 0.5, 1.1, potM, x, 0, 6.0, world, false); cyl(0.08, 0.1, 1.0, trunkM, x, 0.5, 6.0, 6); const c = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8, 0), leafM[(x / 7 | 0) & 1]); c.position.set(x, 1.9, 6.0); c.castShadow = true; world.add(c); });
   // flower boxes on each end of the shop front
   const fl = ['#ff6b8a', '#ffc533', '#ffffff', '#b07cff'];
-  [-12.6, 24.4].forEach((x) => { box(1.6, 0.45, 0.7, mat('#5a5f6b'), x, 0, 6.6, world, false); for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 0), mat(fl[k % 4])); f.position.set(x - 0.6 + k * 0.3, 0.55, 6.6 + (k % 2 ? 0.12 : -0.12)); world.add(f); } });
+  [-12.6, 26.3].forEach((x) => { box(1.6, 0.45, 0.7, mat('#5a5f6b'), x, 0, 6.6, world, false); for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 0), mat(fl[k % 4])); f.position.set(x - 0.6 + k * 0.3, 0.55, 6.6 + (k % 2 ? 0.12 : -0.12)); world.add(f); } });
   // benches on the near sidewalk facing the street
   const benchM = mat('#8a5a33');
   [[-32.5, 6.0], [32.5, 6.0], [-10, 14.0]].forEach(([x, z], i) => { const back = i < 2 ? -0.22 : 0.22; box(1.5, 0.1, 0.45, benchM, x, 0.42, z, world, false); box(1.5, 0.4, 0.08, benchM, x, 0.5, z + back, world, false); [-0.65, 0.65].forEach((q) => box(0.08, 0.42, 0.4, fenceM, x + q, 0, z, world, false)); });
@@ -1554,6 +1556,22 @@ function driveAlong(obj, pts, { speed = 6, reverse = false, car = null, onDone =
   return m;
 }
 function walkTo(ch, to, onDone) {
+  const from0 = ch.obj.position;
+  if (ch.gag) endGag2(ch);
+  if (sceneOf(from0) === 'shop' && sceneOf(to) === 'shop' && Math.abs(to.x - from0.x) > 1.2 && Math.min(from0.x, to.x) < 7.9 && Math.max(from0.x, to.x) > -10.4) {
+    const AISLE = 2.6, inRow = (p) => p.z < 1.2 && p.z > -6.5, back = (p) => p.z <= -6.5;
+    if ((inRow(from0) && (inRow(to) || back(to))) || (back(from0) && inRow(to))) {
+      const pts = [];
+      if (back(from0) || back(to)) { const sideX = Math.abs(from0.x - 11.5) + Math.abs(to.x - 11.5) < Math.abs(from0.x + 11.2) + Math.abs(to.x + 11.2) ? 11.5 : -11.2; if (back(from0)) pts.push(new THREE.Vector3(sideX, 0, from0.z), new THREE.Vector3(sideX, 0, AISLE)); else pts.push(new THREE.Vector3(from0.x, 0, AISLE)); if (back(to)) pts.push(new THREE.Vector3(sideX, 0, AISLE), new THREE.Vector3(sideX, 0, to.z)); else pts.push(new THREE.Vector3(to.x, 0, AISLE)); }
+      else pts.push(new THREE.Vector3(from0.x, 0, AISLE), new THREE.Vector3(to.x, 0, AISLE));
+      const goal = to.clone(); let k = 0; ch.route = goal;
+      const leg = () => { if (ch.route !== goal) return; if (k < pts.length) walkStraight(ch, pts[k++], leg); else walkStraight(ch, goal, () => { if (ch.route === goal) ch.route = null; onDone && onDone(); }); };
+      leg(); return;
+    }
+  }
+  ch.route = null; walkStraight(ch, to, onDone);
+}
+function walkStraight(ch, to, onDone) {
   const from = ch.obj.position.clone(); const dist = from.distanceTo(to);
   if (sceneOf(from) !== sceneOf(to)) { for (const o of movers) if (o.obj === ch.obj) movers.delete(o); ch.obj.position.copy(to); ch.play('idle'); onDone && onDone(); return; }
   if (dist < 0.05) { ch.obj.position.copy(to); onDone && onDone(); return; }
@@ -1993,10 +2011,69 @@ function rushJob(i) {
 
 /* ------------------------------------------------------------------ crew placement */
 const DESK_SPOT = new THREE.Vector3(RECEPT_X - 0.6, 0, -2.4); // behind the reception desk
-function crewHomeSpot(id) { const bi = bayOf(id); if (bi >= 0 && BAYS3D[bi]) return new THREE.Vector3(BAYS3D[bi].x + 1.6, 0, BAY_Z + 2.3); const d = crewDef(id); if (d && d.type === 'desk' && S.crew.find((x) => crewDef(x).type === 'desk') === id) return DESK_SPOT; const k = S.crew.indexOf(id); return IDLE_SPOTS[k % IDLE_SPOTS.length]; }
+const STATIONS = [
+  [8.6, -4.6, Math.PI, 'coffee'], [8.75, -1.5, -Math.PI / 2, 'pushups'], [8.6, 1.6, -Math.PI / 2, 'toss'],
+  [-10.15, -2.6, Math.PI / 2, 'stretch'], [-10.15, 1.0, Math.PI / 2, 'phone'],
+  [-7.0, -7.7, 0, 'toss'], [-4.4, -7.7, 0, 'pushups'], [-1.8, -7.7, 0, 'coffee'], [0.8, -7.7, 0, 'stretch'], [3.4, -7.7, 0, 'phone'],
+].map(([x, z, face, kind]) => ({ p: new THREE.Vector3(x, 0, z), face, kind }));
+function isDeskCrew(id) { const d = crewDef(id); return !!(d && d.type === 'desk' && S.crew.find((x) => crewDef(x).type === 'desk') === id); }
+function freeStation(id) {
+  const used = new Set(); for (const k in crewChars) { if (k !== id && crewChars[k].station != null) used.add(crewChars[k].station); }
+  const idle = S.crew.filter((x) => bayOf(x) < 0 && !isDeskCrew(x)), k0 = Math.max(0, idle.indexOf(id));
+  for (let j = 0; j < STATIONS.length; j++) { const s = (k0 + j) % STATIONS.length; if (!used.has(s)) return s; }
+  return k0 % STATIONS.length;
+}
+function crewHomeSpot(id) {
+  const bi = bayOf(id); if (bi >= 0 && BAYS3D[bi]) return new THREE.Vector3(BAYS3D[bi].x + 1.6, 0, BAY_Z + 2.3);
+  if (isDeskCrew(id)) return DESK_SPOT;
+  const ch = crewChars[id]; const st = ch && ch.station != null ? ch.station : freeStation(id); if (ch) ch.station = st;
+  return STATIONS[st].p;
+}
+// at a station: face its way and start its gag; anywhere else just idle
+function arriveHome(ch, id, emote) {
+  const st = ch.station != null ? STATIONS[ch.station] : null;
+  if (st && ch.atBay === -1 && ch.obj.position.distanceTo(st.p) < 0.4) { ch.obj.rotation.y = st.face; startIdleGag(ch, st.kind); }
+  else { ch.obj.rotation.y = crewHomeSpot(id) === DESK_SPOT ? -Math.PI / 2 : rand(-2.4, -0.8); if (emote) ch.play('emote-yes'); }
+}
+const GAG_M = {};
+function gagMat(k, c) { return GAG_M[k] || (GAG_M[k] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: k === 'steel' ? 0.6 : 0 })); }
+function startIdleGag(ch, kind) {
+  endGag2(ch); if (!ch.kenney || !ch.root) return;
+  const g = { kind, t: rand(0, 2), props: [], since: now() }; ch.gag = g;
+  const inHand = (mesh) => { if (ch.tool) ch.tool.visible = false; ch.hand.add(mesh); g.props.push(mesh); return mesh; };
+  if (kind === 'coffee') { const mug = new THREE.Group(); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.15, 10), gagMat('mug', '#f4f1e8')); mug.add(c); const h = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.012, 5, 10), gagMat('mug', '#f4f1e8')); h.position.x = 0.08; mug.add(h); const tea = new THREE.Mesh(new THREE.CircleGeometry(0.06, 10), gagMat('tea', '#6b3a1e')); tea.rotation.x = -Math.PI / 2; tea.position.y = 0.07; mug.add(tea); mug.position.set(0, -0.05, 0.05); inHand(mug); }
+  if (kind === 'phone') { const ph = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.16, 0.015), gagMat('phone', '#1f2633')); const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.075, 0.13), new THREE.MeshBasicMaterial({ color: '#7fd3ff' })); scr.position.z = 0.009; ph.add(scr); ph.position.set(0, -0.04, 0.06); ph.rotation.x = -0.6; inHand(ph); }
+  if (kind === 'toss') { const w = new THREE.Group(); const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.42, 0.03), gagMat('steel', '#c3cad3')); w.add(bar); const hd = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.022, 5, 10, Math.PI * 1.5), gagMat('steel', '#c3cad3')); hd.position.y = 0.24; w.add(hd); w.scale.setScalar(ch.obj.scale.x * 1.2); world.add(w); g.props.push(w); g.wrench = w; }
+}
+function endGag2(ch) {
+  const g = ch.gag; if (!g) return; ch.gag = null;
+  g.props.forEach((m) => { if (m.parent) m.parent.remove(m); });
+  if (ch.tool) ch.tool.visible = true;
+  if (ch.root) { ch.root.rotation.set(0, 0, 0); ch.root.position.set(0, 0, 0); }
+}
+const _gv = new THREE.Vector3();
+function gagTick(ch, dt) {
+  const g = ch.gag; g.t += dt; const t = g.t;
+  if (!ch.root || !ch.root.parent || ch.cur === 'walk' || ch.atBay !== -1) { endGag2(ch); return; }
+  const armR = ch.root.getObjectByName('arm-right'), armL = ch.root.getObjectByName('arm-left');
+  if (g.kind === 'coffee') { const sip = (t % 5) < 1.4 ? Math.sin(((t % 5) / 1.4) * Math.PI) : 0; if (armR) armR.rotation.x = -0.9 - sip * 1.2; }
+  else if (g.kind === 'phone') { if (armR) armR.rotation.x = -1.1; const head = ch.root.getObjectByName('head'); if (head) head.rotation.x = 0.35; if ((t % 9) > 8.2 && ch.cur !== 'emote-yes') { ch.play('emote-yes'); ch.yesT = 1.2; } }
+  else if (g.kind === 'pushups') {
+    const cyc = t % 9; // 6 push-ups, then a rest standing up
+    if (cyc < 6) { const b = 0.5 + 0.5 * Math.sin(cyc * Math.PI * 2 * 0.9); ch.root.rotation.x = Math.PI / 2 - 0.2 - b * 0.12; ch.root.position.y = 0.12 + b * 0.18; ch.root.position.z = -0.45; if (armR) armR.rotation.x = -Math.PI + 0.3; if (armL) armL.rotation.x = -Math.PI + 0.3; }
+    else { ch.root.rotation.x = 0; ch.root.position.set(0, 0, 0); if (cyc < 6.1 && ch.cur !== 'emote-yes') { ch.play('emote-yes'); ch.yesT = 1.4; } }
+  }
+  else if (g.kind === 'toss') {
+    const w = g.wrench; if (!w) return; const cyc = t % 3.2, T = 1.1; ch.hand.getWorldPosition(_gv);
+    if (cyc < T) { const k = cyc / T; w.position.set(_gv.x, _gv.y + Math.sin(k * Math.PI) * 1.4, _gv.z); w.rotation.set(0, ch.obj.rotation.y, k * Math.PI * 4); if (armR) armR.rotation.x = -1.4 - Math.max(0, 0.3 - Math.abs(k - 0.95)) * 2; }
+    else { w.position.copy(_gv); w.rotation.set(0, ch.obj.rotation.y, 0); if (armR) armR.rotation.x = -1.2; if (cyc < T + 0.05 && Math.random() < 0.35 && ch.cur !== 'emote-yes') { ch.play('emote-yes'); ch.yesT = 1.0; } }
+  }
+  else if (g.kind === 'lean') { ch.root.rotation.z = 0.1; if ((t % 11) > 10.2 && ch.cur !== 'emote-yes') { ch.play('emote-yes'); ch.yesT = 1.0; } }
+  else if (g.kind === 'stretch') { const k = (t % 6) < 2 ? Math.sin(((t % 6) / 2) * Math.PI) : 0; if (armR) armR.rotation.x = -k * 2.8; if (armL) armL.rotation.x = -k * 2.8; ch.root.rotation.x = -k * 0.08; }
+}
 const helperSpot = (i, k) => (k === 0 ? new THREE.Vector3(BAYS3D[i].x - 1.75, 0, BAY_Z + 0.6) : new THREE.Vector3(BAYS3D[i].x + (k === 1 ? -0.8 : 0.8), 0, BAY_Z + 2.4));
 function sendHelperToBay(id, i, k) {
-  const ch = crewChars[id]; if (!ch) return; ch.atBay = i; ch.obj.visible = true; ch.helper = true;
+  const ch = crewChars[id]; if (!ch) return; ch.atBay = i; ch.obj.visible = true; ch.helper = true; ch.station = null; endGag2(ch);
   walkTo(ch, helperSpot(i, k), () => { ch.obj.rotation.y = k === 0 ? Math.PI / 2 : Math.PI; whenParked(i, ch, () => { ch.play('interact-right'); ch.work.swing = 1; }); });
 }
 function spawnCrewChars() {
@@ -2017,9 +2094,9 @@ function placeCrewNow(id) {
     const hk = (S.bays[i].job.helpers || []).indexOf(id);
     if (hk >= 0) { ch.obj.position.copy(helperSpot(i, hk)); ch.obj.rotation.y = hk === 0 ? Math.PI / 2 : Math.PI; ch.helper = true; ch.work.swing = 1; }
     else { ch.obj.position.set(BAYS3D[i].x + 1.75, 0, BAY_Z + 0.6); ch.obj.rotation.y = -Math.PI / 2; }
-    ch.play('interact-right', 0); ch.atBay = i;
+    ch.play('interact-right', 0); ch.atBay = i; ch.station = null; endGag2(ch);
   } else {
-    const p = crewHomeSpot(id); ch.obj.position.copy(p); ch.obj.rotation.y = rand(-2.4, -0.8); ch.play('idle', 0); ch.atBay = -1;
+    const p = crewHomeSpot(id); ch.obj.position.copy(p); ch.play('idle', 0); ch.atBay = -1; arriveHome(ch, id);
   }
 }
 function whenParked(i, ch, go) { // stand and wait while the customer's car is still pulling in
@@ -2030,12 +2107,12 @@ function whenParked(i, ch, go) { // stand and wait while the customer's car is s
   const t = setInterval(() => { if (ch.atBay !== i) { clearInterval(t); return; } if (!busy()) { clearInterval(t); go(); } }, 250);
 }
 function sendCrewToBay(id, i) {
-  const ch = crewChars[id]; if (!ch) return; ch.atBay = i; ch.obj.visible = true;
+  const ch = crewChars[id]; if (!ch) return; ch.atBay = i; ch.obj.visible = true; ch.station = null; endGag2(ch);
   walkTo(ch, new THREE.Vector3(BAYS3D[i].x + 1.75, 0, BAY_Z + 0.6), () => { ch.obj.rotation.y = -Math.PI / 2; whenParked(i, ch, () => ch.play('interact-right')); });
 }
 function sendCrewHome(id) {
   const ch = crewChars[id]; if (!ch) return; ch.atBay = -1; ch.helper = false;
-  walkTo(ch, crewHomeSpot(id), () => { ch.obj.rotation.y = crewHomeSpot(id) === DESK_SPOT ? -Math.PI / 2 : rand(-2.4, -0.8); ch.play(Math.random() < 0.4 ? 'emote-yes' : 'idle'); setTimeout(() => { if (ch.atBay === -1 && !ch.move) ch.play('idle'); }, 1800); });
+  walkTo(ch, crewHomeSpot(id), () => { ch.play('idle'); arriveHome(ch, id, Math.random() < 0.4); });
 }
 
 /* ------------------------------------------------------------------ lot (owned cars) */
@@ -2138,7 +2215,7 @@ function updateCurb() {
       const weights = avail.map((j, k) => 1 / (1 + k * 0.6));
       let r = Math.random() * weights.reduce((a, b) => a + b, 0), job = avail[0];
       for (let k = 0; k < avail.length; k++) { r -= weights[k]; if (r <= 0) { job = avail[k]; break; } }
-      if (free.length) S.curb.push({ key: S.nextCurb + '' + Math.random().toString(36).slice(2, 6), spot: pick(free), job: job.id, bonus: 0.3, expires: S.nextCurb + 600e3, model: pick(CUSTOMER_MODELS), paint: pick(PAINTS), arrived: S.nextCurb });
+      if (free.length) S.curb.push({ key: S.nextCurb + '' + Math.random().toString(36).slice(2, 6), spot: pick(free), job: job.id, bonus: 0.3, expires: Math.max(S.nextCurb + 600e3, t + 120e3), model: pick(CUSTOMER_MODELS), paint: pick(PAINTS), arrived: S.nextCurb });
     }
     S.nextCurb += rand(70, 160) * (perk(2) ? 500 : 1000);
   }
@@ -3374,7 +3451,7 @@ ACTS.hireApp = async (id) => {
   S.apps = S.apps.filter((x) => x !== a); delete a.leaves; delete a.arrived;
   S.staff[a.id] = finishStaff(a); S.crew.push(a.id);
   const ach = appChars[a.id]; let from = null; if (ach) { from = ach.obj.position.clone(); delete appChars[a.id]; world.remove(ach.obj); mechs.delete(ach); }
-  spawnCrewChars(); const ch = crewChars[a.id]; if (ch && from) { ch.obj.position.copy(from); walkTo(ch, crewHomeSpot(a.id), () => { ch.obj.rotation.y = crewHomeSpot(a.id) === DESK_SPOT ? -Math.PI / 2 : rand(-2.4, -0.8); ch.play('emote-yes'); }); }
+  spawnCrewChars(); const ch = crewChars[a.id]; if (ch && from) { ch.obj.position.copy(from); walkTo(ch, crewHomeSpot(a.id), () => { ch.play('idle'); arriveHome(ch, a.id, true); }); }
   AU.levelUp(); if (a.leg) confetti(); toast(`${a.name} joined the crew!`, 'good'); autoAssign(); syncApps(); renderSheet(); refreshNavDots(); saveSoon();
 };
 ACTS.passApp = (id) => { S.apps = S.apps.filter((x) => x.id !== id); AU.click(); syncApps(); renderSheet(); refreshNavDots(); saveSoon(); };
@@ -3398,7 +3475,7 @@ ACTS.hire = async (id) => {
   if (S.coins < c.cost) { spend(c.cost); return; }
   if (S.crew.includes(id) || !spend(c.cost)) return;
   S.crew.push(id); AU.levelUp(); spawnCrewChars(); toast(`${c.name} joined the crew!`, 'good'); renderSheet(); saveSoon();
-  const ch = crewChars[id]; if (ch) { ch.obj.position.set(13.8, 0, 9); walkTo(ch, crewHomeSpot(id), () => ch.play('emote-yes')); }
+  const ch = crewChars[id]; if (ch) { ch.obj.position.set(13.8, 0, 9); walkTo(ch, crewHomeSpot(id), () => { ch.play('idle'); arriveHome(ch, id, true); }); }
 };
 function openDecorInfo(slot) {
   const d = S.decor.find((x) => x.slot === slot); const def = decorDef(d.id); const st = decorStored(d);
@@ -4720,14 +4797,15 @@ function spawnTraffic() {
   driveAlong(car.root, [a, a.clone().lerp(b, 0.5), b], { speed: rand(8, 12), car, ease: false, onDone: () => { disposeCar(car); trafficN--; } });
 }
 function crewWander() {
-  const idle = S.crew.filter((id) => !crewBusy(id) && bayOf(id) < 0 && crewChars[id] && crewChars[id].atBay === -1 && crewChars[id].obj.visible && crewHomeSpot(id) !== DESK_SPOT);
-  if (!idle.length) return;
-  const id = pick(idle), ch = crewChars[id];
-  if ([...movers].some((m) => m.obj === ch.obj)) return;
-  const taken = new Set(idle.map((x) => crewChars[x].obj.position.x.toFixed(1) + crewChars[x].obj.position.z.toFixed(1)));
-  const spot = pick(IDLE_SPOTS.filter((p) => !taken.has(p.x.toFixed(1) + p.z.toFixed(1))));
-  if (!spot) return;
-  walkTo(ch, spot.clone().add(new THREE.Vector3(rand(-0.2, 0.2), 0, rand(-0.2, 0.2))), () => { ch.obj.rotation.y = rand(-2.6, -0.6); if (Math.random() < 0.3) { ch.play('emote-yes'); setTimeout(() => ch.atBay === -1 && ch.play('idle'), 1600); } });
+  const idle = S.crew.filter((id) => !crewBusy(id) && bayOf(id) < 0 && !isDeskCrew(id) && crewChars[id] && crewChars[id].atBay === -1 && crewChars[id].obj.visible && sceneOf(crewChars[id].obj.position) === 'shop');
+  const ready = idle.filter((id) => { const ch = crewChars[id]; return !(ch.gag && now() - ch.gag.since < 25000) && ![...movers].some((m) => m.obj === ch.obj); });
+  if (!ready.length) return;
+  const id = pick(ready), ch = crewChars[id];
+  const used = new Set(); for (const k in crewChars) if (crewChars[k].station != null) used.add(crewChars[k].station);
+  const free = STATIONS.map((_, i) => i).filter((i) => !used.has(i) && i < 5 + Math.max(0, idle.length - 5)); // out back only when the shop floor is full
+  if (!free.length) return;
+  ch.station = pick(free); endGag2(ch);
+  walkTo(ch, STATIONS[ch.station].p, () => { ch.play('idle'); arriveHome(ch, id); });
 }
 
 /* ------------------------------------------------------------------ MINIGAMES: Pit Stop + Highway Dash */
