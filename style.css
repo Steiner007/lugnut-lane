@@ -171,8 +171,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-
 #race>*{pointer-events:auto}
 .rtop{position:absolute;top:calc(var(--st) + 10px);left:10px;right:62px;display:flex;flex-direction:column;gap:5px;pointer-events:none}
 .lane{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.92);border:2.5px solid var(--ink);border-radius:12px;padding:4px 8px}
-.lane .nm{font-weight:900;font-size:12px;width:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lane i{flex:1;height:10px;border-radius:6px;background:#e3e7ee;overflow:hidden;border:2px solid var(--ink)}
+.lane .nm{font-weight:900;font-size:12px;flex:0 0 52%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lane i{flex:1;min-width:56px;height:10px;border-radius:6px;background:#e3e7ee;overflow:hidden;border:2px solid var(--ink)}
 .lane b{display:block;height:100%;width:0;background:var(--mint)}
 .lane.op b{background:var(--red)}
 #rQuit{position:absolute;top:calc(var(--st) + 10px);right:10px}
@@ -767,3 +767,11 @@ body.working #labels,body.working #hint,body.working #waitBtn,body.working #allB
 @media (max-width:380px){.rcFuel .pips i{width:12px}.rcFuel{gap:6px}.rcFuel .btn{padding:3px 9px}}
 .stats .st{white-space:nowrap}
 #tabs.more{-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent)}
+/* hire cards: stack the button's word over its price so names get the room */
+.hirecard .btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 10px;min-width:74px;line-height:1}
+.hirecard .btn .tag{margin:0}
+.hirecard .mid small{line-height:1.25}
+/* hire cards: stack the button's word over its price so names get the room */
+.hirecard .btn{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 10px;min-width:74px;line-height:1}
+.hirecard .btn .tag{margin:0}
+.hirecard .mid small{line-height:1.25}

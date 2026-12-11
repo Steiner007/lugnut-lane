@@ -4256,7 +4256,7 @@ function staffModal(tab = 'hire') {
   let body = '';
   if (tab === 'hire') {
     body = `<p class="note">${full ? `Your crew is full (${CREW_MAX}). Let someone go to hire.` : `New faces in ${fmtT(Math.max(60, (S.appNext - now()) / 1000))}.`}</p>
-    ${S.apps.length ? `<div class="hirelist">${S.apps.slice(0, HIRE_N).map((a) => `<div class="hirecard ${a.leg ? 'legend' : ''}"><img class="av pic" src="${portraitOf(a)}" alt="" style="background:${a.color}"><span class="mid"><b>${a.leg ? '★ ' : ''}${esc(a.name)}</b><small>${STAFF_TYPES[a.type].name} · $${fmt(a.wage)}/day</small>${statLine(a, true)}</span><button class="btn sm gold" data-act="hireApp" data-a="${a.id}" ${full ? 'disabled' : ''}>Hire <span class="tag c">${fmt(fee(a))}</span></button></div>`).join('')}</div>` : '<div class="empty">Nobody is looking for work right now.</div>'}`;
+    ${S.apps.length ? `<div class="hirelist">${S.apps.slice(0, HIRE_N).map((a) => `<div class="hirecard ${a.leg ? 'legend' : ''}"><img class="av pic" src="${portraitOf(a)}" alt="" style="background:${a.color}"><span class="mid"><b>${a.leg ? '★ ' : ''}${esc(a.name)}</b><small>${STAFF_TYPES[a.type].name} · $${fmt(a.wage)}/day</small>${statLine(a, true)}</span><button class="btn sm gold" data-act="hireApp" data-a="${a.id}" ${full ? 'disabled' : ''}><span>Hire</span><span class="tag c">${fmt(fee(a))}</span></button></div>`).join('')}</div>` : '<div class="empty">Nobody is looking for work right now.</div>'}`;
   } else {
     if (!S.crew.includes(staffPick)) staffPick = S.crew[0];
     const d = crewDef(staffPick), busy = crewBusy(staffPick), cd = d && d.raceCd > now(), total = wagesTotal();
@@ -4280,7 +4280,7 @@ function fillApps() { // keep three people at the desk; a new one walks in for e
 function hireModal() {
   const full = S.crew.length >= CREW_MAX;
   modal(`<h3>Hire</h3><p class="note">${full ? `Your crew is full (${CREW_MAX}). Let someone go to hire.` : S.apps.length ? `New faces in ${fmtT(Math.max(60, (S.appNext - now()) / 1000))}.` : `Nobody right now. New faces in ${fmtT(Math.max(60, (S.appNext - now()) / 1000))}.`}</p>
-  <div class="hirelist">${S.apps.slice(0, HIRE_N).map((a) => `<div class="hirecard ${a.leg ? 'legend' : ''}"><span class="av" style="background:${a.color}">${esc(a.name[0])}</span><span class="mid"><b>${a.leg ? '★ ' : ''}${esc(a.name)}</b><small>${STAFF_TYPES[a.type].name} · $${fmt(a.wage)}/day</small>${statLine(a, true)}</span><button class="btn sm gold" data-act="hireApp" data-a="${a.id}" ${full ? 'disabled' : ''}>Hire <span class="tag c">${fmt(fee(a))}</span></button></div>`).join('')}</div>
+  <div class="hirelist">${S.apps.slice(0, HIRE_N).map((a) => `<div class="hirecard ${a.leg ? 'legend' : ''}"><span class="av" style="background:${a.color}">${esc(a.name[0])}</span><span class="mid"><b>${a.leg ? '★ ' : ''}${esc(a.name)}</b><small>${STAFF_TYPES[a.type].name} · $${fmt(a.wage)}/day</small>${statLine(a, true)}</span><button class="btn sm gold" data-act="hireApp" data-a="${a.id}" ${full ? 'disabled' : ''}><span>Hire</span><span class="tag c">${fmt(fee(a))}</span></button></div>`).join('')}</div>
   <div class="acts"><button class="btn ghost" data-act="myCrew">My crew (${S.crew.length})</button><button class="btn" data-act="closeModal">Done</button></div>`);
 }
 ACTS.myCrew = () => { AU.click(); staffModal('crew'); };
@@ -5204,7 +5204,7 @@ function openGoals() {
   setNav('');
   openSheet('Goals', () => `<p class="note">Hit milestones to earn cash and gems.</p><div class="list">${GOALS.map((g) => [g, goalState(g)]).sort(([, a], [, b]) => (b.ready - a.ready) || (a.done - b.done) || (b.cur / b.target - a.cur / a.target)).map(([g, st]) => { // ready to claim first, finished last
     return `<div class="row ${st.ready ? 'sel' : ''}"><span class="ic">${ICON.flag}</span><span class="mid"><b>${esc(g.name)}: ${fmt(st.target)}</b><small>${st.done ? 'All tiers complete' : `Tier ${st.k + 1} of ${g.tiers.length}`}</small><div class="progress"><b style="width:${clamp(st.cur / st.target * 100, 0, 100)}%"></b></div></span><span class="end">${st.done ? '<span class="tag x">Done</span>' : st.ready ? `<button class="btn sm gold" data-act="claimGoal" data-a="${g.id}">Claim</button>` : `<span class="tag t">${fmt(Math.min(st.cur, st.target))}/${fmt(st.target)}</span>`}<span class="tag c">${fmt(st.reward.c)}</span>${st.reward.g ? `<span class="tag g">${st.reward.g}</span>` : ''}</span></div>`;
-  }).join('')}</div>`);
+  }).join('')}</div>`, { tall: true });
 }
 ACTS.claimGoal = (id) => {
   const g = GOALS.find((x) => x.id === id), st = goalState(g); if (!st.ready) return;
@@ -6420,7 +6420,7 @@ function refreshFriendDot() {
   b.classList.toggle('live', onlinePeers().length > 0);
 }
 function openFriends(tab) {
-  openSheet('Friends', (t) => friendsView(t), { tabs: [['online', 'Online'], ['garages', 'Garages'], ['board', 'Leaderboard'], ['gifts', `Gifts${NET.gifts.length ? ` (${NET.gifts.length})` : ''}`]], tab: tab || (NET.gifts.length ? 'gifts' : Object.keys(S.chatNew || {}).length ? 'garages' : 'online') });
+  openSheet('Friends', (t) => friendsView(t), { tabs: [['online', 'Online'], ['garages', 'Garages'], ['board', 'Leaderboard'], ['gifts', `Gifts${NET.gifts.length ? ` (${NET.gifts.length})` : ''}`]], tab: tab || (NET.gifts.length ? 'gifts' : Object.keys(S.chatNew || {}).length ? 'garages' : 'online'), tall: true });
   publishProfile();
 }
 let boardKind = 'lvl';
