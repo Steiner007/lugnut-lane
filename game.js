@@ -585,9 +585,24 @@ function assetPath(key) {
   return `furn/${id}.glb`;
 }
 const loading = new Map();
+// longer vehicles built from an existing model: the body is stretched and the wheels moved out to the ends
+const DERIVED = {
+  'car:schoolbus': { base: 'car:van', sz: 1.75, sy: 1.12, sx: 1.06, wf: 1.62, wb: 1.5, mid: false },
+  'car:partybus': { base: 'car:van', sz: 1.6, sy: 1.06, sx: 1.04, wf: 1.5, wb: 1.4, mid: false },
+  'car:limo': { base: 'car:suv-luxury', sz: 1.55, sy: 0.92, sx: 1, wf: 1.25, wb: 1.5, mid: false },
+};
+function deriveCar(key) {
+  const D = DERIVED[key], src = ASSETS[D.base];
+  const sc = src.scene.clone(true);
+  const body = sc.getObjectByName('body'); const bz = body.position.z;
+  body.scale.set(D.sx, D.sy, D.sz);
+  sc.children.forEach((ch) => { if (/wheel/.test(ch.name)) { const front = ch.position.z > bz; ch.position.z = bz + (ch.position.z - bz) * (front ? D.wf : D.wb); ch.position.x *= D.sx; } else if (ch !== body) { ch.position.z = bz + (ch.position.z - bz) * D.sz; ch.scale.multiply(new THREE.Vector3(D.sx, D.sy, D.sz)); } });
+  return { scene: sc, animations: [] };
+}
 function need(keys) {
   return Promise.all(keys.map((key) => {
     if (ASSETS[key]) return ASSETS[key];
+    if (!loading.has(key) && DERIVED[key]) loading.set(key, need([DERIVED[key].base]).then(() => (ASSETS[key] = deriveCar(key))).catch((e) => { console.warn('asset failed', key, e); loading.delete(key); }));
     if (!loading.has(key)) loading.set(key, loadGLB(assetPath(key)).then((g) => (ASSETS[key] = g)).catch((e) => { console.warn('asset failed', key, e); loading.delete(key); }));
     return loading.get(key);
   }));
@@ -2488,8 +2503,9 @@ const tripTime = (d) => Math.round(d.t * (perk(5) ? 0.75 : 1));
 function tripReward(trip, car, crewIds) {
   const d = tripDef(trip.id || trip), cd = carDef(car.id);
   const pas = crewIds.length, seats = cd.seats - 1;
-  const full = seats > 0 && pas >= seats;
-  let mult = (1 + 0.4 * pas) * (full ? 1.5 : 1) * (1 + crewBonus('trip', crewIds));
+  // buses and party rides: a flat trip bonus, and the full-car bonus counts once your whole crew is aboard
+  const full = seats > 0 && (pas >= seats || (cd.trip && pas >= Math.min(seats, S.crew.length) && pas >= 2));
+  let mult = (1 + 0.4 * pas) * (full ? 1.5 : 1) * (1 + crewBonus('trip', crewIds)) * (1 + (cd.trip || 0));
   if (cd.perk === 'pizza' && d.id === 'pizza') mult *= 2;
   return { c: Math.round(d.c * mult * moneyMult()), x: Math.round(d.x * (1 + 0.25 * pas)), full };
 }
@@ -3395,7 +3411,7 @@ function workBuild() {
   WORK.cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 80);
 }
 function workCarLook() { // the car on the turntable: one of yours, or a dealer car you're looking at
-  if (WORK.dealer) { const d = carDef(WORK.dealer); return { id: d.id, paint: d.paint, finish: d.finish || 'gloss', glow: null, ride: 'stock', rims: 'stock', eng: 0, tires: 0, gear: 0, nitro: 0 }; }
+  if (WORK.dealer) { const d = carDef(WORK.dealer); return { id: d.id, paint: d.paint, finish: d.finish || 'gloss', glow: null, ride: 'stock', rims: 'stock', eng: 0, tires: 0, gear: 0, nitro: 0, ...stockLook(d) }; }
   return S.cars.find((x) => x.uid === carSel) || S.cars[0];
 }
 async function workEnter(dealerId) {
@@ -3529,6 +3545,7 @@ function specialProgress(d) {
   if (d.special === 'legend') return `${st.legendWins || 0} / 3`;
   return '';
 }
+const stockLook = (d) => { const o = {}; if (d.glow) o.glow = d.glow; if (d.livery) { o.livery = d.livery; o.stripeCol = d.stripeCol || '#1b1d22'; } return o; };
 const ownsCar = (id) => S.cars.some((c) => c.id === id);
 function barnLeft() { return Math.max(0, (S.barnAt || 0) + BARN.cooldown - now()); }
 function rareCarsView() {
@@ -3799,13 +3816,13 @@ ACTS.buyCarYes = async (id) => {
   if (S.cars.length >= MAX_CARS) { toast(`Your lot holds ${MAX_CARS} cars per shop. Sell one first.`, 'bad'); AU.error(); closeModal(); return; }
   const d = carDef(id), price = carPrice(d); if (S.coins < price) { spend(price); return; }
   closeModal(); await need(['car:' + d.model]); if (!spend(price)) return;
-  const c = { uid: S.nextUid++, id, paint: d.paint, glow: null, ride: 'stock', rims: 'stock', eng: 0, tires: 0, gear: 0, nitro: 0 };
+  const c = { uid: S.nextUid++, id, paint: d.paint, glow: null, ride: 'stock', rims: 'stock', eng: 0, tires: 0, gear: 0, nitro: 0, ...stockLook(d) };
   S.cars.push(c); carSel = c.uid; AU.levelUp(); confetti(30); closeModal(); syncLot();
   addXp(Math.max(5, Math.round(price / 100)));
   toast(`${d.name} is in your lot!`, 'good');
   // drive the new car into the lot
   const e = lotCars.get(c.uid);
-  if (e) { const spot = e.car.root.position.clone(); e.car.driving = true; e.car.root.position.set(-46, 0, 8.75); driveAlong(e.car.root, [new THREE.Vector3(-46, 0, 8.75), new THREE.Vector3(spot.x - 4, 0, 8.75), new THREE.Vector3(spot.x, 0, 7.0), new THREE.Vector3(spot.x, 0, spot.z + 2.2), spot], { speed: 10, face: true, car: e.car, onDone: () => { e.car.driving = false; e.car.root.rotation.y = 0; } }); }
+  if (e) { const spot = e.car.root.position.clone(); e.car.driving = true; e.car.root.position.set(CARS_X, 0, 14); driveAlong(e.car.root, [new THREE.Vector3(CARS_X, 0, 14), new THREE.Vector3(CARS_X, 0, 6.6), new THREE.Vector3(CARS_X, 0, 0.6), new THREE.Vector3(spot.x, 0, spot.z < 0 ? -0.2 : 0.4), spot], { speed: 8, face: true, car: e.car, onDone: () => { e.car.driving = false; e.car.root.rotation.y = 0; } }); }
   if (UI.view) { UI.view.tab = 'garage'; renderSheet(); } focusCar(); saveSoon();
 };
 

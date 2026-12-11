@@ -31,6 +31,9 @@ export const CARS = [
   { id: 'trashpanda', rarity: 'rare',name: 'Trash Panda',       model: 'garbage-truck',    price: 26000, l: 11, hp: 280, seats: 3, paint: '#4f8f3a', blurb: "One garage's trash is another's treasure." },
   { id: 'weewoo', rarity: 'rare',    name: 'Wee-Woo Wagon',     model: 'ambulance',        price: 30000, l: 11, hp: 300, seats: 6, paint: '#ffffff', blurb: 'Ex-ambulance. Great for big crews.' },
   { id: 'pumper', rarity: 'epic',    name: 'Big Red Pumper',    model: 'firetruck',        price: 38000, l: 13, hp: 420, seats: 6, paint: '#d8312a', blurb: 'Ladder sold separately. Siren not included.' },
+  { id: 'yellowbus', rarity: 'rare', name: 'Big Yellow',        model: 'schoolbus',        price: 14000, l: 7,  hp: 170, seats: 12, trip: 0.5, paint: '#ffc21a', blurb: 'Seats the whole crew. Road trips pay 50% more.' },
+  { id: 'partybus', rarity: 'epic',  name: 'Party Wagon',       model: 'partybus',         price: 28000, l: 10, hp: 210, seats: 10, trip: 0.75, glow: '#ff3df2', paint: '#8b5cf6', blurb: 'Neon underneath, a disco ball inside. Trips pay 75% more.' },
+  { id: 'stretch', rarity: 'epic',   name: 'Stretch Royale',    model: 'limo',             price: 34000, l: 12, hp: 330, seats: 8, trip: 0.35, paint: '#1b1d22', blurb: 'Long enough to need two zip codes. Trips pay 35% more.' },
   { id: 'falcata', rarity: 'epic',   name: 'Falcata GT',        model: 'race',             price: 45000, l: 12, hp: 520, seats: 2, paint: '#e8e8e8', blurb: 'Low, wide, and slightly rude.' },
   { id: 'vector', rarity: 'legendary',    name: 'Neon Vector X',     model: 'race-future',      price: 90000, l: 15, hp: 760, seats: 2, paint: '#1fd1b2', blurb: 'From a future with better tires.' },
 
@@ -277,6 +280,7 @@ export const MODEL_FIT = {
   'sedan-sports': ['great', 'poor', 'great'], police: ['great', 'ok', 'ok'], truck: ['ok', 'great', 'poor'],
   'suv-luxury': ['ok', 'great', 'poor'], 'garbage-truck': ['poor', 'ok', 'poor'], ambulance: ['ok', 'ok', 'poor'],
   firetruck: ['poor', 'ok', 'poor'], race: ['great', 'poor', 'great'], 'race-future': ['great', 'poor', 'ok'],
+  schoolbus: ['poor', 'poor', 'poor'], partybus: ['poor', 'ok', 'poor'], limo: ['ok', 'poor', 'poor'],
 };
 export const fitFor = (model, type) => { const f = MODEL_FIT[model]; return f ? f[['street', 'offroad', 'drift'].indexOf(type)] || 'ok' : 'ok'; };
 
