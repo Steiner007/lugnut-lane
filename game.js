@@ -6825,7 +6825,7 @@ function fpsWatch(dt) {
   GFX.fpsT += dt; GFX.fpsN++;
   if (GFX.fpsT > 6) {
     const fps = GFX.fpsN / GFX.fpsT; GFX.fpsChecked = true;
-    if (fps < 30) setGfx('low', 'Switched to light graphics for smoother play');
+    if (fps < 30) setGfx('low', 'Switched to low detail for smoother play');
   }
 }
 /* ------------------------------------------------------------------ main loop */
