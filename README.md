@@ -11,6 +11,7 @@ Customers park in the lot on the right side of the shop. Tap a car to see what t
 ## Credits
 
 - Workers: [Mini Characters](https://kenney.nl/assets/mini-characters) by Kenney (kenney.nl), CC0 1.0 (public domain), including their walk, idle, work and cheer animations. Files in `chars/`.
+- Job effects: [Particle Pack](https://kenney.nl/assets/particle-pack) by Kenney (kenney.nl), CC0 1.0 (public domain), tinted and resized. Files in `fx/`.
 
 ## Your save
 

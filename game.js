@@ -4150,7 +4150,7 @@ ACTS.howTo = () => modal(`<h3>How to play</h3><ul>
 <li>Drag race: tap GAS on green, SHIFT in the green zone. Races use fuel, which refills over time.</li>
 <li>Road trips: fill every seat for a big bonus.</li></ul><div class="acts"><button class="btn" data-act="closeModal">Let's go</button></div>`);
 ACTS.credits = () => modal(`<h3>Credits</h3><p style="text-align:left">An original game inspired by the classic social garage sims. All cars, names and places are fictional.</p><ul>
-<li>3D models: Car Kit, Mini Characters, Mini Arcade and Furniture Kit by Kenney (kenney.nl), CC0 public domain</li>
+<li>3D models: Car Kit, Mini Characters, Mini Arcade and Furniture Kit by Kenney (kenney.nl), CC0 public domain</li><li>Particle sprites (foam, dirt, sparkles): Particle Pack by Kenney (kenney.nl), CC0 public domain</li>
 <li>3D engine: three.js (MIT)</li>
 <li>Fonts: Bungee and Nunito (SIL Open Font License)</li>
 <li>Sounds: synthesized in your browser</li></ul><div class="acts"><button class="btn" data-act="closeModal">Close</button></div>`);
