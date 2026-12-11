@@ -1115,9 +1115,7 @@ function buildWorld() {
   sign.material.emissiveMap = sign.material.map; lamps.push({ m: sign.material, on: 0.55 });
   sign.position.set(-1.0, 5.6, -6.4); WALLS3D.back.add(sign);
   box(9.4, 0.25, 0.3, mat('#1f2633'), -1.0, 4.35, -6.4, WALLS3D.back, false);
-  const sign2 = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.15), new THREE.MeshStandardMaterial({ map: signTex('LOUNGE', '#22b89a', '#ffffff', 1024, 256), roughness: 0.6, emissive: '#fff', emissiveIntensity: 0 }));
-  sign2.material.emissiveMap = sign2.material.map; lamps.push({ m: sign2.material, on: 0.5 });
-  sign2.position.set(11.8, 3.4, -6.38); WALLS3D.back.add(sign2);
+  // the old LOUNGE sign is gone: customer comfort now lives in Store › Upgrades
   const sign3 = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.05), new THREE.MeshStandardMaterial({ map: signTex('MY CARS', '#ffc533', '#1f2633', 1024, 256), roughness: 0.6 }));
   void sign3; // the My Cars sign now hangs in the My Cars room
   // pegboard + toolboxes along back wall between bays
@@ -2018,7 +2016,7 @@ function collectCash(i) {
   const { c, x } = b.cash; b.cash = null;
   const at = new THREE.Vector3(BAYS3D[i].x - 1.5, 1.1, BAY_Z + 2.6);
   addCoins(c, at); setTimeout(() => addXp(x, new THREE.Vector3(BAYS3D[i].x - 1.5, 2.1, BAY_Z + 2.6)), 160);
-  AU.coin(); buzz(10); syncCashPiles(); saveSoon(); refreshNavDots();
+  AU.coin(); buzz(10); syncCashPiles(); syncAllBtn(); saveSoon(); refreshNavDots();
 }
 // a stack of green bills on the floor beside each bay, and a small tag with the amount
 const cashPiles = [];
@@ -2039,6 +2037,30 @@ function syncCashPiles() {
     if (P.c !== c) { P.c = c; P.L.set(c ? `<div class="bubble cash">${ICON.coin}<b>$${fmt(c)}</b></div>` : ''); }
     P.L.show = !!c && camState.scene === 'shop';
   }
+}
+// one tap picks up every cash stack by the bays, every full decor piece and a dropped money bag
+let allBtn = null;
+function cashAll() {
+  let c = 0;
+  S.bays.forEach((b) => { if (b && b.cash) c += b.cash.c; });
+  S.decor.forEach((d) => { const st = decorStored(d); if (st.n > 0) c += st.coins; });
+  if (BAG.on) c += BAG.on.amt;
+  return c;
+}
+function collectAll() {
+  const total = cashAll(); if (!total) return;
+  let k = 0;
+  S.bays.forEach((b, i) => { if (b && b.cash) { const n = i; setTimeout(() => collectCash(n), 90 * k++); } });
+  S.decor.forEach((d) => { if (decorStored(d).n > 0) { const slot = d.slot; setTimeout(() => collectDecor(slot), 90 * k++); } });
+  if (BAG.on) setTimeout(() => collectBag(), 90 * k++);
+  toast(`Collected $${fmt(total)}`, 'good'); buzz(20);
+  setTimeout(syncAllBtn, 90 * k + 50);
+}
+function syncAllBtn() {
+  if (!allBtn) { allBtn = document.createElement('button'); allBtn.id = 'allBtn'; allBtn.className = 'btn sm gold'; allBtn.onclick = (e) => { e.stopPropagation(); AU.click(); collectAll(); }; $('#app').appendChild(allBtn); }
+  const c = cashAll(), txt = `Collect all $${fmt(c)}`;
+  if (allBtn.textContent !== txt) allBtn.textContent = txt;
+  allBtn.hidden = !c || RACE.active || (typeof MG !== 'undefined' && MG.active) || !!UI.view;
 }
 // what runs every half second: finish jobs, keep the bays sorted, repeat jobs, and the front desk
 const RECEP = [null, { c: 1200, l: 3, wait: 150, wage: 40 }, { c: 4000, l: 6, wait: 90, wage: 80 }, { c: 12000, l: 10, wait: 45, wage: 140 }];
@@ -2345,6 +2367,7 @@ function syncWaitBtn() {
   const n = S.curb.length, txt = `${n} customer${n === 1 ? '' : 's'} waiting`;
   if (waitBtn.textContent !== txt) waitBtn.textContent = txt;
   waitBtn.hidden = !n || areaNow === 'curb' || RACE.active;
+  document.body.classList.toggle('haswait', !waitBtn.hidden);
 }
 function driveOff(car) {
   const p = car.root.position.clone();
@@ -3517,7 +3540,7 @@ function statLine(w, seen) {
 const fee = (w) => w.wage * 6;
 function crewView() {
   const total = wagesTotal(), next = Math.max(0, (S.pay.last + PAY_EVERY - now()) / 1000);
-  return `<div class="row ${S.coins < 0 ? 'warn' : 'sel'}"><span class="ic">${ICON.person}</span><span class="mid"><b>${S.crew.length} / ${CREW_MAX} crew · wages ${fmt(total)} a day</b><small>A shop day is one hour. Next payday in ${fmtT(next)}. While you're away you pay for ${PAY_CAP} days at most.${S.coins < 0 ? ' You are in the red: finish jobs or let someone go.' : ''}</small></span></div>
+  return `<div class="row ${S.coins < 0 ? 'warn' : 'sel'}"><span class="ic">${ICON.person}</span><span class="mid"><b>${S.crew.length} / ${CREW_MAX} crew · ${total ? `wages ${fmt(total)} a day` : 'no wages yet'}</b><small>A shop day is one hour. Next payday in ${fmtT(next)}. While you're away you pay for ${PAY_CAP} days at most.${S.coins < 0 ? ' You are in the red: finish jobs or let someone go.' : ''}</small></span></div>
   <p class="note">Anyone can do any job. Mechanics are fastest on service jobs, custom specialists on washes and paint, racers drive your races, and a hiring specialist at the front desk shows more about applicants.</p>
   <div class="list">${S.crew.map((id) => { const d = crewDef(id), busy = crewBusy(id), cd = d.raceCd > now(); return `<div class="row"><span class="ic"><span class="av" style="background:${d.color};width:36px;height:36px;font-size:16px">${esc(d.name[0])}</span></span><span class="mid"><b>${d.leg ? '★ ' : ''}${esc(d.name)}</b><small>${STAFF_TYPES[d.type].name} · ${d.free ? 'works for a share' : `${fmt(d.wage)} a day`}${d.perk !== 'none' && d.v ? ` · +${Math.round(d.v * 100)}% ${PERK_TXT[d.perk]}` : ''}</small>${statLine(d, false)}<small>${esc(d.fact)}</small></span><span class="end"><span class="tag x">${busy === 'bay' ? 'Working' : busy === 'trip' ? 'On a trip' : cd ? 'Resting' : 'On break'}</span>${S.crew.length > 1 && !busy ? `<button class="btn sm ghost" data-act="fireAsk" data-a="${id}">Let go</button>` : ''}</span></div>`; }).join('')}</div>`;
 }
@@ -4806,11 +4829,12 @@ function updateRace(dt) {
     if (!RACE.camPos) RACE.camPos = want.clone(); RACE.camPos.lerp(want, 0.06);
     RACE.cam.position.copy(RACE.camPos); RACE.cam.lookAt(Math.min(RACE.opCar.root.position.x, fx) - 4, 0.6, -1.2);
   } else {
-  const want = new THREE.Vector3(cx - 8.5 - spd * 0.03, 3.4 + spd * 0.01, 5.2 + spd * 0.01);
+  const tall = innerWidth / innerHeight < 0.8; // on a phone held upright, pull back toward the middle so both cars stay in view
+  const want = tall ? new THREE.Vector3(cx - 10.5 - spd * 0.03, 4 + spd * 0.01, 1.3 + spd * 0.01) : new THREE.Vector3(cx - 8.5 - spd * 0.03, 3.4 + spd * 0.01, 5.2 + spd * 0.01);
   if (!RACE.camPos) RACE.camPos = want.clone(); RACE.camPos.lerp(want, 0.12);
   RACE.cam.position.copy(RACE.camPos);
   if (me.nitroT > 0 || me.boost > 0) RACE.cam.position.y += rand(-0.03, 0.03);
-  RACE.cam.lookAt(cx + 6, 0.3, -0.6);
+  RACE.cam.lookAt(cx + 6, 0.3, tall ? -0.5 : -0.6);
   }
   RACE.cam.fov = lerp(RACE.cam.fov, (innerWidth / innerHeight < 0.8 ? 68 : 48) + spd * 0.15, 0.05); RACE.cam.updateProjectionMatrix();
   // HUD
@@ -6267,7 +6291,7 @@ function frame() {
     if (orderCar && !(UI.view && (UI.view.title === 'Custom order' || / convoy$/.test(UI.view.title)))) { disposeCar(orderCar); orderCar = null; orderCtx = null; syncOrderCar(); }
     liveT++;
     if (liveT % 4 === 0 && UI.view && !UI.pressing && ((UI.view.title.startsWith('Bay') && !UI.view.title.includes('pick')) || (UI.view.title === 'Road Trips' && UI.view.tab === 'active'))) renderSheet();
-    if (tick > 1) { tick = 0; updateCurb(); refreshNavDots(); refreshGoalDot(); applyTimeOfDay(); checkSpecials(); appTick(); payTick(); autoTick(); syncCashPiles(); }
+    if (tick > 1) { tick = 0; updateCurb(); refreshNavDots(); refreshGoalDot(); applyTimeOfDay(); checkSpecials(); appTick(); payTick(); autoTick(); syncCashPiles(); syncAllBtn(); }
   }
   updateLabels();
   // shadows only need refreshing every few frames (and every frame while cars drive)
