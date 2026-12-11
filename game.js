@@ -3625,12 +3625,53 @@ function openShop(tab = 'upg', slot = null) {
   openSheet('Store', (t) => shopView(t), { tabs: [['upg', 'Upgrades'], ['move', 'Move up'], ['decor', 'Decor'], ['bays', 'Bays'], ['style', 'Looks'], ['gems', 'Gems']], tab });
 }
 // Reception: applicants come to the front desk here, and you manage your crew
-async function openReception(tab) { // a small Hire pop-up with three people to pick from; the crew list opens from it
-  setNav('reception');
-  if (camState.scene !== 'reception') await goScene('reception');
-  if (tab === 'crew') { openSheet('Crew', () => crewView()); return; }
-  if (!S.apps.length) fillApps(); hireModal();
+async function openReception(tab) { // Staff: a small centered window with Hire and your crew
+  if (UI.view) closeSheet();
+  if (!S.apps.length) fillApps();
+  staffModal(tab === 'crew' ? 'crew' : S.crew.length >= CREW_MAX || !S.apps.length ? 'crew' : 'hire');
 }
+// a staff ID photo: the worker's own 3D character, drawn once into a small picture
+const PORTRAIT = new Map(); let portraitR = null;
+function portraitOf(w) {
+  const key = w.id + '|' + w.model + '|' + (w.hatC || w.color) + '|' + (ASSETS['chr:' + w.model] ? 1 : 0);
+  if (PORTRAIT.has(key)) return PORTRAIT.get(key);
+  let url = '';
+  try {
+    if (!portraitR) { portraitR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); portraitR.setPixelRatio(1); portraitR.setSize(180, 210, false); portraitR.outputColorSpace = THREE.SRGBColorSpace; portraitR.toneMapping = THREE.ACESFilmicToneMapping; }
+    const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#ffffff', '#5a6378', 2.2));
+    const dl = new THREE.DirectionalLight('#fff4e0', 2.4); dl.position.set(1.5, 3, 4); sc.add(dl);
+    const ch = makeChar(w.model, 2, w.color, lookFor(w)); sc.add(ch.obj); ch.obj.rotation.y = 0.25;
+    if (ch.mixer) { ch.play('idle'); ch.mixer.update(0.6); }
+    ch.obj.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(ch.obj), h = bb.max.y - bb.min.y, cy = bb.min.y + h * 0.74;
+    const cm = new THREE.PerspectiveCamera(24, 180 / 210, 0.05, 50), d = (h * 0.68 / 2) / Math.tan(12 * Math.PI / 180);
+    cm.position.set(d * 0.12, cy + h * 0.02, d); cm.lookAt(0, cy - h * 0.03, 0);
+    portraitR.render(sc, cm); url = portraitR.domElement.toDataURL('image/png');
+  } catch (e) { console.warn('portrait', e); }
+  PORTRAIT.set(key, url); return url;
+}
+let staffPick = null;
+function staffModal(tab = 'hire') {
+  const full = S.crew.length >= CREW_MAX;
+  const seg = `<div class="seg"><button class="${tab === 'hire' ? 'on' : ''}" data-act="staffTab" data-a="hire">Hire${S.apps.length ? ` (${S.apps.length})` : ''}</button><button class="${tab === 'crew' ? 'on' : ''}" data-act="staffTab" data-a="crew">My crew (${S.crew.length})</button></div>`;
+  let body = '';
+  if (tab === 'hire') {
+    body = `<p class="note">${full ? `Your crew is full (${CREW_MAX}). Let someone go to hire.` : `New faces in ${fmtT(Math.max(60, (S.appNext - now()) / 1000))}.`}</p>
+    ${S.apps.length ? `<div class="hirelist">${S.apps.slice(0, HIRE_N).map((a) => `<div class="hirecard ${a.leg ? 'legend' : ''}"><img class="av pic" src="${portraitOf(a)}" alt="" style="background:${a.color}"><span class="mid"><b>${a.leg ? '★ ' : ''}${esc(a.name)}</b><small>${STAFF_TYPES[a.type].name} · $${fmt(a.wage)}/day</small>${statLine(a, true)}</span><button class="btn sm gold" data-act="hireApp" data-a="${a.id}" ${full ? 'disabled' : ''}>Hire <span class="tag c">${fmt(fee(a))}</span></button></div>`).join('')}</div>` : '<div class="empty">Nobody is looking for work right now.</div>'}`;
+  } else {
+    if (!S.crew.includes(staffPick)) staffPick = S.crew[0];
+    const d = crewDef(staffPick), busy = crewBusy(staffPick), cd = d && d.raceCd > now(), total = wagesTotal();
+    body = `<p class="note">${total ? `Wages ${fmt(total)} a day · next payday in ${fmtT(Math.max(0, (S.pay.last + PAY_EVERY - now()) / 1000))}` : 'No wages yet'}</p>
+    <select id="staffSel" class="staffSel" aria-label="Pick a crew member">${S.crew.map((id) => { const x = crewDef(id); return `<option value="${esc(id)}" ${id === staffPick ? 'selected' : ''}>${x.leg ? '★ ' : ''}${esc(x.name)} · ${STAFF_TYPES[x.type].name}</option>`; }).join('')}</select>
+    ${d ? `<div class="idcard" style="--ic:${STAFF_TYPES[d.type].color || d.color}"><div class="idtop"><span>${esc(cleanBrand(S.brand).name)}</span><span>STAFF ID</span></div>
+      <div class="idmain"><img class="idpic" src="${portraitOf(d)}" alt="" style="background:${d.color}"><div class="idinfo"><b>${d.leg ? '★ ' : ''}${esc(d.name)}</b><small>${STAFF_TYPES[d.type].name}</small><small>${d.free ? 'Works for a share' : `$${fmt(d.wage)} a day`}</small><span class="tag x">${busy === 'bay' ? 'Working' : busy === 'trip' ? 'On a trip' : cd ? 'Resting' : 'On break'}</span></div></div>
+      ${statLine(d, false)}${d.perk !== 'none' && d.v ? `<small class="perk">+${Math.round(d.v * 100)}% ${PERK_TXT[d.perk]}</small>` : ''}<p class="bio">"${esc(d.fact)}"</p></div>` : ''}
+    ${d && S.crew.length > 1 && !busy ? `<button class="btn sm ghost letgo" data-act="fireAsk" data-a="${esc(d.id)}">Let ${esc(d.name.split(' ')[0])} go</button>` : ''}`;
+  }
+  modal(`<div class="staffwin"><h3>Staff</h3>${seg}${body}<div class="acts"><button class="btn" data-act="closeModal">Done</button></div></div>`, { onBind: (el) => { const sel = el.querySelector('#staffSel'); if (sel) sel.onchange = () => { staffPick = sel.value; AU.click(); staffModal('crew'); }; } });
+  setNav(sceneTab());
+}
+ACTS.staffTab = (t) => { AU.click(); staffModal(t); };
 const HIRE_N = 3;
 function fillApps() { // keep three people at the desk; a new one walks in for each spot that opened up when the next round comes
   let added = false;
@@ -3643,7 +3684,7 @@ function hireModal() {
   <div class="hirelist">${S.apps.slice(0, HIRE_N).map((a) => `<div class="hirecard ${a.leg ? 'legend' : ''}"><span class="av" style="background:${a.color}">${esc(a.name[0])}</span><span class="mid"><b>${a.leg ? '★ ' : ''}${esc(a.name)}</b><small>${STAFF_TYPES[a.type].name} · $${fmt(a.wage)}/day</small>${statLine(a, true)}</span><button class="btn sm gold" data-act="hireApp" data-a="${a.id}" ${full ? 'disabled' : ''}>Hire <span class="tag c">${fmt(fee(a))}</span></button></div>`).join('')}</div>
   <div class="acts"><button class="btn ghost" data-act="myCrew">My crew (${S.crew.length})</button><button class="btn" data-act="closeModal">Done</button></div>`);
 }
-ACTS.myCrew = () => { AU.click(); closeModal(); openSheet('Crew', () => crewView()); };
+ACTS.myCrew = () => { AU.click(); staffModal('crew'); };
 function freeSlot() { return S.decor.length < DECOR.length ? S.decor.length : -1; } // the next lounge piece in the set order
 function shopView(tab) {
   if (tab === 'upg') return upgView();
@@ -3774,7 +3815,7 @@ ACTS.hireApp = async (id) => {
   S.staff[a.id] = finishStaff(a); S.crew.push(a.id);
   const ach = appChars[a.id]; let from = null; if (ach) { from = ach.obj.position.clone(); delete appChars[a.id]; world.remove(ach.obj); mechs.delete(ach); }
   spawnCrewChars(); const ch = crewChars[a.id]; if (ch && from) { ch.obj.position.copy(from); walkTo(ch, crewHomeSpot(a.id), () => { ch.play('idle'); arriveHome(ch, a.id, true); }); }
-  AU.levelUp(); if (a.leg) confetti(); toast(`${a.name} joined the crew!`, 'good'); autoAssign(); syncApps(); if (!$('#modal').hidden && $('#modalCard .hirelist')) closeModal(); else renderSheet(); refreshNavDots(); saveSoon();
+  AU.levelUp(); if (a.leg) confetti(); toast(`${a.name} joined the crew!`, 'good'); autoAssign(); syncApps(); if (!$('#modal').hidden && $('#modalCard .staffwin')) { staffPick = a.id; staffModal('crew'); } else if (!$('#modal').hidden && $('#modalCard .hirelist')) closeModal(); else renderSheet(); refreshNavDots(); saveSoon();
 };
 ACTS.passApp = (id) => { S.apps = S.apps.filter((x) => x.id !== id); AU.click(); syncApps(); renderSheet(); refreshNavDots(); saveSoon(); };
 ACTS.fireAsk = (id) => { const d = crewDef(id); if (!d) return; modal(`<h3>Let ${esc(d.name)} go?</h3><p>They leave today and you stop paying their ${fmt(d.wage)} a day. You don't get the signing fee back.</p><div class="acts"><button class="btn ghost" data-act="closeModal">Keep them</button><button class="btn red" data-act="fireYes" data-a="${id}">Let go</button></div>`); };

@@ -683,3 +683,23 @@ body.working #labels,body.working #hint,body.working #waitBtn,body.working #allB
 #dvBar{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--st) + 112px);z-index:30;display:flex;align-items:center;gap:8px;background:#fff;border:3px solid #1f2633;border-radius:16px;padding:8px 10px;box-shadow:0 4px 0 #1f2633;max-width:calc(100vw - 24px)}
 #dvBar[hidden]{display:none}
 #dvBar .pvTxt{font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Staff window */
+.staffwin h3{margin-bottom:6px}
+.staffwin .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#eef0f4;border-radius:14px;padding:4px;margin:0 0 8px}
+.staffwin .seg button{border:0;background:transparent;border-radius:11px;padding:8px 6px;font:inherit;font-weight:800;font-size:14px;color:#1f2633;cursor:pointer}
+.staffwin .seg button.on{background:#fff;box-shadow:0 2px 0 #1f2633;border:2px solid #1f2633}
+.staffwin .note{margin:2px 0 8px}
+.hirecard img.av.pic{width:46px;height:52px;border-radius:12px;object-fit:cover;border:2px solid #1f2633;flex:none}
+.staffSel{width:100%;font:inherit;font-weight:800;font-size:15px;padding:9px 10px;border:3px solid #1f2633;border-radius:12px;background:#fff;margin-bottom:10px;color:#1f2633}
+.idcard{border:3px solid #1f2633;border-radius:16px;overflow:hidden;background:#fffdf6;box-shadow:0 4px 0 #1f2633;text-align:left;max-width:340px;margin:0 auto 10px}
+.idcard .idtop{display:flex;justify-content:space-between;background:var(--ic,#2d6cdf);color:#fff;font-weight:900;font-size:11px;letter-spacing:.08em;padding:6px 10px}
+.idcard .idmain{display:flex;gap:12px;padding:10px 10px 4px;align-items:center}
+.idcard .idpic{width:84px;height:98px;border-radius:12px;border:3px solid #1f2633;object-fit:cover;flex:none}
+.idcard .idinfo{display:flex;flex-direction:column;gap:2px;min-width:0}
+.idcard .idinfo b{font-size:17px;line-height:1.15}
+.idcard .idinfo small{font-weight:700;opacity:.7}
+.idcard .idinfo .tag{align-self:flex-start;margin-top:4px}
+.idcard .stats{padding:4px 10px 0}
+.idcard .perk{display:block;padding:4px 10px 0;font-weight:800;color:#157a5f}
+.idcard .bio{margin:6px 10px 10px!important;font-size:13px!important;font-style:italic;opacity:.8}
+.staffwin .letgo{display:block;margin:0 auto 4px}
