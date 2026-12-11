@@ -4784,8 +4784,8 @@ function moveView() {
   if (!nx) return `<div class="empty">You run ${esc(cur.name)}, the biggest shop in town. More shops are coming.</div>`;
   const ready = S.level >= nx.l && S.coins >= nx.cost;
   return `<div class="row sel"><span class="ic">${ICON.bay}</span><span class="mid"><b>Now: ${esc(cur.name)}</b><small>Shop ${S.shop + 1} · ${S.cars.length}/${maxCars()} cars · perks: ${S.perks.length ? S.perks.map((p) => PERKS.find((x) => x.id === p).name).join(', ') : 'none yet'}</small></span></div>
-  <div class="row"><span class="ic">${ICON.star}</span><span class="mid"><b>Next: ${esc(nx.name)}</b><small>All 6 bays open on day one. Customers pay ${Math.round(nx.pay * 100 - 100)}% more. You pick a new perk.</small><small>Needs level ${nx.l} and $${fmt(nx.cost)} (you have level ${S.level}, ${fmt(S.coins)}).</small></span></div>
-  <p class="note">Moving spends all your cash. Shop upgrades, bays and crew start over (Dex comes with you, and you stop paying everyone else). You keep your level, gems, decor, ${BL_NAME} progress and black market parts. You keep ${keepN()} of your cars and sell the rest to Big Lou, who lets you gamble for a better price. Running jobs and trips are cancelled.</p>
+  <div class="row"><span class="ic">${ICON.star}</span><span class="mid"><b>Next: ${esc(nx.name)}</b><small>All 6 bays open on day one. Customers pay ${Math.round(nx.pay * 100 - 100)}% more. You pick a new perk.</small><small>Needs level ${nx.l} and $${fmt(nx.cost)} (you have level ${S.level} and $${fmt(S.coins)}).</small></span></div>
+  <p class="note">Moving spends all your cash. Upgrades, bays and crew start over, but Dex comes with you. You keep your level, gems, decor, ${BL_NAME} progress, black market parts and ${keepN()} of your cars. Big Lou buys the rest. Running jobs and trips are cancelled.</p>
   <button class="btn wide ${ready ? 'gold' : ''}" data-act="moveStart" ${ready ? '' : 'disabled'}>Move to ${esc(nx.name)}</button>`;
 }
 ACTS.moveStart = () => {
