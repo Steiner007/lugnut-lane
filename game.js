@@ -1321,7 +1321,7 @@ function buildTown() {
     [[-2.2, -1.2], [2.2, -1.2], [-2.2, 1.8], [2.2, 1.8]].forEach(([dx, dz]) => { box(1.4, 0.12, 0.45, mat('#8a5a33'), x + dx, 0.42, z + dz, world, false); box(1.4, 0.4, 0.08, mat('#8a5a33'), x + dx, 0.5, z + dz + 0.22, world, false); box(0.1, 0.42, 0.4, fenceM, x + dx - 0.6, 0, z + dz, world, false); box(0.1, 0.42, 0.4, fenceM, x + dx + 0.6, 0, z + dz, world, false); });
   }
   // future shops on each side of the block
-  FUTURE.push(makeFutureShop('custom', -20, -1.6, 9, 8, 0));
+  FUTURE.push(makeFutureShop('custom', -20, -4.2, 9, 8, 0)); // set back from the street so it has its own customer lot
   FUTURE.push(makeFutureShop('build', 32.5, -1.6, 9, 8, 0));
   livenStreet(sideM, fenceM);
   syncFutureShops();
@@ -1365,7 +1365,7 @@ function livenStreet(sideM, fenceM) {
   [[-38, 6.0], [-18.5, 14.0], [12.8, 14.0]].forEach(([x, z]) => cyl(0.25, 0.22, 0.75, mat('#3f8a55'), x, 0, z, 10));
   // a hedge line and a couple of trees behind the new shops so they sit in their own plots
   const hedgeM = mat('#4f9a52', { roughness: 0.9 });
-  box(10, 0.75, 0.8, hedgeM, -20, 0, -7.0, world, false); box(10, 0.75, 0.8, hedgeM, 32.5, 0, -7.0, world, false);
+  box(10, 0.75, 0.8, hedgeM, -20, 0, -9.0, world, false); box(10, 0.75, 0.8, hedgeM, 32.5, 0, -7.0, world, false);
 }
 function makeFutureShop(kind, x, z, w, d, face) {
   const info = FUTURE_INFO[kind];
@@ -1374,7 +1374,17 @@ function makeFutureShop(kind, x, z, w, d, face) {
   const lotG = new THREE.Group(); lotG.position.set(x, 0, z); lotG.rotation.y = face; world.add(lotG);
   const front = 5.45 - z; // local z where the street sidewalk starts
   const pad = new THREE.Mesh(new THREE.PlaneGeometry(w + 2.4, front + d / 2 + 0.8), mat('#c9c3b6', { roughness: 1 })); pad.rotation.x = -Math.PI / 2; pad.position.set(0, 0.012, (front - d / 2 - 0.8) / 2); pad.receiveShadow = true; lotG.add(pad);
-  const walk = new THREE.Mesh(new THREE.PlaneGeometry(3.6, front - d / 2), mat('#e6dcc6', { roughness: 1 })); walk.rotation.x = -Math.PI / 2; walk.position.set(0, 0.024, (front + d / 2) / 2); lotG.add(walk);
+  if (kind === 'custom') {
+    // its own customer lot: three marked spots in front of the roll-up door, only custom work parks here
+    const lo = new THREE.Group(); lotG.add(lo); lotG.userData.open = lo;
+    const lm = new THREE.MeshBasicMaterial({ color: '#f4f1e8' }), lz = d / 2 + 2.6;
+    [-4.8, -1.6, 1.6, 4.8].forEach((dx) => { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 4.0), lm); l.rotation.x = -Math.PI / 2; l.position.set(dx, 0.03, lz); lo.add(l); });
+    const stop = new THREE.Mesh(new THREE.PlaneGeometry(9.7, 0.1), lm); stop.rotation.x = -Math.PI / 2; stop.position.set(0, 0.03, lz - 2.0); lo.add(stop);
+    [-3.2, 0, 3.2].forEach((dx) => box(1.2, 0.12, 0.22, mat('#e9e4da'), dx, 0, d / 2 + 0.85, lo, false)); // wheel stops
+    cyl(0.06, 0.06, 2.3, mat('#3a4150', { roughness: 0.6, metalness: 0.3 }), -w / 2 - 0.9, 0, lz, 8, lo);
+    const ps = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.7), new THREE.MeshStandardMaterial({ map: signTex('CUSTOMS', info.color, '#ffffff', 1024, 400), roughness: 0.6 })); ps.position.set(-w / 2 - 0.9, 2.3, lz + 0.05); lo.add(ps);
+    lotG.userData.lot = true;
+  } else { const walk = new THREE.Mesh(new THREE.PlaneGeometry(3.6, front - d / 2), mat('#e6dcc6', { roughness: 1 })); walk.rotation.x = -Math.PI / 2; walk.position.set(0, 0.024, (front + d / 2) / 2); lotG.add(walk); }
   [-w / 2 - 0.6, w / 2 + 0.6].forEach((dx) => { box(0.9, 0.45, 0.9, mat('#8f877a'), dx, 0, front - 0.7, lotG, false); const fl = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 0), mat(info.color)); fl.position.set(dx, 0.68, front - 0.7); lotG.add(fl); });
   const wallOld = mat('#cdc6b8', { roughness: 0.95 }), trimOld = mat('#8f877a'), ply = mat('#c89a5e', { roughness: 0.9 }), plyDark = mat('#a87c45');
   box(w, 4.2, d, wallOld, 0, 0, 0, old, false); box(w + 0.3, 0.3, d + 0.3, trimOld, 0, 4.2, 0, old, false); box(w + 0.04, 0.6, d + 0.04, trimOld, 0, 0, 0, old, false);
@@ -1400,10 +1410,10 @@ function makeFutureShop(kind, x, z, w, d, face) {
   const sg = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.2), new THREE.MeshStandardMaterial({ map: signTex(info.name, info.color, '#ffffff'), roughness: 0.6, emissive: '#fff', emissiveIntensity: 0 })); sg.material.emissiveMap = sg.material.map; lamps.push({ m: sg.material, on: 0.55 });
   sg.position.set(0, 3.6, d / 2 + 0.06); fresh.add(sg);
   const hb = hitbox(w, 4.2, d, new THREE.Vector3(x, 0, z), { type: 'future', kind });
-  return { kind, old, fresh, hb, x, z };
+  return { kind, old, fresh, hb, x, z, lotOpen: lotG.userData.open || null };
 }
 function syncFutureShops() {
-  FUTURE.forEach((f) => { const open = S.level >= FUTURE_INFO[f.kind].level; f.old.visible = !open; f.fresh.visible = open; });
+  FUTURE.forEach((f) => { const open = S.level >= FUTURE_INFO[f.kind].level; f.old.visible = !open; f.fresh.visible = open; if (f.lotOpen) f.lotOpen.visible = open; });
 }
 function tapFuture(kind) {
   const info = FUTURE_INFO[kind]; AU.click();
@@ -3858,7 +3868,7 @@ async function runMoveScene(name, total, boost) {
 
 /* ------------------------------------------------------------------ custom orders: build a customer's car to match a vague request */
 let orderCar = null, orderDraft = null;
-const ORDER_SPOT = new THREE.Vector3(-1.2, 0, 5.4);
+const ORDER_SPOT = new THREE.Vector3(-20, 0, 2.4); // the middle spot of the Customs lot, in front of its door
 function newOrder() {
   // a live custom convoy sends some of the customers; the rest are regular custom orders
   const cv = (S.cv && S.cv.list || []).filter((x) => cvTpl(x.id).kind === 'custom' && cvLive(x) && !cvFull(x));
@@ -3873,14 +3883,14 @@ let orderWait = null, orderLabel = null;
 async function syncOrderCar(fresh) {
   const want = !!S.order && !orderCar && !NET.visit;
   if (!orderLabel) { orderLabel = makeLabel('', () => tapOrderCar()); orderLabel.pos.set(ORDER_SPOT.x, 2.2, ORDER_SPOT.z); }
-  if (!want) { if (orderWait && !S.order) { const c = orderWait; orderWait = null; driveAlong(c.root, [c.root.position.clone(), new THREE.Vector3(ORDER_SPOT.x, 0, 8.75), new THREE.Vector3(48, 0, 8.75)], { speed: 8, car: c, onDone: () => disposeCar(c) }); } else if (orderWait && orderCar) { orderWait.root.visible = false; } orderLabel.show = false; return; }
+  if (!want) { if (orderWait && !S.order) { const c = orderWait; orderWait = null; driveAlong(c.root, [c.root.position.clone(), new THREE.Vector3(ORDER_SPOT.x, 0, 5.6), new THREE.Vector3(ORDER_SPOT.x + 3, 0, 8.75), new THREE.Vector3(48, 0, 8.75)], { speed: 8, car: c, onDone: () => disposeCar(c) }); } else if (orderWait && orderCar) { orderWait.root.visible = false; } orderLabel.show = false; return; }
   if (orderWait && orderWait.model !== S.order.model) { disposeCar(orderWait); orderWait = null; }
   if (!orderWait) {
     try { await need(['car:' + S.order.model]); } catch (e) { return; }
     if (!S.order || orderWait) return;
     const car = makeCar(S.order.model, { paint: '#9aa3ad' }); car.model = S.order.model; world.add(car.root); orderWait = car;
-    if (fresh) { car.root.position.set(-46, 0, 11.2); driveAlong(car.root, [new THREE.Vector3(-46, 0, 11.2), new THREE.Vector3(ORDER_SPOT.x - 4, 0, 11.0), new THREE.Vector3(ORDER_SPOT.x, 0, 8.2), ORDER_SPOT.clone()], { speed: 9, car, onDone: () => { car.root.rotation.y = 0.7; } }); }
-    else { car.root.position.copy(ORDER_SPOT); car.root.rotation.y = 0.7; }
+    if (fresh) { car.root.position.set(-50, 0, 8.75); driveAlong(car.root, [new THREE.Vector3(-50, 0, 8.75), new THREE.Vector3(ORDER_SPOT.x - 4.5, 0, 8.75), new THREE.Vector3(ORDER_SPOT.x - 0.6, 0, 7.0), new THREE.Vector3(ORDER_SPOT.x, 0, 5.2), ORDER_SPOT.clone()], { speed: 9, car, onDone: () => { car.root.rotation.y = Math.PI; } }); }
+    else { car.root.position.copy(ORDER_SPOT); car.root.rotation.y = Math.PI; }
   }
   orderWait.root.visible = true;
   orderLabel.set(`<div class="sign sm">${S.order.cv ? 'Convoy order' : 'Custom order'}</div>`); orderLabel.show = true;
@@ -3907,7 +3917,7 @@ ACTS.orderOpen = async () => {
   if (orderWait) orderWait.root.visible = false;
   orderDraft = { paint: '#9aa3ad', finish: 'gloss', rims: 'stock', spoiler: 'none', ride: 'stock' };
   if (orderCar) disposeCar(orderCar);
-  orderCar = makeCar(o.model, orderDraft); orderCar.root.position.copy(ORDER_SPOT); orderCar.root.rotation.y = 0.7; world.add(orderCar.root);
+  orderCar = makeCar(o.model, orderDraft); orderCar.root.position.copy(ORDER_SPOT); orderCar.root.rotation.y = Math.PI - 0.6; world.add(orderCar.root);
   openSheet('Custom order', orderView);
   camFocus(ORDER_SPOT.clone(), innerWidth / innerHeight < 0.8 ? 2.8 : 2.4);
 };
@@ -4094,7 +4104,7 @@ ACTS.cvBuild = async (code) => {
   orderCtx = { code, id: t.id, k: t.order };
   orderDraft = { paint: '#9aa3ad', finish: 'gloss', rims: 'stock', spoiler: 'none', ride: 'stock' };
   if (orderCar) disposeCar(orderCar);
-  orderCar = makeCar(o.model, orderDraft); orderCar.root.position.copy(ORDER_SPOT); orderCar.root.rotation.y = 0.7; world.add(orderCar.root);
+  orderCar = makeCar(o.model, orderDraft); orderCar.root.position.copy(ORDER_SPOT); orderCar.root.rotation.y = Math.PI - 0.6; world.add(orderCar.root);
   openSheet(`${t.who} convoy`, orderView);
   camFocus(ORDER_SPOT.clone(), innerWidth / innerHeight < 0.8 ? 2.8 : 2.4);
 };
@@ -4390,15 +4400,14 @@ const AREAS = {
   lounge: () => ({ p: new THREE.Vector3(11.9, 0, -0.8), z: phoneish() ? 2.0 : 1.7 }),
   crew: () => ({ p: new THREE.Vector3(7.6, 0, -0.6), z: phoneish() ? 2.3 : 1.9 }),
   curb: () => ({ p: new THREE.Vector3(20.4, 0, 1.6), z: phoneish() ? 2.1 : 1.8 }),
-  yard: () => ({ p: new THREE.Vector3(-1.2, 0, 5.2), z: phoneish() ? 2.0 : 1.7 }),
+  yard: () => ({ p: new THREE.Vector3(ORDER_SPOT.x, 0, ORDER_SPOT.z - 0.5), z: phoneish() ? 2.0 : 1.7 }),
 };
 function areaAt(x, z) {
-  if (x < -11) return null;
+  if (x < -11) return x > -27 && z > -0.5 && z < 5.6 && S.level >= ORDER_LEVEL ? 'yard' : null; // the Customs lot
   if (x >= 16.3 && z < 8) return 'curb';
   if (x >= 9.4 && z < 4.6) return 'lounge';
   if (x >= 6 && x < 9.4 && z < 4.6) return 'crew';
   if (z <= 1.6) return 'garage';
-  if (z < 9.5) return 'yard';
   return null;
 }
 let areaNow = null;
