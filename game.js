@@ -6163,7 +6163,7 @@ async function startSprint(k) {
   let lastCount = 3;
   MG.update = (dt) => {
     const prev = R.t; R.t += dt;
-    if (R.t < 0) { const n = Math.ceil(-R.t); if (n !== lastCount && n > 0) { lastCount = n; msg.textContent = n; AU.beep(false); } }
+    if (R.t < 0) { const n = Math.min(3, Math.ceil(-R.t)); if (n !== lastCount && n > 0) { lastCount = n; msg.textContent = n; AU.beep(false); } }
     else if (prev < 0) { msg.textContent = 'GO!'; AU.beep(true); setTimeout(() => { if (msg.textContent === 'GO!') msg.textContent = ''; }, 700); }
     const go = R.t >= 0;
     // your speed follows your taps over the last second
