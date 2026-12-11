@@ -4173,7 +4173,9 @@ const UPG_LOOK = { money: ['a loyalty board out front', 'a five-star sign on the
   hustle: ['a neon coffee sign', 'an awning and a bench out front', 'a glowing gem sign', 'string lights over the lounge', 'a rooftop billboard'],
   speed: ['', '', '', 'a pit crew banner and race tires', 'a robot arm in every bay'] };
 function upgView() {
-  return `<p class="note">Spend cash on the garage itself. Upgrades last forever, each one changes how the shop looks, and speed upgrades also cut the time left on jobs already running.</p>${SHOP_TREE.map((br) => {
+  const bi = S.bays.length, bp = BAY_PRICES[bi]; // the next work bay to buy, if any
+  const bay = bp ? `<div class="list"><div class="row ${S.level >= bp.l ? '' : 'lock'}"><span class="ic">${ICON.bay}</span><span class="mid"><b>Bay ${bi + 1}</b><small>${S.level >= bp.l ? `One more car at a time · you have ${bi}` : `Opens at level ${bp.l}`}</small></span><span class="end">${S.level >= bp.l ? `<button class="btn sm" data-act="buyBayShop" data-a="${bi}"><span class="tag c">${fmt(bp.c)}</span></button>` : `<span class="tag t">Lv ${bp.l}</span>`}</span></div></div>` : '';
+  return `${bay}<p class="note">Upgrades last forever and change how the shop looks.</p>${SHOP_TREE.map((br) => {
     const n = upg(br.id);
     return `<div class="tree"><div class="treeHead"><span class="ic">${ICON[br.icon] || ICON.star}</span><span class="mid"><b>${esc(br.name)}</b><small>${esc(upgSummary(br))}</small></span><span class="tag x">${n}/${br.tiers.length}</span></div>${br.tiers.map((t, k) => {
       const own = k < n, next = k === n, lock = t.l > S.level, look = (UPG_LOOK[br.id] || [])[k], desc = (t.desc || br.each) + (look ? ` Adds ${look}.` : '');
@@ -4228,7 +4230,7 @@ function openShop(tab = 'upg', slot = null) {
   setNav('shop');
   if (camState.scene !== 'shop') goScene('shop', { instant: true });
   if (slot !== null) camFocus(SLOTS[slot].clone(), 1.6); else camFocus(new THREE.Vector3(11.5, 0, -1), 1.15);
-  openSheet('Store', (t) => shopView(t), { tabs: [['upg', 'Upgrades'], ['move', 'Move up'], ['decor', 'Decor'], ['bays', 'Bays'], ['style', 'Looks'], ['gems', 'Gems']], tab, tall: true });
+  openSheet('Store', (t) => shopView(t), { tabs: [['upg', 'Upgrades'], ['decor', 'Decor'], ['style', 'Looks'], ['move', 'Move up']], tab: tab === 'bays' ? 'upg' : tab === 'gems' ? 'upg' : tab, tall: true });
 }
 // Reception: applicants come to the front desk here, and you manage your crew
 async function openReception(tab) { // Staff: a small centered window with Hire and your crew
@@ -4344,7 +4346,7 @@ function shopView(tab) {
   if (tab === 'move') return moveView();
   if (tab === 'decor') {
     const nx = freeSlot();
-    return `<p class="note">Fix up the lounge one piece at a time. Each piece earns cash on its own, even while you're away. Tap the cash bubbles in the lounge to collect.</p><div class="tree">${DECOR.map((d, k) => {
+    return `<p class="note">Each lounge piece earns cash, even while you're away.</p><div class="tree">${DECOR.map((d, k) => {
       const own = k < S.decor.length, next = k === nx, lock = d.l > S.level;
       const end = own ? '<span class="tag x">In the lounge</span>' : next ? (lock ? `<span class="tag t">Lv ${d.l}</span>` : `<button class="btn sm gold" data-act="buyDecor" data-a="${d.id}">${fmt(d.price)}</button>`) : `<span class="tag t">${lock ? `Lv ${d.l}` : fmt(d.price)}</span>`;
       return `<div class="node ${own ? 'own' : next ? 'next' : 'later'}"><i class="pip"></i><span class="mid"><b>${esc(d.name)}</b><small>$${d.rate} every ${fmtT(d.every)}</small></span><span class="end">${end}</span></div>`;
@@ -4360,14 +4362,20 @@ function shopView(tab) {
   }
   if (tab === 'style') return styleView();
   if (tab === 'gems') {
-    return `<p class="note">Gems rush jobs. There's nothing to buy with real money here: you earn gems by leveling up (+2 each level), daily streaks, and Legends Night races.</p>
-    <div class="row"><span class="ic">${ICON.bolt}</span><span class="mid"><b>You have ${S.gems} gems</b><small>1 gem rushes up to 15 minutes of a job</small></span></div>
+    return `<div class="row"><span class="ic">${ICON.bolt}</span><span class="mid"><b>You have ${S.gems} gems</b><small>1 gem rushes up to 15 minutes of a job</small></span></div>
     <div class="sec">Swap</div><div class="row"><span class="ic">${ICON.coin}</span><span class="mid"><b>Trade 1 gem for cash</b><small>$${fmt(gemCoinRate())} at your level</small></span><span class="end"><button class="btn sm gold" data-act="gemSwap" ${S.gems < 1 ? 'disabled' : ''}>Swap</button></span></div>`;
   }
   return '';
 }
 const gemCoinRate = () => 100 + S.level * 60;
-ACTS.gemSwap = () => { if (!spendGems(1)) return; addCoins(gemCoinRate(), { x: innerWidth / 2, y: innerHeight * 0.5 }); AU.coin(); renderSheet(); };
+ACTS.gemSwap = () => { if (!spendGems(1)) return; addCoins(gemCoinRate(), { x: innerWidth / 2, y: innerHeight * 0.5 }); AU.coin(); gemsModal(); };
+// tap the gem count at the top: what gems do, and the swap for cash
+function gemsModal() {
+  modal(`<h3>Gems</h3><p>You have ${S.gems}. Earn them by leveling up, daily streaks and goals. 1 gem rushes up to 15 minutes of a job.</p>
+  <div class="row"><span class="ic">${ICON.coin}</span><span class="mid"><b>Trade 1 gem for cash</b><small>$${fmt(gemCoinRate())} at your level</small></span><span class="end"><button class="btn sm gold" data-act="gemSwap" ${S.gems < 1 ? 'disabled' : ''}>Swap</button></span></div>
+  <div class="acts"><button class="btn" data-act="closeModal">Done</button></div>`);
+}
+$('#gemPill').onclick = () => { AU.init(); AU.click(); gemsModal(); };
 ACTS.buyBayShop = (i) => { buyBayPrompt(+i); };
 ACTS.buyDecor = async (id) => {
   const slot = freeSlot(), d = DECOR[slot]; if (slot < 0 || !d || d.id !== id) return;
@@ -4482,8 +4490,9 @@ ACTS.fireYes = (id) => {
 const driverMult = (id) => (id === 'you' || !crewDef(id) ? 1 : 1 + clamp((statOf(id, 'drive') - 35) / 65, 0, 1) * 0.1);
 function driverRow() {
   const racers = S.crew.filter((id) => statOf(id, 'drive') >= 35 || crewDef(id).type === 'racer');
+  if (!racers.length) return '';
   const chip = (id) => { if (id === 'you') return `<button class="chip ${S.driver === 'you' ? 'on' : ''}" data-act="pickDriver" data-a="you"><span class="av" style="background:#6b7383">Y</span>You <small>no boost</small></button>`; const d = crewDef(id), cd = d.raceCd > now(), busy = crewBusy(id) === 'trip'; return `<button class="chip ${S.driver === id ? 'on' : ''} ${cd || busy ? 'off' : ''}" data-act="${cd || busy ? '' : 'pickDriver'}" data-a="${id}"><span class="av" style="background:${d.color}">${esc(d.name[0])}</span>${esc(d.name.replace(/ ".*?"/, ''))} <small>${cd ? `rests ${fmtT((d.raceCd - now()) / 1000)}` : `+${Math.round((driverMult(id) - 1) * 100)}% power`}</small></button>`; };
-  return `<div class="sec">Driver</div><div class="seat">${['you', ...racers].map(chip).join('')}</div>${racers.length ? '<p class="note">A racer adds power, then rests for 10 minutes. They can still work bays while resting.</p>' : '<p class="note">Hire a racer to drive for a power boost.</p>'}`;
+  return `<div class="sec">Driver</div><div class="seat">${['you', ...racers].map(chip).join('')}</div><p class="note">A racer adds power, then rests for 10 minutes.</p>`;
 }
 ACTS.pickDriver = (id) => { S.driver = id; AU.click(); renderSheet(); saveSoon(); };
 ACTS.hire = async (id) => {
@@ -4616,7 +4625,9 @@ let raceTab = 'race';
 function openRace(tab) {
   setNav('race');
   if (tab) raceTab = tab;
-  openSheet('Race', (t) => { raceTab = t; return raceView(t); }, { tabs: [['race', 'Daily'], ['bl', BL_NAME], ['friends', 'Friends'], ['games', 'Games']], tab: raceTab, tall: true });
+  const online = NET.ready || NET.roomReady;
+  if (!online && raceTab === 'friends') raceTab = 'race';
+  openSheet('Race', (t) => { raceTab = t; return raceView(t); }, { tabs: [['race', 'Daily'], ['bl', BL_NAME], ...(online ? [['friends', 'Friends']] : []), ['games', 'Games']], tab: raceTab, tall: true });
   const bd = $('#sheetBody'); if (bd) bd.scrollTop = 0;
 }
 // the car you race with, its fuel and your record: one card at the top of every Race tab
@@ -4626,7 +4637,7 @@ function raceCarRows(car, st, d, away) {
   return `<div class="rcHero">
     <div class="rcCar"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span><span class="mid"><b>${esc(d.name)}</b><small><em>PI ${st.pi}</em> · ${Math.round(st.hp)} hp${away ? ' · on a road trip' : ''}</small></span><button class="btn ghost sm" data-act="raceSwap">Change</button></div>
     <div class="rcFuel"><span class="rcLbl" title="Race fuel">${ICON.bolt}</span><span class="pips">${Array.from({ length: FUEL_MAX }, (_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span><small>${full ? 'Fuel full' : `+1 in ${fmtT(fuelNext())}`}</small>${full ? '' : `<button class="btn sm gold" data-act="refuel">Fill <span class="tag g">1</span></button>`}</div>
-    <div class="rcRec">${ICON.flag}${rec}</div>
+    ${S.stats.races ? `<div class="rcRec">${ICON.flag}${rec}</div>` : ''}
   </div>`;
 }
 const rcIcon = (type) => `<span class="rcType" style="--rt:${RACE_TYPES[type].color}">${RACE_TYPES[type].name.charAt(0)}</span>`;
@@ -4643,7 +4654,7 @@ function raceView(tab) {
   if (tab === 'games') return `${top}<div class="sec">Mini games</div><div class="list">
     <div class="row rcRow"><span class="rcType" style="--rt:var(--red)">${ICON.flag}</span><span class="mid"><b>Tap Sprint</b><small>Tap fast to go fast. Beat two rivals down a 260 m strip. Uses 1 fuel.</small><small>${sprintMedals()}</small></span><span class="end"><button class="btn sm gold" data-act="sprintPick" ${away ? 'disabled' : ''}>Play</button></span></div>
     <div class="row rcRow"><span class="rcType" style="--rt:#a35bd6">${ICON.star}</span><span class="mid"><b>Sunday Car Show</b><small>Judges score style (paint, glow, rims, ride height) plus speed. Uses 1 fuel.</small></span><span class="end"><span class="rcPrize"><span class="tag c">${fmt(showPrize(1))}</span></span><button class="btn sm gold" data-act="carShow" ${away ? 'disabled' : ''}>Enter</button></span></div>
-    </div><p class="note">Big Lou's higher-or-lower deal comes up when you move to a bigger shop and sell him the cars you don't keep.</p>`;
+    </div>${cashSection(car, away)}`;
   const open = RACE_TIERS.filter((t) => t.l <= S.level), locked = RACE_TIERS.filter((t) => t.l > S.level);
   const nextLock = locked[0];
   return `${top}
@@ -4651,8 +4662,7 @@ function raceView(tab) {
     <div class="list">${(open.length > 5 && !rcShowAll ? open.slice(-5) : open).map((t) => rcRow(t, car, away)).join('')}${open.length > 5 ? `<button class="btn ghost wide sm" data-act="rcAll">${rcShowAll ? 'Hide the easier races' : `Show ${open.length - 5} easier race${open.length - 5 > 1 ? 's' : ''}`}</button>` : ''}
     ${nextLock ? `<div class="row lock rcRow">${rcIcon(nextLock.type || 'street')}<span class="mid"><b>${esc(nextLock.name)}</b><small>Opens at level ${nextLock.l}${locked.length > 1 ? ` · ${locked.length - 1} more after that` : ''}</small></span><span class="end"><span class="tag t">Lv ${nextLock.l}</span></span></div>` : ''}</div>
     ${driverRow()}
-    ${cashSection(car, away)}
-    <div class="rcHow"><b>How to race</b> Tap GAS on green, then SHIFT in the green zone. The thin blue band gives a boost. Jump the light and you lose. Green fit means your car suits the race type.</div>`;
+    ${S.stats.races >= 5 ? '' : `<div class="rcHow"><b>How to race</b> Tap GAS on green, then SHIFT in the green zone. The thin blue band gives a boost. Jump the light and you lose. Green fit means your car suits the race type.</div>`}`;
 }
 function friendRaceSection() {
   if (!NET.ready && !NET.roomReady) return `<div class="empty">Online play isn't on right now, or you're offline. When it is, friends who are playing show up here for live races, and you can race the cars in their garages.</div>`;
@@ -4771,7 +4781,9 @@ function blClaim(c, b) {
 function bmView(c) {
   if (!S.bm.owned.length) return `<div class="sec">Black market</div><p class="note">Black market parts only come from beating ${BL_NAME} racers. One part fits per car.</p>`;
   const on = bmOf(c);
-  return `<div class="sec">Black market</div>` + S.bm.owned.map((id) => {
+  const order = Object.keys(BLACK_MARKET); // fitted part first, then strongest power parts, then the rest in list order
+  const rank = (id) => (id === on ? -1e3 : -(BM_POWER[id] || 0) * 100 + order.indexOf(id) * 0.01);
+  return `<div class="sec">Black market</div>` + S.bm.owned.slice().sort((a, b) => rank(a) - rank(b)).map((id) => {
     const p = BLACK_MARKET[id], where = Object.entries(S.bm.fit).find(([, v]) => v === id), here = on === id;
     const other = where && +where[0] !== c.uid ? S.cars.find((x) => x.uid === +where[0]) : null;
     return `<div class="upg"><div class="mid"><b>${esc(p.name)}</b><br><small class="note">${esc(p.desc)}${other ? ` · on your ${esc(carDef(other.id).name)}` : ''}</small></div>${here ? '<button class="btn sm ghost" data-act="bmOff">Remove</button>' : `<button class="btn sm" data-act="bmFit" data-a="${id}">Fit</button>`}</div>`;
@@ -5100,10 +5112,10 @@ function cvView() {
   const invHtml = inv.length && NET.ready ? `<div class="sec">Invites</div><div class="list">${inv.map((x) => `<div class="row sel"><span class="ic">${ICON.flag}</span><span class="mid"><b>${esc(nameOf(x.from))} wants your help</b><small>Convoy code ${x.code}</small></span><span class="end"><button class="btn sm gold" data-act="cvAccept" data-a="${x.code}">Join</button><button class="btn sm ghost" data-act="cvDecline" data-a="${x.code}">No thanks</button></span></div>`).join('')}</div>` : '';
   return `${invHtml}${mine.length ? `<div class="sec">Your convoys</div><div class="list">${mine.map(cvRow).join('')}</div>` : ''}
   <div class="sec">Convoy board · today</div>
-  <p class="note">Big team jobs. Start one, then share its code so friends can help fill it. Everyone who helps gets paid. Run up to ${CONVOY_MAX} at once. Repair convoys open at level ${KIND_LEVEL.repair}, custom at ${KIND_LEVEL.custom} and build at ${KIND_LEVEL.build}.</p>
+  <p class="note">Big jobs with a deadline. Run up to ${CONVOY_MAX} at once${NET.ready ? ', and share the code so friends can help' : ''}.</p>
   <div class="list">${offers.map(offer).join('')}</div>
   <div class="sec">Team up</div>
-  ${NET.ready ? `<button class="btn wide ghost" data-act="cvJoinAsk">Join a friend's convoy with a code</button>` : `<p class="note">To team up, online play has to be set up for this game. Convoys still work solo.</p>`}`;
+  ${NET.ready ? `<button class="btn wide ghost" data-act="cvJoinAsk">Join a friend's convoy with a code</button>` : ''}`;
 }
 ACTS.cvStart = async (id) => {
   const t = cvTpl(id); if (!t || cvLevel(t) > S.level) return;
@@ -5302,10 +5314,14 @@ function openGoals() {
   openSheet('Goals', () => { const d = dqToday(), allDone = d.list.length && d.list.every((x) => x.got);
     return `<div class="sec">Today</div><div class="list">${d.list.map((x, i) => { const st = dqState(x); if (!st.q) return ''; return `<div class="row ${st.ready ? 'sel' : ''}"><span class="ic">${ICON.star}</span><span class="mid"><b>${esc(st.q.txt(x.n))}</b><div class="progress"><b style="width:${Math.round(100 * st.cur / x.n)}%"></b></div></span><span class="end">${x.got ? '<span class="tag x">Done</span>' : st.ready ? `<button class="btn sm gold" data-act="claimDq" data-a="${i}">Claim</button>` : `<span class="tag t">${fmt(st.cur)}/${fmt(x.n)}</span>`}<span class="tag c">${fmt(dqCash())}</span></span></div>`; }).join('')}
     <div class="row ${allDone && !d.all ? 'sel' : ''}"><span class="ic">${ICON.flag}</span><span class="mid"><b>Finish all three</b><small>New challenges every day.</small></span><span class="end">${d.all ? '<span class="tag x">Done</span>' : allDone ? '<button class="btn sm gold" data-act="claimDqAll">Claim</button>' : ''}<span class="tag g">2</span></span></div></div>
-    <div class="sec">Milestones</div><p class="note">Hit milestones to earn cash and gems.</p><div class="list">${GOALS.map((g) => [g, goalState(g)]).sort(([, a], [, b]) => (b.ready - a.ready) || (a.done - b.done) || (b.cur / b.target - a.cur / a.target)).map(([g, st]) => { // ready to claim first, finished last
+    <div class="sec">Milestones</div><div class="list">${(() => { const all = GOALS.map((g) => [g, goalState(g)]).sort(([, a], [, b]) => (b.ready - a.ready) || (a.done - b.done) || (b.cur / b.target - a.cur / a.target)); // ready to claim first, finished last
+      const few = all.filter(([, st], i) => st.ready || (!st.done && i < all.filter(([, x]) => x.ready).length + 3)); // what you can claim, plus the 3 closest
+      return { all, list: goalsShowAll ? all : few, more: all.length - few.length }; })().list.map(([g, st]) => {
     return `<div class="row ${st.ready ? 'sel' : ''}"><span class="ic">${ICON.flag}</span><span class="mid"><b>${esc(g.name)}: ${fmt(st.target)}</b><small>${st.done ? 'All tiers complete' : `Tier ${st.k + 1} of ${g.tiers.length}`}</small><div class="progress"><b style="width:${clamp(st.cur / st.target * 100, 0, 100)}%"></b></div></span><span class="end">${st.done ? '<span class="tag x">Done</span>' : st.ready ? `<button class="btn sm gold" data-act="claimGoal" data-a="${g.id}">Claim</button>` : `<span class="tag t">${fmt(Math.min(st.cur, st.target))}/${fmt(st.target)}</span>`}<span class="tag c">${fmt(st.reward.c)}</span>${st.reward.g ? `<span class="tag g">${st.reward.g}</span>` : ''}</span></div>`;
-  }).join('')}</div>`; }, { tall: true });
+  }).join('')}${(() => { const n = GOALS.length - GOALS.filter((g) => { const st = goalState(g); return st.ready; }).length; return n > 3 ? `<button class="btn ghost wide sm" data-act="goalsAll">${goalsShowAll ? 'Show fewer' : 'Show all milestones'}</button>` : ''; })()}</div>`; }, { tall: true });
 }
+let goalsShowAll = false;
+ACTS.goalsAll = () => { goalsShowAll = !goalsShowAll; AU.click(); renderSheet(); };
 ACTS.claimDq = (i) => {
   const d = dqToday(), x = d.list[+i]; if (!x || !dqState(x).ready) return;
   x.got = true; addCoins(dqCash(), { x: innerWidth / 2, y: innerHeight * 0.35 }); AU.bigCoin(); confetti(18);
@@ -5330,7 +5346,8 @@ $('#goalBtn').onclick = () => { AU.init(); AU.click(); openGoals(); };
 $('#menuBtn').onclick = () => {
   AU.init(); AU.click();
   modal(`<h3>Lugnut Lane</h3><p>Level ${S.level} · ${S.stats.jobs} jobs done · $${fmt(S.stats.earned)} earned</p>
-  <div class="acts" style="flex-direction:column"><button class="btn ghost wide" data-act="toggleMute">${S.muted ? 'Sound: off' : 'Sound: on'}</button><button class="btn ghost wide" data-act="gfx">Graphics: ${GFX.level === 'low' ? 'Light (faster)' : 'Fancy (glossy paint)'}</button>${SNOW.season ? `<button class="btn ghost wide" data-act="snow">Snow: ${SNOW.pref}</button>` : ''}<button class="btn ghost wide" data-act="howTo">How to play</button><button class="btn ghost wide" data-act="backup">Back up or move my save</button>${window.LUGNUT_NET ? `<button class="btn ghost wide" data-act="myName">My name for friends</button>` : ''}<button class="btn ghost wide" data-act="credits">Credits</button><button class="btn red wide" data-act="resetAsk">Start over</button><button class="btn wide" data-act="closeModal">Back to the shop</button></div>`);
+  <div class="acts menuSw"><button class="btn ghost sm" data-act="toggleMute">Sound ${S.muted ? 'off' : 'on'}</button><button class="btn ghost sm" data-act="gfx">${GFX.level === 'low' ? 'Light graphics' : 'Fancy graphics'}</button>${SNOW.season ? `<button class="btn ghost sm" data-act="snow">Snow ${SNOW.pref}</button>` : ''}</div>
+  <div class="acts" style="flex-direction:column"><button class="btn ghost wide" data-act="howTo">How to play</button><button class="btn ghost wide" data-act="backup">Back up or move my save</button>${window.LUGNUT_NET ? `<button class="btn ghost wide" data-act="myName">My name for friends</button>` : ''}<button class="btn ghost wide" data-act="credits">Credits</button><button class="btn red wide" data-act="resetAsk">Start over</button><button class="btn wide" data-act="closeModal">Done</button></div>`);
 };
 $('#lvl').onclick = () => { if (adminTap()) return; AU.init(); AU.click(); const need = xpNeed(S.level); const next = unlocksAt(S.level + 1); modal(`<div class="burst">${S.level}</div><h3>Level ${S.level}</h3><p>${S.level >= MAX_LEVEL ? 'Max level. Legend status.' : `${fmt(need - S.xp)} XP to level ${S.level + 1}`}</p>${next.length ? `<p>Next level unlocks:</p><ul>${next.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="acts"><button class="btn" data-act="closeModal">Got it</button></div>`); };
 
@@ -6867,7 +6884,7 @@ const SNOW = { cv: null, cx: null, flakes: [], w: 0, h: 0, shown: false, pref: '
 try { const v = localStorage.getItem('lugnut-snow'); SNOW.pref = v === 'off' || (!v && matchMedia('(prefers-reduced-motion:reduce)').matches) ? 'off' : 'on'; } catch (e) { /* */ }
 SNOW.season = winterSeason();
 function snowTick(dt) {
-  const want = SNOW.season && SNOW.pref === 'on' && (!RACE.active || (R && R.tier && R.tier.id === 'frost')) && !MG.active;
+  const want = SNOW.season && SNOW.pref === 'on' && (!RACE.active || (R && R.tier && R.tier.id === 'frost')) && !MG.active && (RACE.active || camState.scene === 'shop'); // not over the car garage view
   if (!want) { if (SNOW.shown) { SNOW.cv.style.display = 'none'; SNOW.shown = false; } return; }
   if (!SNOW.cv) {
     SNOW.cv = document.createElement('canvas'); SNOW.cv.id = 'snow'; SNOW.cx = SNOW.cv.getContext('2d');
