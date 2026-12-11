@@ -287,7 +287,7 @@ export const fitFor = (model, type) => { const f = MODEL_FIT[model]; return f ? 
          repair = every bay job you finish counts,
          custom = build cars to the request in the custom editor (free parts), a 60%+ match counts. */
 export const CONVOYS = [
-  { id: 'harbor',  kind: 'build',  l: 2, who: 'Harbor Freight Co.',  ask: 'needs work vans and trucks for the docks', models: ['van', 'delivery', 'truck', 'garbage-truck'], goal: 8,  days: 7, coins: 9000,  xp: 400, perk: { car: 'vanilla' } },
+  { id: 'harbor',  kind: 'build',  l: 2, who: 'Dockside Shipping Co.',  ask: 'needs work vans and trucks for the docks', models: ['van', 'delivery', 'truck', 'garbage-truck'], goal: 8,  days: 7, coins: 9000,  xp: 400, perk: { car: 'vanilla' } },
   { id: 'cabs',    kind: 'build',  l: 2, who: 'Metro Cab Co.',       ask: 'is rebuilding its taxi fleet', models: ['taxi', 'sedan'], goal: 6, days: 3, coins: 4500, xp: 220, perk: { gems: 5 } },
   { id: 'ranch',   kind: 'build',  l: 5, who: 'Big Sky Ranch',       ask: 'needs 4x4s and tractors before winter', models: ['suv', 'tractor', 'truck'], goal: 6, days: 7, coins: 14000, xp: 600, perk: { car: 'trailhound' } },
   { id: 'fleet1',  kind: 'repair', l: 1, who: 'City Works Dept.',    ask: 'sent its whole fleet in for service', goal: 25, days: 1, coins: 2500, xp: 150, perk: { gems: 3 } },

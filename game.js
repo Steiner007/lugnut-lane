@@ -153,6 +153,7 @@ function cleanBrand(b) {
 function sanitize(s) {
   const f = freshState(), num = (v, d) => (Number.isFinite(v) ? v : d);
   s.brand = cleanBrand(s.brand);
+  s.cvInv = (Array.isArray(s.cvInv) ? s.cvInv : []).filter((x) => x && /^[A-Z0-9]{6}$/.test(x.code) && typeof x.from === 'string' && now() - (x.t || 0) < 3 * 864e5).slice(-6);
   s.pokes = (Array.isArray(s.pokes) ? s.pokes : []).filter((x) => x && typeof x.to === 'string' && typeof x.id === 'string' && now() - (x.t || 0) < 864e5).slice(-10);
   s.pokeSeen = (Array.isArray(s.pokeSeen) ? s.pokeSeen : []).filter((x) => typeof x === 'string').slice(-150);
   s.helped = s.helped && typeof s.helped === 'object' ? s.helped : {};
@@ -4074,7 +4075,7 @@ function cvOffers() { // the same three offers for everyone on a given day: one 
 const cvTotal = (x) => Math.max(x.mine, CV.totals[x.code] || 0);
 const cvFull = (x) => cvTotal(x) >= cvTpl(x.id).goal;
 const cvLive = (x) => !x.claimed && now() < x.end && !cvFull(x);
-function cvReady() { return S && S.cv ? S.cv.list.filter((x) => !x.claimed && cvFull(x) && x.mine > 0).length : 0; }
+function cvReady() { return S && S.cv ? S.cv.list.filter((x) => !x.claimed && cvFull(x) && x.mine > 0).length + (NET.ready ? (S.cvInv || []).length : 0) : 0; }
 function cvPerkText(p) { return p.car ? `a free ${carDef(p.car).name}` : p.gems ? `${p.gems} gems` : p.part ? `the ${BLACK_MARKET[p.part].name} part` : ''; }
 function cvRefresh() { refreshNavDots(); if (UI.view && UI.view.title === 'Road Trips' && UI.view.tab === 'convoy' && !UI.pressing) renderSheet(); }
 function cvWatch(x) {
@@ -4138,7 +4139,10 @@ function cvView() {
     return `<div class="row ${lock ? 'lock' : ''}"><span class="ic">${ICON.car}</span><span class="mid"><b>${esc(t.who)}</b><small>${esc(t.ask)}: ${what} in ${t.days === 1 ? '1 day' : t.days + ' days'}</small><small>Pays $${fmt(t.coins)} + ${esc(cvPerkText(t.perk))} to everyone who helps</small></span>
       <span class="end">${lock ? `<span class="tag t">Lv ${cvLevel(t)}</span>` : have ? `<span class="tag">Running</span>` : `<button class="btn sm red" data-act="cvStart" data-a="${t.id}" ${running >= CONVOY_MAX ? 'disabled' : ''}>Start</button>`}</span></div>`;
   };
-  return `${mine.length ? `<div class="sec">Your convoys</div><div class="list">${mine.map(cvRow).join('')}</div>` : ''}
+  const inv = (S.cvInv || []).filter((x) => !S.cv.list.some((c) => c.code === x.code));
+  if (inv.length) resolveNames(inv.map((x) => x.from));
+  const invHtml = inv.length && NET.ready ? `<div class="sec">Invites</div><div class="list">${inv.map((x) => `<div class="row sel"><span class="ic">${ICON.flag}</span><span class="mid"><b>${esc(nameOf(x.from))} wants your help</b><small>Convoy code ${x.code}</small></span><span class="end"><button class="btn sm gold" data-act="cvAccept" data-a="${x.code}">Join</button><button class="btn sm ghost" data-act="cvDecline" data-a="${x.code}">No thanks</button></span></div>`).join('')}</div>` : '';
+  return `${invHtml}${mine.length ? `<div class="sec">Your convoys</div><div class="list">${mine.map(cvRow).join('')}</div>` : ''}
   <div class="sec">Convoy board · today</div>
   <p class="note">Big team jobs. Start one, then share its code so friends can help fill it. Everyone who helps gets paid. Run up to ${CONVOY_MAX} at once. Repair convoys open at level ${KIND_LEVEL.repair}, custom at ${KIND_LEVEL.custom} and build at ${KIND_LEVEL.build}.</p>
   <div class="list">${offers.map(offer).join('')}</div>
@@ -4156,14 +4160,23 @@ ACTS.cvStart = async (id) => {
   S.cv.list.push(x); saveSoon(); AU.buy(); cvWatch(x); cvRefresh();
   toast(`${t.who} convoy started!`, 'good');
 };
-ACTS.cvInvite = async (code) => {
+// invite a friend straight from the game: it rides on your shared garage card, like a helping hand
+ACTS.cvInvite = (code) => {
+  const fr = NET.players.filter(realFriend), sent = new Set((S.pokes || []).filter((x) => x.k === 'cv:' + code).map((x) => x.to));
+  resolveNames(fr.map((p) => p.uid));
+  modal(`<h3>Invite to this convoy</h3>${fr.length ? `<div class="list">${fr.slice(0, 12).map((p) => `<div class="row"><span class="mid"><b>${esc(nameOf(p.uid))}</b><small>Level ${p.lvl || 1}</small></span><span class="end">${sent.has(p.uid) ? '<span class="tag x">Invited</span>' : `<button class="btn sm gold" data-act="cvInvSend" data-a="${p.uid}|${code}">Invite</button>`}</span></div>`).join('')}</div>` : '<p class="note">No friends in the game yet. Share the code instead.</p>'}<p>Or share the code <b class="cvcode">${code}</b></p><div class="acts"><button class="btn ghost" data-act="cvCopy" data-a="${code}">Copy code</button><button class="btn" data-act="closeModal">Done</button></div>`);
+};
+ACTS.cvInvSend = (a) => { const [uid, code] = String(a).split('|'); if (!uid || !/^[A-Z0-9]{6}$/.test(code || '')) return; addPoke(uid, 'cv:' + code); publishSoon(); AU.buy(); toast(`Invite sent to ${nameOf(uid)}`, 'good'); ACTS.cvInvite(code); };
+ACTS.cvAccept = (code) => { S.cvInv = (S.cvInv || []).filter((x) => x.code !== code); cvJoinCode(code); };
+ACTS.cvDecline = (code) => { S.cvInv = (S.cvInv || []).filter((x) => x.code !== code); saveSoon(); cvRefresh(); };
+ACTS.cvCopy = async (code) => {
   const msg = `Help me fill a convoy in Lugnut Lane. Open Trips, then Convoys, tap Join and enter code ${code}`;
   try { await navigator.clipboard.writeText(msg); toast('Invite copied. Paste it to your friends.', 'good'); }
   catch (e) { modal(`<h3>Invite friends</h3><p>Send them this code. They open Trips, then Convoys, and tap Join.</p><div class="big cvcode">${code}</div><div class="acts"><button class="btn" data-act="closeModal">Done</button></div>`); }
 };
 ACTS.cvJoinAsk = () => modal(`<h3>Join a convoy</h3><p>Enter the 6-letter code your friend sent you.</p><input id="cvIn" maxlength="6" autocomplete="off" style="width:100%;font:400 24px Bungee,sans-serif;text-align:center;text-transform:uppercase;border:3px solid var(--ink);border-radius:12px;padding:8px;user-select:text;-webkit-user-select:text"><div class="acts"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn gold" data-act="cvJoin">Join</button></div>`);
-ACTS.cvJoin = async () => {
-  const code = String(($('#cvIn') || {}).value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+ACTS.cvJoin = () => cvJoinCode(String(($('#cvIn') || {}).value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''));
+async function cvJoinCode(code) {
   if (!/^[A-Z0-9]{6}$/.test(code)) { toast('Codes are 6 letters and numbers', 'bad'); AU.error(); return; }
   if (S.cv.list.some((x) => x.code === code) || S.cv.done.includes(code)) { toast("You're already in that convoy"); closeModal(); return; }
   if (!NET.ready) { toast("Joining needs online play, which isn't set up yet", 'bad'); return; }
@@ -4175,7 +4188,7 @@ ACTS.cvJoin = async () => {
   const x = { code, id: t.id, start: Number(d.start) || now(), end: d.end, mine: 0, claimed: false, owner: false };
   S.cv.list.push(x); saveSoon(); closeModal(); cvWatch(x); AU.buy(); cvRefresh();
   toast(`You joined the ${t.who} convoy!`, 'good');
-};
+}
 ACTS.cvDrop = (code) => { S.cv.list = S.cv.list.filter((x) => x.code !== code); if (CV.subs[code]) { CV.subs[code](); delete CV.subs[code]; } saveSoon(); cvRefresh(); };
 ACTS.cvSend = (code) => {
   const x = S.cv.list.find((q) => q.code === code); if (!x || !cvLive(x)) return; const t = cvTpl(x.id);
@@ -6003,13 +6016,15 @@ ACTS.prankGo = (k) => {
   addPoke(NET.visit.uid, 'prank:' + k); closeModal(); AU.honk && AU.honk(); toast(`Pranked! ${NET.visit.name} will find the ${p.name.toLowerCase()} next time they look.`, 'good');
 };
 function readPokes() {
-  if (!S || !NET.me) return; const seen = new Set(S.pokeSeen || []); let help = [], pr = [];
+  if (!S || !NET.me) return; const seen = new Set(S.pokeSeen || []); let help = [], pr = [], inv = [];
   for (const p of NET.players) {
     if (p.uid === NET.me || !Array.isArray(p.pokes)) continue;
     for (const x of p.pokes) {
       if (!x || x.to !== NET.me || typeof x.id !== 'string' || seen.has(x.id) || !(now() - (Number(x.t) || 0) < 864e5)) continue;
       seen.add(x.id); S.pokeSeen = [...(S.pokeSeen || []), x.id].slice(-150);
-      if (x.k === 'help') help.push(p.uid); else if (typeof x.k === 'string' && PRANKS[x.k.slice(6)]) pr.push([p.uid, x.k.slice(6)]);
+      if (x.k === 'help') help.push(p.uid);
+      else if (typeof x.k === 'string' && /^cv:[A-Z0-9]{6}$/.test(x.k)) { const code = x.k.slice(3); if (!S.cv.list.some((c) => c.code === code) && !S.cv.done.includes(code) && !(S.cvInv || []).some((c) => c.code === code)) { S.cvInv = [...(S.cvInv || []), { code, from: p.uid, t: now() }].slice(-6); inv.push(p.uid); } }
+      else if (typeof x.k === 'string' && PRANKS[x.k.slice(6)]) pr.push([p.uid, x.k.slice(6)]);
     }
   }
   if (help.length) {
@@ -6019,7 +6034,8 @@ function readPokes() {
     setTimeout(() => toast(`${help.map(nameOf).join(' and ')} lent you a hand! ${cut ? 'Your jobs are 2 minutes closer to done and ' : ''}+$${fmt(tip)}.`, 'good'), 400);
   }
   for (const [from, k] of pr) { S.pranks = [...(S.pranks || []), { k, from, until: now() + 15 * 60e3 }].slice(-6); setTimeout(() => toast(`${nameOf(from)} ${PRANKS[k].txt}! Tap it to clean up.`, 'good'), 600); }
-  if (help.length || pr.length) { syncPranks(); saveSoon(); }
+  if (inv.length) { resolveNames(inv); setTimeout(() => toast(`${nameOf(inv[0])} invited you to a convoy! See Trips, Convoys.`, 'good'), 800); refreshNavDots(); cvRefresh(); }
+  if (help.length || pr.length || inv.length) { syncPranks(); saveSoon(); }
 }
 // prank visuals in your shop; tapping one cleans them all up for a little cash
 const PRANK_G = new THREE.Group(); let prankKey = '';
