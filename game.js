@@ -4705,7 +4705,7 @@ function blSection() {
   const head = !nx ? `<div class="row sel"><span class="ic">${ICON.star}</span><span class="mid"><b>Tier ${lastTn} cleared!</b><small>You beat all ${BL_ALL.length}. Numbers #${100 - BL_ALL.length} to #1 come in a later update.</small></span></div>`
     : !blReady(nx) ? `<div class="rcLock"><span class="rcLockTop">${ICON.flag}<b>Tier ${tn} opens at level ${lk.level}</b></span><p>${lk.text}</p><div class="stat"><span>Level</span><i><b style="width:${Math.round(100 * Math.min(S.level, lk.level) / lk.level)}%"></b></i><span>${Math.min(S.level, lk.level)}/${lk.level}</span></div></div>`
     : blRow(nx, 'next');
-  return `<div class="sec">${BL_NAME} · Tier ${tn}</div><p class="note">${tierNotes[tn]} Beat one and flip a card: their pink slip, a black market part or cash. Uses 1 fuel.</p>
+  return `<div class="sec">${BL_NAME} · Tier ${tn}</div>${beaten.length ? '' : `<p class="note">${tierNotes[tn]}${Object.keys(S.bl.beaten).length ? '' : ' Beat one and flip a card: their pink slip, a black market part or cash. Uses 1 fuel.'}</p>`}
   <div class="list">${head}${beaten.slice().reverse().map((b) => blRow(b, 'old')).join('')}${tDone}</div>`;
 }
 ACTS.blGo = (rank) => {
