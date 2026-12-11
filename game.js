@@ -1066,6 +1066,16 @@ function place(key, x, z, s = 1.7, ry = 0, y = 0) {
 const STYLE3D = {};
 const lamps = []; // emissive materials that glow at night
 const shopLights = [];
+const lightPools = []; // soft pools of light on the ground in front of every building, brighter at night
+function storeLight(x, z, w, dz = 1, parent = world, h = 3.0) {
+  // a lamp bar over the front door and a warm glow on the pavement in front of it
+  const hm = new THREE.MeshStandardMaterial({ color: '#fff7d6', emissive: '#ffd77a', emissiveIntensity: 0.1 });
+  lamps.push({ m: hm, on: 2.4, off: 0.05, street: true });
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(Math.min(w * 0.6, 4), 0.1, 0.22), hm); bar.position.set(x, h, z + dz * 0.12); parent.add(bar);
+  const pm = new THREE.MeshBasicMaterial({ map: TEX.glow, color: '#ffcf8a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.05, 4.2), pm); pool.rotation.x = -Math.PI / 2; pool.position.set(x, 0.035, z + dz * 1.9); pool.renderOrder = 2; parent.add(pool);
+  lightPools.push(pm);
+}
 const BAYS3D = [];
 function buildWorld() {
   // ground
@@ -1362,7 +1372,8 @@ function buildTown() {
     box(o.w + 0.2, 0.25, 4.2, mat('#5a5f6b'), o.x, h, z, world, false);
     const aw = new THREE.Mesh(new THREE.BoxGeometry(o.w - 0.6, 0.12, 1.1), mat(o.sc)); aw.position.set(o.x, 2.2, z - 2.5); aw.rotation.x = -0.35; world.add(aw);
     box(o.w - 1.6, 1.3, 0.05, mat('#cfe8ff', { roughness: 0.1 }), o.x, 0.5, z - 2.02, world, false);
-    const sg = new THREE.Mesh(new THREE.PlaneGeometry(o.w - 1, 0.7), new THREE.MeshStandardMaterial({ map: signTex(o.name, '#f4f1e8', o.sc, 1024, 180), roughness: 0.6 })); sg.position.set(o.x, 2.75, z - 2.03); sg.rotation.y = Math.PI; world.add(sg);
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(o.w - 1, 0.7), new THREE.MeshStandardMaterial({ map: signTex(o.name, '#f4f1e8', o.sc, 1024, 180), roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0 })); sg.material.emissiveMap = sg.material.map; lamps.push({ m: sg.material, on: 0.6, off: 0, street: true }); sg.position.set(o.x, 2.75, z - 2.03); sg.rotation.y = Math.PI; world.add(sg);
+    storeLight(o.x, z - 2.05, o.w, -1, world, 3.05);
   });
   // Bun Voyage: the burger place up the road, with its own tall sign
   { const x = -6, z = 19;
@@ -1388,6 +1399,8 @@ function buildTown() {
   // future shops on each side of the block
   FUTURE.push(makeFutureShop('custom', -20, -4.2, 9, 8, 0)); // set back from the street so it has its own customer lot
   FUTURE.push(makeFutureShop('build', 32.5, -1.6, 9, 8, 0));
+  storeLight(-6, 16.4, 9, -1, world, 3.3); // Bun Voyage
+  storeLight(-20, -0.15, 9, 1, world, 3.4); storeLight(32.5, 2.45, 9, 1, world, 3.4); // Custom and Build shops
   livenStreet(sideM, fenceM);
   syncFutureShops();
 }
@@ -4783,11 +4796,12 @@ function applyTimeOfDay(force) {
   let n = 0;
   if (h < 5.5 || h > 20.5) n = 1; else if (h < 7.5) n = 1 - (h - 5.5) / 2; else if (h > 18.5) n = (h - 18.5) / 2;
   const dusk = Math.max(0, 1 - Math.abs(n - 0.5) * 2);
-  const sky = new THREE.Color('#79b4dc').lerp(new THREE.Color('#ffb38a'), dusk * 0.6).lerp(new THREE.Color('#1c2547'), n * 0.9);
+  const sky = new THREE.Color('#79b4dc').lerp(new THREE.Color('#ffb38a'), dusk * 0.6).lerp(new THREE.Color('#25305a'), n * 0.85);
   scene.background = sky; document.body.style.background = '#' + sky.getHexString();
-  hemi.intensity = lerp(0.82, 0.24, n); hemi.color.set('#dff1ff').lerp(new THREE.Color('#6f86e8'), n);
-  sun.intensity = lerp(2.0, 0.22, n); sun.color.set('#fff3dc').lerp(new THREE.Color('#ff9a5a'), dusk * 0.7).lerp(new THREE.Color('#9fb4ff'), n * 0.8);
-  scene.environmentIntensity = lerp(0.32, 0.08, n);
+  hemi.intensity = lerp(0.82, 0.46, n); hemi.color.set('#dff1ff').lerp(new THREE.Color('#6f86e8'), n);
+  sun.intensity = lerp(2.0, 0.5, n); sun.color.set('#fff3dc').lerp(new THREE.Color('#ff9a5a'), dusk * 0.7).lerp(new THREE.Color('#9fb4ff'), n * 0.8);
+  scene.environmentIntensity = lerp(0.32, 0.17, n);
+  lightPools.forEach((m) => { m.opacity = n * 0.55; });
   shopLights.forEach((l) => { l.intensity = n * 22; l.visible = n > 0.02; });
   setBloomForNight(n);
   lamps.forEach((l) => { l.m.emissiveIntensity = l.street ? lerp(l.off || 0, l.on, n) : lerp(l.off ?? 0, l.on, Math.max(n, 0.35)); });
@@ -6312,7 +6326,7 @@ function updatePranks(t) { for (const g of PRANK_G.children) g.traverse((o) => {
 function cleanPranks() { const n = (S.pranks || []).length; if (!n) return; S.pranks = []; syncPranks(); addCoins(20 * n, { x: innerWidth / 2, y: innerHeight * 0.45 }); AU.clank && AU.clank(); toast('All cleaned up!', 'good'); saveSoon(); }
 function visitBarText(p) {
   const busy = (Array.isArray(p.jobs) ? p.jobs : []).filter(Boolean).length, bays = Number(p.bays) || 1;
-  return `Visiting ${NET.visit.name}'s ${cleanBrand(p.brand).name} (look only) · Level ${clamp(Number(p.lvl) || 1, 1, MAX_LEVEL)} · ${busy} of ${bays} bay${bays === 1 ? '' : 's'} working`;
+  return [`${NET.visit.name}'s ${cleanBrand(p.brand).name}`, `Level ${clamp(Number(p.lvl) || 1, 1, MAX_LEVEL)} · ${busy} of ${bays} bay${bays === 1 ? '' : 's'} working · look only`];
 }
 function showVisit(p, cars, first) {
   NET.visit.cars.forEach((c) => disposeCar(c)); NET.visit.cars = [];
@@ -6320,7 +6334,7 @@ function showVisit(p, cars, first) {
   const fl = FLOORS.find((f) => f.id === (p.style && p.style.floor)), wl = WALLS.find((w) => w.id === (p.style && p.style.wall));
   if (STYLE3D.floor && fl) { STYLE3D.floor.map = floorTex(fl.id); STYLE3D.floor.needsUpdate = true; }
   if (STYLE3D.wall && wl) { STYLE3D.wall.map = wallTex(wl.id); STYLE3D.wall.needsUpdate = true; }
-  $('#visitName').textContent = visitBarText(p);
+  const vt = visitBarText(p); $('#visitName').textContent = vt[0]; $('#visitSub').textContent = vt[1];
   NET.visit.list = cars; NET.visit.key = visitKey(p);
 }
 ACTS.visit = async (uid) => {
@@ -6332,7 +6346,7 @@ ACTS.visit = async (uid) => {
   lotCars.forEach((e) => { e.car.root.visible = false; }); lotLabels.forEach((L) => { L.show = false; });
   $('#visitBar').hidden = false; document.body.classList.add('visiting');
   showVisit(p, cars, true);
-  goScene('cars'); AU.open();
+  camState.wantYaw = 0; await goScene('cars'); camFocus(SCENES.cars.home(), SCENES.cars.zoom()); AU.open();
 };
 // their shop changed while you're looking at it: show the new cars, style and bays live
 async function visitLive(p) {
