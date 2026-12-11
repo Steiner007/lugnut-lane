@@ -39,6 +39,10 @@ export const CARS = [
   { id: 'stretch', rarity: 'epic',   name: 'Stretch Royale',    model: 'limo',             price: 34000, l: 12, hp: 330, seats: 8, trip: 0.35, paint: '#1b1d22', blurb: 'Long enough to need two zip codes. Trips pay 35% more.' },
   { id: 'falcata', rarity: 'epic',   name: 'Falcata GT',        model: 'race',             price: 45000, l: 12, hp: 520, seats: 2, paint: '#e8e8e8', blurb: 'Low, wide, and slightly rude.' },
   { id: 'vector', rarity: 'legendary',    name: 'Neon Vector X',     model: 'race-future',      price: 90000, l: 15, hp: 760, seats: 2, paint: '#1fd1b2', blurb: 'From a future with better tires.' },
+  { id: 'thunder', rarity: 'epic',   name: 'Thunderhead V8',    model: 'sedan-sports',     price: 60000, l: 17, hp: 560, seats: 4, paint: '#c0392b', blurb: 'Two doors short of subtle.' },
+  { id: 'titan', rarity: 'epic',     name: 'Titan Crawler',     model: 'truck',            price: 75000, l: 20, hp: 640, seats: 3, paint: '#ff8a2b', blurb: 'Lifted, locked and allergic to pavement.' },
+  { id: 'apex', rarity: 'legendary', name: 'Apex GT-R',         model: 'race',             price: 140000, l: 24, hp: 900, seats: 2, paint: '#1b1d22', blurb: 'No top speed. Just a top bravery.' },
+  { id: 'zenith', rarity: 'legendary', name: 'Zenith Hyper X',  model: 'race-future',      price: 260000, l: 29, hp: 1150, seats: 2, paint: '#ff5fa2', blurb: 'The last car you will ever need. Until the next one.' },
 
   // Rare special editions: never sold at the dealer. Found in Barn Finds or earned in events.
   { id: 'cabbie-midnight', rarity: 'rare', special: 'barn', name: 'Midnight Cabbie',          model: 'taxi',             price: 6000,  l: 3,  hp: 190, seats: 4, paint: '#3a2470', finish: 'pearl',  blurb: 'Only drives after dark. Meter runs on vibes.' },
