@@ -2314,12 +2314,12 @@ function updateCurb() {
     if (S.curb.length < CURB.length) {
       const free = [0, 1, 2].filter((s) => !S.curb.some((c) => c.spot === s));
       const avail = JOBS.filter((j) => j.l <= S.level);
-      const weights = avail.map((j, k) => 1 / (1 + k * 0.6));
+      const weights = avail.map((j, k) => (avail.length < 2 ? 1 : 0.5 + k / (avail.length - 1))); // newer jobs show up more, so new unlocks get used
       let r = Math.random() * weights.reduce((a, b) => a + b, 0), job = avail[0];
       for (let k = 0; k < avail.length; k++) { r -= weights[k]; if (r <= 0) { job = avail[k]; break; } }
       if (free.length) S.curb.push({ key: S.nextCurb + '' + Math.random().toString(36).slice(2, 6), spot: pick(free), job: job.id, bonus: 0.3, expires: Math.max(S.nextCurb + 600e3, t + 120e3), model: pick(CUSTOMER_MODELS), paint: pick(PAINTS), arrived: S.nextCurb });
     }
-    S.nextCurb += rand(70, 160) * (perk(2) ? 500 : 1000);
+    S.nextCurb += rand(55, 120) * (perk(2) ? 500 : 1000);
   }
   syncWaitBtn();
   // sync visuals
@@ -2589,7 +2589,7 @@ function openBay(i) {
       if (!jj.crew && now() < jj.end) return diyBayView(i);
       const job = jobById(jj.id), c = crewDef(jj.crew), rem = (jj.end - now()) / 1000, j = jj;
       const cost = Math.max(1, Math.ceil(rem / (perk(3) ? 1500 : 900)));
-      return `<div class="row"><span class="ic">${ICON.wrench}</span><span class="mid"><b>${esc(job.name)}</b><small>${esc(c.name)} is on it${(j.helpers || []).length ? ` with ${j.helpers.map((h) => esc(crewDef(h).name)).join(' and ')}` : ''}${j.bonus ? ' · +30% tip' : ''}</small><div class="progress"><b style="width:${clamp(((now() - j.start) / (j.end - j.start)) * 100, 0, 100)}%"></b></div></span><span class="end"><span class="tag t">${rem > 0 ? fmtT(rem) + ' left' : 'Done!'}</span><span class="tag c">${fmt(jobPay(job, j.crew, j.bonus))}</span></span></div>
+      return `<div class="row"><span class="ic">${ICON.wrench}</span><span class="mid"><b>${esc(job.name)}</b><small>${c ? `${esc(c.name)} is on it` : 'You did this one by hand'}${(j.helpers || []).length ? ` with ${j.helpers.map((h) => esc(crewDef(h).name)).join(' and ')}` : ''}${j.bonus ? ' · +30% tip' : ''}</small><div class="progress"><b style="width:${clamp(((now() - j.start) / (j.end - j.start)) * 100, 0, 100)}%"></b></div></span><span class="end"><span class="tag t">${rem > 0 ? fmtT(rem) + ' left' : 'Done!'}</span><span class="tag c">${fmt(jobPay(job, j.crew, j.bonus))}</span></span></div>
       <div class="row"><span class="mid"><b>Keep doing ${esc(job.name)}</b><small>When this car leaves, the bay pulls in the next customer who wants the same job.</small></span><span class="end"><button class="btn sm ${S.bays[i].repeat === job.id ? 'gold' : 'ghost'}" data-act="bayRepeat" data-a="${job.id}" data-b="${i}">${S.bays[i].repeat === job.id ? 'On' : 'Off'}</button></span></div>
       <p class="note">When it's done the car drives out by itself and the cash waits by the bay.</p>
       ${rem > 0 ? `<button class="btn gold wide" data-act="rush" data-a="${i}">Rush now for <span class="tag g">${cost}</span></button>` : ''}${rem > 0 ? upgPitch() : ''}`;
@@ -3551,7 +3551,10 @@ function payTick() {
   const t = now(); if (t < S.pay.last + PAY_EVERY) return;
   let n = Math.floor((t - S.pay.last) / PAY_EVERY); const capped = n > PAY_CAP; n = Math.min(n, PAY_CAP);
   const total = wagesTotal() * n; S.pay.last = capped ? t : S.pay.last + n * PAY_EVERY;
-  if (total > 0) { S.coins -= total; bumpHud(); toast(`Payday: ${fmt(total)} in wages${n > 1 ? ` for ${n} shop days` : ''}${S.coins < 0 ? '. You are in the red!' : ''}`, S.coins < 0 ? 'bad' : ''); }
+  if (total > 0) { // wages never push you into the red: when cash is short the crew lets the rest slide
+    const paid = Math.min(total, Math.max(0, S.coins)); S.coins -= paid; bumpHud();
+    toast(paid < total ? `Payday: you paid ${fmt(paid)} of ${fmt(total)} in wages. The crew let the rest slide this time.` : `Payday: ${fmt(total)} in wages${n > 1 ? ` for ${n} shop days` : ''}`, paid < total ? 'bad' : '');
+  }
   saveSoon();
 }
 let hiring = false;
