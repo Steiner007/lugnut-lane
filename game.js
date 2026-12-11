@@ -4650,8 +4650,8 @@ function raceView(tab) {
   if (tab === 'bl') return top + blSection();
   if (tab === 'friends') return top + friendRaceSection();
   if (tab === 'games') return `${top}<div class="sec">Mini games</div><div class="list">
-    <div class="row rcRow"><span class="rcType" style="--rt:var(--red)">${ICON.flag}</span><span class="mid"><b>Tap Sprint</b><small>Tap fast to go fast. Beat two rivals down a 260 m strip. Uses 1 fuel.</small><small>${sprintMedals()}</small></span><span class="end"><button class="btn sm gold" data-act="sprintPick" ${away ? 'disabled' : ''}>Play</button></span></div>
-    <div class="row rcRow"><span class="rcType" style="--rt:#a35bd6">${ICON.star}</span><span class="mid"><b>Sunday Car Show</b><small>Judges score style (paint, glow, rims, ride height) plus speed. Uses 1 fuel.</small></span><span class="end"><span class="rcPrize"><span class="tag c">${fmt(showPrize(1))}</span></span><button class="btn sm gold" data-act="carShow" ${away ? 'disabled' : ''}>Enter</button></span></div>
+    <div class="row rcRow"><span class="rcType" style="--rt:var(--red)">${ICON.flag}</span><span class="mid"><b>Tap Sprint</b><small>Tap fast to go fast. Beat two rivals down a 260 m strip. Uses 1 fuel.</small></span><span class="end"><button class="btn sm gold" data-act="sprintPick" ${away ? 'disabled' : ''}>Play</button></span></div>
+    <div class="row rcRow"><span class="rcType" style="--rt:#a35bd6">${ICON.star}</span><span class="mid"><b>Sunday Car Show</b><small>Judges score your car's looks and speed. Uses 1 fuel.</small></span><span class="end"><span class="rcPrize"><span class="tag c">${fmt(showPrize(1))}</span></span><button class="btn sm gold" data-act="carShow" ${away ? 'disabled' : ''}>Enter</button></span></div>
     </div>${cashSection(car, away)}`;
   const open = RACE_TIERS.filter((t) => t.l <= S.level), locked = RACE_TIERS.filter((t) => t.l > S.level);
   const nextLock = locked[0];
@@ -6262,11 +6262,11 @@ const SPRINT_TIERS = [
 ];
 function sprintRec(id) { S.mg.sprint = S.mg.sprint && typeof S.mg.sprint === 'object' ? S.mg.sprint : {}; const r = S.mg.sprint[id]; return r && typeof r === 'object' ? { best: Number(r.best) > 0 ? Number(r.best) : 0, wins: Math.max(0, Math.floor(Number(r.wins) || 0)) } : { best: 0, wins: 0 }; }
 function sprintWins() { return SPRINT_TIERS.reduce((n, t) => n + sprintRec(t.id).wins, 0); }
-function sprintMedals() { return SPRINT_TIERS.filter((t) => t.l <= S.level).map((t) => { const r = sprintRec(t.id); return `${t.name.replace(' Sprint', '')}: ${r.best ? r.best.toFixed(2) + 's' : '–'}`; }).join(' · '); }
 ACTS.sprintPick = () => {
+  const shownSprint = nextLockOnly(SPRINT_TIERS);
   modal(`<h3>Tap Sprint</h3><p>Tap as fast as you can. The faster you tap, the faster your car goes. Beat both rivals to the line.</p><div class="list">${SPRINT_TIERS.map((t, k) => {
-    const r = sprintRec(t.id), lock = t.l > S.level;
-    return `<div class="row ${lock ? 'lock' : ''}"><span class="ic">${ICON.flag}</span><span class="mid"><b>${esc(t.name)}</b><small>${lock ? `Unlocks at level ${t.l}` : `Win ${fmt(Math.round(t.prize * moneyMult()))} · best ${r.best ? r.best.toFixed(2) + 's' : 'not run yet'}`}</small></span>
+    const r = sprintRec(t.id), lock = t.l > S.level; if (!shownSprint.includes(t)) return '';
+    return `<div class="row ${lock ? 'lock' : ''}"><span class="ic">${ICON.flag}</span><span class="mid"><b>${esc(t.name)}</b><small>${lock ? `Unlocks at level ${t.l}` : `Win $${fmt(Math.round(t.prize * moneyMult()))}${r.best ? ' · best ' + r.best.toFixed(2) + 's' : ''}`}</small></span>
     <span class="end">${lock ? `<span class="tag t">Lv ${t.l}</span>` : `<button class="btn sm red" data-act="sprintGo" data-a="${k}">Go</button>`}</span></div>`;
   }).join('')}</div><p class="note">Uses 1 race fuel. You have ${fuelNow().n}.</p><div class="acts"><button class="btn ghost" data-act="closeModal">Not now</button></div>`);
 };
