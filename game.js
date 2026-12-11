@@ -2693,6 +2693,29 @@ function jobRow(job, crew, bonus = 0) {
     <span class="end"><span class="tag t">${fmtT(crew ? jobDuration(job, crew) : Math.round(job.t * speedMult()))}</span><span class="tag c">${fmt(crew ? jobPay(job, crew, bonus) : job.c)}</span><span class="tag x">+${crew ? jobXp(job, crew) : job.x} XP</span></span>
   </button>`;
 }
+// extra mechanics on a job that's already running: each one cuts the time left
+function helperRow(i) {
+  const j = S.bays[i].job, job = jobById(j.id), sk = jobSkill(job), on = j.helpers || [];
+  const pool = freeCrew().filter((id) => id !== j.crew && !isDeskCrew(id) && (crewDef(id) || {}).type !== 'desk');
+  if (!on.length && !pool.length) return '';
+  const rem = Math.max(0, (j.end - now()) / 1000), base = jobDuration(job, j.crew, on);
+  const chip = (id, inJob) => { const d = crewDef(id), next = inJob ? on.filter((h) => h !== id) : [...on, id], r = rem * jobDuration(job, j.crew, next) / base;
+    return `<button class="chip ${inJob ? 'on' : ''}" data-act="bayHelp" data-a="${id}" data-b="${i}"><span class="av" style="background:${d.color}">${esc(d.name[0])}</span>${esc(d.name.replace(/ ".*?"/, '').split(' ')[0])} <small>${inJob ? 'helping · tap to send back' : `${fmtT(r)} left with them`}</small></button>`; };
+  const full = on.length >= sk.help;
+  return `<div class="sec">Extra hands <span class="tag t">${on.length}/${sk.help}</span></div><div class="seat">${on.map((id) => chip(id, true)).join('')}${full ? '' : pool.map((id) => chip(id, false)).join('')}</div><p class="note">${full ? 'No more room around this car.' : `Free workers can jump in. Each one makes it faster.`}</p>`;
+}
+ACTS.bayHelp = (id, i) => {
+  i = +i; const b = S.bays[i], j = b && b.job; if (!j || !j.crew) return;
+  const job = jobById(j.id), on = j.helpers || (j.helpers = []), k = on.indexOf(id), rem = Math.max(0, j.end - now());
+  if (rem <= 0) return;
+  const before = jobDuration(job, j.crew, on);
+  if (k >= 0) { on.splice(k, 1); sendCrewHome(id); }
+  else { if (on.length >= jobSkill(job).help || crewBusy(id) || !S.crew.includes(id)) return; on.push(id); sendHelperToBay(id, i, on.length - 1); }
+  const after = jobDuration(job, j.crew, on);
+  j.end = now() + rem * after / before;
+  AU.click(); if (k < 0) { AU.tone(880, 0.08, 'triangle', 0.06); toast(`${crewDef(id).name.replace(/ ".*?"/, '').split(' ')[0]} is helping in Bay ${i + 1}. ${fmtT((rem - rem * after / before) / 1000)} faster.`, 'good'); }
+  renderSheet(); saveSoon();
+};
 let bayCtx = { i: 0, crew: null };
 function openBay(i) {
   const j = S.bays[i].job;
@@ -2705,6 +2728,7 @@ function openBay(i) {
       const cost = Math.max(1, Math.ceil(rem / (perk(3) ? 1500 : 900)));
       return `<div class="row"><span class="ic">${ICON.wrench}</span><span class="mid"><b>${esc(job.name)}</b><small>${c ? `${esc(c.name)} is on it` : 'You did this one by hand'}${(j.helpers || []).length ? ` with ${j.helpers.map((h) => esc(crewDef(h).name)).join(' and ')}` : ''}${j.bonus ? ' · +30% tip' : ''}</small><div class="progress"><b style="width:${clamp(((now() - j.start) / (j.end - j.start)) * 100, 0, 100)}%"></b></div></span><span class="end"><span class="tag t">${rem > 0 ? fmtT(rem) + ' left' : 'Done!'}</span><span class="tag c">${fmt(jobPay(job, j.crew, j.bonus))}</span></span></div>
       <div class="row"><span class="mid"><b>Keep doing ${esc(job.name)}</b><small>When this car leaves, the bay pulls in the next customer who wants the same job.</small></span><span class="end"><button class="btn sm ${S.bays[i].repeat === job.id ? 'gold' : 'ghost'}" data-act="bayRepeat" data-a="${job.id}" data-b="${i}">${S.bays[i].repeat === job.id ? 'On' : 'Off'}</button></span></div>
+      ${c && rem > 15 ? helperRow(i) : ''}
       <p class="note">When it's done the car drives out by itself and the cash waits by the bay.</p>
       ${rem > 0 ? `<button class="btn gold wide" data-act="rush" data-a="${i}">Rush now for <span class="tag g">${cost}</span></button>` : ''}${rem > 0 ? upgPitch() : ''}`;
     });
