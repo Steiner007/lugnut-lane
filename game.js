@@ -3044,7 +3044,7 @@ function refreshNavDots() {
   const dot = (tab, n) => { const b = document.querySelector(`#nav button[data-tab="${tab}"]`); let d = b.querySelector('.dot'); if (n > 0) { if (!d) { d = document.createElement('span'); d.className = 'dot'; b.appendChild(d); } d.textContent = n; } else if (d) d.remove(); };
   dot('trips', ready + cvReady() + (S.cv.seen !== todayStr() && S.level >= 2 ? 1 : 0));
   const ua = upgAffordable(); storeSeenN = Math.min(storeSeenN, ua); dot('shop', ua - storeSeenN); // only upgrades you haven't looked at yet
-  dot('reception', S.apps.length);
+  dot('reception', S.apps.filter((a) => !(S.appsSeen || []).includes(a.id)).length); // only new faces you haven't seen yet
 }
 
 /* ------------------------------------------------------------------ UI: bay sheet */
@@ -4334,7 +4334,7 @@ function staffModal(tab = 'hire') {
   const full = S.crew.length >= CREW_MAX;
   const seg = `<div class="seg"><button class="${tab === 'hire' ? 'on' : ''}" data-act="staffTab" data-a="hire">Hire${S.apps.length ? ` (${S.apps.length})` : ''}</button><button class="${tab === 'crew' ? 'on' : ''}" data-act="staffTab" data-a="crew">My crew (${S.crew.length})</button></div>`;
   let body = '';
-  if (tab === 'hire') {
+  if (tab === 'hire') { S.appsSeen = S.apps.map((a) => a.id); refreshNavDots();
     body = `<p class="note">${full ? `Your crew is full (${CREW_MAX}). Let someone go to hire.` : `New faces in ${fmtT(Math.max(60, (S.appNext - now()) / 1000))}.`}</p>
     ${S.apps.length ? `<div class="hirelist">${S.apps.slice(0, HIRE_N).map((a) => `<div class="hirecard ${a.leg ? 'legend' : ''}"><img class="av pic" src="${portraitOf(a)}" alt="" style="background:${a.color}"><span class="mid"><b>${a.leg ? '★ ' : ''}${esc(a.name)}</b><small>${STAFF_TYPES[a.type].name} · $${fmt(a.wage)}/day</small>${statLine(a, true)}</span><button class="btn sm gold" data-act="hireApp" data-a="${a.id}" ${full ? 'disabled' : ''}><span>Hire</span><span class="tag c">${fmt(fee(a))}</span></button></div>`).join('')}</div>` : '<div class="empty">Nobody is looking for work right now.</div>'}`;
   } else {
