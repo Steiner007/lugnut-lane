@@ -2244,11 +2244,13 @@ function flyCoins(pos, n) {
 
 /* ------------------------------------------------------------------ HUD */
 let shownCoins = null;
+// on phones big balances read 47.3K so the level bar keeps its room
+const hudCash = (n) => { const a = Math.abs(n); if (innerWidth >= 480 || a < 10000) return fmt(n); return (n < 0 ? '-' : '') + (a >= 100000 ? Math.floor(a / 1000) : Math.floor(a / 100) / 10) + 'K'; };
 function bumpHud(pulse) {
   const target = S.coins;
   if (shownCoins === null) shownCoins = target;
   const from = shownCoins, t0 = performance.now();
-  const step = (t) => { const k = clamp((t - t0) / 450, 0, 1); shownCoins = Math.round(from + (target - from) * k); $('#coins').textContent = fmt(shownCoins); if (k < 1) requestAnimationFrame(step); };
+  const step = (t) => { const k = clamp((t - t0) / 450, 0, 1); shownCoins = Math.round(from + (target - from) * k); $('#coins').textContent = hudCash(shownCoins); if (k < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
   if (pulse) { const p = $('#coinPill'); p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); }
   $('#gems').textContent = fmt(S.gems);
