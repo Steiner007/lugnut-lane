@@ -2919,6 +2919,13 @@ function openSheet(title, render, { tabs = null, tab = null, tall = false } = {}
   requestAnimationFrame(() => { UI.sheetH = sheet.offsetHeight; UI.sheetW = sheet.offsetWidth; updateCamProj(); });
   if (typeof syncOverviewBtn === 'function') syncOverviewBtn();
 }
+// a soft fade on the tab strip's right edge while more tabs are hidden off screen
+function tabsFade() {
+  const el = $('#tabs'); if (!el) return;
+  const upd = () => el.classList.toggle('more', el.scrollWidth - el.clientWidth - el.scrollLeft > 6);
+  if (!el.dataset.fade) { el.dataset.fade = '1'; el.addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd); }
+  requestAnimationFrame(() => { upd(); const on = el.querySelector('button.on'); if (on && on.offsetLeft + on.offsetWidth > el.clientWidth + el.scrollLeft) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2; upd(); });
+}
 function renderSheet() {
   const v = UI.view; if (!v) return;
   const tabsEl = $('#tabs');
@@ -2926,6 +2933,7 @@ function renderSheet() {
     tabsEl.innerHTML = v.tabs.map((t) => `<button data-t="${t[0]}" class="${t[0] === v.tab ? 'on' : ''}">${esc(t[1])}</button>`).join('');
     tabsEl.querySelectorAll('button').forEach((b) => b.onclick = () => { if (v.tab === b.dataset.t) return; AU.click(); v.tab = b.dataset.t; renderSheet(); const bd = $('#sheetBody'); bd.scrollTop = 0; bd.classList.remove('tabin'); void bd.offsetWidth; bd.classList.add('tabin'); });
   } else tabsEl.innerHTML = '';
+  tabsFade();
   const body = $('#sheetBody'); const st = body.scrollTop;
   body.innerHTML = v.render(v.tab);
   body.scrollTop = st;
@@ -4213,7 +4221,7 @@ function openShop(tab = 'upg', slot = null) {
   setNav('shop');
   if (camState.scene !== 'shop') goScene('shop', { instant: true });
   if (slot !== null) camFocus(SLOTS[slot].clone(), 1.6); else camFocus(new THREE.Vector3(11.5, 0, -1), 1.15);
-  openSheet('Store', (t) => shopView(t), { tabs: [['upg', 'Upgrades'], ['move', 'Move up'], ['decor', 'Decor'], ['bays', 'Bays'], ['style', 'Looks'], ['gems', 'Gems']], tab });
+  openSheet('Store', (t) => shopView(t), { tabs: [['upg', 'Upgrades'], ['move', 'Move up'], ['decor', 'Decor'], ['bays', 'Bays'], ['style', 'Looks'], ['gems', 'Gems']], tab, tall: true });
 }
 // Reception: applicants come to the front desk here, and you manage your crew
 async function openReception(tab) { // Staff: a small centered window with Hire and your crew
@@ -4349,7 +4357,7 @@ function seenStat(a, k) {
   else { const others = STAT_KEYS.filter((x) => x !== spec), pickK = others[Math.floor(a.r * others.length)]; w = sc >= 80 ? 1 : sc >= 65 ? 2 : sc >= 50 && k === pickK ? 2 : 0; }
   if (!w) return '?';
   const lo = clamp(g - Math.floor(a.r * w), 0, 5), hi = clamp(lo + w - 1, 0, 5);
-  return lo === hi ? GRADES[lo][0] : `${GRADES[lo][0]} to ${GRADES[hi][0]}`;
+  return lo === hi ? GRADES[lo][0] : `${GRADES[lo][0]}–${GRADES[hi][0]}`;
 }
 function statLine(w, seen) {
   return `<div class="stats">${STAT_KEYS.filter((k) => k !== 'scout' || w.type === 'desk').map((k) => { const v = seen ? seenStat(w, k) : gradeOf(w.st[k]); return `<span class="st ${k === STAFF_TYPES[w.type].stat ? 'main' : ''} ${v === '?' ? 'q' : ''}"><i>${STAT_NAMES[k]}</i>${v}</span>`; }).join('')}</div>`;
@@ -4503,7 +4511,7 @@ function styleView() {
 let tripCtx = { trip: null, car: null, crew: [], step: 1 };
 function openTrips() {
   setNav('trips');
-  openSheet('Road Trips', (tab) => tripsView(tab), { tabs: [['plan', 'Plan a trip'], ['active', `On the road (${S.trips.length})`], ['convoy', `Convoys${cvReady() ? ' ★' : ''}`]], tab: cvReady() ? 'convoy' : S.trips.some((t) => now() >= t.end) ? 'active' : (UI.view && UI.view.title === 'Road Trips' ? UI.view.tab : 'plan') });
+  openSheet('Road Trips', (tab) => tripsView(tab), { tabs: [['plan', 'Plan a trip'], ['active', `On the road (${S.trips.length})`], ['convoy', `Convoys${cvReady() ? ' ★' : ''}`]], tab: cvReady() ? 'convoy' : S.trips.some((t) => now() >= t.end) ? 'active' : (UI.view && UI.view.title === 'Road Trips' ? UI.view.tab : 'plan'), tall: true });
   UI.live = true;
 }
 function tripsView(tab) {

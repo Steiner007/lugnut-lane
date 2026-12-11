@@ -765,3 +765,5 @@ body.working #labels,body.working #hint,body.working #waitBtn,body.working #allB
 .rcFuel small{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .rcLbl svg{width:20px;height:20px}
 @media (max-width:380px){.rcFuel .pips i{width:12px}.rcFuel{gap:6px}.rcFuel .btn{padding:3px 9px}}
+.stats .st{white-space:nowrap}
+#tabs.more{-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent)}
