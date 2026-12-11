@@ -899,7 +899,7 @@ function makeKChar(model, scale, look) {
   const MAP = { idle: 'idle', walk: 'walk', 'interact-right': 'interact-right', 'emote-yes': 'emote-yes', sit: 'sit' };
   ch.play = (name) => {
     const clip = ch.clips[MAP[name] || 'idle'] || ch.clips.idle; if (!clip || ch.cur === clip.name) return;
-    const a = ch.mixer.clipAction(clip); a.reset(); a.setLoop(THREE.LoopRepeat, Infinity); a.enabled = true;
+    const a = ch.mixer.clipAction(clip); a.reset(); a.timeScale = 1; a.setLoop(THREE.LoopRepeat, Infinity); a.enabled = true;
     if (ch.act) a.crossFadeFrom(ch.act, 0.2, false); a.play(); ch.act = a; ch.cur = clip.name;
     if (clip.name === 'emote-yes') ch.yesT = 1.4;
   };
@@ -1356,9 +1356,9 @@ function livenStreet(sideM, fenceM) {
   // planters with small trees along the near sidewalk
   const potM = mat('#b8743f'), leafM = [mat('#5bb35e'), mat('#46a352')], trunkM = mat('#7a4b2a');
   [-36, -29, 29, 36, 43].forEach((x) => { box(1.1, 0.5, 1.1, potM, x, 0, 6.0, world, false); cyl(0.08, 0.1, 1.0, trunkM, x, 0.5, 6.0, 6); const c = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8, 0), leafM[(x / 7 | 0) & 1]); c.position.set(x, 1.9, 6.0); c.castShadow = true; world.add(c); });
-  // flower boxes on each end of the shop front
+  // flower boxes along the sidewalk, clear of where cars back out
   const fl = ['#ff6b8a', '#ffc533', '#ffffff', '#b07cff'];
-  [-12.6, 26.3].forEach((x) => { box(1.6, 0.45, 0.7, mat('#5a5f6b'), x, 0, 6.6, world, false); for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 0), mat(fl[k % 4])); f.position.set(x - 0.6 + k * 0.3, 0.55, 6.6 + (k % 2 ? 0.12 : -0.12)); world.add(f); } });
+  [-34.4, 40].forEach((x) => { box(1.6, 0.45, 0.7, mat('#5a5f6b'), x, 0, 6.6, world, false); for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 0), mat(fl[k % 4])); f.position.set(x - 0.6 + k * 0.3, 0.55, 6.6 + (k % 2 ? 0.12 : -0.12)); world.add(f); } });
   // benches on the near sidewalk facing the street
   const benchM = mat('#8a5a33');
   [[-32.5, 6.0], [32.5, 6.0], [-10, 14.0]].forEach(([x, z], i) => { const back = i < 2 ? -0.22 : 0.22; box(1.5, 0.1, 0.45, benchM, x, 0.42, z, world, false); box(1.5, 0.4, 0.08, benchM, x, 0.5, z + back, world, false); [-0.65, 0.65].forEach((q) => box(0.08, 0.42, 0.4, fenceM, x + q, 0, z, world, false)); });
@@ -1371,7 +1371,7 @@ function livenStreet(sideM, fenceM) {
   }
   // fire hydrants, mailbox and bins
   [[-17.6, 6.0], [30.8, 13.9]].forEach(([x, z]) => { cyl(0.16, 0.18, 0.6, mat('#e84a3c'), x, 0, z, 10); const cap = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 6), mat('#e84a3c')); cap.position.set(x, 0.62, z); world.add(cap); });
-  box(0.5, 0.9, 0.45, mat('#2d6cdf'), 27.5, 0, 6.0, world, false);
+  box(0.5, 0.9, 0.45, mat('#2d6cdf'), 30.2, 0, 6.0, world, false);
   [[-38, 6.0], [-18.5, 14.0], [12.8, 14.0]].forEach(([x, z]) => cyl(0.25, 0.22, 0.75, mat('#3f8a55'), x, 0, z, 10));
   // a hedge line and a couple of trees behind the new shops so they sit in their own plots
   const hedgeM = mat('#4f9a52', { roughness: 0.9 });
@@ -1510,10 +1510,11 @@ function runGag(B, ch, car, dt) {
     const wp = new THREE.Vector3(); w.getWorldPosition(wp);
     const dir = wp.clone().sub(G.home).setY(0); if (dir.lengthSq() > 0.01) dir.normalize();
     ch.obj.position.copy(G.home).addScaledVector(dir, chase);
-    if (t > 0.4 && t < 2.0) { ch.play('walk'); ch.obj.rotation.y = Math.atan2(dir.x, dir.z); }
+    if (t > 0.4 && t < 2.0) { ch.play('walk'); ch.obj.rotation.y = lerpAngle(ch.obj.rotation.y, Math.atan2(dir.x, dir.z), 1 - Math.exp(-12 * dt)); }
     if (once('grab', 2.0)) { ch.play('emote-yes'); AU.oof(); floatText(head(), 'Come back here!', '#fff'); }
-    if (t > 3.4 && t < 5) { ch.play('walk'); ch.obj.rotation.y = Math.atan2(-dir.x, -dir.z); }
-    if (t > 5) { ch.obj.rotation.y = -Math.PI / 2; endGag(B, ch, car); }
+    if (t > 2.0 && t < 3.4) ch.obj.rotation.y = lerpAngle(ch.obj.rotation.y, Math.atan2(-dir.x, -dir.z), 1 - Math.exp(-5 * dt)); // turns round with the tire
+    if (t > 3.4 && t < 5) { ch.play('walk'); ch.obj.rotation.y = lerpAngle(ch.obj.rotation.y, Math.atan2(-dir.x, -dir.z), 1 - Math.exp(-12 * dt)); }
+    if (t > 5) { turnTo(ch, -Math.PI / 2); endGag(B, ch, car); }
   }
 }
 function bayWork(dt) {
@@ -1569,9 +1570,11 @@ function refreshBayKit(announce) {
 /* ------------------------------------------------------------------ movers */
 const movers = new Set();
 // Move an object along a smooth path. reverse = travels backwards (tail first).
-function driveAlong(obj, pts, { speed = 6, reverse = false, car = null, onDone = null, ease = true } = {}) {
-  const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.2);
+const _tan = new THREE.Vector3();
+function driveAlong(obj, pts, { speed = 6, reverse = false, car = null, onDone = null, ease = true, face = false } = {}) {
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'); // centripetal never loops or overshoots on tight corners
   const len = curve.getLength();
+  if (face) { curve.getTangentAt(0, _tan); obj.rotation.y = Math.atan2(_tan.x, _tan.z) + (reverse ? Math.PI : 0); } // a car that just appeared already points the way it drives
   const m = { obj, curve, len, d: 0, speed, reverse, car, onDone, ease };
   for (const o of movers) if (o.obj === obj) movers.delete(o);
   movers.add(m);
@@ -1587,40 +1590,56 @@ function walkTo(ch, to, onDone) {
       if (back(from0) || back(to)) { const sideX = Math.abs(from0.x - 11.5) + Math.abs(to.x - 11.5) < Math.abs(from0.x + 11.2) + Math.abs(to.x + 11.2) ? 11.5 : -11.2; if (back(from0)) pts.push(new THREE.Vector3(sideX, 0, from0.z), new THREE.Vector3(sideX, 0, AISLE)); else pts.push(new THREE.Vector3(from0.x, 0, AISLE)); if (back(to)) pts.push(new THREE.Vector3(sideX, 0, AISLE), new THREE.Vector3(sideX, 0, to.z)); else pts.push(new THREE.Vector3(to.x, 0, AISLE)); }
       else pts.push(new THREE.Vector3(from0.x, 0, AISLE), new THREE.Vector3(to.x, 0, AISLE));
       const goal = to.clone(); let k = 0; ch.route = goal;
-      const leg = () => { if (ch.route !== goal) return; if (k < pts.length) walkStraight(ch, pts[k++], leg); else walkStraight(ch, goal, () => { if (ch.route === goal) ch.route = null; onDone && onDone(); }); };
+      const leg = () => { if (ch.route !== goal) return; const first = k === 0; if (k < pts.length) walkStraight(ch, pts[k++], leg, { through: true, carry: !first }); else walkStraight(ch, goal, () => { if (ch.route === goal) ch.route = null; onDone && onDone(); }, { carry: true }); };
       leg(); return;
     }
   }
   ch.route = null; walkStraight(ch, to, onDone);
 }
-function walkStraight(ch, to, onDone) {
+function walkStraight(ch, to, onDone, { through = false, carry = false } = {}) {
   const from = ch.obj.position.clone(); const dist = from.distanceTo(to);
   if (sceneOf(from) !== sceneOf(to)) { for (const o of movers) if (o.obj === ch.obj) movers.delete(o); ch.obj.position.copy(to); ch.play('idle'); onDone && onDone(); return; }
   if (dist < 0.05) { ch.obj.position.copy(to); onDone && onDone(); return; }
   ch.play('walk');
   for (const o of movers) if (o.obj === ch.obj) movers.delete(o);
-  movers.add({ obj: ch.obj, walk: true, from, to: to.clone(), d: 0, len: dist, speed: 2.4, ch, onDone });
+  movers.add({ obj: ch.obj, walk: true, from, to: to.clone(), d: 0, len: dist, speed: 2.4, ch, onDone, through, age: carry ? 1 : 0 });
 }
-const _tan = new THREE.Vector3();
+// a character who reaches a spot turns to face their work instead of snapping round
+function turnTo(ch, yaw) { for (const o of movers) if (o.obj === ch.obj && o.turn) movers.delete(o); movers.add({ obj: ch.obj, turn: true, yaw }); }
 function updateMovers(dt) {
   for (const m of movers) {
+    if (m.turn) { m.obj.rotation.y = lerpAngle(m.obj.rotation.y, m.yaw, 1 - Math.exp(-10 * dt)); if (Math.abs(lerpAngle(m.obj.rotation.y, m.yaw, 1) - m.obj.rotation.y) < 0.02) { m.obj.rotation.y = m.yaw; movers.delete(m); } continue; }
     if (m.walk) {
-      m.d = Math.min(m.len, m.d + m.speed * dt); const t = m.d / m.len;
+      // turn toward where they're going first, ease into the stride and slow down for the last step
+      const yaw = Math.atan2(m.to.x - m.from.x, m.to.z - m.from.z);
+      m.obj.rotation.y = lerpAngle(m.obj.rotation.y, yaw, 1 - Math.exp(-14 * dt));
+      const off = Math.abs(((yaw - m.obj.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      m.age = (m.age || 0) + dt;
+      const sp = off > 1.6 && m.d < 0.01 && m.age < 0.5 ? 0 : m.speed * Math.min(1, 0.35 + m.age * 2.6) * (m.through ? 1 : clamp((m.len - m.d) / 0.45 + 0.3, 0.3, 1));
+      m.d = Math.min(m.len, m.d + sp * dt); const t = m.d / m.len;
       m.obj.position.lerpVectors(m.from, m.to, t);
-      const yaw = Math.atan2(m.to.x - m.from.x, m.to.z - m.from.z); m.obj.rotation.y = lerpAngle(m.obj.rotation.y, yaw, 0.25);
-      if (t >= 1) { movers.delete(m); m.ch.play('idle'); m.onDone && m.onDone(); }
+      if (m.ch.act && m.ch.cur === 'walk') m.ch.act.timeScale = clamp(sp / m.speed, 0.45, 1.1);
+      if (t >= 1) { movers.delete(m); if (!m.through) m.ch.play('idle'); m.onDone && m.onDone(); }
       continue;
     }
     let sp = m.speed;
     if (m.ease) { const rem = m.len - m.d; sp = m.speed * clamp(Math.min(rem, m.d + 0.6) / 2.2, 0.18, 1); }
+    // slow down for corners: look a little ahead and compare headings
+    const t0 = m.d / m.len, ahead = Math.min(1, t0 + 1.6 / m.len);
+    m.curve.getTangentAt(t0, _tan); const h0 = Math.atan2(_tan.x, _tan.z); m.curve.getTangentAt(ahead, _tan); const h1 = Math.atan2(_tan.x, _tan.z);
+    const bend = Math.abs(lerpAngle(h0, h1, 1) - h0);
+    sp *= clamp(1 - bend * 0.55, 0.38, 1);
     m.d = Math.min(m.len, m.d + sp * dt);
     const t = m.d / m.len;
     m.curve.getPointAt(t, m.obj.position);
     m.curve.getTangentAt(t, _tan);
     let yaw = Math.atan2(_tan.x, _tan.z); if (m.reverse) yaw += Math.PI;
-    m.obj.rotation.y = yaw;
+    // steer smoothly instead of snapping, so a car never pivots in place between two moves
+    const dy = lerpAngle(m.obj.rotation.y, yaw, 1) - m.obj.rotation.y;
+    m.obj.rotation.y = lerpAngle(m.obj.rotation.y, yaw, 1 - Math.exp(-11 * dt));
+    if (m.car && m.car.holder) { const lean = clamp(dy * sp * 0.05, -0.07, 0.07); m.car.holder.rotation.z = lerp(m.car.holder.rotation.z, m.reverse ? lean : -lean, 1 - Math.exp(-6 * dt)); }
     if (m.car) m.car.spin += (m.reverse ? -1 : 1) * sp * dt / 0.3;
-    if (t >= 1) { movers.delete(m); m.onDone && m.onDone(); }
+    if (t >= 1) { movers.delete(m); if (m.car && m.car.holder) m.car.holder.rotation.z = 0; m.onDone && m.onDone(); }
   }
 }
 function lerpAngle(a, b, t) { let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; }
@@ -1812,13 +1831,14 @@ function syncBay(i, animate) {
       if (animate && nextBayFrom) {
         const from = nextBayFrom; nextBayFrom = null; B.incoming = car;
         car.root.position.copy(from); car.root.rotation.y = Math.PI;
-        driveAlong(car.root, [from.clone(), new THREE.Vector3(from.x, 0, 5.4), new THREE.Vector3(from.x - 1.4, 0, 6.4)], { speed: 3.5, reverse: true, car, onDone: () => {
-          driveAlong(car.root, [new THREE.Vector3(from.x - 1.4, 0, 6.4), new THREE.Vector3(B.x + 2, 0, 6.6), new THREE.Vector3(B.x, 0, 5.2), new THREE.Vector3(B.x, 0, 2), end], { speed: 6, car, onDone: () => { if (B.incoming === car) B.incoming = null; } });
+        const sx = from.x + 2; // back out, swinging the nose round to face the shop
+        driveAlong(car.root, [from.clone(), new THREE.Vector3(from.x, 0, 3.8), new THREE.Vector3(from.x + 0.3, 0, 5.4), new THREE.Vector3(from.x + 1, 0, 6.2), new THREE.Vector3(sx, 0, 6.45)], { speed: 3.2, reverse: true, car, onDone: () => {
+          driveAlong(car.root, [new THREE.Vector3(sx, 0, 6.45), new THREE.Vector3(from.x - 1, 0, 6.55), new THREE.Vector3(B.x + 2.4, 0, 6.6), new THREE.Vector3(B.x, 0, 4.6), new THREE.Vector3(B.x, 0, 2), end], { speed: 6, car, onDone: () => { if (B.incoming === car) B.incoming = null; } });
         } });
       } else if (animate) {
         B.incoming = car;
-        car.root.position.set(-42, 0, 11.2); car.root.rotation.y = Math.PI / 2;
-        driveAlong(car.root, [new THREE.Vector3(-42, 0, 11.2), new THREE.Vector3(B.x - 6, 0, 11.2), new THREE.Vector3(B.x - 1.5, 0, 9.6), new THREE.Vector3(B.x, 0, 6.5), new THREE.Vector3(B.x, 0, 2), end], { speed: 9, car, onDone: () => { if (B.incoming === car) B.incoming = null; } });
+        car.root.position.set(-42, 0, 8.75); car.root.rotation.y = Math.PI / 2;
+        driveAlong(car.root, [new THREE.Vector3(-42, 0, 8.75), new THREE.Vector3(B.x - 5, 0, 8.75), new THREE.Vector3(B.x - 1.2, 0, 7.6), new THREE.Vector3(B.x, 0, 5.6), new THREE.Vector3(B.x, 0, 2), end], { speed: 9, car, onDone: () => { if (B.incoming === car) B.incoming = null; } });
       } else { car.root.position.copy(end); car.root.rotation.y = Math.PI; }
     }
   }
@@ -1827,9 +1847,9 @@ function leaveBay(i, car) {
   const B = BAYS3D[i]; B.leaving = car;
   const x = B.x;
   car.holder.position.y = 0;
-  driveAlong(car.root, [new THREE.Vector3(x, 0, BAY_Z), new THREE.Vector3(x, 0, 2.5), new THREE.Vector3(x - 0.6, 0, 6.6), new THREE.Vector3(x - 3.2, 0, 8.7)], {
-    speed: 4.5, reverse: true, car, onDone: () => {
-      driveAlong(car.root, [new THREE.Vector3(x - 3.2, 0, 8.7), new THREE.Vector3(x + 2, 0, 8.75), new THREE.Vector3(48, 0, 8.75)], { speed: 10, car, ease: false, onDone: () => { disposeCar(car); if (B.leaving === car) B.leaving = null; } });
+  driveAlong(car.root, [new THREE.Vector3(x, 0, BAY_Z), new THREE.Vector3(x, 0, 3.2), new THREE.Vector3(x - 0.5, 0, 5.6), new THREE.Vector3(x - 2.4, 0, 6.7), new THREE.Vector3(x - 3.6, 0, 6.8)], {
+    speed: 4.2, reverse: true, car, onDone: () => {
+      driveAlong(car.root, [new THREE.Vector3(x - 3.6, 0, 6.8), new THREE.Vector3(x - 1, 0, 7.6), new THREE.Vector3(x + 3, 0, 8.75), new THREE.Vector3(48, 0, 8.75)], { speed: 10, car, onDone: () => { disposeCar(car); if (B.leaving === car) B.leaving = null; } });
     },
   });
 }
@@ -2015,8 +2035,8 @@ function syncRecepChar(walkIn) {
   recepChar = makeChar(S.recep.model || freeModel(), 2.25, '#ff5a36', { hat: 'band', c: '#ff5a36' }); world.add(recepChar.obj);
   const spot = DESK_SPOT.clone().add(new THREE.Vector3(1.5, 0, 0)); // beside the hiring desk seat
   recepChar.obj.position.copy(walkIn ? RECEPT_DOOR : spot);
-  const sit = () => { recepChar.obj.position.copy(spot); recepChar.obj.rotation.y = 0; recepChar.play('idle'); };
-  if (walkIn) walkTo(recepChar, spot.clone(), sit); else sit();
+  const sit = (smooth) => { recepChar.obj.position.copy(spot); if (smooth) turnTo(recepChar, 0); else recepChar.obj.rotation.y = 0; recepChar.play('idle'); };
+  if (walkIn) walkTo(recepChar, spot.clone(), () => sit(true)); else sit();
 }
 function deskView() {
   const lv = S.recep.lv, cur = RECEP[lv], nx = RECEP[lv + 1];
@@ -2053,10 +2073,11 @@ function crewHomeSpot(id) {
   return STATIONS[st].p;
 }
 // at a station: face its way and start its gag; anywhere else just idle
-function arriveHome(ch, id, emote) {
+function arriveHome(ch, id, emote, instant) {
   const st = ch.station != null ? STATIONS[ch.station] : null;
-  if (st && ch.atBay === -1 && ch.obj.position.distanceTo(st.p) < 0.4) { ch.obj.rotation.y = st.face; startIdleGag(ch, st.kind); }
-  else { ch.obj.rotation.y = crewHomeSpot(id) === DESK_SPOT ? -Math.PI / 2 : rand(-2.4, -0.8); if (emote) ch.play('emote-yes'); }
+  const face = (y) => { if (instant) ch.obj.rotation.y = y; else turnTo(ch, y); };
+  if (st && ch.atBay === -1 && ch.obj.position.distanceTo(st.p) < 0.4) { face(st.face); startIdleGag(ch, st.kind); }
+  else { face(crewHomeSpot(id) === DESK_SPOT ? -Math.PI / 2 : rand(-2.4, -0.8)); if (emote) ch.play('emote-yes'); }
 }
 const GAG_M = {};
 function gagMat(k, c) { return GAG_M[k] || (GAG_M[k] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: k === 'steel' ? 0.6 : 0 })); }
@@ -2097,7 +2118,7 @@ function gagTick(ch, dt) {
 const helperSpot = (i, k) => (k === 0 ? new THREE.Vector3(BAYS3D[i].x - 1.75, 0, BAY_Z + 0.6) : new THREE.Vector3(BAYS3D[i].x + (k === 1 ? -0.8 : 0.8), 0, BAY_Z + 2.4));
 function sendHelperToBay(id, i, k) {
   const ch = crewChars[id]; if (!ch) return; ch.atBay = i; ch.obj.visible = true; ch.helper = true; ch.station = null; endGag2(ch);
-  walkTo(ch, helperSpot(i, k), () => { ch.obj.rotation.y = k === 0 ? Math.PI / 2 : Math.PI; whenParked(i, ch, () => { ch.play('interact-right'); ch.work.swing = 1; }); });
+  walkTo(ch, helperSpot(i, k), () => { turnTo(ch, k === 0 ? Math.PI / 2 : Math.PI); whenParked(i, ch, () => { ch.play('interact-right'); ch.work.swing = 1; }); });
 }
 function spawnCrewChars() {
   S.crew.forEach((id) => {
@@ -2119,7 +2140,7 @@ function placeCrewNow(id) {
     else { ch.obj.position.set(BAYS3D[i].x + 1.75, 0, BAY_Z + 0.6); ch.obj.rotation.y = -Math.PI / 2; }
     ch.play('interact-right', 0); ch.atBay = i; ch.station = null; endGag2(ch);
   } else {
-    const p = crewHomeSpot(id); ch.obj.position.copy(p); ch.play('idle', 0); ch.atBay = -1; arriveHome(ch, id);
+    const p = crewHomeSpot(id); ch.obj.position.copy(p); ch.play('idle', 0); ch.atBay = -1; arriveHome(ch, id, false, true);
   }
 }
 function whenParked(i, ch, go) { // stand and wait while the customer's car is still pulling in
@@ -2131,7 +2152,7 @@ function whenParked(i, ch, go) { // stand and wait while the customer's car is s
 }
 function sendCrewToBay(id, i) {
   const ch = crewChars[id]; if (!ch) return; ch.atBay = i; ch.obj.visible = true; ch.station = null; endGag2(ch);
-  walkTo(ch, new THREE.Vector3(BAYS3D[i].x + 1.75, 0, BAY_Z + 0.6), () => { ch.obj.rotation.y = -Math.PI / 2; whenParked(i, ch, () => ch.play('interact-right')); });
+  walkTo(ch, new THREE.Vector3(BAYS3D[i].x + 1.75, 0, BAY_Z + 0.6), () => { turnTo(ch, -Math.PI / 2); whenParked(i, ch, () => ch.play('interact-right')); });
 }
 function sendCrewHome(id) {
   const ch = crewChars[id]; if (!ch) return; ch.atBay = -1; ch.helper = false;
@@ -2254,7 +2275,7 @@ function updateCurb() {
     const fresh = t - c.arrived < 4000;
     if (fresh) {
       car.root.position.set(44, 0, 11.2);
-      driveAlong(car.root, [new THREE.Vector3(44, 0, 11.2), new THREE.Vector3(p.x + 5, 0, 11.2), new THREE.Vector3(p.x + 1.2, 0, 9.4), new THREE.Vector3(p.x, 0, 6.4), new THREE.Vector3(p.x, 0, 3.6), p.clone()], { speed: 8, car });
+      driveAlong(car.root, [new THREE.Vector3(44, 0, 11.2), new THREE.Vector3(p.x + 5, 0, 11.2), new THREE.Vector3(p.x + 1.2, 0, 9.4), new THREE.Vector3(p.x, 0, 6.4), new THREE.Vector3(p.x, 0, 3.6), p.clone()], { speed: 8, car, face: true });
     } else { car.root.position.copy(p); car.root.rotation.y = Math.PI; }
     const label = makeLabel('', () => tapCurb(c.key)); label.pos.set(p.x, 2.1, p.z);
     curbCars.set(c.key, { car, label });
@@ -2270,8 +2291,8 @@ function syncWaitBtn() {
 }
 function driveOff(car) {
   const p = car.root.position.clone();
-  driveAlong(car.root, [p, new THREE.Vector3(p.x, 0, 5.4), new THREE.Vector3(p.x - 1.4, 0, 6.6)], { speed: 3.5, reverse: true, car, onDone: () => {
-    driveAlong(car.root, [new THREE.Vector3(p.x - 1.4, 0, 6.6), new THREE.Vector3(p.x + 1.5, 0, 8.75), new THREE.Vector3(50, 0, 8.75)], { speed: 9, car, onDone: () => disposeCar(car) });
+  driveAlong(car.root, [p, new THREE.Vector3(p.x, 0, 3.8), new THREE.Vector3(p.x - 0.3, 0, 5.4), new THREE.Vector3(p.x - 1.3, 0, 6.3), new THREE.Vector3(p.x - 2.6, 0, 6.5)], { speed: 3.2, reverse: true, car, onDone: () => {
+    driveAlong(car.root, [new THREE.Vector3(p.x - 2.6, 0, 6.5), new THREE.Vector3(p.x + 0.4, 0, 6.6), new THREE.Vector3(p.x + 3.6, 0, 7.8), new THREE.Vector3(p.x + 7, 0, 8.75), new THREE.Vector3(50, 0, 8.75)], { speed: 9, car, onDone: () => disposeCar(car) });
   } });
 }
 function tapCurb(key) {
@@ -2329,7 +2350,7 @@ function collectTrip(k) {
   const e = lotCars.get(t.car);
   if (e) {
     const idx = S.cars.findIndex((c) => c.uid === t.car); const spot = LOT[idx];
-    if (spot) { e.car.root.visible = true; e.car.driving = true; e.car.root.position.set(CARS_X, 0, 14); driveAlong(e.car.root, [new THREE.Vector3(CARS_X, 0, 14), new THREE.Vector3(CARS_X, 0, 6.6), new THREE.Vector3(CARS_X, 0, 0.6), new THREE.Vector3(spot.x, 0, spot.z < 0 ? -0.2 : 0.4), spot.clone()], { speed: 6, reverse: false, car: e.car, onDone: () => { e.car.driving = false; e.car.root.rotation.y = 0; syncLot(); } }); }
+    if (spot) { e.car.root.visible = true; e.car.driving = true; e.car.root.position.set(CARS_X, 0, 14); driveAlong(e.car.root, [new THREE.Vector3(CARS_X, 0, 14), new THREE.Vector3(CARS_X, 0, 6.6), new THREE.Vector3(CARS_X, 0, 0.6), new THREE.Vector3(spot.x, 0, spot.z < 0 ? -0.2 : 0.4), spot.clone()], { speed: 6, reverse: false, face: true, car: e.car, onDone: () => { e.car.driving = false; e.car.root.rotation.y = 0; syncLot(); } }); }
   }
   saveSoon(); refreshNavDots(); syncLot();
 }
@@ -3288,7 +3309,7 @@ ACTS.buyCarYes = async (id) => {
   toast(`${d.name} is in your lot!`, 'good');
   // drive the new car into the lot
   const e = lotCars.get(c.uid);
-  if (e) { const spot = e.car.root.position.clone(); e.car.driving = true; e.car.root.position.set(-46, 0, 11.2); driveAlong(e.car.root, [new THREE.Vector3(-46, 0, 11.2), new THREE.Vector3(spot.x - 4, 0, 11.0), new THREE.Vector3(spot.x, 0, 7.4), new THREE.Vector3(spot.x, 0, spot.z + 2.2), spot], { speed: 10, car: e.car, onDone: () => { e.car.driving = false; e.car.root.rotation.y = 0; } }); }
+  if (e) { const spot = e.car.root.position.clone(); e.car.driving = true; e.car.root.position.set(-46, 0, 8.75); driveAlong(e.car.root, [new THREE.Vector3(-46, 0, 8.75), new THREE.Vector3(spot.x - 4, 0, 8.75), new THREE.Vector3(spot.x, 0, 7.0), new THREE.Vector3(spot.x, 0, spot.z + 2.2), spot], { speed: 10, face: true, car: e.car, onDone: () => { e.car.driving = false; e.car.root.rotation.y = 0; } }); }
   if (UI.view) { UI.view.tab = 'garage'; renderSheet(); } focusCar(); saveSoon();
 };
 
@@ -3447,7 +3468,7 @@ function syncApps(walkIn) {
   S.apps.forEach((a, k) => {
     let ch = appChars[a.id];
     if (!ch) { ch = makeChar(a.model, 2.25, a.color, lookFor(a)); world.add(ch.obj); appChars[a.id] = ch; ch.app = true; if (walkIn) { ch.obj.position.copy(RECEPT_DOOR); } else ch.obj.position.copy(appSpot(k)); }
-    walkTo(ch, appSpot(k), () => { ch.obj.rotation.y = Math.PI; ch.play('idle'); });
+    walkTo(ch, appSpot(k), () => { turnTo(ch, Math.PI); ch.play('idle'); });
   });
   for (const id of Object.keys(appChars)) if (!S.apps.some((a) => a.id === id)) { const ch = appChars[id]; delete appChars[id]; ch.app = 'gone'; walkTo(ch, RECEPT_DOOR.clone(), () => { world.remove(ch.obj); mechs.delete(ch); }); }
 }
@@ -3889,17 +3910,24 @@ let orderWait = null, orderLabel = null;
 async function syncOrderCar(fresh) {
   const want = !!S.order && !orderCar && !NET.visit;
   if (!orderLabel) { orderLabel = makeLabel('', () => tapOrderCar()); orderLabel.pos.set(ORDER_SPOT.x, 2.2, ORDER_SPOT.z); }
-  if (!want) { if (orderWait && !S.order) { const c = orderWait; orderWait = null; driveAlong(c.root, [c.root.position.clone(), new THREE.Vector3(ORDER_SPOT.x, 0, 5.6), new THREE.Vector3(ORDER_SPOT.x + 3, 0, 8.75), new THREE.Vector3(48, 0, 8.75)], { speed: 8, car: c, onDone: () => disposeCar(c) }); } else if (orderWait && orderCar) { orderWait.root.visible = false; } orderLabel.show = false; return; }
+  if (!want) { if (orderWait && !S.order) { const c = orderWait; orderWait = null; leaveCustoms(c); } else if (orderWait && orderCar) { orderWait.root.visible = false; } orderLabel.show = false; return; }
   if (orderWait && orderWait.model !== S.order.model) { disposeCar(orderWait); orderWait = null; }
   if (!orderWait) {
     try { await need(['car:' + S.order.model]); } catch (e) { return; }
     if (!S.order || orderWait) return;
     const car = makeCar(S.order.model, { paint: '#9aa3ad' }); car.model = S.order.model; world.add(car.root); orderWait = car;
-    if (fresh) { car.root.position.set(-50, 0, 8.75); driveAlong(car.root, [new THREE.Vector3(-50, 0, 8.75), new THREE.Vector3(ORDER_SPOT.x - 4.5, 0, 8.75), new THREE.Vector3(ORDER_SPOT.x - 0.6, 0, 7.0), new THREE.Vector3(ORDER_SPOT.x, 0, 5.2), ORDER_SPOT.clone()], { speed: 9, car, onDone: () => { car.root.rotation.y = Math.PI; } }); }
+    if (fresh) { car.root.position.set(-50, 0, 8.75); driveAlong(car.root, [new THREE.Vector3(-50, 0, 8.75), new THREE.Vector3(ORDER_SPOT.x - 4.5, 0, 8.75), new THREE.Vector3(ORDER_SPOT.x - 0.6, 0, 7.0), new THREE.Vector3(ORDER_SPOT.x, 0, 5.2), ORDER_SPOT.clone()], { speed: 9, car, face: true }); }
     else { car.root.position.copy(ORDER_SPOT); car.root.rotation.y = Math.PI; }
   }
   orderWait.root.visible = true;
   orderLabel.set(`<div class="sign sm">${S.order.cv ? 'Convoy order' : 'Custom order'}</div>`); orderLabel.show = true;
+}
+// back out of the Customs spot, then pull away down the eastbound lane
+function leaveCustoms(c) {
+  const p = c.root.position.clone();
+  driveAlong(c.root, [p, new THREE.Vector3(p.x, 0, 4.0), new THREE.Vector3(p.x - 0.3, 0, 5.4), new THREE.Vector3(p.x - 1.3, 0, 6.3), new THREE.Vector3(p.x - 2.6, 0, 6.5)], { speed: 3.2, reverse: true, car: c, onDone: () => {
+    driveAlong(c.root, [new THREE.Vector3(p.x - 2.6, 0, 6.5), new THREE.Vector3(p.x + 0.4, 0, 6.6), new THREE.Vector3(p.x + 4, 0, 7.9), new THREE.Vector3(p.x + 8, 0, 8.75), new THREE.Vector3(48, 0, 8.75)], { speed: 9, car: c, onDone: () => disposeCar(c) });
+  } });
 }
 function tapOrderCar() {
   if (!S.order) return; AU.click();
@@ -3957,7 +3985,7 @@ ACTS.orderDeliver = () => {
   S.order = null; S.orderNext = now() + 150000; S.stats.orders = (S.stats.orders || 0) + 1;
   closeSheet();
   const car = orderCar; orderCar = null; if (orderWait) { disposeCar(orderWait); orderWait = null; } syncOrderCar();
-  if (car) { world.add(car.root); driveAlong(car.root, [car.root.position.clone(), new THREE.Vector3(-1.2, 0, 8.75), new THREE.Vector3(10, 0, 8.75), new THREE.Vector3(48, 0, 8.75)], { speed: 8, car, onDone: () => disposeCar(car) }); }
+  if (car) { world.add(car.root); leaveCustoms(car); }
   addCoins(pay, { x: innerWidth / 2, y: innerHeight * 0.45 }); addXp(xp); score >= 60 ? AU.levelUp() : AU.coin();
   modal(`<div style="text-align:center">${face}</div><h3>${esc(o.who)}: "${say}"</h3><p>Match ${score}%. They paid ${fmt(pay)}.</p><div class="acts"><button class="btn" data-act="closeModal">Nice</button></div>`);
   saveSoon();
@@ -4097,7 +4125,7 @@ ACTS.cvSendCar = (a) => {
   if (S.bm.fit[uid]) delete S.bm.fit[uid];
   // drive it out of the lot and down the street
   const e = lotCars.get(uid);
-  if (e) { lotCars.delete(uid); const L = lotLabels.get(uid); if (L) { L.remove(); lotLabels.delete(uid); } const p = e.car.root.position.clone(); e.car.driving = true; driveAlong(e.car.root, [p, new THREE.Vector3(p.x, 0, 8.75), new THREE.Vector3(p.x + 8, 0, 8.75), new THREE.Vector3(48, 0, 8.75)], { speed: 8, car: e.car, onDone: () => disposeCar(e.car) }); }
+  if (e) { lotCars.delete(uid); const L = lotLabels.get(uid); if (L) { L.remove(); lotLabels.delete(uid); } const p = e.car.root.position.clone(); e.car.driving = true; driveAlong(e.car.root, [p, new THREE.Vector3(p.x, 0, 7.2), new THREE.Vector3(p.x + 1.6, 0, 8.75), new THREE.Vector3(p.x + 8, 0, 8.75), new THREE.Vector3(48, 0, 8.75)], { speed: 8, car: e.car, onDone: () => disposeCar(e.car) }); }
   addCoins(Math.round((d.price || 500) * 0.8), { x: innerWidth / 2, y: innerHeight / 2 }); addXp(10); AU.buy();
   closeModal(); syncLot(); cvAdd(x, 1);
   toast(`${d.name} is on its way to ${cvTpl(x.id).who}`, 'good');
@@ -4120,7 +4148,7 @@ function cvDeliverCustom() {
   if (S.order && S.order.cv === ctx.code) { S.order = null; S.orderNext = now() + 90000; }
   closeSheet();
   const car = orderCar; orderCar = null; if (orderWait) { disposeCar(orderWait); orderWait = null; } syncOrderCar();
-  if (car) { world.add(car.root); driveAlong(car.root, [car.root.position.clone(), new THREE.Vector3(-1.2, 0, 8.75), new THREE.Vector3(10, 0, 8.75), new THREE.Vector3(48, 0, 8.75)], { speed: 8, car, onDone: () => disposeCar(car) }); }
+  if (car) { world.add(car.root); leaveCustoms(car); }
   if (counts) { const pay = Math.round(orderPay(score) * 0.4 / 10) * 10; addCoins(pay, { x: innerWidth / 2, y: innerHeight * 0.45 }); addXp(8); AU.coin(); cvAdd(x, 1); }
   else AU.error();
   modal(`<h3>${counts ? `Counts! ${cvTotal(x)} / ${t.goal}` : 'Not close enough'}</h3><p>Match ${score}%. ${counts ? `${esc(t.who)} took it.` : `It needs 60% or better to count. Their note: "${esc(o.text)}"`}</p><div class="acts"><button class="btn" data-act="closeModal">Done</button></div>`);
@@ -4927,7 +4955,7 @@ function guestArrives(bay, from, instant) {
 }
 function guestGo(gu) {
   gu.state = 'leave'; gu.label.remove(); const ch = gu.ch; ch.obj.position.y = 0; ch.play('walk');
-  walkStraight(ch, new THREE.Vector3(ch.obj.position.x, 0, SHOP_Z1 + 1.7), () => walkStraight(ch, new THREE.Vector3(19.6, 0, 6.2), () => walkStraight(ch, new THREE.Vector3(30, 0, 7.0), () => { world.remove(ch.obj); mechs.delete(ch); LOUNGE.guests = LOUNGE.guests.filter((g) => g !== gu); })));
+  walkStraight(ch, new THREE.Vector3(ch.obj.position.x, 0, SHOP_Z1 + 1.7), () => walkStraight(ch, new THREE.Vector3(19.6, 0, 6.2), () => walkStraight(ch, new THREE.Vector3(30, 0, 7.0), () => { world.remove(ch.obj); mechs.delete(ch); LOUNGE.guests = LOUNGE.guests.filter((g) => g !== gu); }, { carry: true }), { through: true, carry: true }), { through: true });
 }
 function guestLeaves(bay, tip) {
   const gu = LOUNGE.guests.find((g) => g.bay === bay && g.state !== 'leave'); if (!gu) return;
@@ -5040,7 +5068,7 @@ function spawnTraffic() {
   const a = new THREE.Vector3(east ? -55 : 55, 0, z), b = new THREE.Vector3(east ? 55 : -55, 0, z);
   car.root.position.copy(a);
   const sp = rand(8, 12);
-  driveAlong(car.root, [a, a.clone().lerp(b, 0.5), b], { speed: sp, car, ease: false, onDone: () => { disposeCar(car); trafficN--; } });
+  driveAlong(car.root, [a, a.clone().lerp(b, 0.5), b], { speed: sp, car, ease: false, face: true, onDone: () => { disposeCar(car); trafficN--; } });
   // now and then a car drops a bag of cash at the roadside
   if (!BAG.on && !RACE.active && Math.random() < 0.08) { const x = rand(-22, 34); setTimeout(() => dropBag(x, east ? 7.95 : 12.35), Math.abs(x - a.x) / sp * 1000); }
   else if (!FB.on && S.level >= 2 && now() > FB.next && S.curb.length < CURB.length && Math.random() < 0.14) fenderBender();
