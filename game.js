@@ -6818,7 +6818,7 @@ function holidayLights(parent, cx, z, w, ys) {
 }
 /* ------------------------------------------------------------------ winter snow: Dec 1 to Jan 6, a light overlay over the shop, off in the menu */
 const SNOW = { cv: null, cx: null, flakes: [], w: 0, h: 0, shown: false, pref: 'on', season: false };
-try { SNOW.pref = localStorage.getItem('lugnut-snow') === 'off' ? 'off' : 'on'; } catch (e) { /* */ }
+try { const v = localStorage.getItem('lugnut-snow'); SNOW.pref = v === 'off' || (!v && matchMedia('(prefers-reduced-motion:reduce)').matches) ? 'off' : 'on'; } catch (e) { /* */ }
 SNOW.season = winterSeason();
 function snowTick(dt) {
   const want = SNOW.season && SNOW.pref === 'on' && !RACE.active && !MG.active;
