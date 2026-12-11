@@ -4402,6 +4402,8 @@ const deskScout = () => Math.max(-1, ...S.crew.map((id) => crewDef(id)).filter((
 const wagesTotal = () => S.crew.reduce((a, id) => a + (crewDef(id).wage || 0), 0) + (S.recep && S.recep.lv ? RECEP[S.recep.lv].wage : 0);
 function staffName() {
   const used = new Set([...S.crew.map((id) => crewDef(id).name), ...S.apps.map((a) => a.name)]);
+  const firsts = new Set([...used].map((n) => n.split(' ')[0])); // the crew go by first names, so keep those different
+  for (let k = 0; k < 40; k++) { const f = pick(FIRST_NAMES), n = `${f} ${pick(LAST_NAMES)}`; if (!used.has(n) && !firsts.has(f)) return n; }
   for (let k = 0; k < 30; k++) { const n = `${pick(FIRST_NAMES)} ${pick(LAST_NAMES)}`; if (!used.has(n)) return n; }
   return `${pick(FIRST_NAMES)} ${pick(LAST_NAMES)} ${randi(2, 9)}`;
 }
