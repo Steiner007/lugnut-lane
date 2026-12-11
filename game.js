@@ -4339,7 +4339,7 @@ function staffModal(tab = 'hire') {
   } else {
     if (!S.crew.includes(staffPick)) staffPick = S.crew[0];
     const d = crewDef(staffPick), busy = crewBusy(staffPick), cd = d && d.raceCd > now(), total = wagesTotal();
-    body = `<p class="note">${total ? `Wages $${fmt(total)} a day · next payday in ${fmtT(Math.max(0, (S.pay.last + PAY_EVERY - now()) / 1000))}` : 'No wages yet'}</p>
+    body = `${total ? `<p class="note">Wages $${fmt(total)} a day · next payday in ${fmtT(Math.max(0, (S.pay.last + PAY_EVERY - now()) / 1000))}</p>` : ''}
     <select id="staffSel" class="staffSel" aria-label="Pick a crew member">${S.crew.map((id) => { const x = crewDef(id); return `<option value="${esc(id)}" ${id === staffPick ? 'selected' : ''}>${x.leg ? '★ ' : ''}${esc(x.name)} · ${STAFF_TYPES[x.type].name}</option>`; }).join('')}</select>
     ${d ? `<div class="idcard" style="--ic:${STAFF_TYPES[d.type].color || d.color}"><div class="idtop"><span>${esc(cleanBrand(S.brand).name)}</span><span>STAFF ID</span></div>
       <div class="idmain"><img class="idpic" src="${portraitOf(d)}" alt="" style="background:${d.color}"><div class="idinfo"><b>${d.leg ? '★ ' : ''}${esc(d.name)}</b><small>${STAFF_TYPES[d.type].name}</small><small>${d.free ? 'Works for a share' : `$${fmt(d.wage)} a day`}</small><span class="tag x">${busy === 'bay' ? 'Working' : busy === 'trip' ? 'On a trip' : cd ? 'Resting' : 'On break'}</span></div></div>
