@@ -3710,7 +3710,7 @@ function carsView(tab) {
       `<div class="sec">Upgrades</div>` + UPGRADES.map((u) => {
         const lv = c[u.id], maxed = lv >= u.max, cost = upgradeCost(c, u);
         return `<div class="upg"><div class="mid"><b>${u.name}</b><br><small class="note">${u.desc}</small><div class="pips">${Array.from({ length: u.max }, (_, k) => `<i class="${k < lv ? 'on' : ''}"></i>`).join('')}</div></div>${maxed ? '<span class="tag x">Maxed</span>' : `<button class="btn sm" data-act="upg" data-a="${u.id}"><span class="tag c">${fmt(cost)}</span></button>`}</div>`;
-      }).join('') + `<p class="note">More power makes shifting harder. A better gearbox widens the green and Elite bands.</p>` + bmView(c);
+      }).join('') + bmView(c);
   }
   if (tab === 'dealer') {
     const forSale = CARS.filter((x) => x.price > 0 && !x.special), firstLock = forSale.findIndex((x) => x.l > S.level);
