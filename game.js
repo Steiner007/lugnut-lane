@@ -1152,6 +1152,7 @@ function buildWorld() {
   sign.material.emissiveMap = sign.material.map; lamps.push({ m: sign.material, on: 0.55 });
   sign.position.set(-1.0, 5.6, -6.4); WALLS3D.back.add(sign);
   box(9.4, 0.25, 0.3, mat('#1f2633'), -1.0, 4.35, -6.4, WALLS3D.back, false);
+  if (winterSeason()) holidayLights(WALLS3D.back, -1.0, -6.25, 9.2, [6.85, 4.55]);
   // the old LOUNGE sign is gone: customer comfort now lives in Store › Upgrades
   const sign3 = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.05), new THREE.MeshStandardMaterial({ map: signTex('MY CARS', '#ffc533', '#1f2633', 1024, 256), roughness: 0.6 }));
   void sign3; // the My Cars sign now hangs in the My Cars room
@@ -6787,10 +6788,30 @@ function fpsWatch(dt) {
 /* ------------------------------------------------------------------ main loop */
 const clock = new THREE.Clock();
 let tick = 0, slowT = 0, liveT = 0, shadowF = 0, trafficT = 3, wanderT = 6;
+// Dec 1 to Jan 6 on the player's own clock
+function winterSeason() { const d = new Date(), m = d.getMonth(); return m === 11 || (m === 0 && d.getDate() <= 6); }
+// a string of colored bulbs that sags between pins and glows at night
+function holidayLights(parent, cx, z, w, ys) {
+  const cols = ['#ff4040', '#3ddc6a', '#ffc533', '#4aa3ff'], per = 26, geo = new THREE.SphereGeometry(0.075, 8, 6);
+  const wireM = new THREE.LineBasicMaterial({ color: '#1f2633' });
+  const mats = cols.map((c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.35, roughness: 0.35 }));
+  const inst = mats.map((m) => { const im = new THREE.InstancedMesh(geo, m, Math.ceil(per * ys.length / cols.length) + 1); im.count = 0; parent.add(im); lamps.push({ m, on: 1.3, off: 0.3 }); return im; });
+  const M4 = new THREE.Matrix4(); let n = 0;
+  ys.forEach((y) => {
+    const pts = [];
+    for (let i = 0; i <= per; i++) {
+      const u = i / per, x = cx - w / 2 + u * w, sag = 0.16 * Math.abs(Math.sin(u * Math.PI * 4)), yy = y - sag;
+      pts.push(new THREE.Vector3(x, yy, z));
+      const im = inst[n++ % cols.length]; M4.makeTranslation(x, yy - 0.08, z + 0.03); im.setMatrixAt(im.count++, M4);
+    }
+    parent.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireM));
+  });
+  inst.forEach((im) => { im.instanceMatrix.needsUpdate = true; });
+}
 /* ------------------------------------------------------------------ winter snow: Dec 1 to Jan 6, a light overlay over the shop, off in the menu */
 const SNOW = { cv: null, cx: null, flakes: [], w: 0, h: 0, shown: false, pref: 'on', season: false };
 try { SNOW.pref = localStorage.getItem('lugnut-snow') === 'off' ? 'off' : 'on'; } catch (e) { /* */ }
-{ const d = new Date(), m = d.getMonth(); SNOW.season = m === 11 || (m === 0 && d.getDate() <= 6); }
+SNOW.season = winterSeason();
 function snowTick(dt) {
   const want = SNOW.season && SNOW.pref === 'on' && !RACE.active && !MG.active;
   if (!want) { if (SNOW.shown) { SNOW.cv.style.display = 'none'; SNOW.shown = false; } return; }
