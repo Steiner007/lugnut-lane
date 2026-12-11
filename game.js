@@ -3583,26 +3583,39 @@ ACTS.tripGo = () => { startTrip(tripCtx.trip, tripCtx.car, tripCtx.crew); tripCt
 ACTS.collectTrip = (k) => { collectTrip(+k); renderSheet(); };
 
 /* ------------------------------------------------------------------ UI: race select */
-function openRace() {
+let raceTab = 'race';
+function openRace(tab) {
   setNav('race');
-  const car = S.cars.find((c) => c.uid === S.activeCar);
-  openSheet('Race & Games', () => {
-    const st = carStats(car), d = carDef(car.id), away = carBusy(car.uid);
-    return `<div class="row sel"><span class="ic"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span></span><span class="mid"><b>${esc(d.name)}</b><small>PI ${st.pi} · ${Math.round(st.hp)} hp${away ? ' · on a road trip' : ''}</small></span><span class="end"><button class="btn ghost sm" data-act="raceSwap">Change</button></span></div>
-    <div class="row"><span class="ic">${ICON.bolt}</span><span class="mid"><b>Race fuel ${fuelNow().n} / ${FUEL_MAX}</b><small>${S.fuel.n >= FUEL_MAX ? 'Tank is full' : `+1 in ${fmtT(fuelNext())}`}</small><div class="pips">${Array.from({ length: FUEL_MAX }, (_, k) => `<i class="${k < S.fuel.n ? 'on' : ''}"></i>`).join('')}</div></span><span class="end">${S.fuel.n < FUEL_MAX ? `<button class="btn sm gold" data-act="refuel">Fill up <span class="tag g">1</span></button>` : ''}</span></div>
-    ${driverRow()}
+  if (tab) raceTab = tab;
+  openSheet('Race', (t) => { raceTab = t; return raceView(t); }, { tabs: [['race', 'Daily races'], ['bl', BL_NAME], ['friends', 'Friend races'], ['games', 'Mini games']], tab: raceTab });
+}
+function raceCarRows(car, st, d, away) {
+  return `<div class="row sel"><span class="ic"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span></span><span class="mid"><b>${esc(d.name)}</b><small>PI ${st.pi} · ${Math.round(st.hp)} hp${away ? ' · on a road trip' : ''}</small></span><span class="end"><button class="btn ghost sm" data-act="raceSwap">Change</button></span></div>
+    <div class="row"><span class="ic">${ICON.bolt}</span><span class="mid"><b>Race fuel ${fuelNow().n} / ${FUEL_MAX}</b><small>${S.fuel.n >= FUEL_MAX ? 'Tank is full' : `+1 in ${fmtT(fuelNext())}`}</small><div class="pips">${Array.from({ length: FUEL_MAX }, (_, k) => `<i class="${k < S.fuel.n ? 'on' : ''}"></i>`).join('')}</div></span><span class="end">${S.fuel.n < FUEL_MAX ? `<button class="btn sm gold" data-act="refuel">Fill up <span class="tag g">1</span></button>` : ''}</span></div>`;
+}
+function raceView(tab) {
+  const car = S.cars.find((c) => c.uid === S.activeCar) || S.cars[0];
+  const st = carStats(car), d = carDef(car.id), away = carBusy(car.uid);
+  const top = raceCarRows(car, st, d, away);
+  if (tab === 'bl') return top + blSection();
+  if (tab === 'friends') return top + friendRaceSection();
+  if (tab === 'games') return `${top}<div class="sec">Mini games</div>
+    <div class="row"><span class="ic">${ICON.bolt}</span><span class="mid"><b>Smash 'em Up</b><small>Shift on green, hit the nitro window, fly off the ramp into a busy junction full of cars. Every wreck pays. Uses 1 fuel.</small><small>${smashMedals()}</small></span><span class="end"><button class="btn sm gold" data-act="smashPick" ${away ? 'disabled' : ''}>Play</button></span></div>
+    <div class="row"><span class="ic">${ICON.car}</span><span class="mid"><b>Sunday Car Show</b><small>Judges score style (paint, underglow, rims, ride height) plus performance. Uses 1 fuel.</small></span><span class="end"><span class="tag c">${fmt(showPrize(1))}</span><button class="btn sm gold" data-act="carShow" ${away ? 'disabled' : ''}>Enter</button></span></div>
+    <p class="note">Big Lou's higher-or-lower deal comes up when you move to a bigger shop and sell him the cars you don't keep.</p>`;
+  return `${top}${driverRow()}
     <p class="note">Tap GAS on green. Tap SHIFT in the green zone. Hit the thin light-blue Elite band for a small boost. It moves every shift, so watch the bar. Jump the light and you lose.</p><p class="note">Races are Street, Off-road or Drift. Green means your car suits it, red means it'll be slower.</p>
     <div class="list">${RACE_TIERS.map((t) => { const lock = t.l > S.level; return `<div class="row ${lock ? 'lock' : ''}"><span class="ic">${ICON.flag}</span><span class="mid"><b>${esc(t.name)}</b> ${typeTag(t.type || 'street')}<small>${lock ? `Level ${t.l}` : `${fitTag(car, t.type || 'street')}</small><small>Rivals PI ${t.pi[0]} to ${t.pi[1]}${t.fee ? ` · entry ${t.fee}` : ''}`}</small></span><span class="end">${lock ? `<span class="tag t">Lv ${t.l}</span>` : `<span class="tag c">${fmt(t.purse)}</span>${t.gems ? `<span class="tag g">${t.gems}</span>` : ''}<button class="btn sm red" data-act="raceGo" data-a="${t.id}" ${away ? 'disabled' : ''}>Race</button>`}</span></div>`; }).join('')}</div>
     ${cashSection(car, away)}
-    ${blSection()}
-    <div class="sec">Minigames</div>
-    <div class="row"><span class="ic">${ICON.wrench}</span><span class="mid"><b>Pit Stop</b><small>Spin off 20 lug nuts as fast as you can. Gold under 8s. Uses 1 fuel.</small><small>${S.mg.pitBest ? `Best ${S.mg.pitBest.toFixed(2)}s` : 'No time yet'}${ownsCar('burrito-taco') ? '' : ' · Gold wins the Taco Rocket'}</small></span><span class="end"><button class="btn sm gold" data-act="pitGo">Play</button></span></div>
-    <div class="row"><span class="ic">${ICON.car}</span><span class="mid"><b>Highway Dash</b><small>Weave through traffic in your race car and grab cash for 60 seconds. Uses 1 fuel.</small><small>${S.mg.dashBest ? `Best ${fmt(S.mg.dashBest)}` : 'No score yet'}${ownsCar('trailhound-ghost') ? '' : ' · 1,500 wins the Desert Ghost'}</small></span><span class="end"><button class="btn sm gold" data-act="dashGo" ${away ? 'disabled' : ''}>Play</button></span></div>
-    <div class="row"><span class="ic">${ICON.bolt}</span><span class="mid"><b>Smash 'em Up</b><small>Shift on green, hit the nitro window, fly off the ramp into a busy junction. Every wreck pays. Uses 1 fuel.</small><small>${smashMedals()}</small></span><span class="end"><button class="btn sm gold" data-act="smashPick" ${away ? 'disabled' : ''}>Play</button></span></div>
-    <div class="sec">Car Show</div>
-    <div class="row"><span class="ic">${ICON.car}</span><span class="mid"><b>Sunday Car Show</b><small>Judges score style (paint, underglow, rims, ride height) plus performance. Uses 1 fuel.</small></span><span class="end"><span class="tag c">${fmt(showPrize(1))}</span><button class="btn sm gold" data-act="carShow" ${away ? 'disabled' : ''}>Enter</button></span></div>
     <p class="note">Record: ${S.stats.wins} wins in ${S.stats.races} races${S.stats.best ? ` · best ET ${S.stats.best.toFixed(2)}s` : ''}</p>`;
-  });
+}
+function friendRaceSection() {
+  if (!NET.ready && !NET.roomReady) return `<div class="empty">Online play isn't on right now, or you're offline. When it is, friends who are playing show up here for live races, and you can race the cars in their garages.</div>`;
+  const ps = onlinePeers(), others = NET.players.filter(realFriend);
+  const live = ps.length ? `<div class="list">${ps.map((p) => { const c = p.presence.car && carDef(p.presence.car.id); return `<div class="row"><span class="ic"><span class="av live"></span></span><span class="mid"><b>${esc(peerName(p))}</b><small>Level ${Number(p.presence.lvl) || '?'}${c ? ` · ${esc(c.name)} · PI ${Number(p.presence.car.pi) || '?'}` : ''}${p.presence.busy ? ' · busy' : ''}</small></span><span class="end"><button class="btn sm red" data-act="challenge" data-a="${esc(p.peer)}" ${p.presence.busy || NET.myChal ? 'disabled' : ''}>${NET.myChal && NET.myChal.to === p.peer ? 'Waiting…' : 'Race live'}</button></span></div>`; }).join('')}</div>` : `<div class="empty">No friends are playing right now.</div>`;
+  const gh = others.filter((p) => cleanCar((p.cars || [])[0]));
+  const ghosts = gh.length ? `<div class="list">${gh.sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 20).map((p) => { const car = cleanCar(p.cars[0]); const cd = carDef(car.id); return `<div class="row"><span class="ic"><span class="sw" style="width:30px;height:30px;border-radius:9px;background:${car.paint}"></span></span><span class="mid"><b>${esc(nameOf(p.uid))}</b><small>${esc(cd.name)} · PI ${carStats(car).pi}</small></span><span class="end"><button class="btn sm red" data-act="ghost" data-a="${esc(p.uid)}">Race</button></span></div>`; }).join('')}</div>` : `<div class="empty">No friends' cars to race yet.</div>`;
+  return `<div class="sec">Playing now</div><p class="note">Live drag race. No fuel needed, the winner takes the purse.</p>${live}<div class="sec">Race a friend's car</div><p class="note">The computer drives their race car. Uses 1 fuel.</p>${ghosts}`;
 }
 /* ---- cash runs: race again and again for coins. No fuel, no entry fee, a win pays CASH_CUT of the purse */
 const CASH_CUT = 0.6;
@@ -5142,9 +5155,21 @@ function smashPop(pos, text, col) {
   el.style.left = `${(v.x * 0.5 + 0.5) * innerWidth}px`; el.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight}px`;
   $('#mgBody').appendChild(el); setTimeout(() => el.remove(), 1100);
 }
+// extra traffic so every junction is packed: moving lanes on the cross street plus cars parked along the stub road
+const SMASH_POOL = ['sedan', 'taxi', 'van', 'suv', 'hatchback-sports', 'delivery', 'police', 'truck'];
+function smashCars(J, k) {
+  const out = J.cars.slice(); let seed = 7 + k * 31; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  const free = (x, z) => out.every((c) => Math.hypot(c[1] - x, c[2] - z) > 3.6);
+  const lanes = [[-6.5, Math.PI / 2, -1], [-2.5, Math.PI / 2, -1], [2.5, -Math.PI / 2, 1], [6.5, -Math.PI / 2, 1]];
+  let n = 0;
+  for (const [z, hd, side] of lanes) for (let i = 0; i < 2 + k; i++) { const x = side * (30 + i * 9 + rnd() * 4); if (free(x, z)) { out.push([SMASH_POOL[Math.floor(rnd() * SMASH_POOL.length)], x, z, hd, 5 + rnd() * 3]); n++; } }
+  for (const x of [-5.2, 5.2]) for (const z of [-26, -20, -14, 14, 20, 26]) { if (rnd() < 0.25 - k * 0.05) continue; if (free(x, z)) out.push([SMASH_POOL[Math.floor(rnd() * SMASH_POOL.length)], x, z, 0, 0]); }
+  return out;
+}
 async function startSmash(k) {
   if (!SMASH.built) buildSmashScene();
-  const J = SMASH_J[k]; SMASH.k = k;
+  const J0 = SMASH_J[k]; SMASH.k = k;
+  const J = { ...J0, cars: smashCars(J0, k) };
   const me = S.cars.find((c) => c.uid === S.activeCar) || S.cars[0], md = carDef(me.id), st = carStats(me);
   await need(['car:' + md.model, ...[...new Set(J.cars.map((c) => c[0]))].map((m) => 'car:' + m)]);
   AU.whoosh(); await wipe();
@@ -5324,7 +5349,7 @@ async function startSmash(k) {
   function smashEnd() {
     if (R.over) return; R.over = true; AU.stopEngine(); big.hidden = true;
     window.removeEventListener('keydown', SMASH.key); window.removeEventListener('keyup', SMASH.keyUp);
-    const score = R.total * R.mult, g = smashGoal(J), medal = score >= g.gold ? 3 : score >= g.silver ? 2 : score >= g.bronze ? 1 : 0;
+    const score = R.total * R.mult, g = smashGoal(SMASH_J[SMASH.k]), medal = score >= g.gold ? 3 : score >= g.silver ? 2 : score >= g.bronze ? 1 : 0;
     const rec = smashRec(J.id), firstGold = medal === 3 && rec.medal < 3, best = score > rec.best;
     S.mg.smash[J.id] = { best: Math.max(rec.best, score), medal: Math.max(rec.medal, medal) }; S.mg.smashPlays = (S.mg.smashPlays || 0) + 1;
     const coins = Math.round((score * 0.12 + [0, 150, 350, 700][medal]) * moneyMult()), xp = 10 + medal * 8;
@@ -5513,7 +5538,7 @@ function friendsView(tab) {
     return `<div class="list">${others.sort((a, b) => (b.t || 0) - (a.t || 0)).map((p) => { const car = cleanCar((p.cars || [])[0]); const d = car && carDef(car.id); return `<div class="row frow"><span class="ic"><span class="sw" style="width:30px;height:30px;border-radius:9px;background:${car ? car.paint : '#ccc'}"></span></span><span class="mid"><b>${esc(nameOf(p.uid))}</b><small>Level ${clamp(Number(p.lvl) || 1, 1, MAX_LEVEL)} · ${Number(p.nCars) || 0} cars · ${Number(p.bays) || 2} bays</small>${d ? `<small>Race car: ${esc(d.name)} · PI ${carStats(car).pi}</small>` : ''}</span><span class="end fbtns"><button class="btn sm ghost" data-act="visit" data-a="${esc(p.uid)}">Visit</button>${car ? `<button class="btn sm red" data-act="ghost" data-a="${esc(p.uid)}">Race</button>` : ''}<button class="btn sm gold" data-act="giftPick" data-a="${esc(p.uid)}">Gift</button></span></div>`; }).join('')}</div><p class="note">Ghost races put you against a friend's race car driven by the computer. Uses 1 fuel.</p>`;
   }
   if (tab === 'board') {
-    const kinds = [['lvl', 'Level'], ['best', 'Drag time'], ['dash', 'Highway Dash'], ['pit', 'Pit Stop'], ['rare', 'Rare cars']];
+    const kinds = [['lvl', 'Level'], ['best', 'Drag time'], ['rare', 'Rare cars']];
     const all = NET.players.filter(realFriend); if (NET.me) all.push({ ...profileDoc() });
     const val = (p) => { const st = p.st || {}; return boardKind === 'lvl' ? Number(p.lvl) || 0 : boardKind === 'best' ? Number(st.best) || null : boardKind === 'dash' ? Number(st.dash) || 0 : boardKind === 'pit' ? Number(st.pit) || null : Number(st.rare) || 0; };
     const low = boardKind === 'best' || boardKind === 'pit';
