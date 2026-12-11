@@ -2279,7 +2279,8 @@ function bumpHud(pulse) {
 }
 function toast(msg, kind = '') {
   const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = msg; $('#toasts').appendChild(el);
-  setTimeout(() => { el.style.transition = 'opacity .3s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 320); }, 2200);
+  document.body.classList.add('toasting'); // the tip bubble steps aside while a message shows, so the two never overlap
+  setTimeout(() => { el.style.transition = 'opacity .3s'; el.style.opacity = '0'; setTimeout(() => { el.remove(); if (!$('#toasts').children.length) document.body.classList.remove('toasting'); }, 320); }, 2200);
   while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove();
 }
 
