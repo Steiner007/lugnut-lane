@@ -4045,7 +4045,8 @@ function raceView(tab) {
   if (tab === 'bl') return top + blSection();
   if (tab === 'friends') return top + friendRaceSection();
   if (tab === 'games') return `${top}<div class="sec">Mini games</div>
-    <div class="row"><span class="ic">${ICON.bolt}</span><span class="mid"><b>Smash 'em Up</b><small>Shift on green, hit the nitro window, fly off the ramp into a busy junction full of cars. Every wreck pays. Uses 1 fuel.</small><small>${smashMedals()}</small></span><span class="end"><button class="btn sm gold" data-act="smashPick" ${away ? 'disabled' : ''}>Play</button></span></div>
+    <div class="row"><span class="ic">${ICON.flag}</span><span class="mid"><b>Tap Sprint</b><small>Tap as fast as you can. The faster you tap, the faster your car goes. Beat two rivals down a 260 m strip. Uses 1 fuel.</small><small>${sprintMedals()}</small></span><span class="end"><button class="btn sm gold" data-act="sprintPick" ${away ? 'disabled' : ''}>Play</button></span></div>
+
     <div class="row"><span class="ic">${ICON.car}</span><span class="mid"><b>Sunday Car Show</b><small>Judges score style (paint, underglow, rims, ride height) plus performance. Uses 1 fuel.</small></span><span class="end"><span class="tag c">${fmt(showPrize(1))}</span><button class="btn sm gold" data-act="carShow" ${away ? 'disabled' : ''}>Enter</button></span></div>
     <p class="note">Big Lou's higher-or-lower deal comes up when you move to a bigger shop and sell him the cars you don't keep.</p>`;
   return `${top}${driverRow()}
@@ -5730,345 +5731,138 @@ async function startDash() {
 }
 const dashScore = (D) => Math.round(D.dist / 2 + D.coins * 15);
 
-/* ---- Smash 'em Up: build speed, launch off a ramp into a busy junction, wreck as much as you can */
-const SMASH_J = [ // original junctions. cars: [model, x, z, heading(rad), speed]
-  { id: 'elm', name: 'Elm & Fifth', blurb: 'A four-way stop at lunch hour', l: 1, cars: [
-    ['sedan', -14, -3, Math.PI / 2, 7], ['taxi', -22, -3, Math.PI / 2, 7], ['van', 16, 3, -Math.PI / 2, 6], ['suv', 24, 3, -Math.PI / 2, 6],
-    ['hatchback-sports', -3, 12, Math.PI, 0], ['sedan', 3, -12, 0, 0], ['delivery', -6, -6, 0, 0], ['police', 7, 7, 0, 0] ] },
-  { id: 'dock', name: 'Dockside Tee', blurb: 'Trucks lined up for the port gate', l: 2, cars: [
-    ['truck', -16, -2.5, Math.PI / 2, 6], ['delivery', -24, -2.5, Math.PI / 2, 6], ['garbage-truck', 18, 2.5, -Math.PI / 2, 5], ['van', 27, 2.5, -Math.PI / 2, 5],
-    ['truck', -4, -9, Math.PI / 2, 0], ['delivery', 0, -9, Math.PI / 2, 0], ['truck', 4, -9, Math.PI / 2, 0], ['taxi', -8, 4, 0, 0], ['sedan', 8, 5, 0, 0], ['suv', 0, 7, 0, 0] ] },
-  { id: 'over', name: 'Overpass Rush', blurb: 'Six lanes of rush hour, sirens included', l: 4, cars: [
-    ['firetruck', -15, -6, Math.PI / 2, 7], ['sedan', -22, -6, Math.PI / 2, 8], ['ambulance', -12, -2, Math.PI / 2, 6], ['taxi', -19, -2, Math.PI / 2, 6],
-    ['suv-luxury', 14, 2, -Math.PI / 2, 7], ['van', 21, 2, -Math.PI / 2, 7], ['truck', 16, 6, -Math.PI / 2, 6], ['police', 24, 6, -Math.PI / 2, 9],
-    ['garbage-truck', -2, -11, 0, 0], ['sedan-sports', 3, 10, 0, 0], ['delivery', -6, 9, 0, 0], ['hatchback-sports', 6, -9, 0, 0], ['suv', 0, 0, 0.6, 0], ['taxi', 9, -2, 0.2, 0] ] },
+/* ---- Tap Sprint: tap as fast as you can, the faster you tap the faster your car goes */
+const SPRINT = { scene: null, cam: null, built: false, len: 260, lanes: [-2.6, 0, 2.6] };
+const SPRINT_TIERS = [
+  { id: 'rookie', name: 'Rookie Sprint', l: 1, tps: 4.6, prize: 220, who: ['Dusty', 'Tilly'] },
+  { id: 'street', name: 'Street Sprint', l: 4, tps: 6.0, prize: 520, who: ['Vince', 'Roxy'] },
+  { id: 'pro', name: 'Pro Sprint', l: 8, tps: 7.3, prize: 1100, who: ['Blaze', 'Kat'] },
+  { id: 'legend', name: 'Legend Sprint', l: 12, tps: 8.4, prize: 2200, who: ['Ghost', 'Nova'] },
 ];
-const SMASH_VAL = { sedan: 300, taxi: 320, 'hatchback-sports': 340, 'sedan-sports': 380, van: 450, suv: 420, 'suv-luxury': 520, police: 500, delivery: 600, truck: 700, ambulance: 650, 'garbage-truck': 900, firetruck: 1000, tractor: 400 };
-const smashBig = (m) => /truck|delivery|ambulance/.test(m);
-const smashMax = (j) => smashCars(j, SMASH_J.indexOf(j)).reduce((a, c) => a + (SMASH_VAL[c[0]] || 400) * (SMASH_SEMI(c[0]) ? 1.6 : 1) * 1.5, 0) * 1.1;
-const smashGoal = (j) => { const m = smashMax(j); return { bronze: Math.round(m * 0.14 / 50) * 50, silver: Math.round(m * 0.28 / 50) * 50, gold: Math.round(m * 0.45 / 50) * 50 }; };
-const MEDAL = ['', 'Bronze', 'Silver', 'Gold'], MEDAL_COL = ['', '#c9773a', '#b9c3cf', '#ffc533'];
-function smashRec(id) { S.mg.smash = S.mg.smash && typeof S.mg.smash === 'object' ? S.mg.smash : {}; const r = S.mg.smash[id]; return r && typeof r === 'object' ? { best: Math.max(0, Math.floor(Number(r.best) || 0)), medal: clamp(Math.floor(Number(r.medal) || 0), 0, 3) } : { best: 0, medal: 0 }; }
-const smashOpen = (k) => k === 0 || smashRec(SMASH_J[k - 1].id).medal >= 1;
-function smashMedals() { return SMASH_J.map((j) => { const m = smashRec(j.id).medal; return `${esc(j.name)}: ${m ? MEDAL[m] : '–'}`; }).join(' · '); }
-ACTS.smashPick = () => {
-  modal(`<h3>Smash 'em Up</h3><p>Pick a junction. A bronze opens the next one.</p><div class="list">${SMASH_J.map((j, k) => {
-    const r = smashRec(j.id), g = smashGoal(j), lock = !smashOpen(k) || j.l > S.level;
-    return `<div class="row ${lock ? 'lock' : ''}"><span class="ic">${ICON.bolt}</span><span class="mid"><b>${esc(j.name)}</b><small>${esc(j.blurb)}</small><small>Gold ${fmt(g.gold)} · Silver ${fmt(g.silver)} · Bronze ${fmt(g.bronze)}</small><small>${r.best ? `Best ${fmt(r.best)}${r.medal ? ` · <b style="color:${MEDAL_COL[r.medal]}">${MEDAL[r.medal]}</b>` : ''}` : 'Not played yet'}</small></span>
-    <span class="end">${lock ? `<span class="tag t">${j.l > S.level ? 'Lv ' + j.l : 'Locked'}</span>` : `<button class="btn sm red" data-act="smashGo" data-a="${k}">Go</button>`}</span></div>`; }).join('')}</div>
-  <div class="acts"><button class="btn ghost" data-act="closeModal">Back</button></div>`);
+function sprintRec(id) { S.mg.sprint = S.mg.sprint && typeof S.mg.sprint === 'object' ? S.mg.sprint : {}; const r = S.mg.sprint[id]; return r && typeof r === 'object' ? { best: Number(r.best) > 0 ? Number(r.best) : 0, wins: Math.max(0, Math.floor(Number(r.wins) || 0)) } : { best: 0, wins: 0 }; }
+function sprintMedals() { return SPRINT_TIERS.filter((t) => t.l <= S.level).map((t) => { const r = sprintRec(t.id); return `${t.name.replace(' Sprint', '')}: ${r.best ? r.best.toFixed(2) + 's' : '–'}`; }).join(' · '); }
+ACTS.sprintPick = () => {
+  modal(`<h3>Tap Sprint</h3><p>Tap as fast as you can. The faster you tap, the faster your car goes. Beat both rivals to the line.</p><div class="list">${SPRINT_TIERS.map((t, k) => {
+    const r = sprintRec(t.id), lock = t.l > S.level;
+    return `<div class="row ${lock ? 'lock' : ''}"><span class="ic">${ICON.flag}</span><span class="mid"><b>${esc(t.name)}</b><small>${lock ? `Unlocks at level ${t.l}` : `Win ${fmt(Math.round(t.prize * moneyMult()))} · best ${r.best ? r.best.toFixed(2) + 's' : 'not run yet'}`}</small></span>
+    <span class="end">${lock ? `<span class="tag t">Lv ${t.l}</span>` : `<button class="btn sm red" data-act="sprintGo" data-a="${k}">Go</button>`}</span></div>`;
+  }).join('')}</div><p class="note">Uses 1 race fuel. You have ${fuelNow().n}.</p><div class="acts"><button class="btn ghost" data-act="closeModal">Not now</button></div>`);
 };
-ACTS.smashGo = (k) => { k = +k; if (!smashOpen(k) || SMASH_J[k].l > S.level) return; if (!useFuel()) return; closeModal(); closeSheet(); startSmash(k); };
-ACTS.smashAgain = () => { delete $('#modal').dataset.lock; closeModal(); mgPay(); if (!useFuel()) { AU.whoosh(); wipe().then(mgClose); return; } startSmash(SMASH.k); };
-ACTS.smashNext = () => { delete $('#modal').dataset.lock; closeModal(); mgPay(); const k = SMASH.k + 1; if (!SMASH_J[k] || !smashOpen(k) || SMASH_J[k].l > S.level || !useFuel()) { AU.whoosh(); wipe().then(mgClose); return; } startSmash(k); };
-const SMASH = { built: false, RAMP_Z: -70, RAMP_LEN: 9, LIP: 1.6, JZ: -104, H: 9 }; // the approach is a bridge H metres up; you jump off its end into the junction below
-function buildSmashScene() {
-  const ss = new THREE.Scene(); SMASH.scene = ss;
-  ss.background = new THREE.Color('#f6c99a'); ss.fog = new THREE.Fog('#f6c99a', 60, 170);
-  ss.environment = scene.environment; ss.environmentIntensity = 0.5;
-  ss.add(new THREE.HemisphereLight('#fff2e0', '#7a6a55', 1.15));
-  const sun = new THREE.DirectionalLight('#ffe2b8', 2.3); sun.position.set(14, 26, -80); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 90 }); sun.shadow.bias = -0.0008; sun.target.position.set(0, 0, SMASH.JZ); ss.add(sun, sun.target); SMASH.sun = sun;
-  const asphalt = (lanes, along) => canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#4a4e57'; g.fillRect(0, 0, w, h); speckle(g, w, h, 1600, ['#3d4048', '#575b64'], 2); g.fillStyle = '#f4f1e8'; g.fillRect(6, 0, 5, h); g.fillRect(w - 11, 0, 5, h); g.fillStyle = '#f7d046'; g.fillRect(w / 2 - 4, 0, 3, h); g.fillRect(w / 2 + 1, 0, 3, h); g.fillStyle = '#e8e4da'; for (let k = 1; k < lanes; k++) { if (k === lanes / 2) continue; const x = (w * k) / lanes; for (let y = 0; y < h; y += 64) g.fillRect(x - 2, y, 4, 30); } }, [1, along]);
-  const mat = (t) => new THREE.MeshStandardMaterial({ map: t, roughness: 0.88 });
-  // approach road (along z) and the ramp
-  const app = new THREE.Mesh(new THREE.PlaneGeometry(9, 110), mat(asphalt(2, 12))); app.rotation.x = -Math.PI / 2; app.position.set(0, SMASH.H + 0.01, -15); app.receiveShadow = true; ss.add(app);
-  const sand = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshStandardMaterial({ map: canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#c9a46e'; g.fillRect(0, 0, w, h); speckle(g, w, h, 900, ['#b8915a', '#d8b884', '#a8824e'], 3); }, [40, 40]), roughness: 1 }));
-  sand.rotation.x = -Math.PI / 2; sand.position.set(0, -0.02, -80); sand.receiveShadow = true; ss.add(sand);
-  const rampMat = new THREE.MeshStandardMaterial({ color: '#d8dde4', roughness: 0.6, metalness: 0.3 }), stripe = new THREE.MeshStandardMaterial({ color: '#ff5a1f', roughness: 0.6 });
-  const slope = Math.atan2(SMASH.LIP, SMASH.RAMP_LEN), rl = Math.hypot(SMASH.LIP, SMASH.RAMP_LEN);
-  const ramp = new THREE.Mesh(new THREE.BoxGeometry(5, 0.3, rl), rampMat); ramp.rotation.x = slope; ramp.position.set(0, SMASH.H + SMASH.LIP / 2 - 0.1, SMASH.RAMP_Z - SMASH.RAMP_LEN / 2); ramp.castShadow = ramp.receiveShadow = true; ss.add(ramp);
-  for (const x of [-2.35, 2.35]) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, rl + 0.05), stripe); sp.rotation.x = slope; sp.position.set(x, SMASH.H + SMASH.LIP / 2 - 0.05, SMASH.RAMP_Z - SMASH.RAMP_LEN / 2); ss.add(sp); }
-  const leg = new THREE.Mesh(new THREE.BoxGeometry(5, SMASH.LIP, 0.4), rampMat); leg.position.set(0, SMASH.H + SMASH.LIP / 2, SMASH.RAMP_Z - SMASH.RAMP_LEN + 0.2); ss.add(leg);
-  // junction: a wide cross street and a short stub road beyond the ramp
-  SMASH.cross = new THREE.Mesh(new THREE.PlaneGeometry(130, 18), mat(asphalt(4, 1))); SMASH.cross.material.map.repeat.set(1, 1);
-  SMASH.cross.material.map.rotation = Math.PI / 2; SMASH.cross.material.map.center.set(0.5, 0.5); SMASH.cross.material.map.repeat.set(1, 8);
-  SMASH.cross.rotation.x = -Math.PI / 2; SMASH.cross.position.set(0, 0.012, SMASH.JZ); SMASH.cross.receiveShadow = true; ss.add(SMASH.cross);
-  const stub = new THREE.Mesh(new THREE.PlaneGeometry(14, 60), mat(asphalt(2, 6))); stub.rotation.x = -Math.PI / 2; stub.position.set(0, 0.011, SMASH.JZ); stub.receiveShadow = true; ss.add(stub);
-  // crosswalk stripes
-  const cw = new THREE.MeshStandardMaterial({ color: '#f1eee6', roughness: 0.7 });
-  for (const zz of [-10.5, 10.5]) for (let k = -5; k <= 5; k++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 2.2), cw); m.rotation.x = -Math.PI / 2; m.position.set(k * 1.2, 0.02, SMASH.JZ + zz); ss.add(m); }
-  // blocky buildings, a billboard and lamp posts around the junction
-  const cols = ['#e7a46b', '#d77a61', '#7fb3c9', '#e8d6a8', '#a7c79a', '#c79ad1'];
-  for (let i = 0; i < 16; i++) {
-    const side = i % 2 ? 1 : -1, row = Math.floor(i / 2), hgt = rand(5, 14);
-    const b = new THREE.Mesh(new THREE.BoxGeometry(rand(7, 11), hgt, rand(7, 10)), new THREE.MeshStandardMaterial({ color: cols[i % cols.length], roughness: 0.85 }));
-    const x = side * (14 + row * 11), z = SMASH.JZ + (row % 2 ? -22 : 22) + rand(-2, 2);
-    b.position.set(x, hgt / 2, z); b.castShadow = b.receiveShadow = true; ss.add(b);
-  }
-  const pole = new THREE.MeshStandardMaterial({ color: '#59606b' }), lamp = new THREE.MeshStandardMaterial({ color: '#fff3c4', emissive: '#ffd77a', emissiveIntensity: 1.2 });
-  for (const [x, z] of [[-9, -11], [9, -11], [-9, 11], [9, 11]]) { const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 5, 6), pole); p2.position.set(x, 2.5, SMASH.JZ + z); ss.add(p2); const h2 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.2, 0.5), pole); h2.position.set(x, 5, SMASH.JZ + z); ss.add(h2); for (const [yy, cc] of [[5.35, '#ff4a3d'], [5, '#ffcf3d'], [4.65, '#44ff6a']]) { const l2 = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshBasicMaterial({ color: cc })); l2.position.set(x, yy, SMASH.JZ + z + (z < 0 ? 0.26 : -0.26)); ss.add(l2); } }
-  for (let i = 0; i < 8; i++) { const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 4.4, 6), pole); const side = i % 2 ? 1 : -1; p2.position.set(side * 5.6, SMASH.H + 2.2, 30 - i * 12); ss.add(p2); const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), lamp); bulb.position.set(side * 5.0, SMASH.H + 4.4, 30 - i * 12); ss.add(bulb); }
-  // the bridge: a concrete deck under the road, pillars down to the ground, rails on both sides
-  { const conc = new THREE.MeshStandardMaterial({ color: '#b9b4aa', roughness: 0.85 }), railM = new THREE.MeshStandardMaterial({ color: '#8b929c', metalness: 0.5, roughness: 0.4 });
-    const z0 = 40, z1 = SMASH.RAMP_Z - SMASH.RAMP_LEN + 0.2, len = z0 - z1, mid = (z0 + z1) / 2;
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(10, 1.1, len), conc); deck.position.set(0, SMASH.H - 0.55, mid); deck.castShadow = deck.receiveShadow = true; ss.add(deck);
-    for (let z = z0 - 4; z > z1 + 4; z -= 14) for (const x of [-3.5, 3.5]) { const pl = new THREE.Mesh(new THREE.BoxGeometry(1.2, SMASH.H - 1.1, 1.2), conc); pl.position.set(x, (SMASH.H - 1.1) / 2, z); pl.castShadow = true; ss.add(pl); }
-    for (const x of [-4.85, 4.85]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.9, len), railM); r.position.set(x, SMASH.H + 0.45, mid); ss.add(r); }
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.2), new THREE.MeshStandardMaterial({ map: signTex('BRIDGE OUT', '#ffcf3d', '#1f2633', 1024, 256), roughness: 0.6 })); sign.position.set(0, SMASH.H + 3.4, SMASH.RAMP_Z + 14); sign.rotation.y = Math.PI; ss.add(sign);
-    for (const x of [-2.4, 2.4]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.15, 3.4, 0.15), railM); post.position.set(x, SMASH.H + 1.7, SMASH.RAMP_Z + 14); ss.add(post); } }
-  // cones at the ramp
-  const coneM = new THREE.MeshStandardMaterial({ color: '#ff7a1a', roughness: 0.6 });
-  for (const x of [-3.2, 3.2]) for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.75, 10), coneM); c.position.set(x, SMASH.H + 0.37, SMASH.RAMP_Z + 2 + k * 3); c.castShadow = true; ss.add(c); }
-  SMASH.fxGeo = new THREE.SphereGeometry(1, 14, 10);
-  SMASH.ringGeo = new THREE.TorusGeometry(1.1, 0.16, 10, 28); SMASH.ringMat = new THREE.MeshStandardMaterial({ color: '#ffc533', metalness: 0.8, roughness: 0.25, emissive: '#a86b00', emissiveIntensity: 0.8 });
-  SMASH.cam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 260);
-  SMASH.built = true;
+ACTS.sprintGo = (k) => { k = +k; const t = SPRINT_TIERS[k]; if (!t || t.l > S.level) return; if (!useFuel()) return; closeModal(); closeSheet(); startSprint(k); };
+ACTS.sprintAgain = () => { delete $('#modal').dataset.lock; closeModal(); mgPay(); if (!useFuel()) { AU.whoosh(); wipe().then(mgClose); return; } startSprint(SPRINT.k); };
+function buildSprintScene() {
+  const sc = new THREE.Scene(); SPRINT.scene = sc;
+  sc.background = new THREE.Color('#8fc8ef'); sc.fog = new THREE.Fog('#8fc8ef', 50, 150);
+  sc.environment = scene.environment; sc.environmentIntensity = 0.45;
+  sc.add(new THREE.HemisphereLight('#f2f8ff', '#6f8a55', 1.2));
+  const sun = new THREE.DirectionalLight('#fff0d8', 2.2); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 60 }); sun.shadow.bias = -0.0008; sc.add(sun, sun.target); SPRINT.sun = sun;
+  const L = SPRINT.len + 120;
+  const roadT = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#4a4e57'; g.fillRect(0, 0, w, h); speckle(g, w, h, 1600, ['#3d4048', '#575b64'], 2); g.fillStyle = '#f4f1e8'; g.fillRect(4, 0, 6, h); g.fillRect(w - 10, 0, 6, h); [w / 3, (w * 2) / 3].forEach((x) => { for (let y = 0; y < h; y += 64) g.fillRect(x - 3, y, 6, 36); }); }, true);
+  roadT.repeat.set(1, L / 9);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(8.6, L), new THREE.MeshStandardMaterial({ map: roadT, roughness: 0.85 })); road.rotation.x = -Math.PI / 2; road.position.set(0, 0.01, -L / 2 + 30); road.receiveShadow = true; sc.add(road);
+  const grassT = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#6fb35a'; g.fillRect(0, 0, w, h); speckle(g, w, h, 900, ['#62a64f', '#7cc066', '#5a9a48'], 2); }, true); grassT.repeat.set(40, L / 6);
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(240, L), new THREE.MeshStandardMaterial({ map: grassT, roughness: 1 })); grass.rotation.x = -Math.PI / 2; grass.position.set(0, -0.01, -L / 2 + 30); grass.receiveShadow = true; sc.add(grass);
+  // barriers, distance boards, cheering crowd stands and a finish arch
+  const wallM = new THREE.MeshStandardMaterial({ color: '#f4f1e8', roughness: 0.7 }), redM = new THREE.MeshStandardMaterial({ color: '#e84a3c', roughness: 0.6 });
+  for (let z = 20; z > -SPRINT.len - 60; z -= 4) [-4.7, 4.7].forEach((x) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.6, 3.8), Math.round(z / 4) % 2 ? wallM : redM); b.position.set(x, 0.3, z); b.castShadow = true; sc.add(b); });
+  [50, 100, 150, 200].forEach((m) => { const z = -SPRINT.len * (m / 260); const bd = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.8), new THREE.MeshStandardMaterial({ map: signTex(String(260 - m), '#1f2633', '#ffffff', 256, 128), roughness: 0.6 })); bd.position.set(-6.2, 1.4, z); bd.rotation.y = Math.PI / 2; sc.add(bd); });
+  const crowdC = ['#e84a3c', '#ffc21a', '#1fd1b2', '#5b8def', '#ff5fa2', '#7c3aed', '#f4f1e8'];
+  SPRINT.fans = [];
+  [-1, 1].forEach((side) => {
+    for (let z = -20; z > -SPRINT.len - 30; z -= 14) {
+      const st = new THREE.Mesh(new THREE.BoxGeometry(3, 1.4, 10), new THREE.MeshStandardMaterial({ color: '#8a919e', roughness: 0.8 })); st.position.set(side * 8.6, 0.7, z); sc.add(st);
+      for (let k = 0; k < 9; k++) { const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.35, 3, 6), new THREE.MeshStandardMaterial({ color: pick(crowdC), roughness: 0.8 })); f.position.set(side * (8.0 + (k % 3) * 0.7), 1.75 + (k % 3) * 0.3, z - 4 + Math.floor(k / 3) * 3.6 + rand(-0.5, 0.5)); sc.add(f); SPRINT.fans.push({ m: f, y0: f.position.y, ph: Math.random() * 6 }); }
+    }
+  });
+  const chk = canvasTex(256, 64, (g, w, h) => { for (let x = 0; x < w; x += 16) for (let y = 0; y < h; y += 16) { g.fillStyle = ((x + y) / 16) % 2 ? '#1f2633' : '#ffffff'; g.fillRect(x, y, 16, 16); } });
+  const line = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 1.2), new THREE.MeshBasicMaterial({ map: chk })); line.rotation.x = -Math.PI / 2; line.position.set(0, 0.03, -SPRINT.len); sc.add(line);
+  const archM = new THREE.MeshStandardMaterial({ color: '#1f2633', roughness: 0.5, metalness: 0.4 });
+  [-5.2, 5.2].forEach((x) => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 5.4, 0.5), archM); p.position.set(x, 2.7, -SPRINT.len); sc.add(p); });
+  const banner = new THREE.Mesh(new THREE.BoxGeometry(11, 1.3, 0.3), [archM, archM, archM, archM, new THREE.MeshStandardMaterial({ map: signTex('FINISH', '#ffffff', '#e84a3c', 1024, 160), roughness: 0.6 }), archM]); banner.position.set(0, 5.6, -SPRINT.len); sc.add(banner);
+  const startB = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 0.4), new THREE.MeshBasicMaterial({ color: '#ffffff' })); startB.rotation.x = -Math.PI / 2; startB.position.set(0, 0.03, 2.6); sc.add(startB);
+  SPRINT.cam = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 300);
+  SPRINT.built = true;
 }
-// small effects: fireballs, smoke puffs and sparks that grow and fade
-function smashFx(pos, kind) {
-  const R = SMASH.run; if (!R) return;
-  const col = kind === 'fire' ? '#ff8a2b' : kind === 'spark' ? '#ffe27a' : '#3a3a3f';
-  const m = new THREE.Mesh(SMASH.fxGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: kind === 'smoke' ? 0.55 : 0.95, depthWrite: false }));
-  m.position.copy(pos); m.scale.setScalar(kind === 'fire' ? 0.8 : kind === 'spark' ? 0.25 : 0.6); SMASH.scene.add(m);
-  R.fx.push({ m, kind, t: 0, life: kind === 'fire' ? 0.7 : kind === 'spark' ? 0.25 : 1.6, grow: kind === 'fire' ? 5.5 : kind === 'spark' ? 1 : 2.2, vy: kind === 'smoke' ? 1.6 : kind === 'fire' ? 1 : 0 });
-}
-function smashPop(pos, text, col) {
-  const v = pos.clone(); v.y += 2; v.project(SMASH.cam); if (v.z > 1) return;
-  const el = document.createElement('div'); el.className = 'smpop'; el.textContent = text; el.style.color = col || '#fff';
-  el.style.left = `${(v.x * 0.5 + 0.5) * innerWidth}px`; el.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight}px`;
-  $('#mgBody').appendChild(el); setTimeout(() => el.remove(), 1100);
-}
-// the pile: a tight jam of cars in the middle of the junction, some stacked on top, with semis parked beside it
-const SMASH_SEMI = (m) => /truck|delivery|firetruck/.test(m);
-function smashPile(k) {
-  let seed = 3 + k * 17; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-  const pool = ['sedan', 'taxi', 'van', 'suv', 'hatchback-sports', 'police', 'sedan', 'taxi'];
-  const out = [];
-  for (const z of [-2.4, 2.4]) for (const x of [-4.4, -2.2, 0, 2.2, 4.4]) out.push([pool[Math.floor(rnd() * pool.length)], x + (rnd() - 0.5) * 0.3, z, (rnd() - 0.5) * 0.35, 0, 0]);
-  for (const x of [-3.3, -1.1, 1.1, 3.3]) out.push([pool[Math.floor(rnd() * pool.length)], x, (rnd() - 0.5) * 1.2, Math.PI / 2 + (rnd() - 0.5) * 0.6, 0, 1.3]);
-  out.push(['truck', -9, 0.5, 0.05, 0, 0], ['delivery', 9, -0.5, -0.05, 0, 0]);
-  if (k >= 1) out.push(['garbage-truck', 0, -9.5, Math.PI / 2, 0, 0]);
-  if (k >= 2) out.push(['firetruck', 0, 9.5, Math.PI / 2, 0, 0]);
-  return out;
-}
-// extra traffic so every junction is packed: moving lanes on the cross street plus cars parked along the stub road
-const SMASH_POOL = ['sedan', 'taxi', 'van', 'suv', 'hatchback-sports', 'delivery', 'police', 'truck'];
-function smashCars(J, k) {
-  const pile = smashPile(k), inPile = (x, z) => Math.abs(x) < 11 && Math.abs(z) < 11;
-  const out = [...J.cars.filter((c) => !(c[4] === 0 && inPile(c[1], c[2]))), ...pile]; let seed = 7 + k * 31; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-  const free = (x, z) => out.every((c) => Math.hypot(c[1] - x, c[2] - z) > 3.6);
-  const lanes = [[-6.5, Math.PI / 2, -1], [-2.5, Math.PI / 2, -1], [2.5, -Math.PI / 2, 1], [6.5, -Math.PI / 2, 1]];
-  let n = 0;
-  for (const [z, hd, side] of lanes) for (let i = 0; i < 2 + k; i++) { const x = side * (30 + i * 9 + rnd() * 4); if (free(x, z)) { out.push([SMASH_POOL[Math.floor(rnd() * SMASH_POOL.length)], x, z, hd, 5 + rnd() * 3]); n++; } }
-  for (const x of [-5.2, 5.2]) for (const z of [-26, -20, -14, 14, 20, 26]) { if (rnd() < 0.25 - k * 0.05) continue; if (free(x, z)) out.push([SMASH_POOL[Math.floor(rnd() * SMASH_POOL.length)], x, z, 0, 0]); }
-  return out;
-}
-async function startSmash(k) {
-  if (!SMASH.built) buildSmashScene();
-  const J0 = SMASH_J[k]; SMASH.k = k;
-  const J = { ...J0, cars: smashCars(J0, k) };
-  const me = S.cars.find((c) => c.uid === S.activeCar) || S.cars[0], md = carDef(me.id), st = carStats(me);
-  await need(['car:' + md.model, ...[...new Set(J.cars.map((c) => c[0]))].map((m) => 'car:' + m)]);
+async function startSprint(k) {
+  const T = SPRINT_TIERS[k]; SPRINT.k = k;
+  const car = S.cars.find((c) => c.uid === S.activeCar) || S.cars[0];
+  const rivalModels = CUSTOMER_MODELS.slice(0, 6);
+  const rm = [pick(rivalModels), pick(rivalModels)];
+  await need(['car:' + carDef(car.id).model, ...rm.map((m) => 'car:' + m)]);
   AU.whoosh(); await wipe();
-  const ss = SMASH.scene;
-  if (SMASH.run) { SMASH.run.bodies.forEach((b) => disposeCar(b.car)); SMASH.run.fx.forEach((f) => ss.remove(f.m)); SMASH.run.rings.forEach((r) => ss.remove(r.m)); }
-  const player = makeCar(md.model, me); ss.add(player.root);
-  const R = SMASH.run = {
-    J, phase: 'shift', t: 0, gear: 0, v: 8, target: 8, z: 12, x: 0, y: 0, vx: 0, vy: 0, vz: 0, hp: st.hp,
-    needle: 0, band: [0.62, 0.8], elite: 0.72, nitro: null, nitroT: 0, steer: 0, landT: 0, still: 0, blast: 'wait', blastT: 0, nudgeT: 0,
-    total: 0, wrecked: 0, mult: 1, fx: [], rings: [], bodies: [], over: false, shake: 0, hits: 0, msgT: 0,
+  if (!SPRINT.built) buildSprintScene();
+  const sc = SPRINT.scene;
+  (SPRINT.cars || []).forEach((c) => sc.remove(c.car.root));
+  const mk = (model, opts, lane, who, tps) => { const c = makeCar(model, opts); c.root.rotation.y = Math.PI; c.root.position.set(SPRINT.lanes[lane], 0, 0); sc.add(c.root); return { car: c, lane, z: 0, v: 0, who, tps, done: 0 }; };
+  const me = mk(carDef(car.id).model, car, 1, 'You', 0); me.me = true;
+  const r1 = mk(rm[0], { paint: pick(PAINTS), rims: 'chrome' }, 0, T.who[0], T.tps * rand(0.92, 1.0));
+  const r2 = mk(rm[1], { paint: pick(PAINTS), rims: 'stock' }, 2, T.who[1], T.tps * rand(0.82, 0.95));
+  SPRINT.cars = [me, r1, r2];
+  const st = carStats(car), pBoost = 1 + clamp((st.pi - 180) / 2600, 0, 0.35); // a better car helps a little; tapping does the rest
+  const R = { t: -3.2, taps: [], over: false, shake: 0, place: 0, finishT: 0, lastTap: 0, peak: 0 };
+  MG.active = true; MG.kind = 'sprint'; MG.quit = false; MG.scene = sc; MG.cam = SPRINT.cam;
+  const el = mgOverlay('Tap Sprint'); el.classList.add('sprint');
+  $('#mgBody').innerHTML = `<div class="spMsg" id="spMsg">3</div><div class="spBar"><i class="fin"></i>${SPRINT.cars.map((c, i) => `<b class="${c.me ? 'me' : ''}" data-i="${i}" style="background:${c.me ? '#ffc533' : '#ffffff'}"></b>`).join('')}</div><div class="spMeter"><i id="spFill"></i><span id="spTps">0 taps/s</span></div><button class="spTap" id="spTap">TAP!</button>`;
+  const msg = $('#spMsg'), fill = $('#spFill'), tpsEl = $('#spTps'), btn = $('#spTap');
+  const tap = (e) => {
+    if (e) e.preventDefault();
+    if (R.over || MG.kind !== 'sprint') return;
+    if (R.t < 0) return; // no jump starts: taps before GO don't count
+    R.taps.push(R.t); btn.classList.remove('hit'); void btn.offsetWidth; btn.classList.add('hit');
+    AU.tone(520 + Math.min(10, R.taps.length % 12) * 30, 0.03, 'square', 0.03); if (navigator.vibrate) navigator.vibrate(6);
   };
-  const pb = { car: player, x: 0, z: R.z, vx: 0, vz: 0, rot: Math.PI, w: 0, r: 1.5, mass: 2.2, y: 0, vy: 0, player: true, dmg: 0, val: 0, free: true };
-  R.player = pb; R.bodies.push(pb); player.root.rotation.y = Math.PI;
-  for (const [m, x, z, hd, sp, y0] of J.cars) {
-    const car = makeCar(m, { paint: pick(PAINTS) }); ss.add(car.root);
-    const semi = SMASH_SEMI(m), big = smashBig(m);
-    if (semi) car.root.scale.setScalar(1.6);
-    R.bodies.push({ car, model: m, x, z: SMASH.JZ + z, vx: Math.sin(hd) * sp, vz: Math.cos(hd) * sp, rot: hd, w: 0, r: semi ? 3.0 : big ? 2.0 : 1.5, mass: semi ? 6 : big ? 3.2 : 1.6, y: y0 || 0, rest: !sp, vy: 0, dmg: 0, val: Math.round((SMASH_VAL[m] || 400) * (semi ? 1.6 : 1)), drive: sp > 0, free: false, scored: 0, dead: false, x0: x, z0: SMASH.JZ + z, sp, hd });
-  }
-  // cash rings over the junction
-  for (const [x, z, y] of [[-3, -3, 5.5], [3, 2, 4.2]]) { const m = new THREE.Mesh(SMASH.ringGeo, SMASH.ringMat); m.position.set(x, y, SMASH.JZ + z); ss.add(m); R.rings.push({ m, on: true }); }
-  MG.active = true; MG.kind = 'smash'; MG.quit = false; MG.scene = ss; MG.cam = SMASH.cam;
-  const el = mgOverlay("Smash 'em Up"); el.classList.add('smash');
-  $('#mgBody').innerHTML = `<div class="smzones"><button class="dz l" aria-label="Steer left">‹</button><button class="dz r" aria-label="Steer right">›</button></div>
-    <div id="smMsg">Tap to shift on green</div>
-    <div class="smbar" id="smRpm"><i class="g"></i><i class="e"></i><b></b></div>
-    <button class="smbig" id="smTap">SHIFT</button>`;
-  const msg = $('#smMsg'), bar = $('#smRpm'), big = $('#smTap');
-  const say = (t, ms = 900) => { msg.textContent = t; R.msgT = ms / 1000; };
-  const placeBand = () => { const w = 0.18; const a = rand(0.5, 0.78); R.band = [a, a + w]; R.elite = a + rand(0.04, w - 0.05); bar.querySelector('.g').style.cssText = `left:${a * 100}%;width:${w * 100}%`; bar.querySelector('.e').style.cssText = `left:${R.elite * 100}%;width:3%`; };
-  placeBand();
-  const tap = () => {
-    if (R.over) return;
-    if (R.phase === 'shift') {
-      const n = R.needle; let gain, word;
-      if (Math.abs(n - (R.elite + 0.015)) < 0.022) { gain = 5.5; word = 'ELITE SHIFT!'; AU.elite(); }
-      else if (n >= R.band[0] && n <= R.band[1]) { gain = 4; word = 'Good shift'; AU.shift(); }
-      else { gain = 2; word = n < R.band[0] ? 'Early' : 'Late'; AU.shift(); }
-      R.target += gain; R.gear++; R.needle = 0.12; say(word);
-      if (R.gear >= 3) { R.phase = 'nitro'; R.nitroT = 0; bar.classList.add('nitro'); const a = rand(0.62, 0.78); R.band = [a, a + 0.12]; R.elite = a + 0.045; bar.querySelector('.g').style.cssText = `left:${a * 100}%;width:12%`; bar.querySelector('.e').style.cssText = `left:${R.elite * 100}%;width:3%`; big.textContent = 'NITRO'; big.classList.add('n'); setTimeout(() => R.phase === 'nitro' && say('Hit NITRO in the window!', 1400), 500); }
-      else placeBand();
-      return;
-    }
-    if (R.phase === 'nitro' && !R.nitro) {
-      const n = R.needle; let gain, word;
-      if (Math.abs(n - (R.elite + 0.015)) < 0.025) { gain = 8; word = 'PERFECT NITRO!'; }
-      else if (n >= R.band[0] && n <= R.band[1]) { gain = 6; word = 'Nitro!'; }
-      else { gain = 2; word = 'Weak nitro'; }
-      R.nitro = gain; R.target += gain; say(word, 1200); AU.noise(1.0, 0.25, 900); AU.tone(220, 0.9, 'sawtooth', 0.05, 0, 3);
-      big.hidden = true; bar.hidden = true; return;
-    }
-    if (R.phase === 'crash' && R.blast === 'ready') { smashBlast(); }
-  };
-  big.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); AU.init(); tap(); });
-  const hold = (d) => (e) => { e.preventDefault(); if (R.phase === 'shift' || R.phase === 'nitro') { tap(); return; } R.steer = d; };
-  const lt = $('.smzones .l'), rt = $('.smzones .r');
-  lt.addEventListener('pointerdown', hold(-1)); rt.addEventListener('pointerdown', hold(1));
-  for (const b of [lt, rt]) for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { R.steer = 0; });
-  SMASH.key = (e) => { if (MG.kind !== 'smash') return; if (e.code === 'Space' || e.code === 'Enter') { tap(); e.preventDefault(); } if (e.code === 'ArrowLeft' || e.code === 'KeyA') R.steer = -1; if (e.code === 'ArrowRight' || e.code === 'KeyD') R.steer = 1; };
-  SMASH.keyUp = (e) => { if (['ArrowLeft', 'KeyA', 'ArrowRight', 'KeyD'].includes(e.code)) R.steer = 0; };
-  window.removeEventListener('keydown', SMASH.keyRef || (() => {})); window.removeEventListener('keyup', SMASH.keyUpRef || (() => {}));
-  SMASH.keyRef = SMASH.key; SMASH.keyUpRef = SMASH.keyUp; window.addEventListener('keydown', SMASH.key); window.addEventListener('keyup', SMASH.keyUp);
+  btn.onpointerdown = tap; el.onpointerdown = (e) => { if (e.target === btn || e.target.closest('#mgQuit')) return; tap(e); };
+  SPRINT.key = (e) => { if (MG.kind !== 'sprint') return; if (e.code === 'Space' || e.code === 'Enter') { if (!e.repeat) tap(e); } };
+  window.removeEventListener('keydown', SPRINT.keyRef || (() => {})); SPRINT.keyRef = SPRINT.key; window.addEventListener('keydown', SPRINT.key);
   AU.startEngine();
-
-  function smashBlast() {
-    R.blast = 'used'; R.nudgeT = 2.6; big.hidden = true;
-    const p = R.player, c = new THREE.Vector3(p.x, 1, p.z);
-    for (let i = 0; i < 4; i++) setTimeout(() => smashFx(c.clone().add(new THREE.Vector3(rand(-1.5, 1.5), rand(0, 1.5), rand(-1.5, 1.5))), 'fire'), i * 70);
-    AU.noise(1.4, 0.5, 300); AU.tone(60, 1.2, 'sawtooth', 0.12, 0, 0.3); R.shake = 0.7; buzz([40, 30, 80]);
-    p.vy = 10; p.w = rand(-6, 6);
-    for (const b of R.bodies) { if (b === p) continue; const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz) || 0.01; if (d > 10) continue; const f = 1 - d / 10; b.free = true; b.drive = false; b.vx += (dx / d) * 16 * f / b.mass * 1.6; b.vz += (dz / d) * 16 * f / b.mass * 1.6; b.vy = Math.max(b.vy, 7 * f); b.w += rand(-5, 5) * f; smashDamage(b, 70 * f); }
-    say('BLAST! Steer your wreck', 1600);
-  }
-  function smashLand() {
-    const p = R.player, fall = Math.abs(p.vy), sp = Math.hypot(p.vx, p.vz), c = new THREE.Vector3(p.x, 1.6, p.z);
-    R.phase = 'crash'; R.landT = 0; AU.stopEngine(); R.shake = 0.9; buzz([60, 40, 60]);
-    AU.noise(0.9, 0.5, 350); AU.clank(); setTimeout(() => AU.clank(), 120); AU.tone(55, 0.8, 'sawtooth', 0.12, 0, 0.3);
-    for (let i = 0; i < 5; i++) setTimeout(() => smashFx(c.clone().add(new THREE.Vector3(rand(-2, 2), rand(0, 1.5), rand(-2, 2))), i % 2 ? 'spark' : 'fire'), i * 60);
-    for (const b of R.bodies) {
-      if (b.player) continue; const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz) || 0.01; if (d > 9) continue;
-      const f = 1 - d / 9; b.free = true; b.rest = false; b.drive = false;
-      b.vx += (dx / d) * (6 + sp * 0.35) * f * 2 / b.mass + p.vx * 0.3 * f; b.vz += (dz / d) * (6 + sp * 0.35) * f * 2 / b.mass + p.vz * 0.25 * f;
-      b.vy = Math.max(b.vy, (3 + fall * 0.45) * f * (b.mass > 4 ? 0.4 : 1)); b.w += rand(-4, 4) * f;
-      smashDamage(b, (40 + fall * 4 + sp * 1.5) * f * (b.mass > 4 ? 0.6 : 1));
-    }
-    p.vy = 3.5; p.vx *= 0.35; p.vz *= 0.3; p.w = rand(-3, 3); p.free = true;
-    say('SMASH!', 1200);
-  }
-  function smashDamage(b, n) {
-    if (b.player || n <= 0) return;
-    b.dmg = Math.min(130, b.dmg + n);
-    const worth = Math.round(b.val * Math.min(b.dmg, 100) / 100 + (b.dmg >= 100 ? b.val * 0.5 : 0));
-    const gain = worth - b.scored; if (gain >= 10) { b.scored = worth; R.total += gain; smashPop(new THREE.Vector3(b.x, b.y, b.z), `+${fmt(gain)}`, b.dmg >= 100 ? '#ffcf3d' : '#fff'); }
-    if (!b.hit) { b.hit = true; R.hits++; styleCar(b.car, { paint: '#5a5550', finish: 'matte' }); }
-    if (b.dmg >= 100 && !b.dead) { b.dead = true; R.wrecked++; styleCar(b.car, { paint: '#26231f', finish: 'matte' }); smashFx(new THREE.Vector3(b.x, 1, b.z), 'fire'); smashFx(new THREE.Vector3(b.x, 1.5, b.z), 'fire'); b.vy = Math.max(b.vy, 5); b.w += rand(-4, 4); AU.noise(0.7, 0.35, 400); AU.tone(80, 0.5, 'sawtooth', 0.08, 0, 0.4); b.smokeT = 0; }
-  }
-  function collide() {
-    const B = R.bodies;
-    for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
-      const a = B[i], b = B[j]; if (Math.abs(a.y - b.y) > 2.0) continue; if (!a.free && !b.free && !(a.drive || b.drive)) continue;
-      const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), min = a.r + b.r; if (d >= min || d === 0) continue;
-      const nx = dx / d, nz = dz / d, rv = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
-      // push apart
-      const ov = (min - d) / 2; a.x -= nx * ov; a.z -= nz * ov; b.x += nx * ov; b.z += nz * ov;
-      if (rv >= 0) continue;
-      const e = 0.35, jimp = (-(1 + e) * rv) / (1 / a.mass + 1 / b.mass);
-      a.vx -= (jimp * nx) / a.mass; a.vz -= (jimp * nz) / a.mass; b.vx += (jimp * nx) / b.mass; b.vz += (jimp * nz) / b.mass;
-      const sp = -rv; a.w += rand(-1, 1) * sp * 0.25; b.w += rand(-1, 1) * sp * 0.25;
-      a.free = b.free = true; a.drive = b.drive = false;
-      if (sp > 1.5) { const k = sp * 7; smashDamage(a, k / a.mass * 1.6); smashDamage(b, k / b.mass * 1.6); if (sp > 4) { smashFx(new THREE.Vector3(a.x + nx * a.r, 0.8, a.z + nz * a.r), 'spark'); AU.noise(0.16, Math.min(0.35, sp * 0.02), 700 + Math.random() * 900); AU.clank(); R.shake = Math.max(R.shake, Math.min(0.4, sp * 0.03)); if (a.player || b.player) buzz(20); } }
-    }
-  }
+  let lastCount = 3;
   MG.update = (dt) => {
-    if (R.over) { smashStep(dt * 0.3); smashCam(dt); return; }
-    R.t += dt; if (R.msgT > 0) { R.msgT -= dt; if (R.msgT <= 0 && R.phase !== 'shift') msg.textContent = ''; }
-    const p = R.player;
-    if (R.phase === 'shift' || R.phase === 'nitro' || R.phase === 'run') {
-      R.v += (R.target - R.v) * Math.min(1, dt * 1.6);
-      if (R.phase === 'shift') R.needle = Math.min(1.05, R.needle + dt * (0.55 + R.gear * 0.08));
-      if (R.phase === 'nitro') { R.nitroT += dt; R.needle = 0.5 - 0.5 * Math.cos(R.nitroT * 3.2); }
-      if (R.phase === 'shift' && R.needle >= 1.05) { R.target += 1; R.gear++; R.needle = 0.12; say('Missed the shift'); AU.error(); if (R.gear >= 3) { R.phase = 'nitro'; R.nitroT = 0; bar.classList.add('nitro'); big.textContent = 'NITRO'; big.classList.add('n'); } else placeBand(); }
-      bar.querySelector('b').style.left = `${clamp(R.needle, 0, 1) * 100}%`;
-      AU.setRpm(1500 + R.needle * 6000, 1);
-      p.z -= R.v * dt;
-      const rampStart = SMASH.RAMP_Z, lipZ = SMASH.RAMP_Z - SMASH.RAMP_LEN;
-      p.y = SMASH.H + (p.z < rampStart ? clamp((rampStart - p.z) / SMASH.RAMP_LEN, 0, 1) * SMASH.LIP : 0);
-      p.car.holder.rotation.x = p.z < rampStart && p.z > lipZ ? -Math.atan2(SMASH.LIP, SMASH.RAMP_LEN) : 0;
-      if (p.z <= lipZ) { // launch
-        if (R.phase !== 'run' && !R.nitro) { say('Too late for nitro', 1000); }
-        R.phase = 'air'; big.hidden = true; bar.hidden = true;
-        p.vy = 5 + Math.min(2.5, R.v * 0.06); p.y = SMASH.H + SMASH.LIP; p.vx = 0; p.car.holder.rotation.x = -0.25;
-        { // always come down on the pile: faster runs land deeper in it and hit harder
-          const top = 2.3, a = 8.5, T = (p.vy + Math.sqrt(p.vy * p.vy + 4 * a * (p.y - top))) / (2 * a);
-          const aimZ = SMASH.JZ + 3.5 - clamp((R.v - 14) * 0.25, 0, 5.5); p.vz = (aimZ - p.z) / T; }
-        AU.whoosh(); say('Steer! Tap left or right', 1300);
-        for (const b of R.bodies) if (!b.player) b.go = true;
-      }
-    } else if (R.phase === 'air') {
-      p.vx = clamp(p.vx + R.steer * 15 * dt, -9, 9);
-      p.x += p.vx * dt; p.z += p.vz * dt; p.vy -= 17 * dt; p.y += p.vy * dt;
-      p.car.holder.rotation.x = clamp(-p.vy * 0.03, -0.35, 0.35); p.rot = Math.PI - p.vx * 0.04;
-      AU.setRpm(7200, 0.3);
-      if (p.vy < 0 && p.y < 2.9 && R.bodies.some((b) => !b.player && Math.hypot(b.x - p.x, b.z - p.z) < b.r + 1.6)) smashLand();
-      else if (p.y <= 0) { p.y = 0; p.vy = 0; p.car.holder.rotation.x = 0; R.phase = 'crash'; R.landT = 0; AU.noise(0.25, 0.3, 500); AU.clank(); R.shake = 0.35; buzz(30); AU.stopEngine(); }
+    const prev = R.t; R.t += dt;
+    if (R.t < 0) { const n = Math.ceil(-R.t); if (n !== lastCount && n > 0) { lastCount = n; msg.textContent = n; AU.beep(false); } }
+    else if (prev < 0) { msg.textContent = 'GO!'; AU.beep(true); setTimeout(() => { if (msg.textContent === 'GO!') msg.textContent = ''; }, 700); }
+    const go = R.t >= 0;
+    // your speed follows your taps over the last second
+    R.taps = R.taps.filter((x) => x > R.t - 1);
+    const tps = R.taps.length; R.peak = Math.max(R.peak, tps);
+    for (const c of SPRINT.cars) {
+      let want;
+      if (c.me) want = go ? (4 + tps * 4.4) * pBoost : 0;
+      else want = go ? (4 + c.tps * (0.9 + 0.2 * Math.sin(R.t * 1.7 + c.lane)) * 4.4) : 0;
+      if (c.done) want = Math.max(0, c.v - 30 * dt);
+      c.v = lerp(c.v, Math.min(want, 58), 1 - Math.pow(c.me ? 0.08 : 0.2, dt));
+      c.z -= c.v * dt;
+      if (!c.done && -c.z >= SPRINT.len) { c.done = R.t; if (c.me) finish(); }
+      c.car.root.position.z = c.z; c.car.spin -= c.v * dt / 0.35; spinWheels(c.car);
+      c.car.holder.rotation.x = lerp(c.car.holder.rotation.x, clamp((want - c.v) * 0.004, -0.05, 0.06), 0.2); // nose lifts as it pulls
     }
-    if (R.phase === 'crash') {
-      R.landT += dt;
-      if (R.blast === 'wait' && (R.hits >= 2 || R.landT > 1.4)) { R.blast = 'ready'; big.hidden = false; big.textContent = 'BLAST'; big.className = 'smbig b'; say('Tap BLAST to blow up your car', 1600); }
-      if (R.nudgeT > 0) { R.nudgeT -= dt; p.vx += R.steer * 18 * dt; }
-      else if (R.blast !== 'used') p.vx += R.steer * 6 * dt;
-    }
-    smashStep(dt);
-    // rings
-    for (const r of R.rings) { if (!r.on) continue; r.m.rotation.y += dt * 3; if (Math.hypot(r.m.position.x - p.x, r.m.position.z - p.z) < 2.2 && Math.abs(p.y - r.m.position.y) < 2.2) { r.on = false; SMASH.scene.remove(r.m); R.mult = Math.min(4, R.mult * 2); AU.bigCoin(); say(`Cash x${R.mult}!`, 1200); smashPop(r.m.position.clone(), `x${R.mult}`, '#ffcf3d'); } }
-    $('#mgScore').textContent = fmt(R.total * R.mult); $('#mgInfo').textContent = R.phase === 'crash' || R.phase === 'air' ? `${R.wrecked} wrecked${R.mult > 1 ? ` · cash x${R.mult}` : ''}` : `Gear ${Math.min(3, R.gear + 1)} · ${Math.round(R.v * 3.6)} km/h`;
-    // finish when things settle
-    if (R.phase === 'crash') {
-      const moving = R.bodies.some((b) => Math.hypot(b.vx, b.vz) > 0.8 && (b.free || b.player) || b.y > 0.05);
-      R.still = moving ? 0 : R.still + dt;
-      if ((R.still > 1.1 && (R.blast === 'used' || R.landT > 6)) || R.landT > 11) smashEnd();
-    }
-    smashCam(dt);
-  };
-  function smashStep(dt) {
-    for (const b of R.bodies) {
-      if (b.player && (R.phase === 'shift' || R.phase === 'nitro' || R.phase === 'air' || R.phase === 'run')) { b.car.root.position.set(b.x, b.y, b.z); b.car.root.rotation.y = b.rot; (b.car.spin += R.v * dt / 0.36, spinWheels(b.car)); continue; }
-      if (!b.player && (!b.go || (b.rest && !b.free))) { b.car.root.position.set(b.x, b.y, b.z); b.car.root.rotation.y = b.rot; continue; }
-      if (b.drive) { b.x += b.vx * dt; b.z += b.vz * dt; if (Math.abs(b.x) > 60) { b.x = -Math.sign(b.x) * 58; } (b.car.spin += b.sp * dt / 0.36, spinWheels(b.car)); }
-      else {
-        b.x += b.vx * dt; b.z += b.vz * dt;
-        if (b.y > 0 || b.vy > 0) { b.vy -= 17 * dt; b.y += b.vy * dt; if (b.y <= 0) { b.y = 0; if (b.vy < -6) { R.shake = Math.max(R.shake, 0.2); AU.noise(0.12, 0.15, 600); } b.vy = Math.abs(b.vy) > 5 ? Math.abs(b.vy) * 0.3 : 0; } }
-        const fr = b.y > 0 ? 0.2 : 6; const sp = Math.hypot(b.vx, b.vz); if (sp > 0) { const ns = Math.max(0, sp - fr * dt); b.vx *= ns / sp; b.vz *= ns / sp; }
-        b.rot += b.w * dt; b.w *= Math.pow(b.y > 0 ? 0.8 : 0.12, dt);
-      }
-      b.car.root.position.set(b.x, b.y, b.z); b.car.root.rotation.y = b.rot;
-      if (b.dead) { b.car.holder.rotation.z += (b.y > 0 ? 2.5 : 0) * dt; b.smokeT = (b.smokeT || 0) - dt; if (b.smokeT <= 0) { b.smokeT = 0.25; smashFx(new THREE.Vector3(b.x + rand(-0.4, 0.4), 1.2, b.z + rand(-0.4, 0.4)), 'smoke'); } }
-      else if (b.hit) b.car.holder.rotation.z = Math.sin(b.dmg) * 0.08;
-      if (b.player && R.blast === 'used') { b.car.holder.rotation.z += (b.y > 0 ? 3.5 : 0) * dt; }
-    }
-    collide();
-    for (let i = R.fx.length - 1; i >= 0; i--) { const f = R.fx[i]; f.t += dt; const k = f.t / f.life; f.m.scale.addScalar(f.grow * dt); f.m.position.y += f.vy * dt; f.m.material.opacity = Math.max(0, (f.kind === 'smoke' ? 0.55 : 0.95) * (1 - k)); if (k >= 1) { SMASH.scene.remove(f.m); f.m.material.dispose(); R.fx.splice(i, 1); } }
-  }
-  function smashCam(dt) {
-    const c = SMASH.cam, portrait = innerWidth < innerHeight, p = R.player; c.fov = portrait ? 72 : 58; c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix();
-    const sh = R.shake > 0 ? R.shake : 0; R.shake = Math.max(0, R.shake - dt);
-    let pos, look;
-    if (R.phase === 'shift' || R.phase === 'nitro' || R.phase === 'run') { pos = new THREE.Vector3(p.x, 3.2 + p.y, p.z + (portrait ? 8 : 7)); look = new THREE.Vector3(p.x, 1 + p.y, p.z - 12); }
-    else if (R.phase === 'air') { pos = new THREE.Vector3(p.x * 0.6 + 5, Math.max(p.y + 4.5, 6), p.z + 11); look = new THREE.Vector3(p.x * 0.5, 0.5, SMASH.JZ); }
-    else { const cx = clamp(p.x * 0.5, -10, 10), cz = clamp(p.z, SMASH.JZ - 8, SMASH.JZ + 8); const a = 0.6 + R.landT * 0.12; pos = new THREE.Vector3(cx + Math.sin(a) * 22, portrait ? 19 : 15, cz + Math.cos(a) * 22); look = new THREE.Vector3(cx, 0, cz); }
-    if (!SMASH.camPos || R.phase === 'shift' && R.t < 0.1) SMASH.camPos = pos.clone();
-    SMASH.camPos.lerp(pos, Math.min(1, dt * (R.phase === 'crash' ? 2 : 6)));
-    c.position.copy(SMASH.camPos); if (sh) c.position.add(new THREE.Vector3(rand(-sh, sh), rand(-sh, sh), rand(-sh, sh)));
-    c.lookAt(look);
-    SMASH.sun.position.set(p.x + 14, 26, Math.min(p.z, SMASH.JZ + 20) + 24); SMASH.sun.target.position.set(p.x, 0, Math.min(p.z, SMASH.JZ + 20) - 4);
+    if (go && !R.over && R.t > 40) finish(); // stopped tapping
+    const pct = clamp(tps / 9, 0, 1); fill.style.width = (pct * 100).toFixed(0) + '%'; fill.style.background = pct > 0.75 ? '#1fd1b2' : pct > 0.45 ? '#ffc533' : '#ff7a45'; tpsEl.textContent = `${tps} taps/s`;
+    $('#mgScore').textContent = go ? R.t.toFixed(2) + 's' : ''; $('#mgInfo').textContent = `${Math.max(0, Math.round(SPRINT.len - -me.z))} m to go`;
+    document.querySelectorAll('.spBar b').forEach((b) => { const c = SPRINT.cars[+b.dataset.i]; b.style.left = (clamp(-c.z / SPRINT.len, 0, 1) * 100).toFixed(1) + '%'; });
+    AU.setRpm(1200 + Math.min(1, me.v / 55) * 6200, 0.8);
+    for (const f of SPRINT.fans) f.m.position.y = f.y0 + Math.max(0, Math.sin(R.t * 9 + f.ph)) * 0.18;
+    // camera rides behind and above your car, pulling back as you speed up
+    const c = SPRINT.cam, portrait = innerWidth < innerHeight; c.aspect = innerWidth / innerHeight; c.fov = portrait ? 66 : 52;
+    c.updateProjectionMatrix();
+    const back = (portrait ? 10.5 : 8) + me.v * 0.05;
+    R.shake = me.v > 40 ? 0.04 : 0;
+    c.position.set(0.8 + rand(-R.shake, R.shake), (portrait ? 7.2 : 4.4) + me.v * 0.01, me.z + back); c.lookAt(0, 0, me.z + (portrait ? -1.5 : -12));
+    SPRINT.sun.position.set(10, 22, me.z + 8); SPRINT.sun.target.position.set(0, 0, me.z - 6);
     renderer.shadowMap.needsUpdate = true;
-  }
-  function smashEnd() {
-    if (R.over) return; R.over = true; AU.stopEngine(); big.hidden = true;
-    window.removeEventListener('keydown', SMASH.key); window.removeEventListener('keyup', SMASH.keyUp);
-    const score = R.total * R.mult, g = smashGoal(SMASH_J[SMASH.k]), medal = score >= g.gold ? 3 : score >= g.silver ? 2 : score >= g.bronze ? 1 : 0;
-    const rec = smashRec(J.id), firstGold = medal === 3 && rec.medal < 3, best = score > rec.best;
-    S.mg.smash[J.id] = { best: Math.max(rec.best, score), medal: Math.max(rec.medal, medal) }; S.mg.smashPlays = (S.mg.smashPlays || 0) + 1;
-    const coins = Math.round((score * 0.12 + [0, 150, 350, 700][medal]) * moneyMult()), xp = 10 + medal * 8;
-    if (firstGold) { S.gems += 3; bumpHud(); }
-    msg.textContent = medal ? `${MEDAL[medal].toUpperCase()}!` : 'NO MEDAL'; msg.style.color = medal ? MEDAL_COL[medal] : '#fff'; R.msgT = 99;
-    if (medal >= 2) { confetti(); AU.levelUp(); } else AU.coin();
-    const next = SMASH_J[SMASH.k + 1];
-    setTimeout(() => {
-      mgResult(medal ? `${MEDAL[medal]} medal!` : 'No medal this time', [['Cars hit', R.hits], ['Wrecked', R.wrecked], ['Damage', fmt(R.total)], ['Cash rings', R.mult > 1 ? `x${R.mult}` : 'none'], ['Total', fmt(score)], ['Best', fmt(S.mg.smash[J.id].best) + (best ? ' · new!' : '')], ['Next medal', medal >= 3 ? 'You have gold' : fmt([g.bronze, g.silver, g.gold][medal])], ...(firstGold ? [['First gold', '+3 gems']] : [])], coins, xp, 'smashAgain');
-      if (next && smashOpen(SMASH.k + 1) && next.l <= S.level) { const acts = $('#modal .acts'); if (acts) acts.insertAdjacentHTML('beforeend', `<button class="btn gold" data-act="smashNext">Next: ${esc(next.name)}</button>`); }
-    }, 1300);
+  };
+  function finish() {
+    if (R.over) return; R.over = true; AU.stopEngine(); window.removeEventListener('keydown', SPRINT.key);
+    const myT = me.done || 99, others = SPRINT.cars.filter((c) => !c.me).map((c) => c.done || (R.t + (SPRINT.len - -c.z) / Math.max(5, c.v)));
+    const place = 1 + others.filter((t) => t < myT).length;
+    const rec = sprintRec(T.id), best = me.done && (!rec.best || myT < rec.best);
+    S.mg.sprint[T.id] = { best: best ? +myT.toFixed(2) : rec.best, wins: rec.wins + (place === 1 ? 1 : 0) };
+    S.mg.sprintPlays = (S.mg.sprintPlays || 0) + 1;
+    const coins = Math.round(T.prize * [0, 1, 0.4, 0.15][place] * moneyMult()), xp = [0, 30, 16, 8][place] + k * 6;
+    msg.textContent = place === 1 ? 'YOU WIN!' : place === 2 ? '2nd' : '3rd';
+    if (place === 1) { confetti(40); AU.levelUp(); } else AU.whoosh();
+    setTimeout(() => mgResult(place === 1 ? 'You won the sprint!' : place === 2 ? 'Second place' : 'Third place', [['Your time', me.done ? myT.toFixed(2) + 's' : 'DNF'], ['Best', (S.mg.sprint[T.id].best ? S.mg.sprint[T.id].best.toFixed(2) + 's' : '–') + (best ? ' (new!)' : '')], ['Fastest tapping', `${R.peak} taps/s`]], coins, xp, 'sprintAgain'), 1300);
+    saveSoon();
   }
 }
 
@@ -6538,7 +6332,7 @@ function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.05);
   tick += dt; slowT += dt;
-  if (MG.active && (MG.kind === 'dash' || MG.kind === 'smash') && MG.update) { MG.update(dt); draw(MG.scene, MG.cam); return; }
+  if (MG.active && (MG.kind === 'dash' || MG.kind === 'sprint') && MG.update) { MG.update(dt); draw(MG.scene, MG.cam); return; }
   if (RACE.active && R) {
     updateRace(dt);
     renderer.shadowMap.needsUpdate = true;

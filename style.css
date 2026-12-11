@@ -241,7 +241,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-
 #mg[hidden]{display:none}
 #mg.pit{background:radial-gradient(circle at 50% 40%,rgba(40,48,62,.55),rgba(20,26,36,.85))}
 .mgtop{display:flex;align-items:center;gap:10px;padding:calc(var(--st) + 10px) 12px 8px;color:#fff;font-weight:900;text-shadow:0 2px 0 var(--ink)}
-.mgtop b{font:400 18px Bungee,sans-serif;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mgtop #mgScore{font:400 22px Bungee,sans-serif;background:var(--ink);padding:4px 12px;border-radius:12px;text-shadow:none}.mgtop #mgInfo{font-size:14px}
+.mgtop b{font:400 18px Bungee,sans-serif;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mgtop #mgScore{font:400 22px Bungee,sans-serif;background:var(--ink);padding:4px 12px;border-radius:12px;text-shadow:none}.mgtop #mgInfo{font-size:14px}.mgtop #mgScore:empty{display:none}
 .mgtop .iconbtn{pointer-events:auto;margin:0;color:var(--ink);font:900 18px Nunito,sans-serif;text-shadow:none;flex:none}
 #mgBody{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .pitcar{position:relative;width:min(78vw,340px);aspect-ratio:.62;margin-top:-20px}
@@ -343,7 +343,18 @@ body.visiting #toasts{top:calc(var(--st) + 168px)}
 .cvcode{font:400 16px Bungee,sans-serif;letter-spacing:2px}
 .big.cvcode{font-size:34px;text-align:center;margin:10px 0}
 /* Smash 'em Up */
-#mg.smash{background:transparent}
+#mg.sprint #mgBody{justify-content:flex-end;padding-bottom:calc(var(--sb) + 22px)}
+.spMsg{position:absolute;top:18%;left:0;right:0;text-align:center;font:400 52px Bungee,sans-serif;color:#fff;text-shadow:0 4px 0 var(--ink);pointer-events:none;animation:spPop .35s ease-out}
+@keyframes spPop{from{transform:scale(1.5);opacity:0}}
+.spBar{position:absolute;top:8px;left:18px;right:18px;height:14px;border-radius:8px;background:rgba(31,38,51,.7);border:2.5px solid var(--ink)}
+.spBar .fin{position:absolute;right:-3px;top:-6px;bottom:-6px;width:8px;border-radius:3px;background:repeating-linear-gradient(0deg,#fff 0 5px,#1f2633 5px 10px);border:2px solid var(--ink)}
+.spBar b{position:absolute;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;border:2.5px solid var(--ink);transition:left .1s linear}.spBar b.me{width:20px;height:20px;margin:-10px 0 0 -10px;z-index:2}
+.spMeter{position:relative;width:min(80vw,320px);height:22px;border-radius:12px;background:rgba(31,38,51,.75);border:3px solid var(--ink);overflow:hidden;margin-bottom:14px}
+.spMeter i{position:absolute;left:0;top:0;bottom:0;width:0;background:#ff7a45;transition:width .12s,background .2s}
+.spMeter span{position:absolute;inset:0;display:grid;place-items:center;font:900 13px Nunito,sans-serif;color:#fff;text-shadow:0 1px 0 var(--ink)}
+.spTap{width:min(54vw,210px);aspect-ratio:1;border-radius:50%;border:5px solid var(--ink);background:radial-gradient(circle at 50% 35%,#ff7a6a,#e84a3c 60%,#b8322a);color:#fff;font:400 40px Bungee,sans-serif;text-shadow:0 3px 0 var(--ink);box-shadow:0 9px 0 var(--ink),0 0 0 8px rgba(255,255,255,.25);touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
+.spTap.hit{animation:spHit .12s ease-out}@keyframes spHit{50%{transform:translateY(6px) scale(.95);box-shadow:0 3px 0 var(--ink),0 0 0 14px rgba(255,197,51,.45)}}
+@media (orientation:landscape) and (max-height:500px){.spTap{width:150px}.spMeter{margin-bottom:8px}}
 .smzones{position:absolute;inset:0;display:flex}
 #smMsg{position:absolute;top:20%;left:0;right:0;text-align:center;font:400 34px Bungee,sans-serif;color:#fff;text-shadow:0 4px 0 var(--ink);pointer-events:none;padding:0 12px}
 .smbar{position:absolute;left:8%;right:8%;bottom:calc(var(--sb) + 130px);height:26px;border:4px solid var(--ink);border-radius:14px;background:linear-gradient(90deg,#3d4452,#5b6474);overflow:hidden;pointer-events:none}
