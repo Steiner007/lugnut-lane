@@ -37,6 +37,20 @@ service cloud.firestore {
         allow write: if isMe(uid) && small();
       }
     }
+    // chat: dm_<uid>_<uid> rooms are open to those two players; cv_<code> rooms to players in that convoy.
+    // Messages can be added, never changed or removed, and each is at most 200 characters.
+    function inRoom(room) {
+      return signedIn() && (
+        (room.matches('dm_[A-Za-z0-9]+_[A-Za-z0-9]+') && (room.split('_')[1] == request.auth.uid || room.split('_')[2] == request.auth.uid)) ||
+        (room.matches('cv_[A-Z0-9]{6}') && exists(/databases/$(database)/documents/convoys/$(room.split('_')[1])/parts/$(request.auth.uid)))
+      );
+    }
+    match /chat/{room}/msgs/{id} {
+      allow read: if inRoom(room);
+      allow create: if inRoom(room) && request.resource.data.from == request.auth.uid
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 200
+        && request.resource.data.t is number && request.resource.data.keys().hasOnly(['from', 'text', 't']);
+    }
     // the online copy of each player's own save: only they can read or write it
     match /data/users/{uid}/{doc} {
       allow read, write: if isMe(uid);

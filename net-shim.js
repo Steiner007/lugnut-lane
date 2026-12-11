@@ -65,7 +65,9 @@
         var col = F.collection(fs, path);
         return {
           doc: function (id) { return docRef(path + '/' + id); },
-          onSnapshot: function (cb, err) { return F.onSnapshot(col, function (q) { cb(querySnap(q)); }, err || function () {}); }
+          onSnapshot: function (cb, err) { return F.onSnapshot(col, function (q) { cb(querySnap(q)); }, err || function () {}); },
+          // the newest n documents by a field, newest first (chat keeps the last 100)
+          recent: function (field, n, cb, err) { return F.onSnapshot(F.query(col, F.orderBy(field, 'desc'), F.limit(n)), function (q) { cb(querySnap(q)); }, err || function () {}); }
         };
       }
     };

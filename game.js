@@ -153,6 +153,7 @@ function cleanBrand(b) {
 function sanitize(s) {
   const f = freshState(), num = (v, d) => (Number.isFinite(v) ? v : d);
   s.brand = cleanBrand(s.brand);
+  s.chatNew = s.chatNew && typeof s.chatNew === 'object' && !Array.isArray(s.chatNew) ? Object.fromEntries(Object.entries(s.chatNew).filter(([k, v]) => typeof k === 'string' && v === 1).slice(-20)) : {};
   s.cvInv = (Array.isArray(s.cvInv) ? s.cvInv : []).filter((x) => x && /^[A-Z0-9]{6}$/.test(x.code) && typeof x.from === 'string' && now() - (x.t || 0) < 3 * 864e5).slice(-6);
   s.pokes = (Array.isArray(s.pokes) ? s.pokes : []).filter((x) => x && typeof x.to === 'string' && typeof x.id === 'string' && now() - (x.t || 0) < 864e5).slice(-10);
   s.pokeSeen = (Array.isArray(s.pokeSeen) ? s.pokeSeen : []).filter((x) => typeof x === 'string').slice(-150);
@@ -2467,7 +2468,7 @@ function tapBay(i) {
 const UI = { sheetW: 0, sheetH: 0, view: null, onRefresh: null, tabs: null };
 const sheet = $('#sheet');
 function openSheet(title, render, { tabs = null, tab = null, tall = false } = {}) {
-  if (NET.visit && title !== 'Friends') { toast('You\'re visiting. Tap Go home to work on your shop.'); return; }
+  if (NET.visit && title !== 'Friends' && !title.startsWith('Chat · ')) { toast('You\'re visiting. Tap Go home to work on your shop.'); return; }
   AU.init();
   UI.view = { title, render, tabs, tab };
   $('#sheetTitle').textContent = title;
@@ -2492,6 +2493,7 @@ function renderSheet() {
 }
 function closeSheet() {
   if (PV) pvCancel(true);
+  if (CHAT.room) chatStop();
   sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); UI.view = null; UI.sheetH = 0; updateCamProj();
   camState.focus = null; setNav(sceneTab());
   // go back to the area you were looking at, or the overview of this scene
@@ -4125,7 +4127,7 @@ function cvRow(x) {
   return `<div class="row ${full && !x.claimed ? 'sel' : ''}"><span class="ic">${ICON.car}</span><span class="mid"><b>${esc(t.who)}</b><small>${total} / ${t.goal} · ${full ? 'Full!' : ended ? 'Time ran out' : `${fmtT(left)} left`} · you sent ${x.mine}</small>
     <div class="progress"><b style="width:${clamp((total / t.goal) * 100, 0, 100)}%"></b></div>
     <small>${esc(how)}</small>${roster ? `<small>Team: ${roster}</small>` : ''}
-    ${!x.claimed && !ended && NET.ready && !x.solo ? `<small>Code <b class="cvcode">${x.code}</b> <button class="btn sm ghost" data-act="cvInvite" data-a="${x.code}">Invite friends</button></small>` : ''}</span>
+    ${!x.claimed && !ended && NET.ready && !x.solo ? `<small>Code <b class="cvcode">${x.code}</b> <button class="btn sm ghost" data-act="cvInvite" data-a="${x.code}">Invite friends</button> <button class="btn sm ghost" data-act="chatCv" data-a="${x.code}">Chat</button></small>` : ''}</span>
     <span class="end">${act}</span></div>`;
 }
 function cvView() {
@@ -5935,12 +5937,12 @@ function liveReport() {
 // ---- friends sheet
 function refreshFriendDot() {
   const b = $('#friendsBtn'); if (!b) return;
-  const n = NET.gifts.length; let d = b.querySelector('.dot');
+  const n = NET.gifts.length + Object.keys((S && S.chatNew) || {}).length; let d = b.querySelector('.dot');
   if (n) { if (!d) { d = document.createElement('span'); d.className = 'dot'; b.appendChild(d); } d.textContent = n; } else if (d) d.remove();
   b.classList.toggle('live', onlinePeers().length > 0);
 }
 function openFriends(tab) {
-  openSheet('Friends', (t) => friendsView(t), { tabs: [['online', 'Online'], ['garages', 'Garages'], ['board', 'Leaderboard'], ['gifts', `Gifts${NET.gifts.length ? ` (${NET.gifts.length})` : ''}`]], tab: tab || (NET.gifts.length ? 'gifts' : 'online') });
+  openSheet('Friends', (t) => friendsView(t), { tabs: [['online', 'Online'], ['garages', 'Garages'], ['board', 'Leaderboard'], ['gifts', `Gifts${NET.gifts.length ? ` (${NET.gifts.length})` : ''}`]], tab: tab || (NET.gifts.length ? 'gifts' : Object.keys(S.chatNew || {}).length ? 'garages' : 'online') });
   publishProfile();
 }
 let boardKind = 'lvl';
@@ -5953,7 +5955,7 @@ function friendsView(tab) {
   }
   if (tab === 'garages') {
     if (!others.length) return `<div class="empty">No friends' garages yet. When friends open the game, their garages show up here.</div>`;
-    return `<div class="list">${others.sort((a, b) => (b.t || 0) - (a.t || 0)).map((p) => { const car = cleanCar((p.cars || [])[0]); const d = car && carDef(car.id); return `<div class="row frow"><span class="ic"><span class="sw" style="width:30px;height:30px;border-radius:9px;background:${car ? car.paint : '#ccc'}"></span></span><span class="mid"><b>${esc(nameOf(p.uid))}</b><small>${esc(cleanBrand(p.brand).name)} · Level ${clamp(Number(p.lvl) || 1, 1, MAX_LEVEL)} · ${Number(p.nCars) || 0} cars · ${Number(p.bays) || 2} bays</small>${d ? `<small>Race car: ${esc(d.name)} · PI ${carStats(car).pi}</small>` : ''}</span><span class="end fbtns"><button class="btn sm ghost" data-act="visit" data-a="${esc(p.uid)}">Visit</button>${car ? `<button class="btn sm red" data-act="ghost" data-a="${esc(p.uid)}">Race</button>` : ''}<button class="btn sm gold" data-act="giftPick" data-a="${esc(p.uid)}">Gift</button></span></div>`; }).join('')}</div><p class="note">Ghost races put you against a friend's race car driven by the computer. Uses 1 fuel.</p>`;
+    return `<div class="list">${others.sort((a, b) => (b.t || 0) - (a.t || 0)).map((p) => { const car = cleanCar((p.cars || [])[0]); const d = car && carDef(car.id); return `<div class="row frow"><span class="ic"><span class="sw" style="width:30px;height:30px;border-radius:9px;background:${car ? car.paint : '#ccc'}"></span></span><span class="mid"><b>${esc(nameOf(p.uid))}</b><small>${esc(cleanBrand(p.brand).name)} · Level ${clamp(Number(p.lvl) || 1, 1, MAX_LEVEL)} · ${Number(p.nCars) || 0} cars · ${Number(p.bays) || 2} bays</small>${d ? `<small>Race car: ${esc(d.name)} · PI ${carStats(car).pi}</small>` : ''}</span><span class="end fbtns"><button class="btn sm ghost" data-act="visit" data-a="${esc(p.uid)}">Visit</button>${car ? `<button class="btn sm red" data-act="ghost" data-a="${esc(p.uid)}">Race</button>` : ''}<button class="btn sm gold" data-act="giftPick" data-a="${esc(p.uid)}">Gift</button><button class="btn sm ${(S.chatNew || {})[p.uid] ? 'mint' : 'ghost'}" data-act="chatDm" data-a="${esc(p.uid)}">${(S.chatNew || {})[p.uid] ? 'New message' : 'Chat'}</button></span></div>`; }).join('')}</div><p class="note">Ghost races put you against a friend's race car driven by the computer. Uses 1 fuel.</p>`;
   }
   if (tab === 'board') {
     const kinds = [['lvl', 'Level'], ['best', 'Drag time'], ['rare', 'Rare cars']];
@@ -5971,6 +5973,67 @@ function friendsView(tab) {
   return '';
 }
 ACTS.board = (k) => { boardKind = k; AU.click(); renderSheet(); };
+/* ------------------------------------------------------------------ chat
+   Friends can talk one to one, and everyone in a convoy can talk to the convoy.
+   Messages live at chat/<room>/msgs/<id>: dm_<uid>_<uid> for two friends, cv_<code> for a convoy.
+   Only members can read or write a room; the page shows the newest 100. */
+const CHAT = { room: null, who: '', msgs: [], unsub: null, sent: [], draft: '', err: false, dmPing: {} };
+const CHAT_MAX = 200;
+const muted = (() => { try { return new Set(JSON.parse(localStorage.getItem('lugnut-mute') || '[]')); } catch (e) { return new Set(); } })();
+const saveMuted = () => { try { localStorage.setItem('lugnut-mute', JSON.stringify([...muted].slice(-50))); } catch (e) { /* */ } };
+const dmRoom = (uid) => 'dm_' + [NET.me, uid].sort().join('_');
+function chatClean(t) { return String(t || '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/(https?:\/\/|www\.)\S+/gi, '(link removed)').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX); }
+function chatStop() { if (CHAT.unsub) { try { CHAT.unsub(); } catch (e) { /* */ } } CHAT.unsub = null; CHAT.room = null; CHAT.msgs = []; }
+function chatOpen(room, who, peer) {
+  if (!NET.ready || !NET.me) { toast("Chat needs online play, which isn't on right now", 'bad'); return; }
+  if (CHAT.room !== room) {
+    chatStop(); CHAT.room = room; CHAT.who = who; CHAT.peer = peer || null; CHAT.draft = ''; CHAT.err = false;
+    try {
+      CHAT.unsub = NET.db.collection(`chat/${room}/msgs`).recent('t', 100, (snap) => {
+        CHAT.msgs = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((m) => m && typeof m.text === 'string' && typeof m.from === 'string').sort((a, b) => (a.t || 0) - (b.t || 0));
+        CHAT.err = false; resolveNames(CHAT.msgs.map((m) => m.from)); chatPaint();
+      }, () => { CHAT.err = true; chatPaint(); });
+    } catch (e) { CHAT.err = true; }
+  }
+  if (peer && S.chatNew) { delete S.chatNew[peer]; saveSoon(); refreshFriendDot(); }
+  openSheet(`Chat · ${who}`, chatView, { tall: true });
+  setTimeout(() => { const i = $('#chatIn'); if (i && innerWidth > 700) i.focus(); }, 60);
+}
+function chatRows() {
+  if (CHAT.err) return `<div class="empty">Chat isn't switched on for this game yet.</div>`;
+  const list = CHAT.msgs.filter((m) => m.from === NET.me || !muted.has(m.from));
+  if (!list.length) return `<div class="empty">No messages yet. Say hi!</div>`;
+  return list.map((m) => { const mine = m.from === NET.me; return `<div class="cmsg ${mine ? 'me' : ''}">${mine || CHAT.peer ? '' : `<b>${esc(nameOf(m.from))}</b>`}<span>${esc(chatClean(m.text))}</span><small>${new Date(m.t || 0).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</small></div>`; }).join('');
+}
+function chatView() {
+  return `<div id="chatList" class="chatlist">${chatRows()}</div>
+  <form id="chatForm" class="chatform" onsubmit="return false"><input id="chatIn" maxlength="${CHAT_MAX}" autocomplete="off" placeholder="Message ${esc(CHAT.who)}" value="${esc(CHAT.draft)}"><button class="btn sm" data-act="chatSend">Send</button></form>
+  <p class="note">Be kind. Links are removed.${CHAT.peer ? ` <button class="linkbtn" data-act="chatMute" data-a="${esc(CHAT.peer)}">${muted.has(CHAT.peer) ? 'Unmute' : 'Mute'} ${esc(CHAT.who)}</button>` : ''}</p>`;
+}
+function chatPaint() {
+  const el = $('#chatList'); if (!el) return;
+  const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+  el.innerHTML = chatRows(); if (atEnd || !chatPaint.did) el.scrollTop = el.scrollHeight; chatPaint.did = true;
+}
+document.addEventListener('input', (e) => { if (e.target && e.target.id === 'chatIn') CHAT.draft = e.target.value; });
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target && e.target.id === 'chatIn') { e.preventDefault(); ACTS.chatSend(); } });
+ACTS.chatSend = async () => {
+  const i = $('#chatIn'); const text = chatClean(i ? i.value : CHAT.draft);
+  if (!text || !CHAT.room) return;
+  const t = now(); CHAT.sent = CHAT.sent.filter((x) => t - x < 60e3);
+  if (CHAT.sent.length && t - CHAT.sent[CHAT.sent.length - 1] < 1500) { toast('Slow down a little'); return; }
+  if (CHAT.sent.length >= 10) { toast('That\'s a lot of messages. Take a breather.'); return; }
+  CHAT.sent.push(t); CHAT.draft = ''; if (i) i.value = '';
+  const id = t.toString(36) + Math.random().toString(36).slice(2, 6);
+  CHAT.msgs.push({ id, from: NET.me, text, t }); chatPaint();
+  try { await NET.db.doc(`chat/${CHAT.room}/msgs/${id}`).set({ from: NET.me, text, t }); AU.click(); }
+  catch (e) { CHAT.msgs = CHAT.msgs.filter((m) => m.id !== id); CHAT.err = true; chatPaint(); return; }
+  // let a friend know they have a message, at most every 10 minutes
+  if (CHAT.peer && !(t - (CHAT.dmPing[CHAT.peer] || 0) < 600e3)) { CHAT.dmPing[CHAT.peer] = t; addPoke(CHAT.peer, 'chat'); publishSoon(); }
+};
+ACTS.chatMute = (uid) => { if (muted.has(uid)) muted.delete(uid); else muted.add(uid); saveMuted(); renderSheet(); chatPaint(); };
+ACTS.chatDm = (uid) => chatOpen(dmRoom(uid), nameOf(uid), uid);
+ACTS.chatCv = async (code) => { const x = S.cv.list.find((c) => c.code === code); if (!x) return; await cvPush(x); chatOpen('cv_' + code, `${cvTpl(x.id).who} convoy`); };
 // friend races can carry a side bet in in-game cash; each player's own garage pays or collects, nobody else's save is touched
 const WAGERS = [0, 100, 500, 1000, 5000];
 function wagerPick(title, actGo, a) {
@@ -6016,13 +6079,14 @@ ACTS.prankGo = (k) => {
   addPoke(NET.visit.uid, 'prank:' + k); closeModal(); AU.honk && AU.honk(); toast(`Pranked! ${NET.visit.name} will find the ${p.name.toLowerCase()} next time they look.`, 'good');
 };
 function readPokes() {
-  if (!S || !NET.me) return; const seen = new Set(S.pokeSeen || []); let help = [], pr = [], inv = [];
+  if (!S || !NET.me) return; const seen = new Set(S.pokeSeen || []); let help = [], pr = [], inv = [], msg = [];
   for (const p of NET.players) {
     if (p.uid === NET.me || !Array.isArray(p.pokes)) continue;
     for (const x of p.pokes) {
       if (!x || x.to !== NET.me || typeof x.id !== 'string' || seen.has(x.id) || !(now() - (Number(x.t) || 0) < 864e5)) continue;
       seen.add(x.id); S.pokeSeen = [...(S.pokeSeen || []), x.id].slice(-150);
       if (x.k === 'help') help.push(p.uid);
+      else if (x.k === 'chat') { if (!muted.has(p.uid)) { S.chatNew = { ...(S.chatNew || {}), [p.uid]: 1 }; msg.push(p.uid); } }
       else if (typeof x.k === 'string' && /^cv:[A-Z0-9]{6}$/.test(x.k)) { const code = x.k.slice(3); if (!S.cv.list.some((c) => c.code === code) && !S.cv.done.includes(code) && !(S.cvInv || []).some((c) => c.code === code)) { S.cvInv = [...(S.cvInv || []), { code, from: p.uid, t: now() }].slice(-6); inv.push(p.uid); } }
       else if (typeof x.k === 'string' && PRANKS[x.k.slice(6)]) pr.push([p.uid, x.k.slice(6)]);
     }
@@ -6035,7 +6099,8 @@ function readPokes() {
   }
   for (const [from, k] of pr) { S.pranks = [...(S.pranks || []), { k, from, until: now() + 15 * 60e3 }].slice(-6); setTimeout(() => toast(`${nameOf(from)} ${PRANKS[k].txt}! Tap it to clean up.`, 'good'), 600); }
   if (inv.length) { resolveNames(inv); setTimeout(() => toast(`${nameOf(inv[0])} invited you to a convoy! See Trips, Convoys.`, 'good'), 800); refreshNavDots(); cvRefresh(); }
-  if (help.length || pr.length || inv.length) { syncPranks(); saveSoon(); }
+  if (msg.length && !(CHAT.peer && msg.includes(CHAT.peer) && CHAT.room)) { resolveNames(msg); setTimeout(() => toast(`${nameOf(msg[0])} sent you a message. Open Friends to read it.`, 'good'), 1000); refreshFriendDot(); if (UI.view && UI.view.title === 'Friends' && !UI.pressing) renderSheet(); }
+  if (help.length || pr.length || inv.length || msg.length) { syncPranks(); saveSoon(); }
 }
 // prank visuals in your shop; tapping one cleans them all up for a little cash
 const PRANK_G = new THREE.Group(); let prankKey = '';
