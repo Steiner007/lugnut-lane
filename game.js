@@ -1459,8 +1459,8 @@ function rebuildCarsRoom() {
 function buildCarsRoomLv(lv) {
   const cx = CARS_X, cz = garageD() > 12 ? 0 : 0, W = garageW(), D = garageD(), G = GARAGE[lv];
   let floor, wallM, trim;
-  if (lv === 0) { // old shed: stained concrete, plywood walls
-    floor = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#6a645a'; g.fillRect(0, 0, w, h); speckle(g, w, h, 2400, ['#5a554c', '#7a746a', '#4c4840'], 2); for (let k = 0; k < 9; k++) { const gr = g.createRadialGradient(0, 0, 2, 0, 0, rand(12, 30)); gr.addColorStop(0, 'rgba(20,18,15,.55)'); gr.addColorStop(1, 'rgba(20,18,15,0)'); g.save(); g.translate(rand(0, w), rand(0, h)); g.scale(1, rand(0.5, 1)); g.fillStyle = gr; g.fillRect(-40, -40, 80, 80); g.restore(); } g.strokeStyle = 'rgba(30,28,24,.6)'; g.lineWidth = 1.5; for (let k = 0; k < 4; k++) { g.beginPath(); let x = rand(0, w), y = rand(0, h); g.moveTo(x, y); for (let s = 0; s < 6; s++) { x += rand(-24, 24); y += rand(-24, 24); g.lineTo(x, y); } g.stroke(); } }, [5, 4]), roughness: 0.95 });
+  if (lv === 0) { // old shed: plain cartoon concrete in big slabs, plywood walls
+    floor = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#8f887b'; g.fillRect(0, 0, w, h); g.fillStyle = '#857e72'; g.fillRect(0, 0, w / 2, h / 2); g.fillRect(w / 2, h / 2, w / 2, h / 2); g.fillStyle = '#6f695e'; g.fillRect(0, h / 2 - 1, w, 3); g.fillRect(w / 2 - 1, 0, 3, h); g.fillRect(0, 0, w, 2); g.fillRect(0, 0, 2, h); }, [5, 4]), roughness: 0.95 });
     wallM = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => { for (let x = 0; x < w; x += 64) { g.fillStyle = pick(['#a07a50', '#946f47', '#a9845a']); g.fillRect(x, 0, 63, h); speckle(g, 64, h, 80, ['#86613b', '#b58f62'], 2); g.fillStyle = '#5e4128'; g.fillRect(x + 62, 0, 2, h); } }, [6, 1]), roughness: 0.95 });
     trim = '#6b4a2a';
   } else if (lv === 1) {
