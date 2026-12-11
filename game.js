@@ -2534,8 +2534,8 @@ function syncRecepChar() { // Rosa always sits at the front desk, where applican
 const RECEP_SEAT_Y = 0.3;
 function deskView() {
   const lv = S.recep.lv, cur = RECEP[lv], nx = RECEP[lv + 1];
-  return `<div class="row ${lv ? 'sel' : ''}"><span class="ic">${ICON.person}</span><span class="mid"><b>${lv ? `Rosa, front desk · level ${lv}` : 'Rosa, front desk · applicants only'}</b><small>${lv ? `When a customer has waited about ${fmtT(cur.wait)}, Rosa sends them to the best free bay whose worker can do the job. Tapping the car yourself is still faster. Wage $${fmt(cur.wage)} a day.` : 'Rosa sits at the front desk and greets job applicants. Put her on customers too and anyone who waits a couple of minutes gets sent to a free bay for you.'}</small></span></div>
-  ${nx ? `<button class="btn wide gold" data-act="recepUp" ${S.level < nx.l ? 'disabled' : ''}>${lv ? `Train Rosa: wait ${fmtT(nx.wait)}` : 'Put Rosa on customers'} <span class="tag c">${fmt(nx.c)}</span>${S.level < nx.l ? ` <span class="tag t">Lv ${nx.l}</span>` : ''}</button><p class="note">${lv ? 'Training cuts how long customers wait before Rosa steps in.' : `Wage $${fmt(nx.wage)} a day.`}</p>` : '<p class="note">Rosa is fully trained.</p>'}`;
+  return `<div class="row ${lv ? 'sel' : ''}"><span class="ic">${ICON.person}</span><span class="mid"><b>${lv ? `Rosa, front desk · level ${lv}` : 'Rosa, front desk'}</b><small>${lv ? `Sends anyone who waits about ${fmtT(cur.wait)} to a free bay. Wage $${fmt(cur.wage)} a day.` : 'Put her on customers and anyone who waits a couple of minutes goes to a free bay.'}</small></span></div>
+  ${nx ? `<button class="btn wide gold" data-act="recepUp" ${S.level < nx.l ? 'disabled' : ''}>${lv ? `Train Rosa: wait ${fmtT(nx.wait)}` : 'Put Rosa on customers'} <span class="tag c">${fmt(nx.c)}</span>${S.level < nx.l ? ` <span class="tag t">Lv ${nx.l}</span>` : ''}</button>${lv ? '' : `<p class="note">Wage $${fmt(nx.wage)} a day.</p>`}` : ''}`;
 }
 
 function rushJob(i) {
