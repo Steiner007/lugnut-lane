@@ -4982,9 +4982,9 @@ const KIND_LEVEL = { repair: 2, custom: 5, build: 8 };
 const ORDER_LEVEL = KIND_LEVEL.custom;
 const cvLevel = (t) => Math.max(t.l, KIND_LEVEL[t.kind] || 1);
 function orderRow() {
-  if (!S.order) return S.level < ORDER_LEVEL ? '' : `<p class="note">Next custom order in ${fmtT(Math.max(0, (S.orderNext - now()) / 1000))}.</p>`;
+  if (!S.order) return '';
   const o = ORDERS[S.order.k];
-  return `<div class="sec">Custom order</div><button class="row sel" data-act="orderOpen"><span class="ic">${ICON.person}</span><span class="mid"><b>${esc(o.who)} wants a custom ${carNameFor(o.model)}</b><small>"${esc(o.text)}"</small></span><span class="end"><span class="tag c">Up to ${fmt(orderPay(100))}</span></span></button>`;
+  return `<div class="sec">Custom order</div><button class="row sel" data-act="orderOpen"><span class="ic">${ICON.person}</span><span class="mid"><b>${esc(o.who)} wants a custom ${carNameFor(o.model)}</b><small>"${esc(o.text)}"</small></span><span class="end"><span class="tag c">Up to $${fmt(orderPay(100))}</span></span></button>`;
 }
 const carNameFor = (m) => ({ delivery: 'delivery van', 'garbage-truck': 'garbage truck', taxi: 'taxi', tractor: 'tractor', police: 'police car', ambulance: 'ambulance', firetruck: 'fire truck', truck: 'truck', 'sedan-sports': 'sports sedan', 'hatchback-sports': 'hot hatch', van: 'van', 'suv-luxury': 'luxury SUV', sedan: 'sedan', suv: 'SUV' })[m] || 'car';
 const orderPay = (score) => Math.round((450 + S.level * 120) * SHOPS[S.shop].pay * (0.3 + score / 100 * 1.2) / 10) * 10;
