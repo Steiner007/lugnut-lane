@@ -3668,7 +3668,7 @@ function carsView(tab) {
       <div class="sec">Ride height <span class="tag c">${cs.ride}</span></div><div class="opts">${RIDES.map((r) => `<button class="opt ${c.ride === r.id ? 'on' : ''}" data-act="cos" data-a="ride" data-b="${r.id}">${r.name}</button>`).join('')}</div>
       <div class="sec">Rims <span class="tag c">${cs.rims}</span></div><div class="opts">${RIMS.map((r) => `<button class="opt ${c.rims === r.id ? 'on' : ''}" data-act="cos" data-a="rims" data-b="${r.id}">${r.name}</button>`).join('')}</div>
       <div class="sec">Tire smoke <span class="tag c">${cs.smoke}</span></div><div class="swatches">${SMOKES.map((p) => `<button class="sw smk ${(c.smoke || SMOKES[0]) === p ? 'on' : ''}" style="background:${p}" data-act="smoke" data-a="${p}" aria-label="Smoke ${p}"></button>`).join('')}</div>
-      <p class="note">Tire smoke shows when you launch in drag races. Style scores points at the Car Show.</p>`;
+      `;
   }
   if (tab === 'parts') {
     const cs = COSMETIC_COST;
@@ -3682,7 +3682,7 @@ function carsView(tab) {
       <div class="sec">Exhaust</div>${opts('exhaust')}
       <div class="sec">License plate <span class="tag c">${cs.plate}</span></div>
       <div class="custom"><input id="plateIn" class="plate" maxlength="7" value="${esc(c.plate || '')}" placeholder="YOUR TXT" autocomplete="off" spellcheck="false"><button class="btn sm" data-act="plate">Set</button>${c.plate ? '<button class="btn sm ghost" data-act="plateOff">Remove</button>' : ''}</div>
-      <p class="note">Parts are built to fit each car. Every part adds Car Show points.</p>`;
+      `;
   }
   if (tab === 'perf') {
     const st = carStats(c);
@@ -3691,7 +3691,7 @@ function carsView(tab) {
       `<div class="sec">Upgrades</div>` + UPGRADES.map((u) => {
         const lv = c[u.id], maxed = lv >= u.max, cost = upgradeCost(c, u);
         return `<div class="upg"><div class="mid"><b>${u.name}</b><br><small class="note">${u.desc}</small><div class="pips">${Array.from({ length: u.max }, (_, k) => `<i class="${k < lv ? 'on' : ''}"></i>`).join('')}</div></div>${maxed ? '<span class="tag x">Maxed</span>' : `<button class="btn sm" data-act="upg" data-a="${u.id}"><span class="tag c">${fmt(cost)}</span></button>`}</div>`;
-      }).join('') + `<p class="note">More power makes the tach climb faster, so shifting gets harder. A better gearbox widens the green and the light-blue Elite band.</p>` + bmView(c);
+      }).join('') + `<p class="note">More power makes shifting harder. A better gearbox widens the green and Elite bands.</p>` + bmView(c);
   }
   if (tab === 'dealer') {
     const forSale = CARS.filter((x) => x.price > 0 && !x.special), firstLock = forSale.findIndex((x) => x.l > S.level);
@@ -4173,7 +4173,7 @@ const UPG_LOOK = { money: ['a loyalty board out front', 'a five-star sign on the
 function upgView() {
   const bi = S.bays.length, bp = BAY_PRICES[bi]; // the next work bay to buy, if any
   const bay = bp ? `<div class="list"><div class="row ${S.level >= bp.l ? '' : 'lock'}"><span class="ic">${ICON.bay}</span><span class="mid"><b>Bay ${bi + 1}</b><small>${S.level >= bp.l ? `One more car at a time · you have ${bi}` : `Opens at level ${bp.l}`}</small></span><span class="end">${S.level >= bp.l ? `<button class="btn sm" data-act="buyBayShop" data-a="${bi}"><span class="tag c">${fmt(bp.c)}</span></button>` : `<span class="tag t">Lv ${bp.l}</span>`}</span></div></div>` : '';
-  return `${bay}<p class="note">Upgrades last forever and change how the shop looks.</p>${SHOP_TREE.map((br) => {
+  return `${bay}${SHOP_TREE.map((br) => {
     const n = upg(br.id);
     return `<div class="tree"><div class="treeHead"><span class="ic">${ICON[br.icon] || ICON.star}</span><span class="mid"><b>${esc(br.name)}</b><small>${esc(upgSummary(br))}</small></span><span class="tag x">${n}/${br.tiers.length}</span></div>${br.tiers.map((t, k) => {
       const own = k < n, next = k === n, lock = t.l > S.level, look = (UPG_LOOK[br.id] || [])[k], desc = (t.desc || br.each) + (look ? ` Adds ${look}.` : '');
@@ -4755,7 +4755,7 @@ function blClaim(c, b) {
   saveSoon();
 }
 function bmView(c) {
-  if (!S.bm.owned.length) return `<div class="sec">Black market</div><p class="note">Black market parts only come from beating ${BL_NAME} racers. One part fits per car.</p>`;
+  if (!S.bm.owned.length) return '';
   const on = bmOf(c);
   const order = Object.keys(BLACK_MARKET); // fitted part first, then strongest power parts, then the rest in list order
   const rank = (id) => (id === on ? -1e3 : -(BM_POWER[id] || 0) * 100 + order.indexOf(id) * 0.01);
@@ -6558,7 +6558,7 @@ function friendsView(tab) {
   }
   if (tab === 'gifts') {
     return `${NET.gifts.length ? `<div class="list">${NET.gifts.map((g) => { const d = carDef(g.car.id); return `<div class="row rare" style="--rc:${RARITY[d.rarity || 'common'].col}"><span class="ic"><span class="sw" style="width:30px;height:30px;border-radius:9px;background:${g.car.paint}"></span></span><span class="mid"><b>${esc(d.name)} ${rarTag(d)}</b><small>From ${esc(nameOf(g.from))}</small></span><span class="end"><button class="btn sm gold" data-act="claimGift" data-a="${esc(g.gid)}">Claim</button></span></div>`; }).join('')}</div>` : '<div class="empty">No gifts waiting.</div>'}
-    <p class="note">To send a car, open the Garages tab and press Gift next to a friend. Gifting moves the car out of your garage and into theirs, with its paint, parts and upgrades.</p>`;
+    <p class="note">To send a car, press Gift next to a friend in Garages.</p>`;
   }
   return '';
 }
