@@ -1411,6 +1411,194 @@ function garageTree() {
   }).join('')}</div>`;
 }
 
+/* ---- shop dressing: every Store upgrade adds something you can see on or around the shop */
+let NIGHT = 0;
+const DRESS = { g: null, keys: '', anim: [], pop: [], beams: [], flags: [], bulbs: [], robots: [] };
+function dressList() {
+  const m = upg('money'), h = upg('hustle'), s = upg('speed'), T = m + h + s, L = [];
+  if (T >= 3) L.push('bunting'); if (T >= 7) L.push('planters');
+  if (m >= 1) L.push('loyalty'); if (m >= 2) L.push('reviews'); if (m >= 3) L.push('parts'); if (m >= 4) L.push('fleet'); if (m >= 5) L.push('celeb');
+  if (h >= 1) L.push('coffee'); if (h >= 2) L.push('awning'); if (h >= 3) L.push('gems'); if (h >= 4) L.push('lights'); if (h >= 5) L.push('express');
+  if (s >= 4) L.push('pit'); if (s >= 5) L.push('robots');
+  return L;
+}
+function glowMat(c, on = 2.2, off = 0.6) { const m = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: off, roughness: 0.4 }); lamps.push({ m, on, off }); return m; }
+function dressPiece(key) {
+  const g = new THREE.Group(), backG = new THREE.Group(), ink = mat('#1f2633'), gold = mat('#e8b93a', { roughness: 0.3, metalness: 0.7 });
+  const B = (w, h, d, m, x, y, z, p = g, c = false) => box(w, h, d, m, x, y, z, p, c);
+  const C = (rt, rb, h, m, x, y, z, seg = 12, p = g) => cyl(rt, rb, h, m, x, y, z, seg, p);
+  const plate = (tex, w, h, x, y, z, p = g, glow = 0) => { const mm = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, transparent: true }); if (glow) { mm.emissive = new THREE.Color('#ffffff'); mm.emissiveMap = tex; mm.emissiveIntensity = 0.2; lamps.push({ m: mm, on: glow, off: 0.2 }); } const pl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mm); pl.position.set(x, y, z); p.add(pl); return pl; };
+  let anchor = new THREE.Vector3(2.5, 0, 0);
+  if (key === 'bunting') {
+    // little triangle flags strung across the front of the shop on two tall poles
+    const x0 = SHOP_X0 - 0.25, x1 = SHOP_X1 + 0.25, z = SHOP_Z1 + 0.55, top = 4.1;
+    [x0, x1].forEach((x) => { C(0.07, 0.08, top + 0.1, ink, x, 0, z, 8); C(0.13, 0.13, 0.14, gold, x, top + 0.1, z, 10); });
+    const cols = ['#ff5a36', '#ffc533', '#22b89a', '#2d6cdf', '#e84a8a'], n = 26;
+    const triG = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.26, 0, 0), new THREE.Vector3(0.26, 0, 0), new THREE.Vector3(0, -0.5, 0)]); triG.computeVertexNormals();
+    const pts = [];
+    for (let k = 0; k <= n; k++) { const t = k / n, x = lerp(x0, x1, t), y = top - Math.sin(t * Math.PI) * 0.9; pts.push(new THREE.Vector3(x, y, z)); if (k < n && k > 0) { const f = new THREE.Mesh(triG, new THREE.MeshStandardMaterial({ color: cols[k % cols.length], side: THREE.DoubleSide, roughness: 0.7 })); f.position.set(x, y, z); g.add(f); DRESS.flags.push({ o: f, ph: k * 0.7, amp: 0.25 }); } }
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#1f2633' })); g.add(line);
+    anchor.set(2.5, 3, z);
+  } else if (key === 'planters') {
+    const potM = mat('#f4f1e8', { roughness: 0.6 }), leaf = mat('#3f9a4c'), leaf2 = mat('#57b866'), bloom = mat('#ff7aa8');
+    [[SHOP_X0 + 0.6, SHOP_Z1 + 1.0], [8.95, SHOP_Z1 + 0.9]].forEach(([x, z]) => {
+      B(1.1, 0.7, 0.7, potM, x, 0, z); B(1.16, 0.08, 0.76, mat('#22b89a'), x, 0.62, z);
+      for (let k = 0; k < 4; k++) { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(rand(0.26, 0.36), 0), k % 2 ? leaf : leaf2); b.position.set(x - 0.36 + k * 0.24, 0.95 + rand(0, 0.12), z + rand(-0.1, 0.1)); g.add(b); }
+      for (let k = 0; k < 3; k++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), bloom); f.position.set(x - 0.3 + k * 0.3, 1.25, z + 0.15); g.add(f); }
+    });
+    anchor.set(9, 0.8, SHOP_Z1 + 1);
+  } else if (key === 'loyalty') {
+    // an A-frame sidewalk board by the people door
+    const x = 11.95, z = SHOP_Z1 + 2.05, tex = canvasTex(256, 320, (c, w, h) => { c.fillStyle = '#1f2633'; c.fillRect(0, 0, w, h); c.strokeStyle = '#ffc533'; c.lineWidth = 10; c.strokeRect(12, 12, w - 24, h - 24); c.fillStyle = '#ffc533'; c.textAlign = 'center'; c.font = '700 40px Bungee, sans-serif'; c.fillText('LOYALTY', w / 2, 80); c.fillText('CARDS', w / 2, 126); c.fillStyle = '#fff'; c.font = '800 30px Nunito, sans-serif'; c.fillText('10th wash', w / 2, 196); c.fillText('is FREE', w / 2, 236); c.fillStyle = '#ff5a36'; for (let k = 0; k < 5; k++) { c.beginPath(); c.arc(56 + k * 36, 280, 11, 0, 7); c.fill(); } });
+    const a = new THREE.Group(); a.position.set(x, 0, z); g.add(a);
+    [-1, 1].forEach((sd) => { const p = new THREE.Group(); p.position.z = sd * 0.0; p.rotation.x = sd * 0.2; a.add(p); const brd = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.95), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, side: THREE.DoubleSide })); brd.position.set(0, 0.5, sd * 0.1); brd.rotation.y = sd > 0 ? 0 : Math.PI; p.add(brd); });
+    anchor.set(x, 0.6, z);
+  } else if (key === 'reviews') {
+    // a big five-star board on the roof edge
+    const tex = canvasTex(512, 160, (c, w, h) => { c.fillStyle = '#1f2633'; c.beginPath(); c.roundRect(4, 4, w - 8, h - 8, 26); c.fill(); c.fillStyle = '#ffc533'; c.font = '700 64px Nunito, sans-serif'; c.textAlign = 'center'; c.fillText('★★★★★', w / 2 - 50, 92); c.fillStyle = '#fff'; c.font = '700 54px Bungee, sans-serif'; c.fillText('4.9', w - 92, 96); c.font = '800 24px Nunito, sans-serif'; c.fillStyle = '#9fb0c8'; c.fillText('1,284 happy drivers', w / 2, 140); });
+    B(0.12, 0.6, 0.12, ink, 5.6, WALL_H + 0.3, -6.6, backG); B(0.12, 0.6, 0.12, ink, 8.0, WALL_H + 0.3, -6.6, backG);
+    plate(tex, 3.4, 1.06, 6.8, WALL_H + 1.35, -6.45, backG, 1.4);
+    anchor.set(6.8, WALL_H + 1.3, -6.4);
+  } else if (key === 'parts') {
+    // a lit glass case of shiny premium parts by the lounge
+    const x = 9.6, z = -5.7, glass = new THREE.MeshStandardMaterial({ color: '#cfefff', transparent: true, opacity: 0.25, roughness: 0.05, metalness: 0.1, depthWrite: false });
+    B(1.6, 0.85, 0.7, ink, x, 0, z, g, true);
+    const gl = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.75, 0.6), glass); gl.position.set(x, 1.25, z); g.add(gl);
+    const lit = glowMat('#ffffff', 1.6, 0.8); B(1.5, 0.04, 0.6, lit, x, 1.6, z, g);
+    const chrome = mat('#dfe5ec', { metalness: 0.95, roughness: 0.12 });
+    const t = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.05, 8, 20), chrome); t.position.set(x - 0.45, 1.12, z); g.add(t);
+    const t2 = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.32, 12), mat('#ff5a36', { metalness: 0.6, roughness: 0.3 })); t2.position.set(x, 1.05, z); g.add(t2);
+    const t3 = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.06, 6, 16), mat('#e8b93a', { metalness: 0.9, roughness: 0.2 })); t3.position.set(x + 0.45, 1.1, z); t3.rotation.y = 0.6; g.add(t3);
+    DRESS.anim.push((dt, T) => { t.rotation.y = T * 0.9; t3.rotation.y = 0.6 + T * 0.7; });
+    plate(signTex('PREMIUM PARTS', '#e8b93a', '#1f2633', 1024, 200), 2.2, 0.43, x, 3.5, -6.42, backG);
+    anchor.set(x, 1.2, z);
+  } else if (key === 'fleet') {
+    // flag poles on the roof: you have fleet clients now
+    const cols = ['#2d6cdf', '#ff5a36', '#ffc533'];
+    [-9.8, -8.6, -7.4].forEach((x, k) => {
+      C(0.05, 0.06, 2.6, mat('#dfe5ec', { metalness: 0.8, roughness: 0.25 }), x, WALL_H + 0.3, -6.6, 8, backG);
+      const fg = new THREE.Group(); fg.position.set(x, WALL_H + 2.6, -6.6); backG.add(fg);
+      const fm = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.55, 6, 1), new THREE.MeshStandardMaterial({ color: cols[k], side: THREE.DoubleSide, roughness: 0.7 })); fm.position.x = 0.47; fg.add(fm);
+      const base = fm.geometry.attributes.position.array.slice();
+      DRESS.anim.push((dt, T) => { const p = fm.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x0 = base[i * 3]; p.array[i * 3 + 2] = Math.sin(T * 4 + x0 * 5 + k) * 0.09 * (x0 + 0.45); } p.needsUpdate = true; fg.rotation.y = Math.sin(T * 0.6 + k) * 0.25; });
+    });
+    plate(signTex('FLEET SERVICE', '#2d6cdf', '#ffffff', 1024, 200), 2.6, 0.5, -8.6, 3.5, -6.42, backG);
+    anchor.set(-8.6, WALL_H + 2, -6.6);
+  } else if (key === 'celeb') {
+    // red carpet, velvet ropes and two search beams for the stars
+    const x = DOOR_X, z0 = SHOP_Z1 + 0.1, z1 = 7.35;
+    const carpet = new THREE.Mesh(new THREE.PlaneGeometry(1.25, z1 - z0), mat('#c4122f', { roughness: 0.9 })); carpet.rotation.x = -Math.PI / 2; carpet.position.set(x, 0.04, (z0 + z1) / 2); carpet.receiveShadow = true; g.add(carpet);
+    const ropeM = mat('#8b0f22', { roughness: 0.6 });
+    [-1, 1].forEach((sd) => {
+      const px = x + sd * 0.95; let prev = null;
+      for (let z = z0 + 0.5; z <= z1 - 0.2; z += 1.0) { C(0.04, 0.06, 0.9, gold, px, 0, z, 10); const ball = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), gold); ball.position.set(px, 0.95, z); g.add(ball); if (prev !== null) { const r = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(px, 0.85, prev), new THREE.Vector3(px, 0.6, (prev + z) / 2), new THREE.Vector3(px, 0.85, z)), 8, 0.03, 6), ropeM); g.add(r); } prev = z; }
+    });
+    const beamM = new THREE.MeshBasicMaterial({ color: '#fff6d8', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    [[9.9, 0], [15.2, 1.7]].forEach(([bx, ph]) => {
+      const piv = new THREE.Group(); piv.position.set(bx, WALL_H + 0.4, -6.2); backG.add(piv);
+      C(0.32, 0.4, 0.4, ink, 0, -0.4, 0, 12, piv);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(1.1, 14, 16, 1, true), beamM); cone.position.y = 7; cone.rotation.x = Math.PI; piv.add(cone);
+      DRESS.beams.push({ piv, ph, m: beamM });
+    });
+    anchor.set(x, 0.5, 6);
+  } else if (key === 'coffee') {
+    // neon coffee cup over the lounge
+    const tex = canvasTex(256, 256, (c, w, h) => { c.strokeStyle = '#ffd27a'; c.lineWidth = 12; c.lineCap = 'round'; c.beginPath(); c.moveTo(64, 112); c.lineTo(80, 200); c.lineTo(160, 200); c.lineTo(176, 112); c.closePath(); c.stroke(); c.beginPath(); c.arc(184, 148, 22, -1.4, 1.4); c.stroke(); c.strokeStyle = '#ffffff'; c.lineWidth = 8; [96, 124, 152].forEach((x) => { c.beginPath(); c.moveTo(x, 92); c.quadraticCurveTo(x - 14, 70, x, 50); c.quadraticCurveTo(x + 14, 30, x, 14); c.stroke(); }); });
+    plate(tex, 1.15, 1.15, 12.6, 3.75, -6.42, backG, 2.2);
+    plate(signTex('FRESH COFFEE', 'rgba(0,0,0,0)', '#ffd27a', 1024, 200), 1.9, 0.37, 12.6, 3.0, -6.42, backG, 2.2);
+    anchor.set(12.6, 3.5, -6.4);
+  } else if (key === 'awning') {
+    // a striped awning and benches out front: the waiting area spills outside
+    const x = DOOR_X, z = SHOP_Z1 + 0.05, w = 2.8, dep = 1.4;
+    const tex = canvasTex(256, 64, (c, W, H) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#f4f1e8' : '#ff5a36'; c.fillRect(i * W / 8, 0, W / 8, H); } });
+    const aw = new THREE.Mesh(new THREE.PlaneGeometry(w, dep), new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.8 })); aw.position.set(x, 2.95, z + dep / 2); aw.rotation.x = -Math.PI / 2 + 0.45; g.add(aw);
+    const val = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.28), new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.8 })); val.position.set(x, 2.55, z + dep * 0.92); g.add(val);
+    [-1, 1].forEach((sd) => C(0.04, 0.04, 2.6, ink, x + sd * (w / 2 - 0.05), 0, z + dep * 0.9, 8));
+    const wood = mat('#b5793f', { roughness: 0.8 });
+    const bench = (bx, bz) => { B(1.5, 0.08, 0.45, wood, bx, 0.45, bz); B(1.5, 0.35, 0.06, wood, bx, 0.55, bz - 0.22); [-0.65, 0.65].forEach((dx) => B(0.08, 0.45, 0.4, ink, bx + dx, 0, bz)); };
+    bench(10.9, SHOP_Z1 + 0.75);
+    anchor.set(x, 2.5, z + 0.8);
+  } else if (key === 'gems') {
+    const tex = canvasTex(256, 256, (c, w, h) => { c.strokeStyle = '#4ff3ff'; c.lineWidth = 12; c.lineJoin = 'round'; c.beginPath(); c.moveTo(40, 96); c.lineTo(84, 40); c.lineTo(172, 40); c.lineTo(216, 96); c.lineTo(128, 220); c.closePath(); c.stroke(); c.beginPath(); c.moveTo(40, 96); c.lineTo(216, 96); c.moveTo(84, 40); c.lineTo(108, 96); c.lineTo(128, 220); c.lineTo(148, 96); c.lineTo(172, 40); c.stroke(); });
+    const gp = plate(tex, 1.3, 1.3, 10.8, WALL_H + 1.2, -6.45, backG, 2.6);
+    B(1.4, 0.3, 0.12, ink, 10.8, WALL_H + 0.3, -6.6, backG);
+    DRESS.anim.push((dt, T) => { gp.position.y = WALL_H + 1.2 + Math.sin(T * 1.6) * 0.06; });
+    anchor.set(10.8, WALL_H + 1.2, -6.4);
+  } else if (key === 'lights') {
+    // string lights zig-zag over the lounge
+    const bulbG = new THREE.SphereGeometry(0.08, 8, 6), cols = ['#ffd27a', '#ff9ad5', '#9ae8ff', '#c6ff8a'];
+    const runs = [[9.6, -6.1, 15.3, -2.6], [15.3, -2.6, 9.6, 0.9], [9.6, 0.9, 15.3, 3.9]];
+    runs.forEach(([ax, az, bx, bz], r) => {
+      const pts = []; const n = 10;
+      for (let k = 0; k <= n; k++) { const t = k / n, p = new THREE.Vector3(lerp(ax, bx, t), 3.9 - Math.sin(t * Math.PI) * 0.45, lerp(az, bz, t)); pts.push(p); if (k > 0 && k < n) { const m = new THREE.MeshStandardMaterial({ color: cols[(k + r) % 4], emissive: cols[(k + r) % 4], emissiveIntensity: 1, roughness: 0.3 }); const b = new THREE.Mesh(bulbG, m); b.position.copy(p).y -= 0.1; g.add(b); DRESS.bulbs.push({ m, ph: k * 1.3 + r }); } }
+      g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#2b3240' })));
+    });
+    [[9.6, -6.1], [15.3, -2.6], [9.6, 0.9], [15.3, 3.9]].forEach(([x, z]) => C(0.035, 0.035, 3.95, ink, x, 0, z, 6));
+    anchor.set(12.4, 3.6, -1);
+  } else if (key === 'express') {
+    // a rooftop billboard for express road trips
+    const tex = canvasTex(512, 220, (c, w, h) => { c.fillStyle = '#22b89a'; c.fillRect(0, 0, w, h); c.fillStyle = '#1f2633'; c.fillRect(0, h - 24, w, 24); c.fillStyle = '#ffc533'; for (let x = 0; x < w; x += 48) c.fillRect(x, h - 14, 26, 6); c.fillStyle = '#fff'; c.font = '700 64px Bungee, sans-serif'; c.textAlign = 'left'; c.fillText('EXPRESS', 26, 92); c.font = '800 34px Nunito, sans-serif'; c.fillText('road trips 25% faster', 28, 150); c.fillStyle = '#ffc533'; c.beginPath(); c.moveTo(420, 40); c.lineTo(490, 90); c.lineTo(420, 140); c.lineTo(420, 110); c.lineTo(372, 110); c.lineTo(372, 70); c.lineTo(420, 70); c.fill(); });
+    [12.4, 14.8].forEach((x) => B(0.14, 0.9, 0.14, ink, x, WALL_H + 0.3, -6.6, backG));
+    plate(tex, 3.4, 1.46, 13.6, WALL_H + 1.85, -6.45, backG, 1.2);
+    anchor.set(13.6, WALL_H + 1.8, -6.4);
+  } else if (key === 'pit') {
+    // checkered pit-crew banner high on the back wall, plus a wall of race tires
+    const tex = canvasTex(512, 64, (c, w, h) => { for (let x = 0; x < w; x += 32) for (let y = 0; y < h; y += 32) { c.fillStyle = ((x + y) / 32) % 2 ? '#1f2633' : '#ffffff'; c.fillRect(x, y, 32, 32); } c.fillStyle = '#ff5a36'; c.fillRect(176, 0, 160, 64); c.fillStyle = '#fff'; c.font = '700 34px Bungee, sans-serif'; c.textAlign = 'center'; c.fillText('PIT CREW', 256, 45); });
+    plate(tex, 7.6, 0.95, -5.4, 3.75, -6.42, backG);
+    const tireM = mat('#25272c', { roughness: 0.9 }), rimM = mat('#ffc533', { roughness: 0.4 });
+    for (let k = 0; k < 4; k++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.14, 8, 18), tireM); t.position.set(-10.3, 0.48 + k * 0.0, -4.6 + k * 0.62); t.rotation.y = Math.PI / 2; g.add(t); const r = new THREE.Mesh(new THREE.CircleGeometry(0.2, 12), rimM); r.position.set(-10.15, 0.48, -4.6 + k * 0.62); r.rotation.y = Math.PI / 2; g.add(r); }
+    anchor.set(-5.4, 3.7, -6.4);
+  } else if (key === 'robots') {
+    // a little robot arm behind every bay you own
+    const armM = mat('#ff8a2b', { roughness: 0.4, metalness: 0.3 }), jointM = mat('#30343d', { roughness: 0.5, metalness: 0.5 });
+    for (let i = 0; i < S.bays.length; i++) {
+      const bx = bayX(i) - 1.05, bz = -5.75, root = new THREE.Group(); root.position.set(bx, 0, bz); g.add(root);
+      C(0.26, 0.32, 0.22, jointM, 0, 0, 0, 14, root);
+      const yaw = new THREE.Group(); yaw.position.y = 0.22; root.add(yaw);
+      const sh = new THREE.Group(); sh.position.y = 0.2; yaw.add(sh); B(0.16, 0.9, 0.16, armM, 0, 0, 0, sh);
+      const el = new THREE.Group(); el.position.y = 0.9; sh.add(el); const ball = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), jointM); el.add(ball); B(0.12, 0.7, 0.12, armM, 0, 0, 0, el);
+      const tip = glowMat('#4ff3ff', 2.4, 1.2); const tm = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), tip); tm.position.y = 0.72; el.add(tm);
+      DRESS.robots.push({ yaw, sh, el, i, ph: i * 1.1 });
+    }
+    anchor.set(bayX(0) - 1.05, 1, -5.75);
+  }
+  g.userData.key = key; backG.userData.key = key;
+  return { g, backG, anchor };
+}
+function rebuildShopDress(popNew) {
+  if (!WALLS3D.back) return;
+  const list = dressList(), keys = list.join(',') + '|' + (list.includes('robots') ? S.bays.length : '');
+  if (keys === DRESS.keys) return;
+  const had = new Set(DRESS.keys.split('|')[0].split(',').filter(Boolean));
+  if (DRESS.g) { [DRESS.g, DRESS.back].forEach((G) => { G.parent && G.parent.remove(G); G.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }); }
+  DRESS.anim = []; DRESS.beams = []; DRESS.flags = []; DRESS.bulbs = []; DRESS.robots = [];
+  DRESS.g = new THREE.Group(); DRESS.back = new THREE.Group(); world.add(DRESS.g); WALLS3D.back.add(DRESS.back); DRESS.keys = keys;
+  let fresh = null;
+  list.forEach((k) => {
+    const p = dressPiece(k); DRESS.g.add(p.g); DRESS.back.add(p.backG);
+    if (popNew && !had.has(k)) { fresh = p; [p.g, p.backG].forEach((o) => { o.scale.setScalar(0.01); DRESS.pop.push({ o, t: 0, at: p.anchor }); }); }
+  });
+  return fresh;
+}
+let dressChk = 0;
+function dressTick(dt) {
+  if ((dressChk -= dt) <= 0) { dressChk = 1.5; rebuildShopDress(false); }
+  if (!DRESS.g) return;
+  const T = performance.now() / 1000;
+  for (let k = DRESS.pop.length - 1; k >= 0; k--) {
+    const P = DRESS.pop[k]; P.t += dt;
+    const t = Math.min(1, P.t / 0.7), s = t < 1 ? 1 + Math.sin(t * Math.PI) * 0.25 * (1 - t) - (1 - t) * (1 - t) * 0.99 : 1;
+    // grow from the piece's own spot
+    const sc = Math.max(0.01, s); P.o.scale.setScalar(sc); P.o.position.set(P.at.x * (1 - sc), P.at.y * (1 - sc), P.at.z * (1 - sc));
+    if (t >= 1) { P.o.scale.setScalar(1); P.o.position.set(0, 0, 0); DRESS.pop.splice(k, 1); }
+  }
+  DRESS.anim.forEach((f) => f(dt, T));
+  DRESS.flags.forEach((F) => { F.o.rotation.x = Math.sin(T * 3 + F.ph) * F.amp; F.o.rotation.y = Math.sin(T * 2.2 + F.ph) * 0.2; });
+  DRESS.bulbs.forEach((B) => { B.m.emissiveIntensity = (0.6 + NIGHT * 1.8) * (0.75 + 0.25 * Math.sin(T * 3 + B.ph)); });
+  DRESS.beams.forEach((B) => { B.piv.rotation.z = Math.sin(T * 0.5 + B.ph) * 0.55; B.piv.rotation.x = -0.25 + Math.cos(T * 0.37 + B.ph) * 0.2; B.m.opacity = NIGHT * 0.16; });
+  DRESS.robots.forEach((R) => { const busy = S.bays[R.i] && S.bays[R.i].job; const sp = busy ? 1.8 : 0.5, a = busy ? 1 : 0.35; R.yaw.rotation.y = Math.sin(T * sp * 0.7 + R.ph) * 1.1 * a + 0.6; R.sh.rotation.z = -0.35 + Math.sin(T * sp + R.ph) * 0.3 * a; R.el.rotation.z = 0.9 + Math.sin(T * sp * 1.3 + R.ph) * 0.4 * a; });
+}
+
 function buildReception() {
   const cx = RECEPT_X, cz = 0, W = 12, D = 10.4;
   const floor = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#c9a77c'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 32) { g.fillStyle = 'rgba(80,50,20,.18)'; g.fillRect(0, y, w, 2); for (let x = (y / 32 % 2) * 64; x < w; x += 128) g.fillRect(x, y, 2, 32); } speckle(g, w, h, 900, ['#b58f62', '#d8b98f']); }, [5, 4]), roughness: 0.7 });
@@ -3948,11 +4136,15 @@ function upgSummary(br) {
   if (br.id === 'money') return n ? `+${n * 8}% cash from jobs and trips` : 'Earn more from every job';
   return n ? `${n} of ${br.tiers.length} perks` : 'Handy perks for the shop';
 }
+// what each upgrade adds to the look of the shop (see dressPiece)
+const UPG_LOOK = { money: ['a loyalty board out front', 'a five-star sign on the roof', 'a lit display of premium parts', 'fleet flags on the roof', 'a red carpet and search lights'],
+  hustle: ['a neon coffee sign', 'an awning and a bench out front', 'a glowing gem sign', 'string lights over the lounge', 'a rooftop billboard'],
+  speed: ['', '', '', 'a pit crew banner and race tires', 'a robot arm in every bay'] };
 function upgView() {
-  return `<p class="note">Spend cash on the garage itself. Upgrades last forever, and speed upgrades also cut the time left on jobs already running.</p>${SHOP_TREE.map((br) => {
+  return `<p class="note">Spend cash on the garage itself. Upgrades last forever, each one changes how the shop looks, and speed upgrades also cut the time left on jobs already running.</p>${SHOP_TREE.map((br) => {
     const n = upg(br.id);
     return `<div class="tree"><div class="treeHead"><span class="ic">${ICON[br.icon] || ICON.star}</span><span class="mid"><b>${esc(br.name)}</b><small>${esc(upgSummary(br))}</small></span><span class="tag x">${n}/${br.tiers.length}</span></div>${br.tiers.map((t, k) => {
-      const own = k < n, next = k === n, lock = t.l > S.level, desc = t.desc || br.each;
+      const own = k < n, next = k === n, lock = t.l > S.level, look = (UPG_LOOK[br.id] || [])[k], desc = (t.desc || br.each) + (look ? ` Adds ${look}.` : '');
       const end = own ? '<span class="tag x">Owned</span>' : next ? (lock ? `<span class="tag t">Lv ${t.l}</span>` : `<button class="btn sm" data-act="buyUpg" data-a="${br.id}"><span class="tag c">${fmt(t.c)}</span></button>`) : `<span class="tag t">${lock ? `Lv ${t.l}` : fmt(t.c)}</span>`;
       return `<div class="node ${own ? 'own' : next ? 'next' : 'later'}"><i class="pip"></i><span class="mid"><b>${esc(t.name)}</b><small>${esc(desc)}</small></span><span class="end">${end}</span></div>`;
     }).join('')}</div>`;
@@ -3981,7 +4173,9 @@ ACTS.buyUpg = (id) => {
     const n = upg('speed'); if (n === 1 || n === 3) refreshBayKit('tool'); else if (n === 2) refreshBayKit('lift');
   }
   AU.levelUp(); confetti(26); addXp(Math.max(5, Math.round(t.c / 80)));
-  toast(`${t.name} installed!`, 'good');
+  const fresh = rebuildShopDress(true);
+  if (fresh && camState.scene === 'shop') { closeSheet(); camFocus(new THREE.Vector3(fresh.anchor.x, 0, clamp(fresh.anchor.z - 2, -4, 2)), 1.2); }
+  toast(fresh ? `${t.name} installed! Look at the shop.` : `${t.name} installed!`, 'good');
   renderSheet(); refreshNavDots(); saveSoon();
 };
 ACTS.favCar = (uid) => { uid = +uid; if (!S.cars.some((c) => c.uid === uid)) return; S.fav = uid; PODIUM.key = ''; syncPodium(); AU.click(); toast(garageLv() >= 2 ? 'On the podium now' : 'Set as your favorite. It goes on the podium once you have a Showroom', 'good'); renderSheet(); saveSoon(); };
@@ -5226,6 +5420,7 @@ function applyTimeOfDay(force) {
   lightPools.forEach((m) => { m.opacity = n * 0.55; });
   shopLights.forEach((l) => { l.intensity = n * 22; l.visible = n > 0.02; });
   setBloomForNight(n);
+  NIGHT = n;
   lamps.forEach((l) => { l.m.emissiveIntensity = l.street ? lerp(l.off || 0, l.on, n) : lerp(l.off ?? 0, l.on, Math.max(n, 0.35)); });
 }
 
@@ -6684,7 +6879,7 @@ function frame() {
   Object.values(crewChars).forEach((ch) => { if (ch.label) { ch.label.pos.set(ch.obj.position.x, 1.75, ch.obj.position.z); ch.label.show = ch.obj.visible && camState.zoom > 1.3; } });
   trafficT -= dt;
   if (trafficT <= 0) { trafficT = rand(2.2, 6); spawnTraffic(); }
-  fbTick(dt); bagTick(dt); loungeTick(dt); futureTick(dt); podiumTick(dt);
+  fbTick(dt); bagTick(dt); loungeTick(dt); futureTick(dt); podiumTick(dt); dressTick(dt);
   wanderT -= dt;
   if (wanderT <= 0) { wanderT = rand(5, 11); crewWander(); }
   if (slowT > 0.25) {
