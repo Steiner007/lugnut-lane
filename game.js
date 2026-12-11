@@ -141,8 +141,22 @@ function load() {
   S = sanitize(freshState()); bootFresh = true;
 }
 // repair saves from older versions or hand edits so nothing downstream can crash
+// the shop's own name and two sign colors (shown on the sign and to friends)
+const BRAND_COLS = ['#ff5a36', '#ffc533', '#22b89a', '#2d6cdf', '#7c3aed', '#e84a8a', '#1f2633', '#ffffff', '#3f8a55', '#c0392b'];
+function cleanBrand(b) {
+  b = b && typeof b === 'object' ? b : {};
+  const name = String(b.name || 'LUGNUT LANE').toUpperCase().replace(/[^A-Z0-9 &'!.-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16) || 'LUGNUT LANE';
+  const col = (v, d) => (BRAND_COLS.includes(v) ? v : d);
+  let c1 = col(b.c1, '#ff5a36'), c2 = col(b.c2, '#ffffff'); if (c1 === c2) c2 = c1 === '#ffffff' ? '#1f2633' : '#ffffff';
+  return { name, c1, c2 };
+}
 function sanitize(s) {
   const f = freshState(), num = (v, d) => (Number.isFinite(v) ? v : d);
+  s.brand = cleanBrand(s.brand);
+  s.pokes = (Array.isArray(s.pokes) ? s.pokes : []).filter((x) => x && typeof x.to === 'string' && typeof x.id === 'string' && now() - (x.t || 0) < 864e5).slice(-10);
+  s.pokeSeen = (Array.isArray(s.pokeSeen) ? s.pokeSeen : []).filter((x) => typeof x === 'string').slice(-150);
+  s.helped = s.helped && typeof s.helped === 'object' ? s.helped : {};
+  s.pranks = (Array.isArray(s.pranks) ? s.pranks : []).filter((x) => x && PRANKS[x.k] && x.until > now()).slice(-6);
   s.coins = Math.max(-1e9, num(s.coins, f.coins)); s.gems = Math.max(0, num(s.gems, f.gems));
   s.xp = Math.max(0, num(s.xp, 0)); s.level = clamp(Math.floor(num(s.level, 1)), 1, MAX_LEVEL);
   s.lounge = s.lounge && typeof s.lounge === 'object' ? { seat: clamp(Math.floor(num(s.lounge.seat, 0)), 0, 3), add: Object.assign({}, s.lounge.add || {}) } : { seat: 0, add: {} };
@@ -534,7 +548,8 @@ function signTex(text, bg, fg, w = 1024, h = 256, font = 'Bungee') {
   return canvasTex(w, h, (g) => {
     g.fillStyle = bg; g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, 36); g.fill();
     g.lineWidth = 12; g.strokeStyle = '#1f2633'; g.stroke();
-    g.fillStyle = fg; g.font = `400 ${Math.floor(h * 0.5)}px ${font}, Impact, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let fs = Math.floor(h * 0.5); g.font = `400 ${fs}px ${font}, Impact, sans-serif`; const tw = g.measureText(text).width; if (tw > w * 0.88) { fs = Math.floor(fs * (w * 0.88) / tw); g.font = `400 ${fs}px ${font}, Impact, sans-serif`; } // long names shrink to fit
+    g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.lineWidth = 10; g.strokeStyle = '#1f2633'; g.strokeText(text, w / 2, h / 2 + 6); g.fillText(text, w / 2, h / 2 + 6);
   });
 }
@@ -1092,7 +1107,8 @@ function buildWorld() {
   }
   buildShopWalls();
   // sign
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.25), new THREE.MeshStandardMaterial({ map: signTex('LUGNUT LANE', '#ff5a36', '#ffffff'), roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0 }));
+  const B0 = cleanBrand(S && S.brand), sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.25), new THREE.MeshStandardMaterial({ map: signTex(B0.name, B0.c1, B0.c2), roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0 }));
+  SHOP_SIGN = sign;
   sign.material.emissiveMap = sign.material.map; lamps.push({ m: sign.material, on: 0.55 });
   sign.position.set(-1.0, 5.6, -6.4); WALLS3D.back.add(sign);
   box(9.4, 0.25, 0.3, mat('#1f2633'), -1.0, 4.35, -6.4, WALLS3D.back, false);
@@ -2409,7 +2425,7 @@ function updateBayLabels() {
     syncBaySign(i);
     if (!j) { L.show = false; B.liftWant = 0; continue; }
     const job = jobById(j.id);
-    if (!j.crew && t < j.end) { L.set(`<div class="timer diy"><span class="ring" style="--p:${(j.diy * 100).toFixed(1)}"></span>You ${Math.floor(j.diy * 100)}%</div>`); L.show = true; B.liftWant = 0; continue; }
+    if (!j.crew && t < j.end) { L.set(`<div class="timer diy"><span class="ring" style="--p:${((j.diy || 0) * 100).toFixed(1)}"></span>You ${Math.floor((j.diy || 0) * 100)}%</div>`); L.show = true; B.liftWant = 0; continue; }
     if (t >= j.end) {
       L.set('<div class="timer">Done!</div>'); L.show = true; B.liftWant = 0; // the car drives out by itself in a moment
     } else {
@@ -3598,6 +3614,11 @@ function wallTex(id) {
   else t = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#353a45'; g.fillRect(0, 0, w, h); g.fillStyle = '#ff5a36'; g.fillRect(0, h * 0.62, w, 10); g.fillStyle = '#ffc533'; g.fillRect(0, h * 0.62 + 14, w, 5); }, [9, 1.4]);
   return (styleTex['w' + id] = t);
 }
+let SHOP_SIGN = null;
+function applyBrand(b) {
+  b = cleanBrand(b || S.brand); if (!SHOP_SIGN) return;
+  const old = SHOP_SIGN.material.map; SHOP_SIGN.material.map = SHOP_SIGN.material.emissiveMap = signTex(b.name, b.c1, b.c2); SHOP_SIGN.material.needsUpdate = true; if (old) old.dispose();
+}
 function applyGarageStyle() {
   if (!S.style) S.style = { floor: 'concrete', wall: 'brick', own: ['concrete', 'brick'] };
   if (STYLE3D.floor) { STYLE3D.floor.map = floorTex(S.style.floor); STYLE3D.floor.roughness = S.style.floor.startsWith('epoxy') ? 0.35 : 0.75; STYLE3D.floor.metalness = S.style.floor === 'diamond' ? 0.5 : 0; STYLE3D.floor.needsUpdate = true; }
@@ -3610,11 +3631,15 @@ ACTS.style = (kind, id) => {
   else AU.click();
   S.style[kind] = id; applyGarageStyle(); renderSheet(); saveSoon();
 };
+ACTS.brandName = () => { const v = ($('#brandIn') || {}).value || ''; const b = cleanBrand({ ...S.brand, name: v }); S.brand = b; applyBrand(); AU.buy(); toast(`Sign now reads ${b.name}`, 'good'); renderSheet(); saveSoon(); };
+ACTS.brandCol = (k, c) => { if (!BRAND_COLS.includes(c) || (k !== 'c1' && k !== 'c2')) return; S.brand = cleanBrand({ ...cleanBrand(S.brand), [k]: c }); applyBrand(); AU.click(); renderSheet(); saveSoon(); };
 function styleView() {
   if (!S.style) applyGarageStyle();
   const row = (kind, it) => { const own = S.style.own.includes(it.id), on = S.style[kind] === it.id, lock = it.l > S.level;
     return `<div class="row ${lock ? 'lock' : ''} ${on ? 'sel' : ''}"><span class="ic">${ICON.bay}</span><span class="mid"><b>${esc(it.name)}</b><small>${lock ? `Level ${it.l}` : on ? 'In use' : own ? 'Owned' : 'Cosmetic'}</small></span><span class="end">${lock ? `<span class="tag t">Lv ${it.l}</span>` : on ? '<span class="tag x">On</span>' : `<button class="btn sm ${own ? 'ghost' : ''}" data-act="style" data-a="${kind}" data-b="${it.id}">${own ? 'Use' : `<span class="tag c">${fmt(it.price)}</span>`}</button>`}</span></div>`; };
-  return `<div class="sec">Floor</div><div class="list">${FLOORS.map((f) => row('floor', f)).join('')}</div><div class="sec">Walls</div><div class="list">${WALLS.map((w) => row('wall', w)).join('')}</div>`;
+  const b = cleanBrand(S.brand), sw = (k) => BRAND_COLS.map((c) => `<button class="sw ${b[k] === c ? 'on' : ''}" style="background:${c}" data-act="brandCol" data-a="${k}" data-b="${c}" aria-label="color"></button>`).join('');
+  const brand = `<div class="sec">Shop name and sign</div><div class="row"><span class="mid"><input id="brandIn" maxlength="16" value="${esc(b.name)}" style="width:100%;font:inherit;font-weight:800;padding:8px;border:2.5px solid var(--ink);border-radius:10px;text-transform:uppercase"></span><span class="end"><button class="btn sm" data-act="brandName">Save</button></span></div><p class="note">Sign color</p><div class="swatches">${sw('c1')}</div><p class="note">Letter color</p><div class="swatches">${sw('c2')}</div><p class="note">Free to change. Friends see your shop name.</p>`;
+  return `${brand}<div class="sec">Floor</div><div class="list">${FLOORS.map((f) => row('floor', f)).join('')}</div><div class="sec">Walls</div><div class="list">${WALLS.map((w) => row('wall', w)).join('')}</div>`;
 }
 
 /* ------------------------------------------------------------------ UI: trips */
@@ -4521,6 +4546,7 @@ function tapAt(x, y) {
   else if (d.type === 'lot') { const c = S.cars[d.i]; if (c) { AU.click(); openCars(c.uid); } }
   else if (d.type === 'curb') { const c = S.curb.find((k) => k.spot === d.i); if (c) tapCurb(c.key); }
   else if (d.type === 'future') tapFuture(d.kind);
+  else if (d.type === 'prank') cleanPranks();
 }
 
 /* ------------------------------------------------------------------ day / night by local clock */
@@ -5770,6 +5796,7 @@ async function netInit() {
       NET.db.collection('players').onSnapshot((snap) => {
         NET.players = snap.docs.map((d) => d.data()).filter((p) => p && typeof p.uid === 'string'); NET.players.forEach((p) => { if (typeof p.nm === 'string' && p.nm.trim()) NET.names[p.uid] = p.nm.trim().slice(0, 20); });
         resolveNames(NET.players.map((p) => p.uid));
+        readPokes();
         if (UI.view && UI.view.title === 'Friends' && !UI.pressing) renderSheet();
         if (NET.visit) { const vp = NET.players.find((x) => x.uid === NET.visit.uid); if (vp) visitLive(vp); }
       }, () => { NET.ready = false; });
@@ -5803,7 +5830,7 @@ function realFriend(p) {
 }
 function profileDoc() {
   const show = [S.cars.find((c) => c.uid === S.activeCar), ...S.cars.filter((c) => c.uid !== S.activeCar).sort((a, b) => carStats(b).pi - carStats(a).pi)].filter(Boolean).slice(0, 5);
-  return { uid: NET.me, v: 1, nm: (() => { try { return (localStorage.getItem('lugnut-name') || '').slice(0, 20); } catch (e) { return ''; } })(), lvl: S.level, bays: S.bays.length, jobs: S.bays.slice(0, 12).map((b) => (b.job && b.job.id ? String(b.job.id).slice(0, 24) : '')), decor: S.decor.map((d) => d.id).slice(0, 8), style: S.style ? { floor: S.style.floor, wall: S.style.wall } : null, cars: show.map(lookOf), nCars: S.cars.length,
+  return { uid: NET.me, v: 1, nm: (() => { try { return (localStorage.getItem('lugnut-name') || '').slice(0, 20); } catch (e) { return ''; } })(), lvl: S.level, bays: S.bays.length, jobs: S.bays.slice(0, 12).map((b) => (b.job && b.job.id ? String(b.job.id).slice(0, 24) : '')), decor: S.decor.map((d) => d.id).slice(0, 8), style: S.style ? { floor: S.style.floor, wall: S.style.wall } : null, brand: cleanBrand(S.brand), pokes: (S.pokes || []).slice(-10).map((x) => ({ to: x.to, k: x.k, id: x.id, t: x.t })), cars: show.map(lookOf), nCars: S.cars.length,
     st: { wins: S.stats.wins, races: S.stats.races, best: S.stats.best || null, dash: S.mg.dashBest || 0, pit: S.mg.pitBest || null, shows: S.stats.showWins || 0, rare: S.cars.filter((c) => carDef(c.id).special).length } };
 }
 // friends see changes to this shop within a few seconds: publish shortly after each save (at most every 8 s)
@@ -5913,7 +5940,7 @@ function friendsView(tab) {
   }
   if (tab === 'garages') {
     if (!others.length) return `<div class="empty">No friends' garages yet. When friends open the game, their garages show up here.</div>`;
-    return `<div class="list">${others.sort((a, b) => (b.t || 0) - (a.t || 0)).map((p) => { const car = cleanCar((p.cars || [])[0]); const d = car && carDef(car.id); return `<div class="row frow"><span class="ic"><span class="sw" style="width:30px;height:30px;border-radius:9px;background:${car ? car.paint : '#ccc'}"></span></span><span class="mid"><b>${esc(nameOf(p.uid))}</b><small>Level ${clamp(Number(p.lvl) || 1, 1, MAX_LEVEL)} · ${Number(p.nCars) || 0} cars · ${Number(p.bays) || 2} bays</small>${d ? `<small>Race car: ${esc(d.name)} · PI ${carStats(car).pi}</small>` : ''}</span><span class="end fbtns"><button class="btn sm ghost" data-act="visit" data-a="${esc(p.uid)}">Visit</button>${car ? `<button class="btn sm red" data-act="ghost" data-a="${esc(p.uid)}">Race</button>` : ''}<button class="btn sm gold" data-act="giftPick" data-a="${esc(p.uid)}">Gift</button></span></div>`; }).join('')}</div><p class="note">Ghost races put you against a friend's race car driven by the computer. Uses 1 fuel.</p>`;
+    return `<div class="list">${others.sort((a, b) => (b.t || 0) - (a.t || 0)).map((p) => { const car = cleanCar((p.cars || [])[0]); const d = car && carDef(car.id); return `<div class="row frow"><span class="ic"><span class="sw" style="width:30px;height:30px;border-radius:9px;background:${car ? car.paint : '#ccc'}"></span></span><span class="mid"><b>${esc(nameOf(p.uid))}</b><small>${esc(cleanBrand(p.brand).name)} · Level ${clamp(Number(p.lvl) || 1, 1, MAX_LEVEL)} · ${Number(p.nCars) || 0} cars · ${Number(p.bays) || 2} bays</small>${d ? `<small>Race car: ${esc(d.name)} · PI ${carStats(car).pi}</small>` : ''}</span><span class="end fbtns"><button class="btn sm ghost" data-act="visit" data-a="${esc(p.uid)}">Visit</button>${car ? `<button class="btn sm red" data-act="ghost" data-a="${esc(p.uid)}">Race</button>` : ''}<button class="btn sm gold" data-act="giftPick" data-a="${esc(p.uid)}">Gift</button></span></div>`; }).join('')}</div><p class="note">Ghost races put you against a friend's race car driven by the computer. Uses 1 fuel.</p>`;
   }
   if (tab === 'board') {
     const kinds = [['lvl', 'Level'], ['best', 'Drag time'], ['rare', 'Rare cars']];
@@ -5949,9 +5976,90 @@ ACTS.ghostGo = async (uid, w) => {
 };
 // ---- visit a friend's garage: their cars and style appear on your lot for a while
 const visitKey = (p) => JSON.stringify([p.cars || [], p.style || null, p.lvl, p.bays, p.jobs || []]);
+// ---- lend a hand and pranks: each player only writes their own shared record; the friend's game reads it and reacts in their own save
+const PRANKS = {
+  ducks: { name: 'Rubber ducks', cost: 150, txt: 'filled your shop with rubber ducks' },
+  balloons: { name: 'Party balloons', cost: 250, txt: 'tied balloons to your sign' },
+  tp: { name: 'Toilet paper', cost: 200, txt: 'toilet-papered your shop' },
+};
+const HELP_GAP = 4 * 3600e3;
+function addPoke(to, k) { S.pokes = [...(S.pokes || []), { to, k, id: Math.random().toString(36).slice(2, 10), t: now() }].slice(-10); saveSoon(); }
+ACTS.lendHand = () => {
+  if (!NET.visit) return; const uid = NET.visit.uid, last = (S.helped || {})[uid] || 0;
+  if (now() - last < HELP_GAP) { toast(`You helped ${NET.visit.name} recently. Try again in ${fmtT((HELP_GAP - (now() - last)) / 1000)}.`); return; }
+  S.helped[uid] = now(); addPoke(uid, 'help');
+  const c = 40 + S.level * 4; addCoins(c, { x: innerWidth / 2, y: innerHeight * 0.4 }); addXp(10); AU.levelUp();
+  toast(`You lent ${NET.visit.name} a hand! Their bays speed up when they're next in.`, 'good');
+};
+ACTS.prankPick = () => {
+  if (!NET.visit) return;
+  modal(`<h3>Prank ${esc(NET.visit.name)}</h3><p>Harmless and it cleans itself up in 15 minutes. Paid with in-game cash.</p><div class="list">${Object.entries(PRANKS).map(([k, p]) => `<button class="row" data-act="prankGo" data-a="${k}"><span class="mid"><b>${esc(p.name)}</b></span><span class="end"><span class="tag c">${fmt(p.cost)}</span></span></button>`).join('')}</div><div class="acts"><button class="btn ghost" data-act="closeModal">Not now</button></div>`);
+};
+ACTS.prankGo = (k) => {
+  const p = PRANKS[k]; if (!p || !NET.visit) return;
+  const recent = (S.pokes || []).filter((x) => x.to === NET.visit.uid && x.k.startsWith('prank') && now() - x.t < 3600e3).length;
+  if (recent >= 2) { toast('Give them a break. Two pranks an hour is the limit.'); closeModal(); return; }
+  if (!spend(p.cost)) return;
+  addPoke(NET.visit.uid, 'prank:' + k); closeModal(); AU.honk && AU.honk(); toast(`Pranked! ${NET.visit.name} will find the ${p.name.toLowerCase()} next time they look.`, 'good');
+};
+function readPokes() {
+  if (!S || !NET.me) return; const seen = new Set(S.pokeSeen || []); let help = [], pr = [];
+  for (const p of NET.players) {
+    if (p.uid === NET.me || !Array.isArray(p.pokes)) continue;
+    for (const x of p.pokes) {
+      if (!x || x.to !== NET.me || typeof x.id !== 'string' || seen.has(x.id) || !(now() - (Number(x.t) || 0) < 864e5)) continue;
+      seen.add(x.id); S.pokeSeen = [...(S.pokeSeen || []), x.id].slice(-150);
+      if (x.k === 'help') help.push(p.uid); else if (typeof x.k === 'string' && PRANKS[x.k.slice(6)]) pr.push([p.uid, x.k.slice(6)]);
+    }
+  }
+  if (help.length) {
+    resolveNames(help); let cut = 0;
+    for (const b of S.bays) if (b.job && b.job.crew && b.job.end > now()) { const d = Math.min(120000 * help.length, b.job.end - now()); b.job.end -= d; b.job.start -= d; cut++; }
+    const tip = (25 + S.level * 5) * help.length; addCoins(tip, { x: innerWidth / 2, y: innerHeight * 0.4 });
+    setTimeout(() => toast(`${help.map(nameOf).join(' and ')} lent you a hand! ${cut ? 'Your jobs are 2 minutes closer to done and ' : ''}+$${fmt(tip)}.`, 'good'), 400);
+  }
+  for (const [from, k] of pr) { S.pranks = [...(S.pranks || []), { k, from, until: now() + 15 * 60e3 }].slice(-6); setTimeout(() => toast(`${nameOf(from)} ${PRANKS[k].txt}! Tap it to clean up.`, 'good'), 600); }
+  if (help.length || pr.length) { syncPranks(); saveSoon(); }
+}
+// prank visuals in your shop; tapping one cleans them all up for a little cash
+const PRANK_G = new THREE.Group(); let prankKey = '';
+function syncPranks() {
+  if (!S) return; S.pranks = (S.pranks || []).filter((x) => x.until > now());
+  const key = [...new Set(S.pranks.map((x) => x.k))].sort().join(',');
+  if (key === prankKey) return; prankKey = key;
+  if (!PRANK_G.parent) world.add(PRANK_G);
+  while (PRANK_G.children.length) { const o = PRANK_G.children.pop(); o.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); const i = pickables.indexOf(o.userData.hb); if (i >= 0) pickables.splice(i, 1); if (o.userData.hb) world.remove(o.userData.hb); }
+  const ks = key ? key.split(',') : [];
+  const yel = mat('#ffd23a'), ora = mat('#ff8a1e'), wht = mat('#f7f5ee', { roughness: 1 });
+  const hb = (g, w, h, d, p) => { g.userData.hb = hitbox(w, h, d, p, { type: 'prank' }); };
+  if (ks.includes('ducks')) {
+    const g = new THREE.Group(); PRANK_G.add(g);
+    for (let i = 0; i < 16; i++) {
+      const d = new THREE.Group(), b = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), yel); b.scale.set(1.2, 0.8, 1); d.add(b);
+      const h = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), yel); h.position.set(0.17, 0.2, 0); d.add(h);
+      const k = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.12, 6), ora); k.rotation.z = -Math.PI / 2; k.position.set(0.32, 0.18, 0); d.add(k);
+      d.position.set(rand(-9.5, 9), 0.15, rand(-1, 4.5)); d.rotation.y = rand(0, 6.28); d.userData.bob = rand(0, 6); d.traverse((m) => { if (m.isMesh) m.castShadow = true; }); g.add(d);
+    }
+    hb(g, 19, 1, 6, new THREE.Vector3(-0.3, 0, 1.8));
+  }
+  if (ks.includes('balloons')) {
+    const g = new THREE.Group(); PRANK_G.add(g); const cols = ['#ff5a8a', '#5bc0ff', '#ffd23a', '#7ee081', '#b07cff', '#ff8a1e'];
+    cols.forEach((c, i) => { const b = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 10), mat(c, { roughness: 0.3 })); b.scale.y = 1.2; b.position.set(-5.5 + i * 1.8, 8.2 + (i % 2) * 0.5, -6.1); b.userData.bob = i; g.add(b);
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1.8, 3), wht); st.position.set(b.position.x, b.position.y - 1.2, -6.1); g.add(st); });
+    hb(g, 12, 2.5, 1.5, new THREE.Vector3(-1, 7.2, -6.0));
+  }
+  if (ks.includes('tp')) {
+    const g = new THREE.Group(); PRANK_G.add(g);
+    for (let i = 0; i < 9; i++) { const len = rand(1.6, 3.2), r = new THREE.Mesh(new THREE.PlaneGeometry(0.22, len, 1, 6), wht); r.material.side = THREE.DoubleSide; const pa = r.geometry.attributes.position; for (let v = 0; v < pa.count; v++) pa.setZ(v, Math.sin(pa.getY(v) * 3 + i) * 0.08); r.position.set(-9 + i * 2.2, 6.3 - len / 2, -6.25); r.rotation.z = rand(-0.15, 0.15); g.add(r); }
+    for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.22, 10), wht); c.rotation.z = Math.PI / 2; c.position.set(rand(-8, 7), 0.12, rand(0, 4)); g.add(c); }
+    hb(g, 20, 3, 1.2, new THREE.Vector3(-1, 3.3, -5.9));
+  }
+}
+function updatePranks(t) { for (const g of PRANK_G.children) g.traverse((o) => { if (o.userData.bob != null) o.position.y += Math.sin(t * 2 + o.userData.bob) * 0.0025; }); }
+function cleanPranks() { const n = (S.pranks || []).length; if (!n) return; S.pranks = []; syncPranks(); addCoins(20 * n, { x: innerWidth / 2, y: innerHeight * 0.45 }); AU.clank && AU.clank(); toast('All cleaned up!', 'good'); saveSoon(); }
 function visitBarText(p) {
   const busy = (Array.isArray(p.jobs) ? p.jobs : []).filter(Boolean).length, bays = Number(p.bays) || 1;
-  return `Visiting ${NET.visit.name} (look only) · Level ${clamp(Number(p.lvl) || 1, 1, MAX_LEVEL)} · ${busy} of ${bays} bay${bays === 1 ? '' : 's'} working`;
+  return `Visiting ${NET.visit.name}'s ${cleanBrand(p.brand).name} (look only) · Level ${clamp(Number(p.lvl) || 1, 1, MAX_LEVEL)} · ${busy} of ${bays} bay${bays === 1 ? '' : 's'} working`;
 }
 function showVisit(p, cars, first) {
   NET.visit.cars.forEach((c) => disposeCar(c)); NET.visit.cars = [];
@@ -6070,6 +6178,7 @@ function frame() {
   cam.lookAt(camState.target);
   updateMovers(dt);
   updateFx(dt);
+  if (PRANK_G.children.length) { updatePranks(performance.now() / 1000); if (Math.random() < dt * 0.2) syncPranks(); }
   mixers.forEach((m) => m.update(dt));
   mechs.forEach((ch) => { if (ch.obj.visible) updateMech(ch, dt); });
   updateDoors(dt);
@@ -6121,7 +6230,7 @@ async function boot() {
   // re-make signs now that the font is surely loaded
   buildWorld();
   initFx();
-  applyGarageStyle();
+  applyGarageStyle(); applyBrand(); syncPranks();
   setupComposer();
   resize();
   applyTimeOfDay(true);
