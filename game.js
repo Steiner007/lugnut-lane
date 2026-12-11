@@ -93,7 +93,7 @@ function finishStaff(w) { const [pk, v] = perkFor(w); w.perk = pk; w.v = v; if (
 function cleanStaff(x) {
   if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !STAFF_TYPES[x.type]) return null;
   const st = {}; for (const k of STAT_KEYS) st[k] = clamp(Math.round(Number(x.st && x.st[k]) || 0), 0, 100);
-  const w = { id: x.id.slice(0, 24), name: String(x.name || 'Worker').slice(0, 40), type: x.type, st, fact: String(x.fact || '').slice(0, 140), leg: !!x.leg, free: !!x.free, wageK: clamp(Number(x.wageK) || 1, 1, 3), color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : '#2d6cdf', model: x.model, raceCd: Number(x.raceCd) || 0, r: Number.isFinite(x.r) ? x.r : 0.5 };
+  const w = { id: x.id.slice(0, 24), name: String(x.name || 'Worker').slice(0, 40), type: x.type, st, fact: String(x.fact || '').slice(0, 140), leg: !!x.leg, free: !!x.free, wageK: clamp(Number(x.wageK) || 1, 1, 3), color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : '#2d6cdf', model: x.model, hatC: /^#[0-9a-f]{6}$/i.test(x.hatC) ? x.hatC : undefined, raceCd: Number(x.raceCd) || 0, r: Number.isFinite(x.r) ? x.r : 0.5 };
   if (Number.isFinite(x.leaves)) { w.leaves = x.leaves; w.arrived = Number(x.arrived) || 0; }
   return finishStaff(w);
 }
@@ -156,11 +156,17 @@ function sanitize(s) {
   for (const k of Object.keys(s.staff)) { const w = cleanStaff(s.staff[k]); if (w && w.id === k) s.staff[k] = w; else delete s.staff[k]; }
   s.crew = Array.isArray(s.crew) ? [...new Set(s.crew.filter((id) => s.staff[id] || CREW.some((c) => c.id === id)))] : f.crew;
   if (!s.crew.length) s.crew = ['dex'];
-  // the same person hired twice (same name and stats under two ids): keep the first one
-  { const seen = new Set(); s.crew = s.crew.filter((id) => { const w = s.staff[id]; if (!w) return true; const k = w.name + '|' + STAT_KEYS.map((q) => w.st[q]).join(','); if (seen.has(k)) { delete s.staff[id]; return false; } seen.add(k); return true; }); }
+  // two workers sharing one character model look like the same person: give the later one a model nobody uses (Dex keeps his)
+  { const used = new Set(); const hash = (t) => { let h = 7; for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+    const order = [...s.crew].sort((a, b) => (a === 'dex' ? -1 : b === 'dex' ? 1 : 0));
+    order.forEach((id) => { const w = s.staff[id]; if (!w) { const c = CREW.find((x) => x.id === id); if (c) used.add(c.model || 'character-male-a'); return; }
+      if (!CHAR_MODELS.includes(w.model)) w.model = 'character-male-a';
+      if (used.has(w.model) && id !== 'dex') { const free = CHAR_MODELS.filter((m) => !used.has(m)); if (free.length) w.model = free[hash(id) % free.length]; }
+      if (!w.hatC && id !== 'dex') w.hatC = ['#e84a3c', '#2d6cdf', '#3fae49', '#ffc21a', '#8b5cf6', '#ff5fa2', '#1fd1b2', '#ff8a2b'][hash(id) % 8];
+      used.add(w.model); }); }
   { const used = new Set(); s.bays.forEach((b) => { if (b.crew && (!s.crew.includes(b.crew) || used.has(b.crew))) b.crew = null; if (b.crew) used.add(b.crew); }); }
   s.autoSort = s.autoSort !== false;
-  s.recep = { lv: clamp(Math.floor(num(s.recep && s.recep.lv, 0)), 0, 3) };
+  s.recep = { model: s.recep && CHAR_MODELS.includes(s.recep.model) ? s.recep.model : undefined, lv: clamp(Math.floor(num(s.recep && s.recep.lv, 0)), 0, 3) };
   for (const id of s.crew) if (!s.staff[id]) s.staff[id] = legacyStaff(CREW.find((c) => c.id === id));
   for (const k of Object.keys(s.staff)) if (!s.crew.includes(k)) delete s.staff[k];
   s.apps = Array.isArray(s.apps) ? s.apps.map(cleanStaff).filter((a) => a && Number.isFinite(a.leaves)).slice(0, 6) : [];
@@ -843,29 +849,54 @@ function makeTool(lv) {
 const CHAR_MODELS = ['male-a', 'male-b', 'male-c', 'male-d', 'male-e', 'male-f', 'female-a', 'female-b', 'female-c', 'female-d', 'female-e', 'female-f'].map((s) => 'character-' + s);
 // Kenney "Mini Characters" (CC0, kenney.nl): real skinned models with walk, idle, work and cheer animations
 const K_SCALE = 2.55;
-function makeKChar(model, scale) {
-  const gl = ASSETS['chr:' + model]; if (!gl) return null;
+function kBuild(ch, model, scale) { // put a Kenney Mini Character (CC0) model inside ch.obj, replacing any earlier one
+  const gl = ASSETS['chr:' + model]; if (!gl) return false;
+  if (ch.root) ch.obj.remove(ch.root);
   const root = SkeletonUtils.clone(gl.scene); const rs = K_SCALE * scale / 2.25; root.scale.setScalar(rs);
   root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
-  const obj = new THREE.Group(); obj.add(root);
-  const mixer = new THREE.AnimationMixer(root), clips = {}; (gl.animations || []).forEach((a) => (clips[a.name] = a));
+  ch.obj.add(root); ch.root = root; ch.model = model;
+  ch.mixer = new THREE.AnimationMixer(root); ch.clips = {}; (gl.animations || []).forEach((a) => (ch.clips[a.name] = a));
   const armR = root.getObjectByName('arm-right') || root;
-  const hand = new THREE.Group(); hand.position.set(-0.02, -0.15, 0.03); hand.scale.setScalar(1 / K_SCALE); armR.add(hand);
-  const ch = { obj, kenney: true, mixer, hand, tool: null, toolLv: -1, cur: '', work: { swing: 0, pump: 0 }, yesT: 0, act: null };
+  ch.hand = new THREE.Group(); ch.hand.position.set(-0.02, -0.15, 0.03); ch.hand.scale.setScalar(1 / K_SCALE); armR.add(ch.hand);
+  const lv = ch.toolLv; ch.tool = null; ch.toolLv = -1; ch.setTool(lv >= 0 ? lv : toolLevel());
+  if (ch.look) addHat(ch, ch.look);
+  const cur = ch.cur || 'idle'; ch.cur = ''; ch.act = null; ch.play(cur === 'interact-right' || cur === 'walk' || cur === 'emote-yes' ? cur : 'idle'); ch.mixer.update(Math.random() * 1.3);
+  return true;
+}
+// a hat in the worker's own color, so two workers never look the same: a cap, a beanie or a headband
+const HAT_KINDS = ['cap', 'beanie', 'band', 'cap', 'none'];
+function lookFor(w) { if (!w || w.id === 'dex') return null; return { hat: HAT_KINDS[Math.floor((w.r || 0) * HAT_KINDS.length) % HAT_KINDS.length], c: w.hatC || w.color || '#2d6cdf' }; }
+function addHat(ch, look) {
+  if (!look || look.hat === 'none' || !ch.root) return;
+  const hm = ch.root.getObjectByName('head-mesh'); if (!hm || !hm.geometry) return;
+  hm.geometry.computeBoundingBox(); const bb = hm.geometry.boundingBox, w = bb.max.x - bb.min.x, top = bb.max.y, cz = (bb.max.z + bb.min.z) / 2, cx = (bb.max.x + bb.min.x) / 2;
+  const m = new THREE.MeshStandardMaterial({ color: look.c, roughness: 0.7 }), dark = new THREE.MeshStandardMaterial({ color: new THREE.Color(look.c).multiplyScalar(0.7), roughness: 0.7 });
+  const g = new THREE.Group(); g.name = 'hat'; g.position.set(cx, top - w * 0.2, cz); g.scale.setScalar(0.86);
+  const add = (geo, mat, x, y, z) => { const me = new THREE.Mesh(geo, mat); me.position.set(x, y, z); me.castShadow = true; g.add(me); return me; };
+  if (look.hat === 'cap') { const d = add(new THREE.SphereGeometry(w * 0.56, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), m, 0, 0, 0); d.scale.set(1, 0.62, 1.05); const b = add(new THREE.CylinderGeometry(w * 0.42, w * 0.42, w * 0.05, 16, 1, false, -Math.PI / 2, Math.PI), dark, 0, w * 0.01, w * 0.38); b.scale.set(1, 1, 0.95); }
+  else if (look.hat === 'beanie') { const d = add(new THREE.SphereGeometry(w * 0.58, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), m, 0, 0, 0); d.scale.set(1, 0.95, 1); add(new THREE.TorusGeometry(w * 0.55, w * 0.07, 6, 18), dark, 0, w * 0.03, 0).rotation.x = Math.PI / 2; add(new THREE.SphereGeometry(w * 0.13, 8, 6), dark, 0, w * 0.56, 0); }
+  else if (look.hat === 'band') { add(new THREE.TorusGeometry(w * 0.55, w * 0.075, 6, 20), m, 0, -w * 0.12, 0).rotation.x = Math.PI / 2; }
+  hm.add(g);
+}
+function makeKChar(model, scale, look) {
+  const want = model, have = ASSETS['chr:' + want] ? want : ASSETS['chr:character-male-a'] ? 'character-male-a' : null; if (!have) return null;
+  const obj = new THREE.Group();
+  const ch = { obj, kenney: true, mixer: null, clips: {}, hand: null, tool: null, toolLv: -1, cur: '', work: { swing: 0, pump: 0 }, yesT: 0, act: null, look };
   const MAP = { idle: 'idle', walk: 'walk', 'interact-right': 'interact-right', 'emote-yes': 'emote-yes' };
   ch.play = (name) => {
-    const clip = clips[MAP[name] || 'idle'] || clips.idle; if (!clip || ch.cur === clip.name) return;
-    const a = mixer.clipAction(clip); a.reset(); a.setLoop(clip.name === 'emote-yes' ? THREE.LoopRepeat : THREE.LoopRepeat, Infinity); a.enabled = true;
+    const clip = ch.clips[MAP[name] || 'idle'] || ch.clips.idle; if (!clip || ch.cur === clip.name) return;
+    const a = ch.mixer.clipAction(clip); a.reset(); a.setLoop(THREE.LoopRepeat, Infinity); a.enabled = true;
     if (ch.act) a.crossFadeFrom(ch.act, 0.2, false); a.play(); ch.act = a; ch.cur = clip.name;
     if (clip.name === 'emote-yes') ch.yesT = 1.4;
   };
-  ch.setTool = (lv) => { if (ch.toolLv === lv) return; if (ch.tool) hand.remove(ch.tool); ch.tool = makeTool(lv); hand.add(ch.tool); ch.toolLv = lv; };
-  ch.setTool(toolLevel()); ch.play('idle'); mixer.update(Math.random() * 1.3);
+  ch.setTool = (lv) => { if (ch.toolLv === lv || !ch.hand) return; if (ch.tool) ch.hand.remove(ch.tool); ch.tool = makeTool(lv); ch.hand.add(ch.tool); ch.toolLv = lv; };
+  kBuild(ch, have, scale);
+  if (have !== want) need(['chr:' + want]).then(() => { if (ASSETS['chr:' + want]) kBuild(ch, want, scale); }); // the real look loads in a moment
   mechs.add(ch);
   return ch;
 }
-function makeChar(model, scale = 2, color = '#2d6cdf') {
-  const k = makeKChar(CHAR_MODELS.includes(model) ? model : 'character-male-a', scale); if (k) return k;
+function makeChar(model, scale = 2, color = '#2d6cdf', look = null) {
+  const k = makeKChar(CHAR_MODELS.includes(model) ? model : 'character-male-a', scale, look); if (k) return k;
   return makeHomeChar(model, scale, color);
 }
 function makeHomeChar(model, scale = 2, color = '#2d6cdf') { // fallback if the character files haven't loaded
@@ -972,20 +1003,17 @@ function buildWorld() {
   grass.rotation.x = -Math.PI / 2; grass.position.y = -0.02; grass.receiveShadow = true; world.add(grass);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(26.2, 11), new THREE.MeshStandardMaterial({ map: TEX.concrete, roughness: 0.75 })); STYLE3D.floor = floor.material;
   floor.rotation.x = -Math.PI / 2; floor.position.set(2.5, 0.0, -0.95); floor.receiveShadow = true; world.add(floor);
-  const apron = new THREE.Mesh(new THREE.PlaneGeometry(46, 3.0), new THREE.MeshStandardMaterial({ map: TEX.apron, roughness: 0.9 }));
-  apron.rotation.x = -Math.PI / 2; apron.position.set(-2, 0.0, 6.0); apron.receiveShadow = true; world.add(apron);
+  const apron = new THREE.Mesh(new THREE.PlaneGeometry(38.3, 3.0), new THREE.MeshStandardMaterial({ map: TEX.apron, roughness: 0.9 }));
+  apron.rotation.x = -Math.PI / 2; apron.position.set(5.85, 0.0, 6.0); apron.receiveShadow = true; world.add(apron);
   const street = new THREE.Mesh(new THREE.PlaneGeometry(200, 5.2), new THREE.MeshStandardMaterial({ map: TEX.asphalt, roughness: 0.95 }));
   TEX.asphalt.repeat.set(40, 1);
   street.rotation.x = -Math.PI / 2; street.position.set(0, 0.0, 10.1); street.receiveShadow = true; world.add(street);
-  const lot = new THREE.Mesh(new THREE.PlaneGeometry(10.6, 11), new THREE.MeshStandardMaterial({ map: TEX.lot, roughness: 0.95 }));
-  lot.rotation.x = -Math.PI / 2; lot.position.set(-16.1, 0.005, -0.95); lot.receiveShadow = true; world.add(lot);
+
   // zones get their own colors so the shop, car storage, customer parking and road read as separate places
-  grass.material.color.set('#a9c98f'); apron.material.color.set('#d6cbb8'); street.material.color.set('#6f747e'); lot.material.color.set('#aab3c2');
+  grass.material.color.set('#a9c98f'); apron.material.color.set('#d6cbb8'); street.material.color.set('#6f747e');
   const zoneCurb = mat('#cfc8bb'), fenceM = mat('#3a4150', { roughness: 0.6, metalness: 0.3 });
   // car storage: curb on three sides and a low fence along the back
-  box(10.8, 0.16, 0.25, zoneCurb, -16.1, 0, 4.5, world, false); box(0.25, 0.16, 11, zoneCurb, -21.4, 0, -0.95, world, false);
-  for (let x = -21.2; x <= -11.2; x += 2) box(0.08, 0.9, 0.08, fenceM, x, 0, -6.4, world, false);
-  box(10.2, 0.08, 0.06, fenceM, -16.2, 0.8, -6.4, world, false); box(10.2, 0.08, 0.06, fenceM, -16.2, 0.45, -6.4, world, false);
+
   // customer parking: darker asphalt, white bays, curbs and a sign
   const cp = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 7.2), new THREE.MeshStandardMaterial({ map: TEX.lot, color: '#7f8692', roughness: 0.95 }));
   cp.rotation.x = -Math.PI / 2; cp.position.set(20.7, 0.006, 1.1); cp.receiveShadow = true; world.add(cp);
@@ -1004,9 +1032,6 @@ function buildWorld() {
   const curbM = mat('#e9e4da');
   box(200, 0.14, 0.35, curbM, 0, 0, 7.55, world, false);
   box(200, 0.12, 2.0, mat('#d8d2c6'), 0, 0, 13.7, world, false);
-  // lot stripes
-  const stripeM = new THREE.MeshBasicMaterial({ color: '#f4f1e8' });
-  for (let r = 0; r < 2; r++) for (let c = 0; c <= 4; c++) { const s = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 3.4), stripeM); s.rotation.x = -Math.PI / 2; s.position.set(-11.47 - c * 2.25, 0.012, -3.4 + r * 4.9); world.add(s); }
   // bay floor markings
   const yel = new THREE.MeshBasicMaterial({ color: '#f5c518' });
   for (let i = 0; i < 6; i++) {
@@ -1023,8 +1048,7 @@ function buildWorld() {
   sign2.material.emissiveMap = sign2.material.map; lamps.push({ m: sign2.material, on: 0.5 });
   sign2.position.set(11.8, 3.4, -6.38); WALLS3D.back.add(sign2);
   const sign3 = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.05), new THREE.MeshStandardMaterial({ map: signTex('MY CARS', '#ffc533', '#1f2633', 1024, 256), roughness: 0.6 }));
-  sign3.position.set(-16.1, 1.6, -6.0); world.add(sign3);
-  [-18, -14.2].forEach((x) => cyl(0.06, 0.06, 1.1, mat('#1f2633'), x, 0, -6.05, 8));
+  void sign3; // the My Cars sign now hangs in the My Cars room
   // pegboard + toolboxes along back wall between bays
   const pegM = new THREE.MeshStandardMaterial({ map: TEX.peg, roughness: 0.9 });
   for (let i = 0; i < 6; i++) {
@@ -1059,7 +1083,7 @@ function buildWorld() {
   }
   const trunkM = mat('#7a4b2a'), leafA = mat('#4fae5a'), leafB = mat('#3f9a4c');
   const treeAt = (x, z, s = 1) => { cyl(0.12 * s, 0.16 * s, 1.2 * s, trunkM, x, 0, z, 6); const c = new THREE.Mesh(new THREE.IcosahedronGeometry(1.0 * s, 0), pick([leafA, leafB])); c.position.set(x, 1.9 * s, z); c.castShadow = true; world.add(c); };
-  [[-24, 15.6], [-30, 16], [22, 15.5], [28, 16.2], [-23, -4], [-24, 2.5], [19.5, -4.2], [27, 3.5], [-26, -9], [24, -8.5], [33, -2], [-32, 4]].forEach(([x, z]) => treeAt(x, z, rand(0.9, 1.3)));
+  [[-24, 15.6], [-30, 16], [22, 15.5], [28, 16.2], [19.5, -4.2], [-26, -9.5], [24, -8.5], [39.5, -3], [-28, -3], [-33, 1.5], [44, 2]].forEach(([x, z]) => treeAt(x, z, rand(0.9, 1.3)));
   const bcols = ['#f2b880', '#9ad1d4', '#f4e3b1', '#c6a4e0', '#f08a7e', '#b7d99a'];
   for (let i = 0; i < 9; i++) {
     const x = -40 + i * 10 + rand(-1, 1), h = rand(3, 7), w = rand(6, 8.5);
@@ -1230,8 +1254,8 @@ const FUTURE = []; // run-down buildings that become your Custom shop and Build 
 function buildTown() {
   const sideM = mat('#d8d2c6'), curbM = mat('#e9e4da'), fenceM = mat('#3a4150', { roughness: 0.6, metalness: 0.3 });
   // sidewalks that wrap the shop's block, so the town sits outside them
-  box(2.2, 0.12, 22, sideM, -12.2, 0, -1.6, world, false); box(0.2, 0.16, 22, curbM, -13.35, 0, -1.6, world, false);
-  box(2.2, 0.12, 22, sideM, 26.2, 0, -1.6, world, false); box(0.2, 0.16, 22, curbM, 25.05, 0, -1.6, world, false);
+  const hedgeM = mat('#4f9a52', { roughness: 0.9 });
+  [-13.9, 25.6].forEach((hx) => { box(0.8, 0.75, 12.6, hedgeM, hx, 0, -1.9, world, false); box(0.2, 0.16, 13.4, curbM, hx + (hx < 0 ? 0.55 : -0.55), 0, -1.6, world, false); });
   box(40.6, 0.12, 2.2, sideM, 6.5, 0, -8.0, world, false);
   // back alley fence between the shop and the houses behind it
   for (let x = -12.6; x <= 25.6; x += 2.4) box(0.1, 1.6, 0.1, fenceM, x, 0, -9.3, world, false);
@@ -1294,23 +1318,75 @@ function buildTown() {
     [[-2.2, -1.2], [2.2, -1.2], [-2.2, 1.8], [2.2, 1.8]].forEach(([dx, dz]) => { box(1.4, 0.12, 0.45, mat('#8a5a33'), x + dx, 0.42, z + dz, world, false); box(1.4, 0.4, 0.08, mat('#8a5a33'), x + dx, 0.5, z + dz + 0.22, world, false); box(0.1, 0.42, 0.4, fenceM, x + dx - 0.6, 0, z + dz, world, false); box(0.1, 0.42, 0.4, fenceM, x + dx + 0.6, 0, z + dz, world, false); });
   }
   // future shops on each side of the block
-  FUTURE.push(makeFutureShop('custom', -19.5, -1.5, 9, 9, Math.PI / 2));
-  FUTURE.push(makeFutureShop('build', 32, -1.5, 9, 9, -Math.PI / 2));
+  FUTURE.push(makeFutureShop('custom', -20, -1.6, 9, 8, 0));
+  FUTURE.push(makeFutureShop('build', 32.5, -1.6, 9, 8, 0));
+  livenStreet(sideM, fenceM);
   syncFutureShops();
 }
 const FUTURE_INFO = { custom: { name: 'LUGNUT CUSTOMS', level: 5, color: '#7c3aed', what: 'custom work' }, build: { name: 'LUGNUT BUILDS', level: 8, color: '#2d6cdf', what: 'build work' } };
+function livenStreet(sideM, fenceM) {
+  // near sidewalk the whole length of the street, with a painted walking strip across the shop's driveway
+  const walkM = mat('#ddd6c8', { roughness: 1 });
+  const sw = new THREE.Mesh(new THREE.PlaneGeometry(200, 1.9), walkM); sw.rotation.x = -Math.PI / 2; sw.position.set(0, 0.004, 6.45); sw.receiveShadow = true; world.add(sw);
+  // crosswalk to the park side
+  const zebra = mat('#f4f1e8', { roughness: 0.8 });
+  for (let k = 0; k < 7; k++) box(0.45, 0.02, 4.6, zebra, -11.6 + k * 0.8 - 2.4, 0.01, 10.15, world, false);
+  // street lamps on the near side, between the far side's
+  const poleM = mat('#2b313c', { roughness: 0.5, metalness: 0.4 });
+  for (const x of [-40, -27, 38.5, 51]) {
+    cyl(0.07, 0.09, 4.2, poleM, x, 0, 7.05, 8);
+    const hm = new THREE.MeshStandardMaterial({ color: '#fff7d6', emissive: '#ffd77a', emissiveIntensity: 0.1 });
+    lamps.push({ m: hm, on: 2.2, off: 0.05, street: true });
+    box(0.9, 0.12, 0.35, hm, x, 4.2, 7.4, world, false);
+  }
+  // planters with small trees along the near sidewalk
+  const potM = mat('#b8743f'), leafM = [mat('#5bb35e'), mat('#46a352')], trunkM = mat('#7a4b2a');
+  [-36, -29, 29, 36, 43].forEach((x) => { box(1.1, 0.5, 1.1, potM, x, 0, 6.0, world, false); cyl(0.08, 0.1, 1.0, trunkM, x, 0.5, 6.0, 6); const c = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8, 0), leafM[(x / 7 | 0) & 1]); c.position.set(x, 1.9, 6.0); c.castShadow = true; world.add(c); });
+  // flower boxes on each end of the shop front
+  const fl = ['#ff6b8a', '#ffc533', '#ffffff', '#b07cff'];
+  [-12.6, 24.4].forEach((x) => { box(1.6, 0.45, 0.7, mat('#5a5f6b'), x, 0, 6.6, world, false); for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 0), mat(fl[k % 4])); f.position.set(x - 0.6 + k * 0.3, 0.55, 6.6 + (k % 2 ? 0.12 : -0.12)); world.add(f); } });
+  // benches on the near sidewalk facing the street
+  const benchM = mat('#8a5a33');
+  [[-32.5, 6.0], [32.5, 6.0], [-10, 14.0]].forEach(([x, z], i) => { const back = i < 2 ? -0.22 : 0.22; box(1.5, 0.1, 0.45, benchM, x, 0.42, z, world, false); box(1.5, 0.4, 0.08, benchM, x, 0.5, z + back, world, false); [-0.65, 0.65].forEach((q) => box(0.08, 0.42, 0.4, fenceM, x + q, 0, z, world, false)); });
+  // bus stop on the far sidewalk
+  { const x = -13.5, z = 14.2, glass = mat('#cfe8ff', { roughness: 0.1, transparent: true, opacity: 0.55 });
+    [-1.4, 1.4].forEach((q) => box(0.08, 2.3, 0.08, poleM, x + q, 0, z - 0.5, world, false));
+    box(3.0, 0.1, 1.3, mat('#2d6cdf'), x, 2.3, z, world, false); box(2.8, 1.7, 0.05, glass, x, 0.5, z + 0.55, world, false);
+    const bs = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.45), new THREE.MeshStandardMaterial({ map: signTex('BUS', '#2d6cdf', '#ffffff', 512, 190), roughness: 0.6 })); bs.position.set(x + 1.9, 2.1, z - 0.5); bs.rotation.y = Math.PI; world.add(bs);
+    cyl(0.05, 0.05, 2.3, poleM, x + 1.9, 0, z - 0.45, 6);
+  }
+  // fire hydrants, mailbox and bins
+  [[-17.6, 6.0], [30.8, 13.9]].forEach(([x, z]) => { cyl(0.16, 0.18, 0.6, mat('#e84a3c'), x, 0, z, 10); const cap = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 6), mat('#e84a3c')); cap.position.set(x, 0.62, z); world.add(cap); });
+  box(0.5, 0.9, 0.45, mat('#2d6cdf'), 27.5, 0, 6.0, world, false);
+  [[-38, 6.0], [-18.5, 14.0], [12.8, 14.0]].forEach(([x, z]) => cyl(0.25, 0.22, 0.75, mat('#3f8a55'), x, 0, z, 10));
+  // a hedge line and a couple of trees behind the new shops so they sit in their own plots
+  const hedgeM = mat('#4f9a52', { roughness: 0.9 });
+  box(10, 0.75, 0.8, hedgeM, -20, 0, -7.0, world, false); box(10, 0.75, 0.8, hedgeM, 32.5, 0, -7.0, world, false);
+}
 function makeFutureShop(kind, x, z, w, d, face) {
   const info = FUTURE_INFO[kind];
   const old = new THREE.Group(), fresh = new THREE.Group(); old.position.set(x, 0, z); fresh.position.set(x, 0, z); old.rotation.y = face; fresh.rotation.y = face; world.add(old, fresh);
-  // run down: faded walls, boarded windows, a sagging sign and weeds
-  const dirty = new THREE.MeshStandardMaterial({ map: canvasTex(256, 128, (g, w2, h2) => { g.fillStyle = '#a49c8f'; g.fillRect(0, 0, w2, h2); speckle(g, w2, h2, 1800, ['#7d766b', '#bdb5a8', '#6b655c'], 3); g.fillStyle = 'rgba(60,50,40,.25)'; for (let i = 0; i < 6; i++) g.fillRect(rand(0, w2), 0, rand(4, 10), h2 * rand(0.3, 0.9)); }), roughness: 1 });
-  box(w, 4.2, d, dirty, 0, 0, 0, old, false); box(w + 0.3, 0.3, d + 0.3, mat('#5a554d'), 0, 4.2, 0, old, false);
-  const plank = mat('#8a6a45', { roughness: 1 });
-  [-2.2, 2.2].forEach((dx) => { for (let k = 0; k < 3; k++) { const p = box(1.8, 0.22, 0.06, plank, dx, 1.4 + k * 0.4, d / 2 + 0.04, old, false); p.rotation.z = rand(-0.15, 0.15); } });
-  box(3.2, 2.8, 0.06, mat('#6b6459'), 0, 0, d / 2 + 0.03, old, false);
-  const sale = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.0), new THREE.MeshStandardMaterial({ map: signTex(`COMING SOON · LV ${info.level}`, '#ffc533', '#1f2633', 1024, 300), roughness: 0.6 }));
-  sale.position.set(0, 3.3, d / 2 + 0.06); sale.rotation.z = -0.06; old.add(sale);
-  for (let i = 0; i < 10; i++) { const wd = new THREE.Mesh(new THREE.ConeGeometry(0.18, rand(0.3, 0.6), 5), mat('#6a8f45')); wd.position.set(rand(-w / 2, w / 2), 0.2, d / 2 + rand(0.3, 1.6)); old.add(wd); }
+  // not open yet: a plain building being fixed up, with plywood over the openings, scaffolding and a clear sign
+  const lotG = new THREE.Group(); lotG.position.set(x, 0, z); lotG.rotation.y = face; world.add(lotG);
+  const front = 5.45 - z; // local z where the street sidewalk starts
+  const pad = new THREE.Mesh(new THREE.PlaneGeometry(w + 2.4, front + d / 2 + 0.8), mat('#c9c3b6', { roughness: 1 })); pad.rotation.x = -Math.PI / 2; pad.position.set(0, 0.006, (front - d / 2 - 0.8) / 2); pad.receiveShadow = true; lotG.add(pad);
+  const walk = new THREE.Mesh(new THREE.PlaneGeometry(3.6, front - d / 2), mat('#e6dcc6', { roughness: 1 })); walk.rotation.x = -Math.PI / 2; walk.position.set(0, 0.009, (front + d / 2) / 2); lotG.add(walk);
+  [-w / 2 - 0.6, w / 2 + 0.6].forEach((dx) => { box(0.9, 0.45, 0.9, mat('#8f877a'), dx, 0, front - 0.7, lotG, false); const fl = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 0), mat(info.color)); fl.position.set(dx, 0.68, front - 0.7); lotG.add(fl); });
+  const wallOld = mat('#cdc6b8', { roughness: 0.95 }), trimOld = mat('#8f877a'), ply = mat('#c89a5e', { roughness: 0.9 }), plyDark = mat('#a87c45');
+  box(w, 4.2, d, wallOld, 0, 0, 0, old, false); box(w + 0.3, 0.3, d + 0.3, trimOld, 0, 4.2, 0, old, false); box(w + 0.04, 0.6, d + 0.04, trimOld, 0, 0, 0, old, false);
+  box(3.4, 2.9, 0.08, ply, 0, 0, d / 2 + 0.05, old, false); box(3.4, 0.12, 0.1, plyDark, 0, 1.45, d / 2 + 0.1, old, false); // the big door, boarded
+  [-3.0, 3.0].forEach((dx) => { box(1.7, 1.4, 0.08, ply, dx, 1.3, d / 2 + 0.05, old, false); const x1 = box(1.9, 0.12, 0.1, plyDark, dx, 1.95, d / 2 + 0.11, old, false); x1.rotation.z = 0.6; const x2 = box(1.9, 0.12, 0.1, plyDark, dx, 1.95, d / 2 + 0.11, old, false); x2.rotation.z = -0.6; });
+  const pole = mat('#9aa3ad', { metalness: 0.4, roughness: 0.5 }), plank2 = mat('#8a6a45');
+  const sx = -w / 2 + 1.1; // scaffolding on the left end only
+  [sx - 0.9, sx + 0.9].forEach((dx) => box(0.1, 4.6, 0.1, pole, dx, 0, d / 2 + 0.9, old, false));
+  [1.6, 3.2].forEach((y) => { box(2.0, 0.08, 0.08, pole, sx, y + 0.9, d / 2 + 0.9, old, false); box(2.0, 0.1, 0.7, plank2, sx, y, d / 2 + 0.6, old, false); });
+  const stripes = new THREE.MeshStandardMaterial({ map: canvasTex(256, 32, (g, w2, h2) => { g.fillStyle = '#f4f1e8'; g.fillRect(0, 0, w2, h2); g.fillStyle = '#e84a3c'; for (let x = -h2; x < w2 + h2; x += 40) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 20, 0); g.lineTo(x + 20 - h2, h2); g.lineTo(x - h2, h2); g.fill(); } }), roughness: 0.7 });
+  [0].forEach((dx) => { box(2.6, 0.32, 0.08, stripes, dx, 0.75, d / 2 + 1.6, old, false); [-1.1, 1.1].forEach((q) => box(0.08, 0.8, 0.5, mat('#3a4150'), dx + q, 0, d / 2 + 1.6, old, false)); });
+  [[-1.9, d / 2 + 1.6], [1.9, d / 2 + 1.6]].forEach(([cx, cz]) => { const cn = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.7, 10), mat('#ff7a1a')); cn.position.set(cx, 0.35, cz); cn.castShadow = true; old.add(cn); });
+  const sale = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 1.5), new THREE.MeshStandardMaterial({ map: signTex(`OPENS AT LV ${info.level}`, info.color, '#ffffff', 1024, 250), roughness: 0.6 }));
+  sale.position.set(0.9, 3.45, d / 2 + 0.06); sale.scale.set(0.95, 0.95, 1); old.add(sale);
+  const sub = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.6), new THREE.MeshStandardMaterial({ map: signTex(info.name, '#1f2633', '#ffc533', 1024, 140), roughness: 0.6 }));
+  sub.position.set(0.9, 2.62, d / 2 + 0.07); old.add(sub);
   // opened: fresh paint, a roll-up door, windows and its own sign
   const paint = mat('#f4f1e8', { roughness: 0.8 }), brand = mat(info.color, { roughness: 0.5 });
   box(w, 4.2, d, paint, 0, 0, 0, fresh, false); box(w + 0.3, 0.35, d + 0.3, brand, 0, 4.2, 0, fresh, false);
@@ -1886,6 +1962,7 @@ ACTS_LATE.push(() => {
     const nx = RECEP[S.recep.lv + 1]; if (!nx) return;
     if (S.level < nx.l) { toast(`Needs level ${nx.l}`, 'bad'); return; }
     if (!spend(nx.c)) return;
+    if (!S.recep.model) S.recep.model = freeModel();
     S.recep.lv++; AU.levelUp(); syncRecepChar(true); toast(S.recep.lv === 1 ? 'Rosa is running the front desk!' : `Front desk upgraded. Customers wait about ${fmtT(RECEP[S.recep.lv].wait)} now.`, 'good'); renderSheet(); saveSoon();
   };
 });
@@ -1894,7 +1971,7 @@ let recepChar = null;
 function syncRecepChar(walkIn) {
   if (!S.recep.lv) { if (recepChar) { world.remove(recepChar.obj); mechs.delete(recepChar); recepChar = null; } return; }
   if (recepChar) return;
-  recepChar = makeChar('character-female-d', 2.25, '#ff5a36'); world.add(recepChar.obj);
+  recepChar = makeChar(S.recep.model || freeModel(), 2.25, '#ff5a36', { hat: 'band', c: '#ff5a36' }); world.add(recepChar.obj);
   const spot = DESK_SPOT.clone().add(new THREE.Vector3(1.5, 0, 0)); // beside the hiring desk seat
   recepChar.obj.position.copy(walkIn ? RECEPT_DOOR : spot);
   const sit = () => { recepChar.obj.position.copy(spot); recepChar.obj.rotation.y = 0; recepChar.play('idle'); };
@@ -1920,13 +1997,13 @@ function crewHomeSpot(id) { const bi = bayOf(id); if (bi >= 0 && BAYS3D[bi]) ret
 const helperSpot = (i, k) => (k === 0 ? new THREE.Vector3(BAYS3D[i].x - 1.75, 0, BAY_Z + 0.6) : new THREE.Vector3(BAYS3D[i].x + (k === 1 ? -0.8 : 0.8), 0, BAY_Z + 2.4));
 function sendHelperToBay(id, i, k) {
   const ch = crewChars[id]; if (!ch) return; ch.atBay = i; ch.obj.visible = true; ch.helper = true;
-  walkTo(ch, helperSpot(i, k), () => { ch.obj.rotation.y = k === 0 ? Math.PI / 2 : Math.PI; ch.play('interact-right'); ch.work.swing = 1; });
+  walkTo(ch, helperSpot(i, k), () => { ch.obj.rotation.y = k === 0 ? Math.PI / 2 : Math.PI; whenParked(i, ch, () => { ch.play('interact-right'); ch.work.swing = 1; }); });
 }
 function spawnCrewChars() {
   S.crew.forEach((id) => {
     if (crewChars[id]) return;
     const d = crewDef(id);
-    const ch = makeChar(d.model, 2.25, d.color); world.add(ch.obj); crewChars[id] = ch; ch.id = id;
+    const ch = makeChar(d.model, 2.25, d.color, lookFor(d)); world.add(ch.obj); crewChars[id] = ch; ch.id = id;
     const nm = makeLabel('name'); nm.set(esc(d.name)); ch.label = nm;
     placeCrewNow(id);
   });
@@ -1945,9 +2022,16 @@ function placeCrewNow(id) {
     const p = crewHomeSpot(id); ch.obj.position.copy(p); ch.obj.rotation.y = rand(-2.4, -0.8); ch.play('idle', 0); ch.atBay = -1;
   }
 }
+function whenParked(i, ch, go) { // stand and wait while the customer's car is still pulling in
+  const B = BAYS3D[i];
+  const busy = () => B && (B.incoming || (B.car && [...movers].some((m) => m.obj === B.car.root)));
+  if (!busy()) return go();
+  ch.play('idle');
+  const t = setInterval(() => { if (ch.atBay !== i) { clearInterval(t); return; } if (!busy()) { clearInterval(t); go(); } }, 250);
+}
 function sendCrewToBay(id, i) {
   const ch = crewChars[id]; if (!ch) return; ch.atBay = i; ch.obj.visible = true;
-  walkTo(ch, new THREE.Vector3(BAYS3D[i].x + 1.75, 0, BAY_Z + 0.6), () => { ch.obj.rotation.y = -Math.PI / 2; ch.play('interact-right'); });
+  walkTo(ch, new THREE.Vector3(BAYS3D[i].x + 1.75, 0, BAY_Z + 0.6), () => { ch.obj.rotation.y = -Math.PI / 2; whenParked(i, ch, () => ch.play('interact-right')); });
 }
 function sendCrewHome(id) {
   const ch = crewChars[id]; if (!ch) return; ch.atBay = -1; ch.helper = false;
@@ -2368,7 +2452,7 @@ ACTS.jobLead = (id) => { if (!jobCtx) return; jobCtx.lead = id; jobCtx.helpers =
 ACTS.jobHelp = (id) => { if (!jobCtx) return; const k = jobCtx.helpers.indexOf(id); if (k >= 0) jobCtx.helpers.splice(k, 1); else { if (jobCtx.helpers.length >= jobSkill(jobById(jobCtx.id)).help) { toast(`Only ${jobSkill(jobById(jobCtx.id)).help} helper${jobSkill(jobById(jobCtx.id)).help === 1 ? '' : 's'} fit on this job`); return; } jobCtx.helpers.push(id); } AU.click(); crewModal(); };
 /* ---- do it yourself: short tap games that move the job along */
 const DIY_KIND = { tires: 'nuts', oil: 'pour', fresh: 'scrub', wash: 'scrub', detail: 'scrub', paint: 'spray', brakes: 'bolts', exhaust: 'bolts', turbo: 'torque', rebuild: 'torque', jet: 'torque' };
-const diyRounds = (job) => (job.id === 'tires' ? 4 : clamp(Math.round(Math.sqrt(job.t) / 2.5), 1, 40));
+const diyRounds = (job) => (job.id === 'tires' ? 4 : ['scrub', 'spray', 'pour'].includes(DIY_KIND[job.id]) ? 1 : clamp(Math.round(Math.sqrt(job.t) / 2.5), 1, DIY_KIND[job.id] === 'bolts' ? 4 : DIY_KIND[job.id] === 'torque' ? 3 : 6));
 const diyStep = (job) => 1 / diyRounds(job);
 const DIY = { el: null, i: -1, round: null };
 ACTS.diyStart = () => { const c = jobCtx; if (!c) return; if (c.curb) { const k = c.curb; jobCtx = null; ACTS.curbDiy(k); return; } if (startJob(c.i, jobById(c.id), { diy: true })) { closeModal(); closeSheet(); jobCtx = null; diyOpen(c.i); } };
@@ -2415,117 +2499,459 @@ function diyRound() {
   const i = DIY.i, j = S.bays[i] && S.bays[i].job; if (!j || j.crew) { diyClose(); return; }
   const job = jobById(j.id), kind = DIY_KIND[job.id] || 'bolts';
   const done = () => {
-    j.diy = Math.min(1, j.diy + diyStep(job) + 1e-9); AU.coin(); buzz(15);
-    if (j.diy >= 0.999) { j.diy = 1; j.end = now(); diyClose(); toast(`${job.name} done by hand! Tap the bay to get paid.`, 'good'); AU.levelUp(); saveSoon(); return; }
+    const n = diyRounds(job); j.diy = Math.min(1, (Math.floor(j.diy * n + 1e-6) + 1) / n); AU.coin(); buzz(15);
+    if (j.diy >= 0.999) { j.diy = 1; j.end = now(); diyClose(); toast(`${job.name} done by hand! The car heads out and the cash waits by the bay.`, 'good'); AU.levelUp(); saveSoon(); return; }
     saveSoon(); setTimeout(() => DIY.i === i && diyRound(), 450);
   };
   if (DIY.round && DIY.round.stop) DIY.round.stop();
   DIY.round = DIY_GAMES[kind](job, j, done);
 }
 const svgEl = (tag, attrs) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
-function nutGame(job, j, done, part) { // tap the nuts off, the part slides out, the new one slides in, tap them back on
-  const st = diyFrame(job, j, part === 'wheel' ? 'Tap each lug nut' : 'Tap each bolt');
+/* ---- shared pieces for the hands-on jobs. Particle sprites are from Kenney's Particle Pack (CC0), tinted in fx/ */
+const FXI = {};
+const fxImg = (n) => FXI[n] || (FXI[n] = Object.assign(new Image(), { src: 'fx/' + n + '.png' }));
+['dirt1', 'dirt2', 'dirt3', 'foam1', 'foam2', 'bubble', 'sparkle', 'glint', 'drop'].forEach(fxImg);
+const fxReady = (n) => { const im = fxImg(n); return im.complete && im.naturalWidth > 0 ? im : null; };
+function diyPhase(j, frac, label, hint) { // move the bar part of the way through a job that has stages
+  j.diy = Math.max(j.diy, Math.min(0.97, frac));
+  const el = DIY.el; if (!el) return;
+  const pct = Math.floor(j.diy * 100);
+  const b = el.querySelector('.dbar b'); if (b) b.style.width = pct + '%';
+  const p = el.querySelector('.dpct'); if (p) p.textContent = pct + '%';
+  if (label != null) { const s = el.querySelector('.dsub'); if (s) s.textContent = label; }
+  if (hint != null) { const h = el.querySelector('.dhint'); if (h) h.textContent = hint; }
+}
+// a side view of a car, drawn into a 600x300 canvas. Returns the body outline for clipping
+const CAR_BODY = new Path2D('M40 212 L48 172 Q56 148 98 142 L198 94 Q222 82 262 82 L380 82 Q412 82 436 104 L490 146 Q548 152 560 182 L564 212 Q564 226 550 226 L54 226 Q40 226 40 212 Z');
+const CAR_WIN1 = new Path2D('M214 104 L264 94 L308 94 L308 140 L192 142 Z');
+const CAR_WIN2 = new Path2D('M322 94 L376 94 Q398 94 414 110 L446 140 L322 140 Z');
+function shade(hex, k) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const f = (v) => clamp(Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k), 0, 255); return `rgb(${f(r)},${f(g)},${f(b)})`; }
+function drawCarBody(g, color) {
+  g.save();
+  const gr = g.createLinearGradient(0, 82, 0, 226); gr.addColorStop(0, shade(color, 0.28)); gr.addColorStop(0.45, color); gr.addColorStop(1, shade(color, -0.35));
+  g.fillStyle = gr; g.fill(CAR_BODY);
+  g.clip(CAR_BODY);
+  g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(40, 150, 530, 7); // a shine line down the side
+  g.strokeStyle = shade(color, -0.45); g.lineWidth = 2.5;
+  g.beginPath(); g.moveTo(316, 96); g.lineTo(316, 218); g.moveTo(186, 146); g.lineTo(186, 218); g.stroke(); // door gaps
+  g.fillStyle = shade(color, -0.4); g.fillRect(272, 160, 26, 6); g.fillRect(386, 160, 26, 6); // handles
+  g.restore();
+  g.fillStyle = '#ffe9a8'; g.beginPath(); g.ellipse(548, 176, 12, 8, 0, 0, 7); g.fill(); // headlight
+  g.fillStyle = '#e8463a'; g.fillRect(42, 168, 12, 16); // taillight
+  g.fillStyle = '#2a2f38'; g.fillRect(40, 208, 524, 10); // rocker strip
+}
+function drawCarGlass(g) {
+  for (const w of [CAR_WIN1, CAR_WIN2]) {
+    const gr = g.createLinearGradient(0, 94, 0, 142); gr.addColorStop(0, '#9fd2f5'); gr.addColorStop(1, '#3b6d93');
+    g.fillStyle = gr; g.fill(w); g.strokeStyle = '#1f2633'; g.lineWidth = 3; g.stroke(w);
+  }
+  g.save(); g.clip(CAR_WIN1); g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.moveTo(230, 94); g.lineTo(250, 94); g.lineTo(220, 142); g.lineTo(200, 142); g.fill(); g.restore();
+}
+function drawWheel(g, x, y, r, spin = 0, rim = '#c9d0d8') {
+  g.save(); g.translate(x, y);
+  g.fillStyle = '#1b1e24'; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill();
+  g.strokeStyle = '#2c3139'; g.lineWidth = 3; for (let k = 0; k < 18; k++) { const a = k * 0.349 + spin; g.beginPath(); g.moveTo(Math.cos(a) * r * 0.86, Math.sin(a) * r * 0.86); g.lineTo(Math.cos(a) * r * 0.98, Math.sin(a) * r * 0.98); g.stroke(); }
+  g.fillStyle = rim; g.beginPath(); g.arc(0, 0, r * 0.6, 0, 7); g.fill();
+  g.fillStyle = '#8f98a3'; for (let k = 0; k < 5; k++) { g.save(); g.rotate(spin + k * 1.2566); g.fillRect(-r * 0.07, -r * 0.55, r * 0.14, r * 0.34); g.restore(); }
+  g.fillStyle = '#6b7380'; g.beginPath(); g.arc(0, 0, r * 0.14, 0, 7); g.fill();
+  g.restore();
+}
+function drawWholeCar(g, color) {
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(302, 266, 270, 16, 0, 0, 7); g.fill();
+  drawCarBody(g, color); drawCarGlass(g);
+  g.fillStyle = '#16191e'; for (const x of [150, 460]) { g.beginPath(); g.arc(x, 226, 52, Math.PI, 0); g.fill(); }
+  drawWheel(g, 150, 226, 44); drawWheel(g, 460, 226, 44);
+}
+// a canvas sized for the stage that maps pointer positions into the 600x300 drawing
+function stageCanvas(st, w = 600, h = 300) {
+  const wrap = document.createElement('div'); wrap.className = 'dcan'; st.appendChild(wrap);
+  const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; wrap.appendChild(c); return c; };
+  const toLocal = (e) => { const r = wrap.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * w, ((e.clientY - r.top) / r.height) * h]; };
+  return { wrap, mk, toLocal };
+}
+// which cells of a grid fall on the car body, so a stage can tell when the whole car is covered
+function bodyCells(g, step = 25) {
+  const cells = [];
+  for (let y = step / 2; y < 300; y += step) for (let x = step / 2; x < 600; x += step) if (g.isPointInPath(CAR_BODY, x, y)) cells.push([x, y]);
+  return cells;
+}
+function sparkleBurst(parts, x0, x1, y0, y1, n) { for (let k = 0; k < n; k++) parts.push({ k: 'spark', x: rand(x0, x1), y: rand(y0, y1), vx: 0, vy: 0, life: 0, max: rand(0.5, 1.1), s: rand(22, 48), d: rand(0, 0.6) }); }
+function drawParts(g, parts, dt) {
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i];
+    if (p.d > 0) { p.d -= dt; continue; }
+    p.life += dt; if (p.life > p.max) { parts.splice(i, 1); continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt; if (p.g) p.vy += p.g * dt;
+    const t = p.life / p.max;
+    if (p.k === 'drop') { const im = fxReady('drop'); g.globalAlpha = 1 - t; if (im) g.drawImage(im, p.x - p.s / 2, p.y - p.s / 2, p.s, p.s); else { g.fillStyle = '#bfe4ff'; g.beginPath(); g.arc(p.x, p.y, p.s / 6, 0, 7); g.fill(); } }
+    else if (p.k === 'bubble') { const im = fxReady('bubble'); const s = p.s * (0.6 + t * 0.6); g.globalAlpha = t > 0.85 ? (1 - t) * 6 : 0.9; if (im) g.drawImage(im, p.x - s / 2, p.y - s / 2, s, s); }
+    else if (p.k === 'spark') { const im = fxReady('sparkle'); const s = p.s * Math.sin(t * Math.PI); g.globalAlpha = 1; if (im) g.drawImage(im, p.x - s / 2, p.y - s / 2, s, s); else { g.fillStyle = '#fff'; g.fillRect(p.x - s / 8, p.y - 1, s / 4, 2); } }
+    else if (p.k === 'crumb') { g.globalAlpha = 1; g.fillStyle = p.c; g.beginPath(); g.arc(p.x, p.y, p.s, 0, 7); g.fill(); }
+    else if (p.k === 'mist') { g.globalAlpha = (1 - t) * 0.5; g.fillStyle = p.c; g.beginPath(); g.arc(p.x, p.y, p.s * (0.5 + t), 0, 7); g.fill(); }
+  }
+  g.globalAlpha = 1;
+}
+// the tool that follows your finger
+function drawTool(g, kind, x, y, on, t) {
+  g.save(); g.translate(x, y);
+  if (kind === 'hose') { g.rotate(-0.5); g.fillStyle = '#ff5a36'; g.fillRect(-8, 6, 16, 34); g.fillStyle = '#3a4250'; g.fillRect(-10, -18, 20, 26); g.fillStyle = '#9aa3ad'; g.fillRect(-4, -34, 8, 18); if (on) { g.fillStyle = 'rgba(190,228,255,.6)'; g.beginPath(); g.moveTo(-3, -34); g.lineTo(-22, -80); g.lineTo(22, -80); g.lineTo(3, -34); g.fill(); } }
+  else if (kind === 'foam') { g.rotate(-0.4); g.fillStyle = '#2d6cdf'; g.beginPath(); g.ellipse(0, 0, 18, 26, 0, 0, 7); g.fill(); g.fillStyle = '#e3e7ec'; g.fillRect(-5, -40, 10, 18); g.fillStyle = '#1f2633'; g.fillRect(-6, 22, 12, 22); }
+  else if (kind === 'sponge') { g.rotate(Math.sin(t * 18) * (on ? 0.25 : 0)); g.fillStyle = '#ffd23f'; g.strokeStyle = '#c99a00'; g.lineWidth = 3; g.beginPath(); g.roundRect(-30, -18, 60, 36, 10); g.fill(); g.stroke(); g.fillStyle = 'rgba(201,154,0,.5)'; for (let k = 0; k < 7; k++) { g.beginPath(); g.arc(-20 + k * 7, (k % 2 ? -6 : 6), 2.5, 0, 7); g.fill(); } }
+  else if (kind === 'cloth') { g.rotate(t * (on ? 6 : 0)); g.fillStyle = '#ff7ab8'; g.beginPath(); g.ellipse(0, 0, 30, 24, 0.3, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 14, 0, 4); g.stroke(); }
+  else if (kind === 'can') { g.rotate(-0.3); g.fillStyle = '#e3e7ec'; g.beginPath(); g.roundRect(-14, -10, 28, 52, 6); g.fill(); g.fillStyle = '#ff5a36'; g.fillRect(-14, 4, 28, 14); g.fillStyle = '#1f2633'; g.fillRect(-5, -20, 10, 10); }
+  else if (kind === 'vac') { g.fillStyle = '#3a4250'; g.beginPath(); g.roundRect(-10, -6, 20, 70, 8); g.fill(); g.fillStyle = '#1f2633'; g.beginPath(); g.roundRect(-22, -14, 44, 14, 5); g.fill(); if (on) { g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 2; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(0, -10, 18 + ((t * 60 + k * 10) % 30), Math.PI * 1.15, Math.PI * 1.85); g.stroke(); } } }
+  g.restore();
+}
+
+/* ---- car wash and detail: spray off the mud, soap it, scrub, rinse, (wax), shine */
+function washGame(job, j, done, detail) {
+  const stages = [
+    { tool: 'hose', label: 'Spray off the mud', hint: 'Swipe the hose over the car', need: 0.8 },
+    { tool: 'foam', label: 'Soap it up', hint: 'Swipe to cover it in foam', need: 0.85 },
+    { tool: 'sponge', label: 'Scrub', hint: 'Scrub the foam all over', need: 0.85 },
+    { tool: 'hose', label: 'Rinse', hint: 'Rinse the soap off', need: 0.9 },
+    ...(detail ? [{ tool: 'cloth', label: 'Wax and buff', hint: 'Rub in circles to make it shine', need: 0.8 }] : []),
+  ];
+  const st = diyFrame(job, j, stages[0].hint);
+  const C = stageCanvas(st);
+  const base = C.mk(), dirt = C.mk(), foam = C.mk(), fx = C.mk();
+  const gb = base.getContext('2d'), gd = dirt.getContext('2d'), gf = foam.getContext('2d'), gx = fx.getContext('2d');
+  const color = j.paint || '#5b8def';
+  drawWholeCar(gb, color);
+  const cells = bodyCells(gb), cov = new Uint8Array(cells.length);
+  // mud: Kenney dirt sprites splattered over the body (plain blobs until the sprites load)
+  const splat = () => {
+    gd.save(); gd.clip(CAR_BODY);
+    for (let k = 0; k < 46; k++) {
+      const im = fxReady(pick(['dirt1', 'dirt2', 'dirt3'])), x = rand(50, 560), y = rand(110 + (x < 200 || x > 440 ? 40 : 0), 225), s = rand(70, 150) * (y > 180 ? 1.2 : 0.8);
+      if (im) { gd.globalAlpha = rand(0.55, 0.95); gd.drawImage(im, x - s / 2, y - s / 2, s, s); }
+      else { gd.globalAlpha = 0.6; gd.fillStyle = '#6e5a45'; gd.beginPath(); gd.arc(x, y, s / 4, 0, 7); gd.fill(); }
+    }
+    gd.globalAlpha = 0.35; gd.fillStyle = '#7a6248'; gd.fillRect(40, 180, 530, 50); // road grime along the bottom
+    gd.restore(); gd.globalAlpha = 1;
+  };
+  if (job.id === 'fresh') splat(); else setTimeout(splat, fxReady('dirt3') ? 0 : 250);
+  let si = 0, ptr = null, down = false, raf = 0, last = performance.now(), T = 0, finished = false;
+  const parts = [];
+  const mark = (x, y, r) => { let n = 0; for (let k = 0; k < cells.length; k++) { if (cov[k]) { n++; continue; } const dx = cells[k][0] - x, dy = cells[k][1] - y; if (dx * dx + dy * dy < r * r) { cov[k] = 1; n++; } } return n / cells.length; };
+  const brush = (x, y, px, py) => {
+    const s = stages[si]; if (!s || finished) return;
+    const steps = Math.max(1, Math.ceil(Math.hypot(x - px, y - py) / 10));
+    let c = 0;
+    for (let q = 1; q <= steps; q++) {
+      const bx = px + ((x - px) * q) / steps, by = py + ((y - py) * q) / steps;
+      if (s.tool === 'hose') {
+        const tx = bx, ty = by - 70; // the spray lands a little above your finger, so you can see it
+        gd.save(); gd.globalCompositeOperation = 'destination-out'; gd.globalAlpha = si === 0 ? 0.18 : 0.6; gd.beginPath(); gd.arc(tx, ty, 34, 0, 7); gd.fill();
+        if (Math.random() < 0.25) { gd.globalAlpha = 0.5; gd.fillRect(tx + rand(-20, 20), ty, 5, rand(30, 70)); } gd.restore(); // drips running down
+        if (si > 0) { gf.save(); gf.globalCompositeOperation = 'destination-out'; gf.globalAlpha = 0.55; gf.beginPath(); gf.arc(tx, ty, 38, 0, 7); gf.fill(); gf.restore(); }
+        c = mark(tx, ty, 38);
+        if (Math.random() < 0.7) for (let k = 0; k < 2; k++) parts.push({ k: 'drop', x: tx + rand(-20, 20), y: ty + rand(-10, 10), vx: rand(-90, 90), vy: rand(-140, 20), g: 600, life: 0, max: rand(0.4, 0.8), s: rand(10, 20), d: 0 });
+      } else if (s.tool === 'foam') {
+        const im = fxReady(pick(['foam1', 'foam2']));
+        gf.save(); gf.clip(CAR_BODY); if (im) { const sz = rand(70, 110); gf.globalAlpha = 0.85; gf.drawImage(im, bx - sz / 2, by - sz / 2, sz, sz); } else { gf.fillStyle = 'rgba(255,255,255,.85)'; gf.beginPath(); gf.arc(bx, by, 30, 0, 7); gf.fill(); } gf.restore();
+        c = mark(bx, by, 36);
+        if (Math.random() < 0.3) parts.push({ k: 'bubble', x: bx + rand(-30, 30), y: by + rand(-20, 20), vx: rand(-20, 20), vy: rand(-50, -15), life: 0, max: rand(0.6, 1.2), s: rand(14, 28), d: 0 });
+      } else if (s.tool === 'sponge') {
+        gd.save(); gd.globalCompositeOperation = 'destination-out'; gd.beginPath(); gd.arc(bx, by, 36, 0, 7); gd.fill(); gd.restore();
+        const im = fxReady('foam1'); if (im && Math.random() < 0.4) { gf.save(); gf.clip(CAR_BODY); gf.globalAlpha = 0.5; gf.translate(bx, by); gf.rotate(rand(0, 6)); gf.drawImage(im, -40, -40, 80, 80); gf.restore(); }
+        c = mark(bx, by, 36);
+        if (Math.random() < 0.35) parts.push({ k: 'bubble', x: bx + rand(-25, 25), y: by + rand(-15, 15), vx: rand(-30, 30), vy: rand(-60, -20), life: 0, max: rand(0.5, 1), s: rand(12, 24), d: 0 });
+      } else if (s.tool === 'cloth') {
+        c = mark(bx, by, 34);
+        if (Math.random() < 0.18) { const im = fxReady('glint'); if (im) { gb.save(); gb.clip(CAR_BODY); gb.globalAlpha = 0.25; gb.globalCompositeOperation = 'lighter'; gb.drawImage(im, bx - 30, by - 30, 60, 60); gb.restore(); } }
+      }
+    }
+    if (Math.random() < 0.3) AU.noise(0.07, 0.04, s.tool === 'hose' ? 3600 : s.tool === 'sponge' ? 1400 : 2400);
+    if (c >= s.need) nextStage();
+  };
+  const nextStage = () => {
+    const s = stages[si]; si++; cov.fill(0); AU.tone(1200 + si * 120, 0.08, 'sine', 0.07); buzz(12);
+    if (s.tool === 'hose' && si === 1) { gd.save(); gd.globalAlpha = 0.5; gd.globalCompositeOperation = 'destination-out'; gd.fillRect(0, 0, 600, 300); gd.restore(); } // the mud is half gone after the first spray
+    if (si >= stages.length) return finish();
+    if (stages[si].label === 'Rinse') { gd.clearRect(0, 0, 600, 300); }
+    diyPhase(j, si / (stages.length + 0.5), `Step ${si + 1} of ${stages.length}: ${stages[si].label}`, stages[si].hint);
+  };
+  const finish = () => {
+    finished = true; gd.clearRect(0, 0, 600, 300);
+    let a = 1; const fade = () => { a -= 0.08; gf.globalCompositeOperation = 'destination-out'; gf.globalAlpha = 0.2; gf.fillRect(0, 0, 600, 300); gf.globalAlpha = 1; gf.globalCompositeOperation = 'source-over'; if (a > 0) setTimeout(fade, 40); else gf.clearRect(0, 0, 600, 300); };
+    fade();
+    // a shine sweeps across the car and it sparkles
+    let sx = 0; const sweep = () => { sx += 24; gb.clearRect(0, 0, 600, 300); drawWholeCar(gb, color); gb.save(); gb.clip(CAR_BODY); const gr = gb.createLinearGradient(sx - 80, 0, sx + 20, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); gb.fillStyle = gr; gb.fillRect(0, 0, 600, 300); gb.restore(); if (sx < 720) requestAnimationFrame(sweep); else { gb.clearRect(0, 0, 600, 300); drawWholeCar(gb, color); } };
+    sweep();
+    sparkleBurst(parts, 60, 560, 90, 220, 26);
+    diyPhase(j, 0.97, 'Squeaky clean!', 'Squeaky clean!');
+    AU.tone(1568, 0.1, 'sine', 0.08); AU.tone(2093, 0.18, 'sine', 0.07, 0.1); AU.tone(2637, 0.25, 'sine', 0.06, 0.2);
+    setTimeout(done, 1500);
+  };
+  const loop = (t) => {
+    const dt = Math.min(0.05, (t - last) / 1000); last = t; T += dt;
+    gx.clearRect(0, 0, 600, 300);
+    drawParts(gx, parts, dt);
+    if (ptr && !finished) {
+      const s = stages[si];
+      if (s && s.tool === 'hose' && down) for (let k = 0; k < 2; k++) parts.push({ k: 'mist', x: ptr[0] + rand(-12, 12), y: ptr[1] - 70 + rand(-12, 12), vx: rand(-40, 40), vy: rand(-30, 30), life: 0, max: 0.4, s: rand(8, 16), c: '#d9f0ff', d: 0 });
+      if (s) drawTool(gx, s.tool, ptr[0], ptr[1] + (s.tool === 'hose' ? 10 : 0), down, T);
+    }
+    raf = requestAnimationFrame(loop);
+  };
+  raf = requestAnimationFrame(loop);
+  let px = 0, py = 0;
+  C.wrap.addEventListener('pointerdown', (e) => { e.preventDefault(); C.wrap.setPointerCapture?.(e.pointerId); down = true; [px, py] = C.toLocal(e); ptr = [px, py]; brush(px, py, px, py); });
+  C.wrap.addEventListener('pointermove', (e) => { const [x, y] = C.toLocal(e); ptr = [x, y]; if (down) { brush(x, y, px, py); px = x; py = y; } });
+  const up = () => { down = false; }; C.wrap.addEventListener('pointerup', up); C.wrap.addEventListener('pointercancel', up);
+  diyPhase(j, 0.02, `Step 1 of ${stages.length}: ${stages[0].label}`);
+  return { stop: () => cancelAnimationFrame(raf) };
+}
+
+/* ---- paint job: the car comes in grey primer, you spray the new color on, then a clear coat shines it */
+function paintGame(job, j, done) {
+  const st = diyFrame(job, j, 'Swipe to spray the new color');
+  const C = stageCanvas(st);
+  const base = C.mk(), coat = C.mk(), top = C.mk(), fx = C.mk();
+  const gb = base.getContext('2d'), gc = coat.getContext('2d'), gt = top.getContext('2d'), gx = fx.getContext('2d');
+  const color = j.paint && j.paint !== '#9aa3ad' ? j.paint : pick(['#e84a3c', '#5b8def', '#3fae49', '#8b5cf6', '#ff5fa2']);
+  drawWholeCar(gb, '#a7adb5');
+  // masking tape over the glass so the paint only lands on the body
+  drawCarGlass(gt); gt.save(); gt.globalAlpha = 0.9; gt.strokeStyle = '#e9d9a6'; gt.lineWidth = 7; gt.stroke(CAR_WIN1); gt.stroke(CAR_WIN2); gt.restore();
+  const cells = bodyCells(gb), cov = new Uint8Array(cells.length);
+  let ptr = null, down = false, raf = 0, last = performance.now(), T = 0, finished = false, px = 0, py = 0, stage = 0;
+  const parts = [];
+  const spray = (x, y) => {
+    if (finished) return;
+    const tx = x, ty = y - 60;
+    gc.save(); gc.clip(CAR_BODY);
+    const gr = gc.createRadialGradient(tx, ty, 0, tx, ty, 44); gr.addColorStop(0, color); gr.addColorStop(0.7, color); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    gc.globalAlpha = 0.5; gc.fillStyle = gr; gc.beginPath(); gc.arc(tx, ty, 44, 0, 7); gc.fill(); gc.restore();
+    for (let k = 0; k < 3; k++) parts.push({ k: 'mist', x: tx + rand(-30, 30), y: ty + rand(-30, 30), vx: rand(-30, 30), vy: rand(-30, 30), life: 0, max: 0.35, s: rand(4, 9), c: color, d: 0 });
+    let n = 0; for (let k = 0; k < cells.length; k++) { if (!cov[k]) { const dx = cells[k][0] - tx, dy = cells[k][1] - ty; if (dx * dx + dy * dy < 40 * 40) cov[k] = 1; } n += cov[k]; }
+    if (Math.random() < 0.4) AU.noise(0.08, 0.05, 5200);
+    diyPhase(j, 0.05 + (n / cells.length) * 0.75);
+    if (n / cells.length >= 0.9 && stage === 0) {
+      stage = 1; finished = true;
+      // fill any gaps, peel the tape, and a clear coat shine sweeps over
+      gc.save(); gc.clip(CAR_BODY); gc.globalAlpha = 1; drawCarBody(gc, color); gc.restore();
+      gt.clearRect(0, 0, 600, 300); drawCarGlass(gt);
+      let sx = 0; const sweep = () => { sx += 22; gx.save(); gx.clip(CAR_BODY); const g2 = gx.createLinearGradient(sx - 90, 0, sx + 10, 0); g2.addColorStop(0, 'rgba(255,255,255,0)'); g2.addColorStop(0.5, 'rgba(255,255,255,.6)'); g2.addColorStop(1, 'rgba(255,255,255,0)'); gx.fillStyle = g2; gx.fillRect(0, 0, 600, 300); gx.restore(); if (sx < 720) requestAnimationFrame(sweep); };
+      setTimeout(sweep, 200); sparkleBurst(parts, 60, 560, 90, 220, 22);
+      diyPhase(j, 0.97, 'Clear coat on. Looking sharp!', 'Looking sharp!');
+      AU.tone(1568, 0.1, 'sine', 0.08); AU.tone(2093, 0.18, 'sine', 0.07, 0.1);
+      setTimeout(done, 1500);
+    }
+  };
+  const loop = (t) => { const dt = Math.min(0.05, (t - last) / 1000); last = t; T += dt; gx.clearRect(0, 0, 600, 300); drawParts(gx, parts, dt); if (ptr && !finished) drawTool(gx, 'can', ptr[0], ptr[1], down, T); raf = requestAnimationFrame(loop); };
+  raf = requestAnimationFrame(loop);
+  C.wrap.addEventListener('pointerdown', (e) => { e.preventDefault(); C.wrap.setPointerCapture?.(e.pointerId); down = true; [px, py] = C.toLocal(e); ptr = [px, py]; spray(px, py); });
+  C.wrap.addEventListener('pointermove', (e) => { const [x, y] = C.toLocal(e); ptr = [x, y]; if (down) { const n = Math.max(1, Math.ceil(Math.hypot(x - px, y - py) / 12)); for (let q = 1; q <= n; q++) spray(px + ((x - px) * q) / n, py + ((y - py) * q) / n); px = x; py = y; } });
+  const up = () => { down = false; }; C.wrap.addEventListener('pointerup', up); C.wrap.addEventListener('pointercancel', up);
+  diyPhase(j, 0.03, 'Spray the whole body');
+  return { stop: () => cancelAnimationFrame(raf) };
+}
+
+/* ---- air freshener: vacuum the crumbs out, then hang a fresh tree on the mirror */
+function freshGame(job, j, done) {
+  const st = diyFrame(job, j, 'Move the vacuum over the crumbs');
+  const C = stageCanvas(st, 600, 360);
+  const base = C.mk(), fx = C.mk();
+  C.wrap.style.aspectRatio = '600/360';
+  const gb = base.getContext('2d'), gx = fx.getContext('2d');
+  // the inside of the car seen from above: two front seats, a back bench and floor mats
+  const seat = (x, y, w, h) => { gb.fillStyle = '#4a3f5c'; gb.beginPath(); gb.roundRect(x, y, w, h, 18); gb.fill(); gb.fillStyle = '#5c4f72'; gb.beginPath(); gb.roundRect(x + 10, y + 10, w - 20, h * 0.55, 12); gb.fill(); };
+  gb.fillStyle = '#2b2f38'; gb.beginPath(); gb.roundRect(20, 10, 560, 340, 40); gb.fill();
+  gb.fillStyle = '#3a3f4b'; gb.beginPath(); gb.roundRect(36, 26, 528, 308, 30); gb.fill();
+  seat(70, 40, 150, 120); seat(380, 40, 150, 120); seat(70, 210, 460, 110);
+  gb.fillStyle = '#23262e'; gb.fillRect(250, 40, 100, 120); // the console between the seats
+  gb.fillStyle = '#1b1d22'; gb.beginPath(); gb.roundRect(262, 54, 76, 30, 8); gb.fill();
+  gb.fillStyle = '#6b7380'; gb.fillRect(276, 12, 48, 10); // the mirror at the top
+  const crumbs = [];
+  const cols = ['#d9a441', '#b07a33', '#e8d27a', '#7a4b2a', '#f2efe6'];
+  for (let k = 0; k < 70; k++) crumbs.push({ x: rand(60, 540), y: rand(40, 320), s: rand(2.5, 5.5), c: pick(cols), gone: false });
+  for (let k = 0; k < 4; k++) crumbs.push({ x: rand(90, 500), y: rand(60, 300), s: 10, c: pick(['#ff5a36', '#2d6cdf', '#ffd23f']), gone: false, wrap: true, r: rand(0, 3) });
+  let ptr = null, down = false, raf = 0, last = performance.now(), T = 0, stage = 0, treeY = -80, swing = 0;
+  const parts = [];
+  const loop = (t) => {
+    const dt = Math.min(0.05, (t - last) / 1000); last = t; T += dt;
+    gx.clearRect(0, 0, 600, 360);
+    let left = 0;
+    for (const c of crumbs) {
+      if (c.gone) continue;
+      if (stage === 0 && ptr && down) { const dx = ptr[0] - c.x, dy = ptr[1] - 10 - c.y, d = Math.hypot(dx, dy); if (d < 70) { const f = (1 - d / 70) * 900 * dt; c.x += (dx / (d || 1)) * f; c.y += (dy / (d || 1)) * f; if (d < 14) { c.gone = true; if (Math.random() < 0.5) AU.tone(rand(900, 1500), 0.03, 'square', 0.03); continue; } } }
+      left++;
+      if (c.wrap) { gx.save(); gx.translate(c.x, c.y); gx.rotate(c.r); gx.fillStyle = c.c; gx.fillRect(-12, -7, 24, 14); gx.fillStyle = 'rgba(255,255,255,.6)'; gx.fillRect(-12, -2, 24, 3); gx.restore(); }
+      else { gx.fillStyle = c.c; gx.beginPath(); gx.arc(c.x, c.y, c.s, 0, 7); gx.fill(); }
+    }
+    if (stage === 0) {
+      diyPhase(j, 0.05 + (1 - left / crumbs.length) * 0.6);
+      if (left === 0) { stage = 1; AU.tone(1300, 0.08, 'sine', 0.07); buzz(12); diyPhase(j, 0.7, 'Hang the new air freshener', 'Tap the mirror to hang the tree'); }
+      if (ptr) drawTool(gx, 'vac', ptr[0], ptr[1], down, T);
+      if (down && Math.random() < 0.5) AU.noise(0.06, 0.03, 700);
+    } else {
+      // the little tree drops onto the mirror and swings
+      if (stage === 2) { treeY = Math.min(0, treeY + 260 * dt); swing += dt; }
+      if (stage === 1) { gx.globalAlpha = 0.5 + Math.sin(T * 6) * 0.3; gx.strokeStyle = '#ffd23f'; gx.lineWidth = 4; gx.beginPath(); gx.arc(300, 18, 34, 0, 7); gx.stroke(); gx.globalAlpha = 1; }
+      if (stage === 2) {
+        gx.save(); gx.translate(300, 22 + treeY); gx.rotate(Math.sin(swing * 5) * 0.4 * Math.exp(-swing * 0.8));
+        gx.strokeStyle = '#f2efe6'; gx.lineWidth = 2; gx.beginPath(); gx.moveTo(0, 0); gx.lineTo(0, 30); gx.stroke();
+        gx.fillStyle = '#2f9e57'; gx.beginPath(); gx.moveTo(0, 26); gx.lineTo(22, 60); gx.lineTo(10, 60); gx.lineTo(26, 92); gx.lineTo(-26, 92); gx.lineTo(-10, 60); gx.lineTo(-22, 60); gx.closePath(); gx.fill();
+        gx.fillStyle = '#7a4b2a'; gx.fillRect(-4, 92, 8, 10); gx.restore();
+      }
+    }
+    drawParts(gx, parts, dt);
+    raf = requestAnimationFrame(loop);
+  };
+  raf = requestAnimationFrame(loop);
+  C.wrap.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); C.wrap.setPointerCapture?.(e.pointerId); down = true; ptr = C.toLocal(e);
+    if (stage === 1) { stage = 2; AU.boing(); buzz(10); sparkleBurst(parts, 250, 350, 20, 130, 10); diyPhase(j, 0.97, 'Smells like pine!', 'Smells like pine!'); setTimeout(done, 1500); }
+  });
+  C.wrap.addEventListener('pointermove', (e) => { ptr = C.toLocal(e); });
+  const up = () => { down = false; }; C.wrap.addEventListener('pointerup', up); C.wrap.addEventListener('pointercancel', up);
+  diyPhase(j, 0.03, 'Vacuum the inside');
+  return { stop: () => cancelAnimationFrame(raf) };
+}
+
+/* ---- lug nuts and bolts: 5 nuts on each wheel. Tap a nut (or twist around it) to spin it off. The wheel only comes off once every nut is off */
+function nutGame(job, j, done, part) {
+  const wheel = part === 'wheel', n = diyRounds(job), at = Math.round(j.diy * n);
+  const what = wheel ? 'lug nut' : 'bolt';
+  const st = diyFrame(job, j, `Tap each ${what} to spin it off`);
   const svg = svgEl('svg', { viewBox: '-120 -120 240 240', class: 'nutsvg' }); st.appendChild(svg);
+  if (wheel) { // which wheel you're on
+    const corner = DIY.el.querySelector('.dsub'); if (corner) corner.textContent = `${['Front left', 'Front right', 'Back right', 'Back left'][at % 4]} wheel · ${at + 1} of 4`;
+  }
+  const hub = svgEl('g', {}); svg.appendChild(hub);
   const g = svgEl('g', { class: 'part' }); svg.appendChild(g);
-  const nuts = part === 'wheel' ? [0, 1, 2, 3, 4].map((k) => [Math.sin(k * 1.2566) * 34, -Math.cos(k * 1.2566) * 34]) : [[-48, -30], [48, -30], [-48, 30], [48, 30]];
+  const tray = svgEl('g', {}); svg.appendChild(tray);
+  const nuts = wheel ? [0, 1, 2, 3, 4].map((k) => [Math.sin(k * 1.2566) * 34, -Math.cos(k * 1.2566) * 34])
+    : part === 'brake' ? [[-26, -50], [26, -50]] : part === 'pipe' ? [[-70, 0], [-70, 0.01], [70, 0], [70, 0.01]].map(([x, y], k) => [x, k % 2 ? 22 : -22]) : [[-48, -30], [48, -30], [-48, 30], [48, 30]];
+  // what sits behind the part: the brake rotor and studs on a wheel hub
+  if (wheel) {
+    hub.appendChild(svgEl('circle', { r: 70, fill: '#5d646e' })); hub.appendChild(svgEl('circle', { r: 62, fill: '#7e8792' }));
+    for (let k = 0; k < 18; k++) hub.appendChild(svgEl('circle', { r: 2.5, fill: '#5d646e', cx: Math.sin(k * 0.349) * 48, cy: -Math.cos(k * 0.349) * 48 }));
+    hub.appendChild(svgEl('circle', { r: 22, fill: '#a7afb9' }));
+    nuts.forEach(([x, y]) => hub.appendChild(svgEl('circle', { cx: x, cy: y, r: 4.5, fill: '#cfd5dc', stroke: '#5d646e', 'stroke-width': 1.5 })));
+  }
   const drawPart = (fresh) => {
     g.innerHTML = '';
-    if (part === 'wheel') {
-      g.appendChild(svgEl('circle', { r: 92, fill: fresh ? '#1f2329' : '#3a332c' }));
-      for (let k = 0; k < 24; k++) g.appendChild(svgEl('rect', { x: -4, y: -96, width: 8, height: 14, rx: 2, fill: fresh ? '#2c3139' : '#4a4036', transform: `rotate(${k * 15})` }));
-      g.appendChild(svgEl('circle', { r: 60, fill: '#b9c0c9' })); g.appendChild(svgEl('circle', { r: 52, fill: '#d6dbe1' }));
-      for (let k = 0; k < 5; k++) g.appendChild(svgEl('rect', { x: -6, y: -50, width: 12, height: 22, rx: 4, fill: '#9aa3ad', transform: `rotate(${k * 72 + 36})` }));
-      if (!fresh) g.appendChild(svgEl('path', { d: 'M-70 40 Q-40 70 10 64', stroke: '#6e5a45', 'stroke-width': 6, fill: 'none', 'stroke-linecap': 'round' }));
+    if (wheel) {
+      g.appendChild(svgEl('circle', { r: 92, fill: fresh ? '#1b1e24' : '#3a332c' }));
+      for (let k = 0; k < 24; k++) g.appendChild(svgEl('rect', { x: -4, y: -97, width: 8, height: 15, rx: 2, fill: fresh ? '#2c3139' : '#4a4036', transform: `rotate(${k * 15})` }));
+      g.appendChild(svgEl('circle', { r: 62, fill: fresh ? '#c9d0d8' : '#a39b90' })); g.appendChild(svgEl('circle', { r: 54, fill: fresh ? '#e1e6eb' : '#b8afa2' }));
+      for (let k = 0; k < 5; k++) g.appendChild(svgEl('rect', { x: -7, y: -52, width: 14, height: 24, rx: 5, fill: fresh ? '#9aa3ad' : '#857d72', transform: `rotate(${k * 72 + 36})` }));
+      g.appendChild(svgEl('circle', { r: 13, fill: fresh ? '#6b7380' : '#5d564d' }));
+      if (!fresh) { g.appendChild(svgEl('path', { d: 'M-70 40 Q-40 70 10 64', stroke: '#6e5a45', 'stroke-width': 7, fill: 'none', 'stroke-linecap': 'round' })); g.appendChild(svgEl('path', { d: 'M30 -80 Q60 -60 70 -30', stroke: '#6e5a45', 'stroke-width': 5, fill: 'none', 'stroke-linecap': 'round' })); }
+      else { g.appendChild(svgEl('path', { d: 'M-40 -70 Q-10 -84 24 -78', stroke: 'rgba(255,255,255,.25)', 'stroke-width': 5, fill: 'none', 'stroke-linecap': 'round' })); }
+    } else if (part === 'brake') { // a caliper over a rotor
+      g.appendChild(svgEl('circle', { r: 86, fill: fresh ? '#9aa3ad' : '#7a6a5a' })); g.appendChild(svgEl('circle', { r: 34, fill: fresh ? '#c9d0d8' : '#8d7f71' }));
+      for (let k = 0; k < 12; k++) g.appendChild(svgEl('rect', { x: -2, y: -80, width: 4, height: 30, fill: fresh ? '#828a95' : '#5e5145', transform: `rotate(${k * 30})` }));
+      g.appendChild(svgEl('rect', { x: -48, y: -76, width: 96, height: 44, rx: 14, fill: fresh ? '#e84a3c' : '#8a3a30' }));
+    } else if (part === 'pipe') { // a muffler with two clamps
+      g.appendChild(svgEl('rect', { x: -110, y: -12, width: 220, height: 24, fill: fresh ? '#b9c0c9' : '#6e5a48' }));
+      g.appendChild(svgEl('rect', { x: -56, y: -44, width: 112, height: 88, rx: 40, fill: fresh ? '#d6dbe1' : '#7a6450' }));
+      if (!fresh) g.appendChild(svgEl('path', { d: 'M-20 -30 q10 20 30 6', stroke: '#4e3f33', 'stroke-width': 5, fill: 'none' }));
+      for (const x of [-70, 70]) g.appendChild(svgEl('rect', { x: x - 8, y: -26, width: 16, height: 52, rx: 4, fill: '#5a6370' }));
     } else {
       g.appendChild(svgEl('rect', { x: -78, y: -54, width: 156, height: 108, rx: 16, fill: fresh ? '#9aa3ad' : '#6d5a48' }));
       g.appendChild(svgEl('rect', { x: -60, y: -18, width: 120, height: 36, rx: 10, fill: fresh ? '#c9d0d8' : '#4e3f33' }));
     }
   };
-  let phase = 'off', left = 0;
+  let phase = 'loose', left = 0;
+  const trayNut = (k) => { const t = svgEl('polygon', { points: '0,-7 6,-3.5 6,3.5 0,7 -6,3.5 -6,-3.5', fill: '#e3e7ec', stroke: '#5a6370', 'stroke-width': 1.5, transform: `translate(${-50 + k * 25} 112)` }); tray.appendChild(t); };
   const putNuts = () => {
-    left = nuts.length;
-    nuts.forEach(([x, y]) => {
-      const n = svgEl('g', { class: 'nut ' + phase, transform: `translate(${x} ${y})` });
-      n.appendChild(svgEl('circle', { r: 17, fill: 'transparent' }));
-      n.appendChild(svgEl('polygon', { points: '0,-11 9.5,-5.5 9.5,5.5 0,11 -9.5,5.5 -9.5,-5.5', fill: phase === 'off' ? '#e3e7ec' : '#ffcf3a', stroke: '#5a6370', 'stroke-width': 2 }));
-      n.addEventListener('pointerdown', (e) => {
-        e.stopPropagation(); if (n.dataset.done) return; n.dataset.done = 1; AU.tool(toolLevel(), phase === 'off' ? 'loosen' : 'tighten'); buzz(8);
-        n.classList.add(phase === 'off' ? 'spinoff' : 'spinon');
-        if (--left === 0) setTimeout(next, 420);
-      });
+    left = nuts.length; tray.innerHTML = '';
+    if (phase === 'tight') nuts.forEach((_, k) => trayNut(k));
+    nuts.forEach(([x, y], k) => {
+      const n = svgEl('g', { class: 'nut ' + (phase === 'loose' ? 'todo' : 'ready'), transform: `translate(${x} ${y})` });
+      n.appendChild(svgEl('circle', { r: 19, fill: 'transparent' }));
+      const poly = svgEl('polygon', { points: '0,-12 10.4,-6 10.4,6 0,12 -10.4,6 -10.4,-6', fill: phase === 'loose' ? '#e3e7ec' : '#ffcf3a', stroke: '#3a4250', 'stroke-width': 2.2 });
+      if (phase === 'tight') poly.style.opacity = '0.35';
+      n.appendChild(poly); n.appendChild(svgEl('circle', { r: 4, fill: phase === 'loose' ? '#9aa3ad' : '#c99a00' }));
+      let spun = 0, lastA = null;
+      const finishNut = () => {
+        if (n.dataset.done) return; n.dataset.done = 1; AU.tool(toolLevel(), phase === 'loose' ? 'loosen' : 'tighten'); buzz(8);
+        if (phase === 'loose') { n.classList.add('spinoff'); setTimeout(() => trayNut(nuts.length - left), 380); }
+        else { poly.style.opacity = '1'; n.classList.add('spinon'); const tn = tray.lastChild; if (tn) tn.remove(); }
+        if (--left === 0) setTimeout(next, 450);
+      };
+      n.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); finishNut(); });
+      // twisting a finger around the nut also spins it
+      n.addEventListener('pointermove', (e) => { if (!e.buttons && e.pointerType !== 'touch') return; const r = n.getBoundingClientRect(), a = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); if (lastA != null) { let d = a - lastA; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; spun += Math.abs(d); poly.setAttribute('transform', `rotate(${(spun * 180) / Math.PI})`); if (spun > Math.PI) finishNut(); } lastA = a; });
       svg.appendChild(n);
     });
   };
   const next = () => {
-    svg.querySelectorAll('.nut').forEach((n) => n.remove());
-    if (phase === 'off') {
-      g.classList.add('slideout'); AU.whoosh();
-      setTimeout(() => { drawPart(true); g.classList.remove('slideout'); g.classList.add('slidein'); AU.clank(); setTimeout(() => { g.classList.remove('slidein'); phase = 'on'; DIY.el.querySelector('.dhint').textContent = part === 'wheel' ? 'Tap each nut to tighten it' : 'Tap each bolt to tighten it'; putNuts(); }, 480); }, 480);
+    svg.querySelectorAll('.nut').forEach((x) => x.remove());
+    if (phase === 'loose') {
+      DIY.el.querySelector('.dhint').textContent = wheel ? 'All nuts off. Off comes the old tire!' : 'Bolts out. Swapping the part…';
+      diyPhase(j, (at + 0.45) / n);
+      g.classList.add(wheel ? 'rollout' : 'slideout'); AU.whoosh();
+      setTimeout(() => { drawPart(true); g.classList.remove('rollout', 'slideout'); g.classList.add(wheel ? 'rollin' : 'slidein'); AU.clank(); setTimeout(() => { g.classList.remove('rollin', 'slidein'); phase = 'tight'; DIY.el.querySelector('.dhint').textContent = `Tap each ${what} to tighten it`; putNuts(); }, 620); }, 620);
     } else done();
   };
   drawPart(false); putNuts();
   return {};
 }
-function pourGame(job, j, done) { // hold to pour, let go in the green band
-  const st = diyFrame(job, j, 'Hold to pour. Let go in the green');
-  st.innerHTML = `<div class="pour"><div class="jug"></div><div class="tank"><div class="band"></div><div class="fill"></div></div><button class="btn gold big holdbtn">Hold to pour</button></div>`;
-  const fill = st.querySelector('.fill'), band = st.querySelector('.band'), btn = st.querySelector('.holdbtn');
-  const lo = rand(0.55, 0.72), hi = lo + 0.12; band.style.bottom = lo * 100 + '%'; band.style.height = (hi - lo) * 100 + '%';
-  let lv = 0, holding = false, raf = 0, last = performance.now(), over = false;
-  const loop = (t) => { const dt = Math.min(0.05, (t - last) / 1000); last = t; if (holding && !over) { lv = Math.min(1, lv + dt * 0.42); if (Math.random() < 0.3) AU.noise(0.05, 0.03, 900); } fill.style.height = lv * 100 + '%'; raf = requestAnimationFrame(loop); };
+
+/* ---- oil change: pull the drain plug, the old oil drains, hold to pour new oil up to the line, cap it */
+function oilGame(job, j, done) {
+  const st = diyFrame(job, j, 'Tap the drain plug to pull it');
+  st.innerHTML = `<div class="oil"><div class="engine"><div class="cap"></div><div class="dip"><b></b><i></i></div><div class="bottle"><span></span></div><div class="stream"></div></div>
+  <div class="pan"><div class="plug"></div><div class="drain"></div><div class="panfill"></div></div><button class="btn gold big holdbtn" hidden>Hold to pour</button></div>`;
+  const q = (s) => st.querySelector(s);
+  const plug = q('.plug'), drain = q('.drain'), panfill = q('.panfill'), dip = q('.dip b'), btn = q('.holdbtn'), bottle = q('.bottle'), stream = q('.stream'), cap = q('.cap');
+  let stage = 0, lv = 0.12, holding = false, raf = 0, last = performance.now();
+  dip.style.height = lv * 100 + '%';
+  plug.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); if (stage !== 0) return; stage = 1; AU.ratchet(4); plug.classList.add('out'); buzz(8);
+    setTimeout(() => { drain.classList.add('on'); AU.noise(1.6, 0.05, 500); }, 350);
+    let k = 0; const t = setInterval(() => { k++; panfill.style.height = Math.min(70, k * 5) + '%'; lv = Math.max(0, 0.12 - k * 0.01); dip.style.height = lv * 100 + '%'; if (k >= 14) { clearInterval(t); drain.classList.remove('on'); plug.classList.remove('out'); AU.clank(); stage = 2; btn.hidden = false; cap.classList.add('open'); diyPhase(j, 0.35, 'Pour in the new oil', 'Hold to pour. It stops at the line'); } }, 120);
+    diyPhase(j, 0.15, 'Draining the old oil', 'Draining the old oil…');
+  });
+  const loop = (t) => {
+    const dt = Math.min(0.05, (t - last) / 1000); last = t;
+    if (stage === 2 && holding) { lv = Math.min(0.8, lv + dt * 0.3); dip.style.height = lv * 100 + '%'; if (Math.random() < 0.3) AU.noise(0.05, 0.03, 900); diyPhase(j, 0.35 + (lv / 0.8) * 0.5); if (lv >= 0.8) { holding = false; stage = 3; btn.hidden = true; bottle.classList.remove('pour'); stream.classList.remove('on'); AU.tone(1300, 0.08, 'sine', 0.07); diyPhase(j, 0.88, 'Put the cap back on', 'Tap the cap to close it'); } }
+    raf = requestAnimationFrame(loop);
+  };
   raf = requestAnimationFrame(loop);
-  const up = () => { if (!holding || over) return; holding = false; btn.classList.remove('on');
-    if (lv >= lo && lv <= hi) { over = true; fill.classList.add('ok'); setTimeout(done, 350); }
-    else if (lv > hi) { over = true; fill.classList.add('bad'); AU.error(); DIY.el.querySelector('.dhint').textContent = 'Too much! Draining it…'; setTimeout(() => { lv = 0; over = false; fill.classList.remove('bad'); DIY.el.querySelector('.dhint').textContent = 'Hold to pour. Let go in the green'; }, 900); } };
-  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); holding = true; btn.classList.add('on'); });
-  btn.addEventListener('pointerup', up); btn.addEventListener('pointerleave', up); btn.addEventListener('pointercancel', up);
+  const down = (e) => { e.preventDefault(); if (stage !== 2) return; holding = true; btn.classList.add('on'); bottle.classList.add('pour'); stream.classList.add('on'); };
+  const up = () => { holding = false; btn.classList.remove('on'); bottle.classList.remove('pour'); stream.classList.remove('on'); };
+  btn.addEventListener('pointerdown', down); btn.addEventListener('pointerup', up); btn.addEventListener('pointerleave', up); btn.addEventListener('pointercancel', up);
+  cap.addEventListener('pointerdown', (e) => { e.preventDefault(); if (stage !== 3) return; stage = 4; cap.classList.remove('open'); AU.ratchet(3); buzz(10); diyPhase(j, 0.97, 'Fresh oil. Engine is happy!', 'Fresh oil!'); setTimeout(done, 900); });
+  diyPhase(j, 0.03, 'Drain the old oil');
   return { stop: () => cancelAnimationFrame(raf) };
 }
-function scrubGame(job, j, done, spray) { // rub every dirty spot clean (or spray every bare panel)
-  const st = diyFrame(job, j, spray ? 'Swipe over each bare panel' : 'Rub each dirty spot');
-  st.innerHTML = `<div class="scrub ${spray ? 'spray' : ''}"><svg viewBox="0 0 300 150" class="carsil"><path d="M20 112 L28 80 Q36 66 60 62 L104 34 Q118 26 140 26 L196 26 Q214 26 228 40 L250 62 Q276 66 282 86 L284 112 Z" fill="${spray ? '#c9ced6' : '#5aa0e6'}"/><circle cx="78" cy="114" r="20" fill="#22252b"/><circle cx="226" cy="114" r="20" fill="#22252b"/><path d="M112 40 L140 32 L186 32 L206 56 L100 58 Z" fill="#cfe8ff" opacity=".8"/></svg></div>`;
-  const box = st.querySelector('.scrub'), N = spray ? 5 : 6;
-  const spots = [];
-  for (let k = 0; k < N; k++) {
-    const d = document.createElement('i'); d.className = 'spot';
-    d.style.left = (spray ? 12 + k * 16 : rand(12, 82)) + '%'; d.style.top = (spray ? rand(34, 52) : rand(26, 60)) + '%';
-    d.dataset.hp = 1; if (spray) d.style.background = pick(['#ff5a36', '#2d6cdf', '#22b89a', '#e0a400', '#ff5fa2', '#8b5cf6']);
-    box.appendChild(d); spots.push(d);
-  }
-  let left = N, lastX = 0, lastY = 0;
-  const rub = (e) => {
-    const el = document.elementFromPoint(e.clientX, e.clientY); if (!el || !el.classList.contains('spot') || el.dataset.gone) return;
-    const mv = Math.hypot(e.clientX - lastX, e.clientY - lastY); lastX = e.clientX; lastY = e.clientY;
-    el.dataset.hp = Math.max(0, el.dataset.hp - (e.type === 'pointerdown' ? 0.34 : Math.min(0.25, mv / 120)));
-    el.style.opacity = spray ? 1 - el.dataset.hp * 0.85 : el.dataset.hp;
-    if (Math.random() < 0.35) AU.noise(0.06, 0.05, spray ? 5200 : 2200);
-    if (el.dataset.hp <= 0) { el.dataset.gone = 1; el.classList.add('gone'); AU.tone(spray ? 1000 : 1400, 0.06, 'sine', 0.06); if (--left === 0) setTimeout(done, 300); }
+
+/* ---- engine work: turn the ratchet around each bolt until it's snug. Twist around it or hold the button */
+function crankGame(job, j, done) {
+  const n = diyRounds(job), at = Math.round(j.diy * n);
+  const st = diyFrame(job, j, 'Twist around the bolt, or hold the button');
+  st.innerHTML = `<div class="crank"><svg viewBox="-120 -120 240 240"><circle r="104" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.2)" stroke-width="3" stroke-dasharray="8 10"/><g class="bolts"></g><g class="handle"><rect x="-9" y="-104" width="18" height="96" rx="8" fill="#9aa3ad" stroke="#1f2633" stroke-width="3"/><circle r="26" fill="#c9d0d8" stroke="#1f2633" stroke-width="3"/><circle r="9" fill="#5a6370"/><rect x="-14" y="-118" width="28" height="22" rx="8" fill="#ff5a36" stroke="#1f2633" stroke-width="3"/></g></svg><div class="ticks"><i></i><i></i><i></i></div><button class="btn gold big">Hold to crank</button></div>`;
+  const handle = st.querySelector('.handle'), ticks = st.querySelectorAll('.ticks i'), btn = st.querySelector('.btn'), svg = st.querySelector('svg');
+  const bolt = svgEl('polygon', { points: '0,-20 17.3,-10 17.3,10 0,20 -17.3,10 -17.3,-10', fill: '#e3e7ec', stroke: '#3a4250', 'stroke-width': 3 });
+  st.querySelector('.bolts').appendChild(bolt);
+  let ang = 0, turned = 0, hits = 0, holding = false, lastA = null, raf = 0, last = performance.now(), clickAt = 0;
+  const NEED = Math.PI * 2;
+  const add = (d) => {
+    if (hits >= 3) return;
+    ang += d; turned += Math.abs(d);
+    handle.setAttribute('transform', `rotate(${(ang * 180) / Math.PI})`); bolt.setAttribute('transform', `rotate(${(ang * 180) / Math.PI})`);
+    if (turned - clickAt > 0.5) { clickAt = turned; AU.ratchet(1); }
+    diyPhase(j, (at + (hits + Math.min(1, turned / NEED)) / 3) / n);
+    if (turned >= NEED) { ticks[hits].classList.add('on'); hits++; turned = 0; clickAt = 0; AU.clank(); buzz(10); bolt.setAttribute('fill', '#ffcf3a'); setTimeout(() => bolt.setAttribute('fill', '#e3e7ec'), 300); if (hits >= 3) { cancelAnimationFrame(raf); setTimeout(done, 350); } }
   };
-  if (!spray) spots.forEach((d) => (d.style.opacity = 1)); else spots.forEach((d) => (d.style.opacity = 0.15));
-  box.addEventListener('pointerdown', (e) => { lastX = e.clientX; lastY = e.clientY; box.setPointerCapture?.(e.pointerId); rub(e); });
-  box.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') rub(e); });
-  return {};
-}
-function torqueGame(job, j, done) { // a needle sweeps: tap in the green three times
-  const st = diyFrame(job, j, 'Tap when the needle is in the green');
-  st.innerHTML = `<div class="torque"><svg viewBox="-110 -110 220 130"><path d="M-90 0 A90 90 0 0 1 90 0" stroke="#2a313d" stroke-width="18" fill="none"/><path class="zone" stroke="#3fd07a" stroke-width="18" fill="none"/><line class="needle" x1="0" y1="0" x2="0" y2="-84" stroke="#ff5a36" stroke-width="5" stroke-linecap="round"/><circle r="8" fill="#e3e7ec"/></svg><div class="ticks"><i></i><i></i><i></i></div><button class="btn gold big">Tighten</button></div>`;
-  const zone = st.querySelector('.zone'), needle = st.querySelector('.needle'), ticks = st.querySelectorAll('.ticks i'), btn = st.querySelector('.btn');
-  let hits = 0, a = -80, dir = 1, z0 = 0, raf = 0, last = performance.now(), speed = 120 + job.l * 2.4;
-  const arc = (d0, d1) => { const p = (d) => [Math.sin(d * Math.PI / 180) * 90, -Math.cos(d * Math.PI / 180) * 90]; const [x0, y0] = p(d0), [x1, y1] = p(d1); return `M${x0} ${y0} A90 90 0 0 1 ${x1} ${y1}`; };
-  const newZone = () => { const w = clamp(34 - job.l * 0.5, 18, 34); z0 = rand(-70, 70 - w); zone.setAttribute('d', arc(z0, z0 + w)); zone.dataset.w = w; };
-  newZone();
-  const loop = (t) => { const dt = Math.min(0.05, (t - last) / 1000); last = t; a += dir * speed * dt; if (a > 85) { a = 85; dir = -1; } if (a < -85) { a = -85; dir = 1; } needle.setAttribute('transform', `rotate(${a})`); raf = requestAnimationFrame(loop); };
+  const loop = (t) => { const dt = Math.min(0.05, (t - last) / 1000); last = t; if (holding) add(dt * 5.2); raf = requestAnimationFrame(loop); };
   raf = requestAnimationFrame(loop);
-  btn.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    if (a >= z0 && a <= z0 + +zone.dataset.w) { ticks[hits].classList.add('on'); hits++; AU.ratchet(3); buzz(10); if (hits >= 3) { cancelAnimationFrame(raf); AU.clank(); setTimeout(done, 300); return; } newZone(); }
-    else { AU.error(); btn.classList.add('shake'); setTimeout(() => btn.classList.remove('shake'), 300); }
-  });
+  svg.addEventListener('pointerdown', (e) => { e.preventDefault(); svg.setPointerCapture?.(e.pointerId); lastA = null; });
+  svg.addEventListener('pointermove', (e) => { if (!e.buttons && e.pointerType !== 'touch') return; const r = svg.getBoundingClientRect(), a = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); if (lastA != null) { let d = a - lastA; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; if (d > 0) add(d); } lastA = a; });
+  svg.addEventListener('pointerup', () => { lastA = null; });
+  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); holding = true; btn.classList.add('on'); });
+  const up = () => { holding = false; btn.classList.remove('on'); }; btn.addEventListener('pointerup', up); btn.addEventListener('pointerleave', up); btn.addEventListener('pointercancel', up);
   return { stop: () => cancelAnimationFrame(raf) };
 }
 const DIY_GAMES = {
-  nuts: (job, j, done) => nutGame(job, j, done, 'wheel'), bolts: (job, j, done) => nutGame(job, j, done, 'plate'),
-  pour: pourGame, scrub: (job, j, done) => scrubGame(job, j, done, false), spray: (job, j, done) => scrubGame(job, j, done, true), torque: torqueGame,
+  nuts: (job, j, done) => nutGame(job, j, done, 'wheel'),
+  bolts: (job, j, done) => nutGame(job, j, done, job.id === 'brakes' ? 'brake' : job.id === 'exhaust' ? 'pipe' : 'plate'),
+  pour: oilGame, scrub: (job, j, done) => (job.id === 'fresh' ? freshGame(job, j, done) : washGame(job, j, done, job.id === 'detail')), spray: paintGame, torque: crankGame,
 };
 ACTS.jobGo = () => { const c = jobCtx; if (!c || !c.lead) return;
   const cc = c.curb && S.curb.find((x) => x.key === c.curb);
@@ -2870,6 +3296,9 @@ function staffName() {
   for (let k = 0; k < 30; k++) { const n = `${pick(FIRST_NAMES)} ${pick(LAST_NAMES)}`; if (!used.has(n)) return n; }
   return `${pick(FIRST_NAMES)} ${pick(LAST_NAMES)} ${randi(2, 9)}`;
 }
+const HAT_COLORS = ['#e84a3c', '#2d6cdf', '#3fae49', '#ffc21a', '#8b5cf6', '#ff5fa2', '#1fd1b2', '#ff8a2b', '#1b1d22', '#f5f5f5'];
+function usedModels() { const u = []; try { (S.crew || []).forEach((id) => { const d = crewDef(id); if (d) u.push(d.model); }); (S.apps || []).forEach((a) => u.push(a.model)); if (S.recep && S.recep.model) u.push(S.recep.model); } catch (e) { /* */ } return u; }
+function freeModel() { const used = usedModels(); const free = CHAR_MODELS.filter((m) => !used.includes(m)); return pick(free.length ? free : CHAR_MODELS.filter((m) => m !== 'character-male-a')); }
 function genApplicant() {
   // mechanics from the start; custom specialists with custom work (level 5); racers and hiring specialists with build work (level 8)
   const pool = [['mech', 0.4], ...(S.level >= KIND_LEVEL.custom ? [['custom', 0.25]] : []), ...(S.level >= KIND_LEVEL.build ? [['racer', 0.22], ['desk', 0.13]] : [])];
@@ -2882,7 +3311,7 @@ function genApplicant() {
   st[spec] = leg ? randi(85, 100) : clamp(Math.round(22 + S.level * 1.6 + Math.random() * 38 + (Math.random() < 0.15 ? 12 : 0)), 15, 90);
   if (leg) { for (const k of STAT_KEYS) if (k !== spec) st[k] = randi(40, 70); st.speed = randi(70, 95); }
   let name = staffName(); if (leg) { const [f, ...l] = name.split(' '); name = `${f} "${pick(NICKS)}" ${l.join(' ')}`; }
-  return finishStaff({ id: 'w' + now().toString(36) + randi(10, 99), name, type, st, leg, fact: leg ? pick(LEGEND_FACTS) : pick(FACTS), color: pick(CREW_COLORS), model: pick(CHAR_MODELS.filter((m) => ASSETS['chr:' + m]).concat(['character-male-a'])), raceCd: 0, r: Math.random(), arrived: now(), leaves: now() + 45 * 60e3 });
+  return finishStaff({ id: 'w' + now().toString(36) + randi(10, 99), name, type, st, leg, fact: leg ? pick(LEGEND_FACTS) : pick(FACTS), color: pick(CREW_COLORS), model: freeModel(), hatC: pick(HAT_COLORS), raceCd: 0, r: Math.random(), arrived: now(), leaves: now() + 45 * 60e3 });
 }
 // what you can see before hiring depends on your hiring specialist
 function seenStat(a, k) {
@@ -2916,7 +3345,7 @@ const RECEPT_DOOR = new THREE.Vector3(RECEPT_X + 3.6, 0, 5.2);
 function syncApps(walkIn) {
   S.apps.forEach((a, k) => {
     let ch = appChars[a.id];
-    if (!ch) { ch = makeChar(a.model, 2.25, a.color); world.add(ch.obj); appChars[a.id] = ch; ch.app = true; if (walkIn) { ch.obj.position.copy(RECEPT_DOOR); } else ch.obj.position.copy(appSpot(k)); }
+    if (!ch) { ch = makeChar(a.model, 2.25, a.color, lookFor(a)); world.add(ch.obj); appChars[a.id] = ch; ch.app = true; if (walkIn) { ch.obj.position.copy(RECEPT_DOOR); } else ch.obj.position.copy(appSpot(k)); }
     walkTo(ch, appSpot(k), () => { ch.obj.rotation.y = Math.PI; ch.play('idle'); });
   });
   for (const id of Object.keys(appChars)) if (!S.apps.some((a) => a.id === id)) { const ch = appChars[id]; delete appChars[id]; ch.app = 'gone'; walkTo(ch, RECEPT_DOOR.clone(), () => { world.remove(ch.obj); mechs.delete(ch); }); }

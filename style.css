@@ -252,9 +252,9 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-
 .wheel .hub{position:absolute;inset:36%;border-radius:50%;background:#cfd6df;border:3px solid var(--ink)}
 .wheel.on{box-shadow:inset 0 0 0 9px #3d424b,0 0 0 5px #ffc533,0 0 26px 8px rgba(255,197,51,.75);animation:pulse .5s ease-in-out infinite alternate}
 .wheel.done{opacity:.55}.wheel.swap{transform:translate(-50%,-50%) scale(.6) rotate(140deg)}
-.nut{position:absolute;width:24%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:30%;background:#e8edf3;border:3px solid var(--ink);padding:0;transition:transform .25s,opacity .25s}
-.wheel.on .nut{background:#ffe066}
-.nut.off{transform:translate(-50%,-50%) translateY(-30px) rotate(240deg) scale(.4);opacity:0;pointer-events:none}
+.pitcar .nut{position:absolute;width:24%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:30%;background:#e8edf3;border:3px solid var(--ink);padding:0;transition:transform .25s,opacity .25s}
+.pitcar .wheel.on .nut{background:#ffe066}
+.pitcar .nut.off{transform:translate(-50%,-50%) translateY(-30px) rotate(240deg) scale(.4);opacity:0;pointer-events:none}
 #pitMsg,#dashMsg{font:400 44px Bungee,sans-serif;color:#fff;text-shadow:0 4px 0 var(--ink);min-height:56px;margin-top:10px;pointer-events:none}
 #dashMsg{position:absolute;top:22%;left:0;right:0;text-align:center}
 .pitnote{color:#dfe6f0;text-align:center;max-width:300px}
@@ -384,7 +384,7 @@ input.plate{flex:1;min-width:0;height:42px;border:3px solid var(--ink);border-ra
 .timer.diy{background:var(--gold)}
 
 /* do it yourself */
-#diy{position:absolute;inset:0;z-index:14;display:flex;flex-direction:column;align-items:stretch;background:radial-gradient(circle at 50% 40%,rgba(40,48,62,.55),rgba(20,26,36,.9));color:#fff;touch-action:none;padding-bottom:calc(var(--sb) + 10px)}
+#diy{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:stretch;background:linear-gradient(180deg,#26303f 0,#2f3b4d 58%,#3c4656 58%,#4a5466 62%,#3a4352 100%);color:#fff;touch-action:none;padding-bottom:calc(var(--sb) + 10px)}
 #diy[hidden]{display:none}
 #diy .dtop{display:flex;align-items:center;gap:10px;padding:calc(var(--st) + 10px) 12px 6px;font-weight:900;text-shadow:0 2px 0 var(--ink)}
 #diy .dtop b{font:400 18px Bungee,sans-serif;flex:1}
@@ -399,12 +399,13 @@ input.plate{flex:1;min-width:0;height:42px;border:3px solid var(--ink);border-ra
 #diy .dfoot .sec{color:#fff}
 #diy .note{color:#cfd6e0}
 .nutsvg{width:min(80vw,340px);height:min(80vw,340px);overflow:visible}
-.nut{cursor:pointer}.nut polygon{transform-box:fill-box;transform-origin:center}
-.nut.on polygon{animation:nudge 1s ease-in-out infinite}
-.nut.spinoff polygon{animation:nutoff .4s ease-in forwards}
-.nut.spinon polygon{fill:#e3e7ec}
+.nutsvg .nut{cursor:pointer}.nutsvg .nut polygon{transform-box:fill-box;transform-origin:center}
+.nutsvg .nut.todo polygon{animation:nudge 1s ease-in-out infinite}
+.nutsvg .nut.spinoff polygon{animation:nutoff .4s ease-in forwards}
+.nutsvg .nut.spinon polygon{animation:nuton .3s ease-out}
+@keyframes nuton{from{transform:rotate(-200deg) scale(1.3)}}
 @keyframes nutoff{to{opacity:0;transform:scale(1.7) rotate(-220deg)}}
-@keyframes nudge{50%{opacity:.6}}
+@keyframes nudge{50%{transform:scale(1.15)}}
 .part{transform-box:fill-box;transform-origin:center}.part.slideout{animation:pout .48s ease-in forwards}
 .part.slidein{animation:pin .48s ease-out}
 @keyframes pout{to{transform:translateX(-160%) rotate(-140deg);opacity:0}}
@@ -584,3 +585,39 @@ body.racing #rotBtn{display:none}
 .bubble.cash{width:auto;height:auto;border-radius:14px;background:#4cc276;padding:4px 10px 4px 6px;display:flex;align-items:center;gap:4px;font:400 15px Bungee,sans-serif;color:#0e3a20}
 .bubble.cash svg{width:26px;height:26px}
 .lab.cashtag{cursor:pointer}
+
+/* hands-on jobs: canvases stacked on top of each other */
+#diy .dcan{position:relative;width:min(94vw,560px);aspect-ratio:2/1;touch-action:none;cursor:none}
+#diy .dcan canvas{position:absolute;inset:0;width:100%;height:100%}
+.part.rollout{animation:rollout .6s ease-in forwards}
+.part.rollin{animation:rollin .6s cubic-bezier(.2,1.3,.5,1)}
+@keyframes rollout{to{transform:translateX(-190%) rotate(-300deg)}}
+@keyframes rollin{from{transform:translateX(190%) rotate(300deg)}}
+.oil{display:flex;flex-direction:column;align-items:center;gap:10px;width:min(90vw,380px)}
+.oil .engine{position:relative;width:100%;height:170px;background:linear-gradient(#4b5260,#2c313a);border:4px solid var(--ink);border-radius:18px}
+.oil .cap{position:absolute;left:46%;top:52px;width:44px;height:44px;border-radius:50%;background:#ffcf3a;border:4px solid var(--ink);transition:transform .3s;cursor:pointer}
+.oil .cap.open{transform:translate(-36px,-34px) rotate(-120deg)}
+.oil .dip{position:absolute;right:18px;top:16px;width:22px;bottom:16px;border:3px solid var(--ink);border-radius:10px;background:rgba(255,255,255,.12);overflow:hidden}
+.oil .dip b{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(#e0a400,#a86b00);transition:height .1s}
+.oil .dip i{position:absolute;left:0;right:0;bottom:80%;border-top:3px dashed #3fd07a}
+.oil .bottle{position:absolute;left:16%;top:-6px;width:46px;height:70px;background:#2d6cdf;border:4px solid var(--ink);border-radius:10px 10px 8px 8px;transform-origin:80% 20%;transition:transform .25s}
+.oil .bottle span{position:absolute;right:-12px;top:6px;width:14px;height:12px;background:#2d6cdf;border:3px solid var(--ink);border-left:0}
+.oil .bottle.pour{transform:translate(52px,6px) rotate(70deg)}
+.oil .stream{position:absolute;left:calc(46% + 18px);top:40px;width:8px;height:0;background:#e0a400;border-radius:4px;transition:height .15s}
+.oil .stream.on{height:22px}
+.oil .pan{position:relative;width:70%;height:64px;background:#3a4250;border:4px solid var(--ink);border-radius:0 0 20px 20px;overflow:visible}
+.oil .plug{position:absolute;left:50%;top:-34px;width:30px;height:24px;margin-left:-15px;background:#c9d0d8;border:4px solid var(--ink);border-radius:6px;cursor:pointer;transition:transform .3s;animation:nudge 1s ease-in-out infinite}
+.oil .plug.out{transform:translate(40px,-10px) rotate(200deg);animation:none}
+.oil .drain{position:absolute;left:50%;top:-12px;width:10px;margin-left:-5px;height:0;background:#2a1d10;border-radius:5px;transition:height .2s}
+.oil .drain.on{height:40px}
+.oil .panfill{position:absolute;left:0;right:0;bottom:0;height:0;background:#2a1d10;border-radius:0 0 16px 16px;transition:height .15s}
+.crank{display:flex;flex-direction:column;align-items:center;gap:10px}
+.crank svg{width:min(76vw,300px);touch-action:none}
+.crank .ticks{display:flex;gap:10px}
+.crank .ticks i{width:22px;height:22px;border-radius:50%;border:3px solid var(--ink);background:rgba(255,255,255,.2)}
+.crank .ticks i.on{background:var(--mint)}
+
+/* a work bay behind the hands-on jobs: tiled wall, a light strip and a painted floor line */
+#diy .dstage{position:relative;background:repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 38px,transparent 38px 40px),repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 38px,transparent 38px 40px)}
+#diy .dstage::after{content:"";position:absolute;left:8%;right:8%;bottom:14%;height:6px;background:repeating-linear-gradient(90deg,#ffd23f 0 26px,transparent 26px 40px);opacity:.5;pointer-events:none}
+#diy .dstage>*{position:relative;z-index:1}
