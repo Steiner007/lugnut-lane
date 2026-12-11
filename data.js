@@ -223,7 +223,7 @@ export const BL_TIER2 = [
   { rank: 84, type: 'drift',   name: 'Luca Ferro',    car: 'vexo',        eng: 4, tires: 3, gear: 3, nitro: 1, ai: A4, cash: 4700, bm: 'ghost',      paint: '#8b5cf6', line: 'I only use the brakes to show off.' },
   { rank: 83, type: 'offroad', name: 'Earl Tibbs',    car: 'hank',        eng: 4, tires: 3, gear: 3, nitro: 1, ai: A4, cash: 5000, bm: 'block',      paint: '#b0372d', line: 'Mud is just slow road.' },
   { rank: 82, type: 'street',  name: 'Vera Sol',      car: 'interceptor', eng: 4, tires: 3, gear: 3, nitro: 1, ai: A4, cash: 5400, bm: 'shortshift', paint: '#2d3a8c', line: 'Last stop before the Duchess.' },
-  { rank: 81, type: 'street',  name: 'The Duchess',   car: 'falcata',     eng: 1, tires: 3, gear: 3, nitro: 1, ai: AB2, cash: 8000, bm: 'stage3',    paint: '#e8e8e8', boss: true, line: 'Tier two ends here, darling.' },
+  { rank: 81, type: 'street',  name: 'The Duchess',   car: 'falcata',     eng: 0, tires: 3, gear: 3, nitro: 1, ai: AB2, cash: 8000, bm: 'stage3',    paint: '#e8e8e8', boss: true, line: 'Tier two ends here, darling.' },
 ];
 export const BL_UNLOCK2 = { level: 9 }; // what opens #90 (after #91 is beaten)
 // Black market parts: only from Redline 100 card flips. One fitted per car.
