@@ -202,8 +202,12 @@ export const RACE_TIERS = [
 ];
 export const RIVALS = ['Skid Vicious', 'Lil Torque', 'Rev Gearhart', 'Turbo Tina', 'Diesel Dan', 'Burnout Bev', 'Coupe de Grace', 'Muffler Mike', 'Nitro Nadia', 'Clutch Cassidy', 'Baron von Brake', 'Sprocket Sam'];
 
-export const MAX_LEVEL = 30;
-export const xpNeed = (L) => Math.round(25 * Math.pow(L, 1.8) + 15);
+export const MAX_LEVEL = 100;
+// the curve up to 30 is unchanged; past 30 each level costs a steady 600 XP more, so 100 is a long climb but never a wall
+const xpCurve = (L) => Math.round(25 * Math.pow(L, 1.8) + 15);
+export const xpNeed = (L) => (L <= 30 ? xpCurve(L) : xpCurve(30) + 600 * (L - 30));
+export const VET_FROM = 30; // each level past this adds 1% to all shop pay
+export const isMilestone = (L) => L > VET_FROM && L % 10 === 0; // 40, 50 ... 100: a bigger level-up reward
 
 export const CLASSES = [
   { c: 'D', max: 250, col: '#7a8191' }, { c: 'C', max: 400, col: '#3fae49' }, { c: 'B', max: 550, col: '#2d6cdf' },

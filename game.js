@@ -9,7 +9,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
-  CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
+  CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
 } from './data.js';
 import * as RP from './race.js';
@@ -2214,7 +2214,8 @@ function crewBonus(perk, ids) { return ids.reduce((s, id) => { const c = crewDef
 const upg = (id) => (S.upg && S.upg[id]) || 0;
 const hasPerk = (id) => !!(S && S.perks && S.perks.includes(id));
 const speedMult = () => (1 - 0.1 * upg('speed')) * (hasPerk('hands') ? 0.85 : 1);
-const moneyMult = () => (1 + 0.08 * upg('money')) * ((SHOPS[(S && S.shop) || 0] || SHOPS[0]).pay) * (hasPerk('cash') ? 1.15 : 1);
+const vetBonus = () => Math.max(0, ((S && S.level) || 1) - VET_FROM) * 0.01; // veteran pay: +1% per level past 30
+const moneyMult = () => (1 + 0.08 * upg('money')) * ((SHOPS[(S && S.shop) || 0] || SHOPS[0]).pay) * (hasPerk('cash') ? 1.15 : 1) * (1 + vetBonus());
 const perk = (n) => upg('hustle') >= n; // hustle tiers 1..5
 const jobSkill = (job) => JOB_SKILL[job.id] || { stat: 'wrench', need: 0, help: 1 };
 function statOf(id, k) { const d = crewDef(id); return d && d.st ? d.st[k] || 0 : 40; }
@@ -3065,6 +3066,22 @@ function renderSheet() {
   body.innerHTML = v.render(v.tab);
   body.scrollTop = st;
   bindActions(body);
+  signCam(v.title === 'Store' && v.tab === 'style');
+}
+// while you change the shop name or sign colors, the camera frames the sign, then goes back when you leave that tab
+function signCam(on) {
+  if (on && !UI.signCam && SHOP_SIGN && camState.scene === 'shop' && !NET.visit) {
+    const p = SHOP_SIGN.getWorldPosition(new THREE.Vector3()), a = innerWidth / innerHeight;
+    UI.signCam = { yaw: camState.wantYaw };
+    camState.wantYaw = Math.round(camState.yaw / (Math.PI * 2)) * Math.PI * 2; // face the front of the shop
+    camFocus(p, clamp(3 * a, 1.35, 2.2));
+  } else if (!on && UI.signCam) { const y = UI.signCam.yaw; UI.signCam = null; camState.wantYaw = y; camBack(); }
+}
+function camBack() { // the area you were looking at, or the overview of this scene
+  const scn = SCENES[camState.scene];
+  if (camState.scene !== 'shop') { camState.want.copy(scn.home()); camState.wantZoom = typeof scn.zoom === 'function' ? scn.zoom() : scn.zoom; }
+  else if (areaNow && AREAS[areaNow]) { const a = AREAS[areaNow](); camState.want.copy(a.p); camState.wantZoom = a.z; } else { camState.wantZoom = 1; camState.want.copy(HOME()); }
+  if (typeof syncOverviewBtn === 'function') syncOverviewBtn();
 }
 function closeSheet() {
   if (PV) pvCancel(true);
@@ -3072,11 +3089,8 @@ function closeSheet() {
   if (CHAT.room) chatStop();
   sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); UI.view = null; UI.sheetH = 0; updateCamProj();
   camState.focus = null; setNav(sceneTab());
-  // go back to the area you were looking at, or the overview of this scene
-  const scn = SCENES[camState.scene];
-  if (camState.scene !== 'shop') { camState.want.copy(scn.home()); camState.wantZoom = typeof scn.zoom === 'function' ? scn.zoom() : scn.zoom; }
-  else if (areaNow && AREAS[areaNow]) { const a = AREAS[areaNow](); camState.want.copy(a.p); camState.wantZoom = a.z; } else { camState.wantZoom = 1; camState.want.copy(HOME()); }
-  if (typeof syncOverviewBtn === 'function') syncOverviewBtn();
+  if (UI.signCam) { camState.wantYaw = UI.signCam.yaw; UI.signCam = null; }
+  camBack();
 }
 sheet.addEventListener('pointerdown', () => { UI.pressing = true; });
 window.addEventListener('pointerup', () => setTimeout(() => { UI.pressing = false; }, 120));
@@ -5507,6 +5521,8 @@ function unlocksAt(L) {
   if (L === BL_UNLOCK2.level) out.push(`Race: ${BL_NAME} Tier 2 (after #91)`);
   if (L === BL_UNLOCK3.level) out.push(`Race: ${BL_NAME} Tier 3 (after #81)`);
   if (L === BL_UNLOCK4.level) out.push(`Race: ${BL_NAME} Tier 4 (after #71)`);
+  if (L > VET_FROM) out.push(`Veteran pay: all jobs +${L - VET_FROM}%`);
+  if (isMilestone(L)) out.push(`Milestone: +${L / 2} bonus gems`);
   return out;
 }
 function sparkle(pos) {
@@ -5553,7 +5569,8 @@ function shortUnlocks(list) {
 function levelUpModal(L, first = L) {
   let bonus = 0; const ul = [];
   for (let k = first; k <= L; k++) { bonus += 50 * k; ul.push(...unlocksAt(k)); }
-  const gems = 2 * (L - first + 1);
+  { const vet = ul.filter((x) => x.startsWith('Veteran pay')); for (let k = ul.length - 1; k >= 0; k--) if (ul[k].startsWith('Veteran pay')) ul.splice(k, 1); if (vet.length) ul.push(vet[vet.length - 1]); } // only the newest pay line
+  let gems = 2 * (L - first + 1); for (let k = first; k <= L; k++) if (isMilestone(k)) gems += k / 2;
   S.gems += gems; S.coins += bonus; bumpHud(true);
   AU.levelUp(); confetti();
   modal(`<div class="burst">${L}</div><h3>${L > first ? `Up ${L - first + 1} levels!` : 'Level up!'}</h3><p>+$${fmt(bonus)} and +${gems} gems</p>${ul.length ? `<ul>${shortUnlocks(groupUnlocks(ul)).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="acts"><button class="btn" data-act="closeModal">Sweet!</button></div>`);
