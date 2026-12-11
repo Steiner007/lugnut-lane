@@ -6152,7 +6152,7 @@ async function startSprint(k) {
     if (e) e.preventDefault();
     if (R.over || MG.kind !== 'sprint') return;
     if (R.t < 0) return; // no jump starts: taps before GO don't count
-    R.taps.push(R.t); btn.classList.remove('hit'); void btn.offsetWidth; btn.classList.add('hit');
+    R.taps.push(performance.now()); btn.classList.remove('hit'); void btn.offsetWidth; btn.classList.add('hit');
     AU.tone(520 + Math.min(10, R.taps.length % 12) * 30, 0.03, 'square', 0.03); if (navigator.vibrate) navigator.vibrate(6);
   };
   btn.onpointerdown = tap; el.onpointerdown = (e) => { if (e.target === btn || e.target.closest('#mgQuit')) return; tap(e); };
@@ -6166,7 +6166,7 @@ async function startSprint(k) {
     else if (prev < 0) { msg.textContent = 'GO!'; AU.beep(true); setTimeout(() => { if (msg.textContent === 'GO!') msg.textContent = ''; }, 700); }
     const go = R.t >= 0;
     // your speed follows your taps over the last second
-    R.taps = R.taps.filter((x) => x > R.t - 1);
+    const nowMs = performance.now(); R.taps = R.taps.filter((x) => x > nowMs - 1000); // real time, so a slow phone doesn't count extra taps
     const tps = R.taps.length; R.peak = Math.max(R.peak, tps);
     for (const c of SPRINT.cars) {
       let want;
