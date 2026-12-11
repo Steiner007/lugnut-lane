@@ -3351,7 +3351,7 @@ function washGame(job, j, done, detail) {
   };
   raf = requestAnimationFrame(loop);
   let px = 0, py = 0;
-  C.wrap.addEventListener('pointerdown', (e) => { e.preventDefault(); C.wrap.setPointerCapture?.(e.pointerId); down = true; [px, py] = C.toLocal(e); ptr = [px, py]; brush(px, py, px, py); });
+  C.wrap.addEventListener('pointerdown', (e) => { e.preventDefault(); try { C.wrap.setPointerCapture(e.pointerId); } catch (_) {} down = true; [px, py] = C.toLocal(e); ptr = [px, py]; brush(px, py, px, py); });
   C.wrap.addEventListener('pointermove', (e) => { const [x, y] = C.toLocal(e); ptr = [x, y]; if (down) { brush(x, y, px, py); px = x; py = y; } });
   const up = () => { down = false; }; C.wrap.addEventListener('pointerup', up); C.wrap.addEventListener('pointercancel', up);
   diyPhase(j, 0.02, `Step 1 of ${stages.length}: ${stages[0].label}`);
@@ -3395,7 +3395,7 @@ function paintGame(job, j, done) {
   };
   const loop = (t) => { const dt = Math.min(0.05, (t - last) / 1000); last = t; T += dt; gx.clearRect(0, 0, 600, 300); drawParts(gx, parts, dt); if (ptr && !finished) drawTool(gx, 'can', ptr[0], ptr[1], down, T); raf = requestAnimationFrame(loop); };
   raf = requestAnimationFrame(loop);
-  C.wrap.addEventListener('pointerdown', (e) => { e.preventDefault(); C.wrap.setPointerCapture?.(e.pointerId); down = true; [px, py] = C.toLocal(e); ptr = [px, py]; spray(px, py); });
+  C.wrap.addEventListener('pointerdown', (e) => { e.preventDefault(); try { C.wrap.setPointerCapture(e.pointerId); } catch (_) {} down = true; [px, py] = C.toLocal(e); ptr = [px, py]; spray(px, py); });
   C.wrap.addEventListener('pointermove', (e) => { const [x, y] = C.toLocal(e); ptr = [x, y]; if (down) { const n = Math.max(1, Math.ceil(Math.hypot(x - px, y - py) / 12)); for (let q = 1; q <= n; q++) spray(px + ((x - px) * q) / n, py + ((y - py) * q) / n); px = x; py = y; } });
   const up = () => { down = false; }; C.wrap.addEventListener('pointerup', up); C.wrap.addEventListener('pointercancel', up);
   diyPhase(j, 0.03, 'Spray the whole body');
@@ -3455,7 +3455,7 @@ function freshGame(job, j, done) {
   };
   raf = requestAnimationFrame(loop);
   C.wrap.addEventListener('pointerdown', (e) => {
-    e.preventDefault(); C.wrap.setPointerCapture?.(e.pointerId); down = true; ptr = C.toLocal(e);
+    e.preventDefault(); try { C.wrap.setPointerCapture(e.pointerId); } catch (_) {} down = true; ptr = C.toLocal(e);
     if (stage === 1) { stage = 2; AU.boing(); buzz(10); sparkleBurst(parts, 250, 350, 20, 130, 10); diyPhase(j, 0.97, 'Smells like pine!', 'Smells like pine!'); setTimeout(done, 1500); }
   });
   C.wrap.addEventListener('pointermove', (e) => { ptr = C.toLocal(e); });
@@ -3595,7 +3595,7 @@ function crankGame(job, j, done) {
   };
   const loop = (t) => { const dt = Math.min(0.05, (t - last) / 1000); last = t; if (holding) add(dt * 5.2); raf = requestAnimationFrame(loop); };
   raf = requestAnimationFrame(loop);
-  svg.addEventListener('pointerdown', (e) => { e.preventDefault(); svg.setPointerCapture?.(e.pointerId); lastA = null; });
+  svg.addEventListener('pointerdown', (e) => { e.preventDefault(); try { svg.setPointerCapture(e.pointerId); } catch (_) {} lastA = null; });
   svg.addEventListener('pointermove', (e) => { if (!e.buttons && e.pointerType !== 'touch') return; const r = svg.getBoundingClientRect(), a = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); if (lastA != null) { let d = a - lastA; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; if (d > 0) add(d); } lastA = a; });
   svg.addEventListener('pointerup', () => { lastA = null; });
   btn.addEventListener('pointerdown', (e) => { e.preventDefault(); holding = true; btn.classList.add('on'); });
@@ -3827,7 +3827,7 @@ function workTick(dt) {
   cm.position.copy(WORK.pos); cm.lookAt(WORK.look);
 }
 // drag on the screen to turn the car
-canvas.addEventListener('pointerdown', (e) => { if (!workOn()) return; e.stopImmediatePropagation(); canvas.setPointerCapture(e.pointerId); if (WORK.focus !== 'full') { WORK.spin = WORK.car ? WORK.car.root.rotation.y : 0; WORK.focus = 'full'; } WORK.drag = { x: e.clientX, s: WORK.spin }; WORK.auto = false; }, { capture: true });
+canvas.addEventListener('pointerdown', (e) => { if (!workOn()) return; e.stopImmediatePropagation(); try { canvas.setPointerCapture(e.pointerId); } catch (_) {} if (WORK.focus !== 'full') { WORK.spin = WORK.car ? WORK.car.root.rotation.y : 0; WORK.focus = 'full'; } WORK.drag = { x: e.clientX, s: WORK.spin }; WORK.auto = false; }, { capture: true });
 canvas.addEventListener('pointermove', (e) => { if (!workOn() || !WORK.drag) return; e.stopImmediatePropagation(); WORK.spin = WORK.drag.s + (e.clientX - WORK.drag.x) * 0.012; }, { capture: true });
 const workUp = (e) => { if (!WORK.drag) return; e.stopImmediatePropagation(); WORK.drag = null; };
 canvas.addEventListener('pointerup', workUp, { capture: true }); canvas.addEventListener('pointercancel', workUp, { capture: true });
@@ -4601,7 +4601,7 @@ ACTS.tripCrew = (id) => {
   else if (tripCtx.crew.length < seats) tripCtx.crew.push(id); else { toast('No more seats in this car'); return; }
   AU.click(); renderSheet();
 };
-ACTS.tripGo = () => { startTrip(tripCtx.trip, tripCtx.car, tripCtx.crew); tripCtx.crew = []; tripCtx.step = 1; UI.view.tab = 'active'; renderSheet(); syncLot(); };
+ACTS.tripGo = () => { startTrip(tripCtx.trip, tripCtx.car, tripCtx.crew); tripCtx.crew = []; tripCtx.step = 1; if (UI.view) { UI.view.tab = 'active'; renderSheet(); } syncLot(); };
 ACTS.collectTrip = (k) => { collectTrip(+k); renderSheet(); };
 
 /* ------------------------------------------------------------------ UI: race select */
@@ -4663,11 +4663,11 @@ function cashSection(car, away) {
   return `<div class="sec">Cash runs</div><p class="note">Race as often as you like. No fuel, no entry fee. A win pays ${Math.round(CASH_CUT * 100)}% of the purse.</p>
   <div class="rcCashGrid">${open.map((t) => { const type = t.type || 'street'; return `<div class="rcCash" style="--rt:${RACE_TYPES[type].color}"><b>${esc(t.name)}</b><small>${fitShort(car, type)}</small><span class="rcCashFoot"><span class="tag c">${fmt(cashPay(t))}</span><button class="btn sm gold" data-act="cashGo" data-a="${t.id}" ${away ? 'disabled' : ''}>Go</button></span></div>`; }).join('')}</div>`;
 }
-ACTS.cashGo = (id) => { const t = RACE_TIERS.find((x) => x.id === id); if (!t || t.l > S.level) return; closeSheet(); startRace(t, { cash: true }); };
+ACTS.cashGo = (id) => { if (raceBusy) return; const t = RACE_TIERS.find((x) => x.id === id); if (!t || t.l > S.level) return; closeSheet(); startRace(t, { cash: true }); };
 ACTS.raceSwap = () => { closeSheet(); openCars(S.activeCar); };
 ACTS.refuel = () => { if (!spendGems(1)) return; S.fuel = { n: FUEL_MAX, last: now() }; AU.buy(); renderSheet(); saveSoon(); };
 ACTS.raceGo = (id) => {
-  const t = RACE_TIERS.find((x) => x.id === id);
+  if (raceBusy) return; const t = RACE_TIERS.find((x) => x.id === id); if (!t) return;
   if (fuelNow().n < 1) { toast(`Out of race fuel. +1 in ${fmtT(fuelNext())}`, 'bad'); AU.error(); return; }
   if (t.fee && !spend(t.fee)) return;
   S.fuel.n--; if (S.fuel.n === FUEL_MAX - 1) S.fuel.last = now();
@@ -4696,6 +4696,7 @@ function blSection() {
   <div class="list">${nx ? blRow(nx, 'next') : `<div class="row sel"><span class="ic">${ICON.star}</span><span class="mid"><b>Tier 1 cleared!</b><small>Tier 2 (#90 to #81) comes in the next build.</small></span></div>`}${beaten.slice().reverse().map((b) => blRow(b, 'old')).join('')}</div>`;
 }
 ACTS.blGo = (rank) => {
+  if (raceBusy) return;
   const b = BL_TIER1.find((x) => x.rank === +rank); if (!b || !blOpen()) return;
   if (b !== blNext() && !S.bl.beaten[b.rank]) return;
   if (fuelNow().n < 1) { toast(`Out of race fuel. +1 in ${fmtT(fuelNext())}`, 'bad'); AU.error(); return; }
@@ -5385,7 +5386,7 @@ let gesture = null;
 const panVel = { x: 0, y: 0 };
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 canvas.addEventListener('pointerdown', (e) => {
-  AU.init(); canvas.setPointerCapture(e.pointerId);
+  AU.init(); try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
   if (pointers.size === 1) { gesture = { moved: false, t: performance.now() }; panVel.x = panVel.y = 0; }
   if (pointers.size === 2) { const [a, b] = [...pointers.values()]; gesture = { pinch: Math.hypot(a.x - b.x, a.y - b.y), z0: camState.wantZoom, moved: true }; }
@@ -5588,7 +5589,14 @@ function wipe() {
   el.hidden = false; el.classList.remove('out'); void el.offsetWidth; el.classList.add('in');
   return new Promise((res) => setTimeout(() => { res(); requestAnimationFrame(() => { el.classList.remove('in'); el.classList.add('out'); setTimeout(() => { el.hidden = true; el.classList.remove('out'); }, 380); }); }, 300));
 }
+// one race change at a time: a start or a leave that is still wiping the screen blocks the next one,
+// so a quick double tap can't start two races or leave the race screen half torn down
+let raceBusy = false;
 async function startRace(tier, opts = {}) {
+  if (raceBusy) return false; raceBusy = true;
+  try { await startRace0(tier, opts); return true; } catch (e) { console.warn('race start', e); return false; } finally { raceBusy = false; }
+}
+async function startRace0(tier, opts = {}) {
   if (PV) pvCancel(true);
   if (!RACE.scene) buildRaceScene();
   const me = S.cars.find((c) => c.uid === S.activeCar); const md = carDef(me.id); const ms = carStats(me);
@@ -5852,12 +5860,13 @@ function payRace() {
   saveSoon();
 }
 ACTS.raceLeave = () => { delete $('#modal').dataset.lock; closeModal(); endRaceMode(); };
-ACTS.raceAgain = () => { delete $('#modal').dataset.lock; closeModal(); const t = R.tier, blAgain = R.bl; payRace();
+ACTS.raceAgain = () => { if (!R || raceBusy) return; delete $('#modal').dataset.lock; closeModal(); const t = R.tier, blAgain = R.bl; payRace();
   if (R.cash) { $('#rBtn').style.visibility = ''; startRace(t, { cash: true }); return; } if (fuelNow().n < 1) { toast(`Out of race fuel. +1 in ${fmtT(fuelNext())}`, 'bad'); endRaceMode(); return; } if (t.fee && !spend(t.fee)) { endRaceMode(); return; } S.fuel.n--; if (S.fuel.n === FUEL_MAX - 1) S.fuel.last = now(); $('#rBtn').style.visibility = ''; startRace(t, blAgain ? { bl: blAgain } : {}); };
 async function endRaceMode() {
+  if (raceBusy) return;
   if (R && R.live) setPresence({ busy: false, race: null, acc: null, chal: null });
   if (R && R.leaving) return; if (R) R.leaving = true;
-  AU.whoosh(); await wipe();
+  raceBusy = true; AU.whoosh(); try { await wipe(); } finally { raceBusy = false; }
   payRace();
   RACE.active = false; document.body.classList.remove('racing'); AU.stopEngine(); $('#race').hidden = true; $('#hud').style.display = ''; $('#nav').style.display = ''; $('#rBtn').style.visibility = ''; $('#rMsg').textContent = ''; $('#rMsg').className = ''; clearFireworks();
   setNav('garage'); R = null;
@@ -6568,7 +6577,7 @@ function wagerPick(title, actGo, a) {
 const wagerOk = (w) => { w = Math.max(0, Math.round(+w || 0)); return WAGERS.includes(w) ? w : 0; };
 ACTS.ghost = (uid) => { const p = NET.players.find((x) => x.uid === uid); if (!p) return; if (carBusy(S.activeCar)) { toast('Your race car is on a road trip', 'bad'); return; } wagerPick(`Race ${nameOf(uid)}'s ghost`, 'ghostGo', uid); };
 ACTS.ghostGo = async (uid, w) => {
-  closeModal(); w = wagerOk(w); if (w > S.coins) { toast('Not enough cash for that bet', 'bad'); return; }
+  if (raceBusy) return; closeModal(); w = wagerOk(w); if (w > S.coins) { toast('Not enough cash for that bet', 'bad'); return; }
   const p = NET.players.find((x) => x.uid === uid); const car = p && cleanCar((p.cars || [])[0]); if (!car) return;
   if (carBusy(S.activeCar)) { toast('Your race car is on a road trip', 'bad'); return; }
   if (!useFuel()) return;
