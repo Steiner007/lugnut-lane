@@ -9,7 +9,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
-  BL_NAME, BL_TIER1, BL_UNLOCK, BLACK_MARKET, CARD_RULES, TIERS, MAX_CARS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
+  BL_NAME, BL_TIER1, BL_UNLOCK, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
 } from './data.js';
 import * as RP from './race.js';
 
@@ -185,6 +185,7 @@ function sanitize(s) {
   { const used = new Set(); s.bays.forEach((b) => { if (b.crew && (!s.crew.includes(b.crew) || used.has(b.crew))) b.crew = null; if (b.crew) used.add(b.crew); }); }
   s.autoSort = s.autoSort !== false;
   s.driveThru = s.driveThru !== false;
+  s.garage = clamp(Math.floor(num(s.garage, 0)), 0, 2); s.fav = Number.isFinite(s.fav) ? s.fav : null;
   s.recep = { model: s.recep && CHAR_MODELS.includes(s.recep.model) ? s.recep.model : undefined, lv: clamp(Math.floor(num(s.recep && s.recep.lv, 0)), 0, 3) };
   for (const id of s.crew) if (!s.staff[id]) s.staff[id] = legacyStaff(CREW.find((c) => c.id === id));
   for (const k of Object.keys(s.staff)) if (!s.crew.includes(k)) delete s.staff[k];
@@ -1053,7 +1054,6 @@ const BAY_Z = -3.1;
 const bayX = (i) => -8.6 + i * 3.05;
 const CARS_X = 300, RECEPT_X = -300; // My Cars garage and the reception office sit far from the shop, each its own scene
 const LOT = []; // parking spots inside the My Cars garage
-for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) LOT.push(new THREE.Vector3(CARS_X - 4.2 + c * 2.8, 0, -2.7 + r * 5.0));
 const SLOTS = [];
 DECOR.forEach((d) => SLOTS.push(new THREE.Vector3(d.x, 0, d.z))); // each lounge piece has its own spot
 const CURB = [new THREE.Vector3(18.1, 0, 1.4), new THREE.Vector3(20.7, 0, 1.4), new THREE.Vector3(23.3, 0, 1.4)]; // customer parking, right of the shop
@@ -1211,9 +1211,8 @@ function buildWorld() {
   }
   // decor slot hitboxes
   SLOTS.forEach((p, i) => hitbox(1.4, 1.8, 1.4, p, { type: 'slot', i }));
-  LOT.forEach((p, i) => hitbox(2.1, 1.6, 3.2, p, { type: 'lot', i }));
   CURB.forEach((p, i) => hitbox(2.3, 1.6, 4.2, p, { type: 'curb', i }));
-  buildTown(); buildCarsRoom(); buildReception();
+  buildTown(); rebuildCarsRoom(); buildReception();
   syncWallCut(true);
 }
 
@@ -1303,28 +1302,115 @@ function buildRoom(cx, cz, w, d, { wallMat, floorMat, h = 4.2, trim = '#22b89a',
   [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].forEach(([x, z]) => box(0.5, WALL_LOW + 0.2, 0.5, mat('#1f2633'), x, 0, z, world, false));
   return out;
 }
-function buildCarsRoom() {
-  const cx = CARS_X, cz = 0, W = 14, D = 11.6;
-  const floor = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#3b4250'; g.fillRect(0, 0, w, h); speckle(g, w, h, 2600, ['#4a5262', '#2f3541', '#6a7385'], 2); }, [6, 5]), roughness: 0.35, metalness: 0.15 });
-  const wallM = mat('#e9e2d4', { roughness: 0.9 });
-  const R = buildRoom(cx, cz, W, D, { wallMat: wallM, floorMat: floor, trim: '#ffc533', doorFront: cx });
-  // parking bays: white lines and numbers
-  const lineM = new THREE.MeshBasicMaterial({ color: '#f4f1e8' });
+/* ---- My Cars garage: starts as a cramped old shed, upgrades into a clean garage and then a showroom with a podium */
+const GARAGE = [
+  { name: 'Old Shed', cap: 12, cols: 6, d: 11.6, c: 0, l: 1, desc: '12 spots, one bare bulb' },
+  { name: 'Clean Garage', cap: 16, cols: 8, d: 11.6, c: 18000, l: 5, desc: '16 spots, bright lights, tool chests' },
+  { name: 'Showroom', cap: 20, cols: 10, d: 17.6, c: 75000, l: 10, desc: '20 spots, polished floor, neon and a podium for your favorite car' },
+];
+const garageLv = () => clamp(Math.floor(Number(S && S.garage) || 0), 0, GARAGE.length - 1);
+const maxCars = () => GARAGE[garageLv()].cap;
+const garageW = () => GARAGE[garageLv()].cols * 2.8 + 2.4;
+const garageD = () => GARAGE[garageLv()].d;
+function layoutLot() {
+  const G = GARAGE[garageLv()]; LOT.length = 0;
+  for (let r = 0; r < 2; r++) for (let c = 0; c < G.cols; c++) LOT.push(new THREE.Vector3(CARS_X - (G.cols - 1) * 1.4 + c * 2.8, 0, -2.7 + r * 5.0 - (G.d > 12 ? 3 : 0)));
+}
+let carsRoomG = null, carsRoomLv = -1;
+const PODIUM = { car: null, uid: null, key: '', disc: null, spot: null };
+function rebuildCarsRoom() {
+  if (carsRoomG) {
+    const dead = new Set(); carsRoomG.traverse((o) => dead.add(o));
+    WALLS3D.sides = WALLS3D.sides.filter((s) => !dead.has(s.upper));
+    for (let k = pickables.length - 1; k >= 0; k--) if (dead.has(pickables[k])) pickables.splice(k, 1);
+    world.remove(carsRoomG); carsRoomG.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    if (PODIUM.car) { disposeCar(PODIUM.car); PODIUM.car = null; PODIUM.key = ''; }
+  }
+  layoutLot(); carsRoomLv = garageLv();
+  const n0 = world.children.length;
+  buildCarsRoomLv(garageLv());
+  carsRoomG = new THREE.Group(); carsRoomG.name = 'carsRoom';
+  world.children.slice(n0).forEach((o) => carsRoomG.add(o));
+  world.add(carsRoomG);
+  if (typeof syncLot === 'function' && S && S.cars) { for (const [, e] of lotCars) if (!e.car.driving) e.car.root.position.set(0, -50, 0); syncLot(); }
+}
+function buildCarsRoomLv(lv) {
+  const cx = CARS_X, cz = garageD() > 12 ? 0 : 0, W = garageW(), D = garageD(), G = GARAGE[lv];
+  let floor, wallM, trim;
+  if (lv === 0) { // old shed: stained concrete, plywood walls
+    floor = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#6a645a'; g.fillRect(0, 0, w, h); speckle(g, w, h, 2400, ['#5a554c', '#7a746a', '#4c4840'], 2); for (let k = 0; k < 9; k++) { const gr = g.createRadialGradient(0, 0, 2, 0, 0, rand(12, 30)); gr.addColorStop(0, 'rgba(20,18,15,.55)'); gr.addColorStop(1, 'rgba(20,18,15,0)'); g.save(); g.translate(rand(0, w), rand(0, h)); g.scale(1, rand(0.5, 1)); g.fillStyle = gr; g.fillRect(-40, -40, 80, 80); g.restore(); } g.strokeStyle = 'rgba(30,28,24,.6)'; g.lineWidth = 1.5; for (let k = 0; k < 4; k++) { g.beginPath(); let x = rand(0, w), y = rand(0, h); g.moveTo(x, y); for (let s = 0; s < 6; s++) { x += rand(-24, 24); y += rand(-24, 24); g.lineTo(x, y); } g.stroke(); } }, [5, 4]), roughness: 0.95 });
+    wallM = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => { for (let x = 0; x < w; x += 64) { g.fillStyle = pick(['#a07a50', '#946f47', '#a9845a']); g.fillRect(x, 0, 63, h); speckle(g, 64, h, 80, ['#86613b', '#b58f62'], 2); g.fillStyle = '#5e4128'; g.fillRect(x + 62, 0, 2, h); } }, [6, 1]), roughness: 0.95 });
+    trim = '#6b4a2a';
+  } else if (lv === 1) {
+    floor = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#3b4250'; g.fillRect(0, 0, w, h); speckle(g, w, h, 2600, ['#4a5262', '#2f3541', '#6a7385'], 2); }, [6, 5]), roughness: 0.35, metalness: 0.15 });
+    wallM = mat('#e9e2d4', { roughness: 0.9 }); trim = '#ffc533';
+  } else {
+    floor = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#20252e'; g.fillRect(0, 0, w, h); speckle(g, w, h, 1200, ['#2a303b', '#181c23'], 2); g.strokeStyle = 'rgba(255,255,255,.06)'; g.lineWidth = 2; for (let x = 0; x <= w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); g.beginPath(); g.moveTo(0, x); g.lineTo(w, x); g.stroke(); } }, [8, 6]), roughness: 0.12, metalness: 0.35 });
+    wallM = mat('#f4f4f2', { roughness: 0.7 }); trim = '#1fd1b2';
+  }
+  const R = buildRoom(cx, cz, W, D, { wallMat: wallM, floorMat: floor, trim, doorFront: cx });
+  // parking spots
+  const lineM = new THREE.MeshBasicMaterial({ color: lv === 0 ? '#d9cfb8' : '#f4f1e8', transparent: lv === 0, opacity: lv === 0 ? 0.55 : 1 });
+  const half = LOT.length / 2;
   LOT.forEach((p, i) => {
     [-1.4, 1.4].forEach((dx) => { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 4.4), lineM); l.rotation.x = -Math.PI / 2; l.position.set(p.x + dx, 0.03, p.z); world.add(l); });
-    const n = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45), new THREE.MeshBasicMaterial({ map: signTex(String(i + 1), '#ffc533', '#1f2633', 256, 128), transparent: true })); n.rotation.x = -Math.PI / 2; n.position.set(p.x, 0.035, p.z + (i < 4 ? -2.0 : 2.0)); world.add(n);
+    const n = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45), new THREE.MeshBasicMaterial({ map: signTex(String(i + 1), lv === 2 ? '#1fd1b2' : lv === 0 ? '#d9cfb8' : '#ffc533', '#1f2633', 256, 128), transparent: true })); n.rotation.x = -Math.PI / 2; n.position.set(p.x, 0.035, p.z + (i < half ? -2.0 : 2.0)); world.add(n);
   });
-  // back wall: sign, tool chests, tire racks, lights
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.5), new THREE.MeshStandardMaterial({ map: signTex('MY CARS', '#ffc533', '#1f2633'), roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.15 }));
-  sign.material.emissiveMap = sign.material.map; sign.position.set(cx, 3.2, -D / 2 + 0.2); R.back.add(sign);
+  LOT.forEach((p, i) => hitbox(2.1, 1.6, 3.2, p, { type: 'lot', i }));
+  const backZ = cz - D / 2;
+  const signTxt = lv === 2 ? 'SHOWROOM' : 'MY CARS';
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(lv === 0 ? 4.2 : 6, lv === 0 ? 1.1 : 1.5), new THREE.MeshStandardMaterial({ map: signTex(signTxt, lv === 0 ? '#c9b48a' : lv === 2 ? '#1f2633' : '#ffc533', lv === 0 ? '#5a3a1e' : lv === 2 ? '#1fd1b2' : '#1f2633'), roughness: 0.6, emissive: '#ffffff', emissiveIntensity: lv === 2 ? 0.6 : 0.15 }));
+  sign.material.emissiveMap = sign.material.map; sign.position.set(cx, 3.2, backZ + 0.2); if (lv === 0) sign.rotation.z = 0.04; R.back.add(sign);
+  if (lv === 0) {
+    // one bare bulb, cardboard boxes, a pile of old tires, a cobwebbed shelf
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), new THREE.MeshStandardMaterial({ color: '#fff0c0', emissive: '#ffcf70', emissiveIntensity: 2.5 })); bulb.position.set(cx, 3.5, 0); world.add(bulb);
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.7), mat('#222')); cord.position.set(cx, 3.95, 0); world.add(cord);
+    const pl = new THREE.PointLight('#ffd08a', 9, 15, 1.6); pl.position.set(cx, 3.4, 0); world.add(pl);
+    const boxM = mat('#b78a55', { roughness: 0.95 });
+    [[-W / 2 + 0.7, backZ + 0.6, 0.9], [-W / 2 + 1.5, backZ + 0.55, 0.7], [-W / 2 + 0.8, backZ + 0.6, 0.55, 0.9]].forEach(([x, z, s, y = 0]) => box(s, s * 0.8, s, boxM, cx + x, y, z));
+    const tireM = mat('#25272c', { roughness: 0.95 });
+    for (let k = 0; k < 5; k++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.15, 8, 14), tireM); t.rotation.x = Math.PI / 2; t.rotation.z = rand(-0.3, 0.3); t.position.set(cx + W / 2 - 0.8 + rand(-0.1, 0.1), 0.15 + k * 0.28, backZ + 0.8); world.add(t); }
+    box(0.4, 1.6, 2.2, mat('#7a5a38'), cx - W / 2 + 0.3, 0, -0.6, world, false);
+    return;
+  }
   const redM = mat('#d8312a', { roughness: 0.4, metalness: 0.2 });
-  [cx - 5.6, cx + 4.6].forEach((x) => { box(1.1, 1.0, 0.6, redM, x + 0.5, 0, -D / 2 + 0.55); box(1.12, 0.06, 0.62, mat('#1f2633'), x + 0.5, 1.0, -D / 2 + 0.55, world, false); });
+  [cx - W / 2 + 1.4, cx + W / 2 - 2.4].forEach((x) => { box(1.1, 1.0, 0.6, redM, x + 0.5, 0, backZ + 0.55); box(1.12, 0.06, 0.62, mat('#1f2633'), x + 0.5, 1.0, backZ + 0.55, world, false); });
   const tireM = mat('#25272c', { roughness: 0.95 });
   for (let k = 0; k < 4; k++) for (let j = 0; j < 2; j++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.15, 8, 16), tireM); t.position.set(cx - W / 2 + 0.45, 0.5 + j * 0.8, -2.6 + k * 0.42); t.rotation.y = Math.PI / 2; world.add(t); }
-  box(0.1, 1.9, 2.0, mat('#3a3f4a', { metalness: 0.5 }), cx - W / 2 + 0.25, 0, -2.0, world, false);
-  const pl = new THREE.PointLight('#fff1d6', 14, 18, 1.4); pl.position.set(cx, 3.6, 0); world.add(pl);
-  place('furn:pottedPlant', cx + W / 2 - 0.7, -D / 2 + 0.7, 1.8);
+  const pl = new THREE.PointLight('#fff4e0', lv === 2 ? 22 : 16, W + 6, 1.3); pl.position.set(cx, 3.8, 0); world.add(pl);
+  place('furn:pottedPlant', cx + W / 2 - 0.7, backZ + 0.7, 1.8);
+  if (lv === 2) {
+    // neon strip along the back wall and a turning podium up front for your favorite car
+    const neon = new THREE.Mesh(new THREE.BoxGeometry(W - 1, 0.08, 0.08), new THREE.MeshStandardMaterial({ color: '#1fd1b2', emissive: '#1fd1b2', emissiveIntensity: 3 })); neon.position.set(cx, 2.3, backZ + 0.25); world.add(neon);
+    place('furn:pottedPlant', cx - W / 2 + 0.7, cz + D / 2 - 0.7, 1.8);
+    const px = cx + 2.8, pz = cz + D / 2 - 4.3;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.15, 0.3, 40), mat('#1f2633', { roughness: 0.3, metalness: 0.6 })); base.position.set(px, 0.15, pz); base.castShadow = true; base.receiveShadow = true; world.add(base);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.02, 0.05, 8, 48), new THREE.MeshStandardMaterial({ color: '#1fd1b2', emissive: '#1fd1b2', emissiveIntensity: 2.5 })); ring.rotation.x = Math.PI / 2; ring.position.set(px, 0.3, pz); world.add(ring);
+    const disc = new THREE.Group(); disc.position.set(px, 0.31, pz); world.add(disc); hitbox(4, 1.8, 4, new THREE.Vector3(px, 0, pz), { type: 'podium' }); PODIUM.disc = disc; PODIUM.spot = new THREE.Vector3(px, 0, pz);
+    const spot = new THREE.SpotLight('#ffffff', 40, 9, 0.5, 0.5, 1.2); spot.position.set(px, 4.0, pz + 0.4); spot.target.position.set(px, 0, pz); world.add(spot, spot.target);
+    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.4), new THREE.MeshStandardMaterial({ map: signTex('FAVORITE', '#1fd1b2', '#1f2633', 512, 128), roughness: 0.5 })); plaque.position.set(px, 0.15, pz + 2.17); world.add(plaque);
+  } else PODIUM.disc = null;
 }
+// the podium shows your favorite car (your race car unless you pick another)
+function syncPodium() {
+  if (!PODIUM.disc || NET.visit) { if (PODIUM.car) { disposeCar(PODIUM.car); PODIUM.car = null; PODIUM.key = ''; } return; }
+  const c = S.cars.find((x) => x.uid === S.fav) || S.cars.find((x) => x.uid === S.activeCar) || S.cars[0]; if (!c) return;
+  const d = carDef(c.id), key = c.uid + '|' + lotKey(c);
+  if (PODIUM.key === key) return;
+  if (!ASSETS['car:' + d.model]) { need(['car:' + d.model]).then(() => { PODIUM.key = ''; syncPodium(); }); return; }
+  if (PODIUM.car) disposeCar(PODIUM.car);
+  PODIUM.car = makeCar(d.model, c); PODIUM.disc.add(PODIUM.car.root); PODIUM.key = key; PODIUM.uid = c.uid;
+}
+function podiumTick(dt) { if (PODIUM.disc && camState.scene === 'cars') PODIUM.disc.rotation.y += dt * 0.4; }
+function garageTree() {
+  const lv = garageLv();
+  return `<div class="tree"><div class="treeHead"><span class="ic">${ICON.car}</span><span class="mid"><b>My Cars garage</b><small>${esc(GARAGE[lv].name)} · ${S.cars.length}/${maxCars()} cars</small></span><span class="tag x">${lv + 1}/${GARAGE.length}</span></div>${GARAGE.map((g, k) => {
+    const own = k <= lv, next = k === lv + 1, lock = g.l > S.level;
+    const end = own ? '<span class="tag x">Owned</span>' : next ? (lock ? `<span class="tag t">Lv ${g.l}</span>` : `<button class="btn sm" data-act="buyGarage"><span class="tag c">${fmt(g.c)}</span></button>`) : `<span class="tag t">${lock ? `Lv ${g.l}` : fmt(g.c)}</span>`;
+    return `<div class="node ${own ? 'own' : next ? 'next' : 'later'}"><i class="pip"></i><span class="mid"><b>${esc(g.name)}</b><small>${esc(g.desc)}</small></span><span class="end">${end}</span></div>`;
+  }).join('')}</div>`;
+}
+
 function buildReception() {
   const cx = RECEPT_X, cz = 0, W = 12, D = 10.4;
   const floor = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#c9a77c'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 32) { g.fillStyle = 'rgba(80,50,20,.18)'; g.fillRect(0, y, w, 2); for (let x = (y / 32 % 2) * 64; x < w; x += 128) g.fillRect(x, y, 2, 32); } speckle(g, w, h, 900, ['#b58f62', '#d8b98f']); }, [5, 4]), roughness: 0.7 });
@@ -2363,6 +2449,7 @@ function lotKey(c) { return [c.id, c.paint, c.glow, c.ride, c.rims, c.finish, c.
 function restyleAllCars() { for (const [uid, e] of lotCars) { const c = S.cars.find((x) => x.uid === uid); if (c) styleCar(e.car, c); } }
 function syncLot() {
   if (NET.visit) return;
+  if (carsRoomLv !== garageLv()) { rebuildCarsRoom(); return; }
   const seen = new Set();
   S.cars.slice(0, LOT.length).forEach((c, idx) => {
     seen.add(c.uid);
@@ -2381,6 +2468,7 @@ function syncLot() {
     L.show = !!L.html;
   });
   for (const [uid, e] of lotCars) if (!seen.has(uid)) { disposeCar(e.car); lotCars.delete(uid); const L = lotLabels.get(uid); if (L) { L.remove(); lotLabels.delete(uid); } }
+  syncPodium();
 }
 
 /* ------------------------------------------------------------------ decor */
@@ -3353,7 +3441,7 @@ function carsView(tab) {
   const d = carDef(c.id);
   if (tab === 'garage') {
     return `<div class="list">${S.cars.map((x) => { const xd = carDef(x.id), st = carStats(x); return `<button class="row ${x.uid === carSel ? 'sel' : ''}" data-act="selCar" data-a="${x.uid}"><span class="ic"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span></span><span class="mid"><b>${esc(xd.name)} ${rarTag(xd)}</b><small>PI ${st.pi} · ${xd.seats} seats${carBusy(x.uid) ? ' · on a trip' : ''}${x.finish && x.finish !== 'gloss' ? ` · ${finishDef(x.finish).name}` : ''}</small></span><span class="end">${x.uid === S.activeCar ? '<span class="tag x">Race car</span>' : ''}<span class="sw" style="width:22px;height:22px;border-radius:7px;background:${x.paint}"></span></span></button>`; }).join('')}</div>
-      <div class="acts" style="display:flex;gap:8px;margin-top:12px">${c.uid !== S.activeCar ? `<button class="btn" data-act="setActive">Use for racing</button>` : ''}${S.cars.length > 1 && !carBusy(c.uid) ? `<button class="btn ghost" data-act="sellCar">Sell for ${fmt(Math.round(d.price * 0.5))}</button>` : ''}</div>
+      <div class="acts" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">${c.uid !== S.activeCar ? `<button class="btn" data-act="setActive">Use for racing</button>` : ''}${garageLv() >= 2 && (S.fav || S.activeCar) !== c.uid ? `<button class="btn ghost" data-act="favCar" data-a="${c.uid}">Put on podium</button>` : ''}${S.cars.length > 1 && !carBusy(c.uid) ? `<button class="btn ghost" data-act="sellCar">Sell for ${fmt(Math.round(d.price * 0.5))}</button>` : ''}</div>
       ${S.cars.length > LOT.length ? `<p class="note">Your lot shows ${LOT.length} cars. The rest wait in storage.</p>` : ''}`;
   }
   if (tab === 'style') {
@@ -3579,7 +3667,7 @@ function rareCarsView() {
 }
 async function grantCar(id, how) {
   const d = carDef(id);
-  if (S.cars.length >= MAX_CARS) { const v = Math.round(d.price * 0.5); addCoins(v, { x: innerWidth / 2, y: innerHeight / 2 }); toast(`Lot is full (${MAX_CARS} cars). Sold the ${d.name} for ${fmt(v)}.`, 'bad'); return; }
+  if (S.cars.length >= maxCars()) { const v = Math.round(d.price * 0.5); addCoins(v, { x: innerWidth / 2, y: innerHeight / 2 }); toast(`Lot is full (${maxCars()} cars). Sold the ${d.name} for ${fmt(v)}.`, 'bad'); return; }
   await need(['car:' + d.model]);
   const c = { uid: S.nextUid++, id, paint: d.paint, finish: d.finish || 'gloss', glow: d.rarity === 'legendary' ? '#ffcf3d' : null, ride: 'stock', rims: d.rarity === 'common' ? 'stock' : 'chrome', eng: 0, tires: 0, gear: 0, nitro: 0 };
   S.cars.push(c); carSel = c.uid; syncLot(); saveSoon();
@@ -3754,7 +3842,7 @@ function barnFinish() {
   const B = BARNX.run; if (!B || B.done) return; B.done = true;
   if (B.found) {
     const d = B.found;
-    if (S.cars.length >= MAX_CARS) { const v = Math.round(d.price * 0.5); addCoins(v, { x: innerWidth / 2, y: innerHeight / 2 }); toast(`Lot is full (${MAX_CARS} cars). Sold the ${d.name} for ${fmt(v)}.`, 'bad'); }
+    if (S.cars.length >= maxCars()) { const v = Math.round(d.price * 0.5); addCoins(v, { x: innerWidth / 2, y: innerHeight / 2 }); toast(`Lot is full (${maxCars()} cars). Sold the ${d.name} for ${fmt(v)}.`, 'bad'); }
     else { const c = { uid: S.nextUid++, id: d.id, paint: d.paint, finish: d.finish || 'gloss', glow: d.rarity === 'legendary' ? '#ffcf3d' : null, ride: 'stock', rims: 'chrome', eng: 0, tires: 0, gear: 0, nitro: 0 }; S.cars.push(c); carSel = c.uid; syncLot(); toast(`${d.name} is parked in your garage`, 'good'); }
   } else if (B.pay) { S.gems += B.pay.gems; addCoins(B.pay.coins, { x: innerWidth / 2, y: innerHeight * 0.4 }); }
   else { const coins = Math.round(B.cost * 1.1); addCoins(coins, { x: innerWidth / 2, y: innerHeight * 0.4 }); }
@@ -3830,7 +3918,7 @@ ACTS.buyCar = (id) => {
   modal(`<h3>${esc(d.name)}</h3><p>${esc(d.blurb)}</p><div class="big">${fmt(carPrice(d))}</div><div class="acts"><button class="btn ghost" data-act="closeModal">Not now</button><button class="btn" data-act="buyCarYes" data-a="${id}">Buy it</button></div>`);
 };
 ACTS.buyCarYes = async (id) => {
-  if (S.cars.length >= MAX_CARS) { toast(`Your lot holds ${MAX_CARS} cars per shop. Sell one first.`, 'bad'); AU.error(); closeModal(); return; }
+  if (S.cars.length >= maxCars()) { toast(`Your lot holds ${maxCars()} cars per shop. Sell one first.`, 'bad'); AU.error(); closeModal(); return; }
   const d = carDef(id), price = carPrice(d); if (S.coins < price) { spend(price); return; }
   closeModal(); await need(['car:' + d.model]); if (!spend(price)) return;
   const c = { uid: S.nextUid++, id, paint: d.paint, glow: null, ride: 'stock', rims: 'stock', eng: 0, tires: 0, gear: 0, nitro: 0, ...stockLook(d) };
@@ -3868,7 +3956,7 @@ function upgView() {
       const end = own ? '<span class="tag x">Owned</span>' : next ? (lock ? `<span class="tag t">Lv ${t.l}</span>` : `<button class="btn sm" data-act="buyUpg" data-a="${br.id}"><span class="tag c">${fmt(t.c)}</span></button>`) : `<span class="tag t">${lock ? `Lv ${t.l}` : fmt(t.c)}</span>`;
       return `<div class="node ${own ? 'own' : next ? 'next' : 'later'}"><i class="pip"></i><span class="mid"><b>${esc(t.name)}</b><small>${esc(desc)}</small></span><span class="end">${end}</span></div>`;
     }).join('')}</div>`;
-  }).join('')}${comfortTree()}<div class="sec">Front desk</div>${deskView()}`;
+  }).join('')}${garageTree()}${comfortTree()}<div class="sec">Front desk</div>${deskView()}`;
 }
 // customer comfort: the old waiting-area steps, bought here one at a time. Each step means bigger tips on crew jobs.
 function comfortTree() {
@@ -3895,6 +3983,17 @@ ACTS.buyUpg = (id) => {
   AU.levelUp(); confetti(26); addXp(Math.max(5, Math.round(t.c / 80)));
   toast(`${t.name} installed!`, 'good');
   renderSheet(); refreshNavDots(); saveSoon();
+};
+ACTS.favCar = (uid) => { uid = +uid; if (!S.cars.some((c) => c.uid === uid)) return; S.fav = uid; PODIUM.key = ''; syncPodium(); AU.click(); toast(garageLv() >= 2 ? 'On the podium now' : 'Set as your favorite. It goes on the podium once you have a Showroom', 'good'); renderSheet(); saveSoon(); };
+ACTS.buyGarage = () => {
+  const nx = GARAGE[garageLv() + 1]; if (!nx) return;
+  if (nx.l > S.level) { toast(`Unlocks at level ${nx.l}`, 'bad'); AU.error(); return; }
+  if (!spend(nx.c)) return;
+  S.garage = garageLv() + 1; saveSoon();
+  AU.levelUp(); confetti(40); addXp(Math.max(10, Math.round(nx.c / 120)));
+  rebuildCarsRoom(); syncPodium(); if (camState.scene === 'cars') goScene('cars');
+  toast(`${nx.name} built! ${nx.cap} car spots now.`, 'good');
+  renderSheet();
 };
 function openShop(tab = 'upg', slot = null) {
   shopSlot = slot;
@@ -4353,7 +4452,7 @@ function blClaim(c, b) {
   } else if (c.k === 'slip') {
     S.bl.slip[b.rank] = true;
     const d = carDef(b.car);
-    if (S.cars.length >= MAX_CARS) { const v = Math.round(d.price * 0.8); addCoins(v, at); toast(`Your lot is full, so you sold their ${d.name} for ${fmt(v)}.`, 'bad'); }
+    if (S.cars.length >= maxCars()) { const v = Math.round(d.price * 0.8); addCoins(v, at); toast(`Your lot is full, so you sold their ${d.name} for ${fmt(v)}.`, 'bad'); }
     else { S.cars.push({ uid: S.nextUid++, id: b.car, paint: b.paint, finish: 'gloss', glow: b.boss ? '#ff3df2' : null, ride: 'lowered', rims: 'black', eng: b.eng, tires: b.tires, gear: b.gear, nitro: b.nitro, slip: b.rank }); need(['car:' + d.model]).then(() => syncLot()); toast(`Their ${d.name} is yours!`, 'good'); AU.levelUp(); confetti(50); }
   }
   saveSoon();
@@ -4383,7 +4482,7 @@ function moveView() {
   const cur = SHOPS[S.shop], nx = SHOPS[S.shop + 1];
   if (!nx) return `<div class="empty">You run ${esc(cur.name)}, the biggest shop in town. More shops are coming.</div>`;
   const ready = S.level >= nx.l && S.coins >= nx.cost;
-  return `<div class="row sel"><span class="ic">${ICON.bay}</span><span class="mid"><b>Now: ${esc(cur.name)}</b><small>Shop ${S.shop + 1} · ${S.cars.length}/${MAX_CARS} cars · perks: ${S.perks.length ? S.perks.map((p) => PERKS.find((x) => x.id === p).name).join(', ') : 'none yet'}</small></span></div>
+  return `<div class="row sel"><span class="ic">${ICON.bay}</span><span class="mid"><b>Now: ${esc(cur.name)}</b><small>Shop ${S.shop + 1} · ${S.cars.length}/${maxCars()} cars · perks: ${S.perks.length ? S.perks.map((p) => PERKS.find((x) => x.id === p).name).join(', ') : 'none yet'}</small></span></div>
   <div class="row"><span class="ic">${ICON.star}</span><span class="mid"><b>Next: ${esc(nx.name)}</b><small>All 6 bays open on day one. Customers pay ${Math.round(nx.pay * 100 - 100)}% more. You pick a new perk.</small><small>Needs level ${nx.l} and $${fmt(nx.cost)} (you have level ${S.level}, ${fmt(S.coins)}).</small></span></div>
   <p class="note">Moving spends all your cash. Shop upgrades, bays and crew start over (Dex comes with you, and you stop paying everyone else). You keep your level, gems, decor, ${BL_NAME} progress and black market parts. You keep ${keepN()} of your cars and sell the rest to Big Lou, who lets you gamble for a better price. Running jobs and trips are cancelled.</p>
   <button class="btn wide ${ready ? 'gold' : ''}" data-act="moveStart" ${ready ? '' : 'disabled'}>Move to ${esc(nx.name)}</button>`;
@@ -5037,7 +5136,7 @@ function panBy(dx, dy) {
    The bottom tabs jump between them (with a quick fade), so nothing in one blocks the view of another. */
 const SCENES = {
   shop: { x0: -24, x1: 26, z0: -10, z1: 14, home: () => HOME(), zoom: 1 },
-  cars: { x0: CARS_X - 7, x1: CARS_X + 7, z0: -5, z1: 5, home: () => new THREE.Vector3(CARS_X, 0, 0.2), zoom: () => (phoneish() ? 1.0 : 1.05) },
+  cars: { get x0() { return CARS_X - garageW() / 2; }, get x1() { return CARS_X + garageW() / 2; }, get z0() { return -garageD() / 2 + 0.8; }, get z1() { return garageD() / 2 - 0.8; }, home: () => new THREE.Vector3(CARS_X, 0, 0.2), zoom: () => (phoneish() ? 1.0 : 1.05) * Math.min(1, 16.4 / garageW()) },
   reception: { x0: RECEPT_X - 6, x1: RECEPT_X + 6, z0: -5, z1: 5, home: () => new THREE.Vector3(RECEPT_X, 0, 0), zoom: () => (phoneish() ? 1.15 : 1.2) },
 };
 const sceneOf = (p) => (p.x > 150 ? 'cars' : p.x < -150 ? 'reception' : 'shop');
@@ -5102,6 +5201,7 @@ function tapAt(x, y) {
   const d = hits[0].object.userData.pick;
   if (d.type === 'bay') tapBay(d.i);
   else if (d.type === 'slot') tapSlot(d.i);
+  else if (d.type === 'podium') { if (PODIUM.uid != null && S.cars.some((c) => c.uid === PODIUM.uid)) { AU.click(); openCars(PODIUM.uid); } }
   else if (d.type === 'lot') { const c = S.cars[d.i]; if (c) { AU.click(); openCars(c.uid); } }
   else if (d.type === 'curb') { const c = S.curb.find((k) => k.spot === d.i); if (c) tapCurb(c.key); }
   else if (d.type === 'future') tapFuture(d.kind);
@@ -5522,7 +5622,7 @@ ACTS.adminDo = async (k) => {
   else if (k === 'max') { S.level = MAX_LEVEL; S.xp = 0; }
   else if (k === 'fuel') S.fuel = { n: FUEL_MAX, last: now() };
   else if (k === 'jobs') { const t = now(); for (const b of S.bays) if (b.job) { b.job.start = t - 1; b.job.end = t; } for (const tr of S.trips || []) if (tr && tr.end) tr.end = t; }
-  else if (k === 'cars') { closeModal(); const ids = CARS.map((c) => c.id).filter((id) => !ownsCar(id)); for (let n = 0; n < 5 && ids.length && S.cars.length < MAX_CARS; n++) { const id = ids.splice(Math.floor(Math.random() * ids.length), 1)[0]; const d = carDef(id); await need(['car:' + d.model]); S.cars.push({ uid: S.nextUid++, id, paint: d.paint, finish: d.finish || 'gloss', glow: null, ride: 'stock', rims: 'stock', eng: 0, tires: 0, gear: 0, nitro: 0 }); } syncLot(); toast('Added cars'); return; }
+  else if (k === 'cars') { closeModal(); const ids = CARS.map((c) => c.id).filter((id) => !ownsCar(id)); for (let n = 0; n < 5 && ids.length && S.cars.length < maxCars(); n++) { const id = ids.splice(Math.floor(Math.random() * ids.length), 1)[0]; const d = carDef(id); await need(['car:' + d.model]); S.cars.push({ uid: S.nextUid++, id, paint: d.paint, finish: d.finish || 'gloss', glow: null, ride: 'stock', rims: 'stock', eng: 0, tires: 0, gear: 0, nitro: 0 }); } syncLot(); toast('Added cars'); return; }
   AU.buy(); bumpHud(); syncFutureShops(); if (typeof syncBaysSoon === 'function') syncBaysSoon(); adminPanel();
 };
 ACTS.adminExit = () => { ADMIN.on = false; noSave = true; AU.whoosh(); location.reload(); };
@@ -6584,7 +6684,7 @@ function frame() {
   Object.values(crewChars).forEach((ch) => { if (ch.label) { ch.label.pos.set(ch.obj.position.x, 1.75, ch.obj.position.z); ch.label.show = ch.obj.visible && camState.zoom > 1.3; } });
   trafficT -= dt;
   if (trafficT <= 0) { trafficT = rand(2.2, 6); spawnTraffic(); }
-  fbTick(dt); bagTick(dt); loungeTick(dt); futureTick(dt);
+  fbTick(dt); bagTick(dt); loungeTick(dt); futureTick(dt); podiumTick(dt);
   wanderT -= dt;
   if (wanderT <= 0) { wanderT = rand(5, 11); crewWander(); }
   if (slowT > 0.25) {
