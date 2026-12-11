@@ -2913,10 +2913,12 @@ const sheet = $('#sheet');
 function openSheet(title, render, { tabs = null, tab = null, tall = false } = {}) {
   if (NET.visit && title !== 'Friends' && !title.startsWith('Chat · ')) { toast('You\'re visiting. Tap Go home to work on your shop.'); return; }
   AU.init();
+  const same = sheet.classList.contains('open') && UI.view && UI.view.title === title && UI.view.tab === tab; // a refresh of the same sheet keeps its scroll
   UI.view = { title, render, tabs, tab };
   $('#sheetTitle').textContent = title;
   sheet.classList.toggle('tall', tall);
   renderSheet();
+  if (!same) $('#sheetBody').scrollTop = 0;
   if (!sheet.classList.contains('open')) { AU.open(); }
   sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false');
   requestAnimationFrame(() => { UI.sheetH = sheet.offsetHeight; UI.sheetW = sheet.offsetWidth; updateCamProj(); });
