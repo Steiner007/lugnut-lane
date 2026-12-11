@@ -3699,14 +3699,17 @@ function carsView(tab) {
       }).join('') + `<p class="note">More power makes the tach climb faster, so shifting gets harder. A better gearbox widens the green and the light-blue Elite band.</p>` + bmView(c);
   }
   if (tab === 'dealer') {
-    return rareCarsView() + `<div class="sec">Dealer</div><div class="list">${CARS.filter((x) => x.price > 0 && !x.special).map((x) => {
+    const forSale = CARS.filter((x) => x.price > 0 && !x.special), firstLock = forSale.findIndex((x) => x.l > S.level);
+    return `<div class="sec">Dealer</div><div class="list">${forSale.filter((x, k) => x.l <= S.level || k === firstLock).map((x) => {
       const lock = x.l > S.level, own = S.cars.filter((o) => o.id === x.id).length; const st = carStats({ id: x.id, eng: 0, tires: 0, gear: 0, nitro: 0 });
       const deal = x.id === dailyDeal();
       return `<div class="row ${lock ? 'lock' : ''} ${deal ? 'sel' : ''}"><span class="ic"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span></span><span class="mid"><b>${esc(x.name)} ${rarTag(x)}${deal ? ' <span class="tag" style="color:var(--red2)">Deal of the day −25%</span>' : ''}</b><small>${lock ? `Level ${x.l}` : esc(x.blurb)}</small><small>${st.tier.t}-tier · PI ${st.pi} · ${x.seats} seats${own ? ` · you own ${own}` : ''}</small></span><span class="end">${lock ? `<span class="tag t">Lv ${x.l}</span>` : `<button class="btn sm" data-act="buyCar" data-a="${x.id}"><span class="tag c">${fmt(carPrice(x))}</span></button>`}</span></div>`;
-    }).join('')}</div><p class="note">All cars are fictional. Any resemblance to a real car is purely because cars have four wheels.</p>`;
+    }).join('')}</div>${rareCarsView()}<p class="note">All cars are fictional. Any resemblance to a real car is purely because cars have four wheels.</p>`;
   }
   return '';
 }
+let rareShowAll = false;
+ACTS.rareAll = () => { rareShowAll = !rareShowAll; AU.click(); renderSheet(); };
 /* ------------------------------------------------------------------ the work bay: tap a car in My Cars and it rolls onto a turntable
    in its own little garage. Only that car is in view, and the camera moves to whatever part you're looking at or previewing. */
 const WORK = { on: false, scene: null, cam: null, car: null, uid: null, key: '', focus: 'full', spin: 0.6, auto: true, pos: null, look: null, dealer: null, ring: null, puffs: [], puffT: 0, drag: null, t: 0 };
@@ -3880,9 +3883,10 @@ function rareCarsView() {
     ${lockB ? `<span class="tag t">Unlocks at level ${BARN.unlock}</span>` : wait ? `<button class="btn wide" disabled>Next search in ${fmtT(wait / 1000)}</button>` : `<button class="btn wide gold" data-act="barn">Search a barn · <span class="tag c">${fmt(cost)}</span></button>`}</div>
   <div class="sec">Rare cars (${owned}/${specials.length})</div><div class="list">${specials.map((x) => {
     const own = ownsCar(x.id), ready = !own && x.special !== 'barn' && specialReady(x);
+    if (!rareShowAll && !ready) return ''; // only the ones you can claim, unless you ask to see them all
     const end = own ? '<span class="tag x">Owned</span>' : ready ? `<button class="btn sm gold" data-act="claimSpecial" data-a="${x.id}">Claim</button>` : `<span class="tag t">${x.special === 'barn' ? 'Barn Find' : 'Event'}</span>`;
     return `<div class="row rare ${own ? '' : 'unowned'}" style="--rc:${RARITY[x.rarity].col}"><span class="ic"><span class="sw" style="width:28px;height:28px;border-radius:9px;background:${x.paint}"></span></span><span class="mid"><b>${esc(x.name)} ${rarTag(x)}</b><small>${own ? esc(x.blurb) : x.how ? `${esc(x.how)} (${specialProgress(x)})` : 'Found in Barn Finds'}</small><small>${finishDef(x.finish).name} finish · ${x.hp} hp</small></span><span class="end">${end}</span></div>`;
-  }).join('')}</div>`;
+  }).join('')}<button class="btn ghost wide sm" data-act="rareAll">${rareShowAll ? 'Hide rare cars' : 'Show all rare cars'}</button></div>`;
 }
 async function grantCar(id, how) {
   const d = carDef(id);
