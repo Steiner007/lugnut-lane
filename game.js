@@ -6574,7 +6574,7 @@ function openFriends(tab) {
 }
 let boardKind = 'lvl';
 function friendsView(tab) {
-  if (!NET.ready && !NET.roomReady) return `<div class="empty">Online play isn't set up yet, or you're offline. Once it's on, send your friends the game's link and you can race each other live, visit garages, compare scores and send each other cars.</div>`;
+  if (!NET.ready && !NET.roomReady) return `<div class="empty">You're offline right now. Once you're back online, you can race friends, visit their garages and send them cars.</div>`;
   const others = NET.players.filter(realFriend);
   if (tab === 'online') {
     const ps = onlinePeers();
