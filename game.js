@@ -3734,7 +3734,7 @@ function workBuild() {
   const sc = new THREE.Scene(); sc.background = new THREE.Color('#1c2029'); sc.fog = new THREE.Fog('#1c2029', 18, 40);
   sc.add(new THREE.HemisphereLight('#dfe8ff', '#2a2f3a', 1.1));
   const key = new THREE.DirectionalLight('#ffffff', 2.2); key.position.set(-6, 10, 6); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
-  Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 30 }); sc.add(key);
+  Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 30 }); key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03; sc.add(key);
   const rimA = new THREE.PointLight('#3fd6c0', 18, 14); rimA.position.set(5, 3, -4); sc.add(rimA);
   const rimB = new THREE.PointLight('#ff7a45', 14, 14); rimB.position.set(-5, 2.5, -5); sc.add(rimB);
   // floor, a round turntable with a glowing edge, and a curved wall behind
@@ -3930,7 +3930,7 @@ function buildBarnScene() {
   sc.environment = scene.environment; sc.environmentIntensity = 0.25;
   sc.add(new THREE.HemisphereLight('#ffe2b0', '#3a2a1c', 0.55));
   const sun = new THREE.DirectionalLight('#ffd79a', 2.4); sun.position.set(-6, 9, 4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 30 }); sun.shadow.bias = -0.0008; sc.add(sun);
+  Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 30 }); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03; sc.add(sun);
   const plank = canvasTex(256, 256, (g, w, h) => { for (let y = 0; y < h; y += 32) { g.fillStyle = pick(['#7a4a2b', '#6e4126', '#83512f', '#6a3d24']); g.fillRect(0, y, w, 31); speckle(g, w, 32, 120, ['#5a331d', '#8d5a36'], 2); g.fillStyle = '#3e2414'; g.fillRect(0, y + 30, w, 2); } }, true);
   plank.repeat.set(4, 2);
   const wallM = new THREE.MeshStandardMaterial({ map: plank, roughness: 0.9 });
@@ -6278,7 +6278,7 @@ function buildSprintScene() {
   sc.environment = scene.environment; sc.environmentIntensity = 0.45;
   sc.add(new THREE.HemisphereLight('#f2f8ff', '#6f8a55', 1.2));
   const sun = new THREE.DirectionalLight('#fff0d8', 2.2); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 60 }); sun.shadow.bias = -0.0008; sc.add(sun, sun.target); SPRINT.sun = sun;
+  Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 60 }); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03; sc.add(sun, sun.target); SPRINT.sun = sun;
   const L = SPRINT.len + 120;
   const roadT = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#4a4e57'; g.fillRect(0, 0, w, h); speckle(g, w, h, 1600, ['#3d4048', '#575b64'], 2); g.fillStyle = '#f4f1e8'; g.fillRect(4, 0, 6, h); g.fillRect(w - 10, 0, 6, h); [w / 3, (w * 2) / 3].forEach((x) => { for (let y = 0; y < h; y += 64) g.fillRect(x - 3, y, 6, 36); }); }, true);
   roadT.repeat.set(1, L / 9);
