@@ -621,3 +621,9 @@ body.racing #rotBtn{display:none}
 #diy .dstage{position:relative;background:repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 38px,transparent 38px 40px),repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 38px,transparent 38px 40px)}
 #diy .dstage::after{content:"";position:absolute;left:8%;right:8%;bottom:14%;height:6px;background:repeating-linear-gradient(90deg,#ffd23f 0 26px,transparent 26px 40px);opacity:.5;pointer-events:none}
 #diy .dstage>*{position:relative;z-index:1}
+
+/* race result banner */
+#rMsg.banner{top:22%;animation:bannerPop .6s cubic-bezier(.2,1.6,.4,1) both}
+#rMsg.banner.win{color:#ffc533}
+#rMsg.banner.lose{color:#ff8a6a}
+@keyframes bannerPop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}

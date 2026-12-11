@@ -4546,7 +4546,7 @@ async function startRace(tier, opts = {}) {
   $('#rMeName').textContent = `${md.name} · ${myFit.name}${drv !== 'you' ? ` · ${crewDef(drv).name.split(' ')[0]} driving` : ''}`;
   if (RACE.road) { RACE.road.material.color.set(rtype === 'offroad' ? '#c79a62' : '#ffffff'); RACE.ground.material.color.set(rtype === 'offroad' ? '#6b5434' : rtype === 'drift' ? '#3b3350' : '#2f4a3a'); } $('#rOpName').textContent = `${R.oppName} (PI ${opi})`;
   $('#rNos').hidden = !me.nitro; $('#rNos').textContent = R.me.nitroLeft > 1 ? 'NOS x2' : 'NOS';
-  setRaceBtn('GAS', '');
+  setRaceBtn('GAS', ''); $('#rBtn').style.visibility = ''; $('#rMsg').className = ''; clearFireworks();
   raceMsg(`${RACE_TYPES[rtype].name} race`); AU.init(); AU.startEngine(); AU.setRpm(1100, 0.2);
   R.lightStart = R.live ? 2.4 : 1.4 + rand(0, 0.8);
   if (R.live) setPresence({ busy: true, race: { id: R.live.id, x: 0, v: 0, done: false } });
@@ -4604,38 +4604,52 @@ function updateRace(dt) {
   // idle revving before launch
   if (!me.launched && R.phase !== 'done') { me.rpm = 1100 + Math.sin(R.t * 3) * 200 + (R.light >= 0 ? 1500 : 0); }
   AU.setRpm(me.rpm, me.launched ? 1 : 0.3);
+  if (me.finished && $('#rBtn').style.visibility !== 'hidden') { $('#rBtn').style.visibility = 'hidden'; $('#rNos').hidden = true; }
   if (R.phase === 'run' && me.rpm >= 6990 && me.g < 5 && me.shifting <= 0) { me.limT = (me.limT || 0) + dt; if (me.limT > 0.35 && me.limWarn !== me.g) { me.limWarn = me.g; raceGrade('SHIFT NOW!', '#ff5a3c'); AU.tone(880, 0.08, 'square', 0.08); AU.tone(880, 0.08, 'square', 0.08, 0.12); } } else if (me) me.limT = 0;
   if (R.phase === 'run' && R.light === 3 && me.launched && me.rpm > perfectZone(me)[0] && me.g < 5 && me.shifting <= 0) $('#rBtn').classList.add('hot'); else $('#rBtn').classList.remove('hot');
   // finish check: once both done or me done & op far
   if (R.live) {
     if (R.phase === 'run' && me.finished) { R.live.wait = (R.live.wait || 0) + dt; if (op.finished || R.live.wait > 15 || (R.live.gone || 0) > 4) finishRace(); }
     else if (R.phase === 'run' && (R.t - R.greenAt > 40 || (R.live.gone || 0) > 8)) finishRace();
-  } else if (R.phase === 'run' && me.finished && (op.finished || op.x < DIST)) {
-    if (!op.finished) { // fast-forward opponent
-      let guard = 0; while (!op.finished && guard++ < 20000) { stepRacer(op, 1 / 240); aiStep(op, 1 / 240); if (!op.launched) { op.launched = true; } }
-    }
-    finishRace();
+  } else if (R.phase === 'run' && me.finished) {
+    if (me.doneAt == null) me.doneAt = R.t;
+    if (op.finished || R.t - me.doneAt > 5) { if (!op.finished) R.opEt = ghostEt(op); finishRace(); }
   } else if (R.phase === 'run' && op.finished && !me.finished && op.x >= DIST && me.x < DIST * 0.5 && R.t - R.greenAt > 30) finishRace();
-  // visuals
-  const placeCar = (c, r, z) => { c.root.position.set(-0.6 + r.x * SCALE, 0, z); c.spin += r.v * SCALE * dt / 0.3; const squat = r.launched && r.t < 0.6 ? 0.06 : 0; c.holder.rotation.z = lerp(c.holder.rotation.z, squat, 0.2); };
+  // visuals: past the line a car keeps rolling and brakes to a stop instead of freezing on the line
+  const coast = (r) => { if (!r.finished || r.jumped) return; if (r.cx == null) { r.cx = Math.max(r.x, DIST); r.cv = r.trap || r.v; r.ft = R.t; } r.cv = Math.max(0, r.cv - (R.t - r.ft > 0.6 ? 16 : 3) * dt); r.cx = Math.min(r.cx + r.cv * dt, DIST + 130); };
+  coast(me); if (!R.live) coast(op);
+  const posX = (r) => (r.cx != null && !(R.live && r === op) ? r.cx : r.x), velOf = (r) => (r.cx != null && !(R.live && r === op) ? r.cv : r.v);
+  const placeCar = (c, r, z) => { c.root.position.set(-0.6 + posX(r) * SCALE, 0, z); c.spin += velOf(r) * SCALE * dt / 0.3; const squat = r.launched && r.t < 0.6 ? 0.06 : 0; c.holder.rotation.z = lerp(c.holder.rotation.z, squat, 0.2); };
   placeCar(RACE.myCar, me, 2.2); placeCar(RACE.opCar, op, -2.2);
   const puff = (r, z) => { const p = RACE.smoke[RACE.smokeI++ % RACE.smoke.length]; p.life = 1; p.sp.visible = true; p.sp.position.set(-0.6 + r.x * SCALE - 1.1, 0.3, z + rand(-0.5, 0.5)); p.sp.scale.setScalar(0.6); };
   [[me, 2.2], [op, -2.2]].forEach(([r, z]) => { if (r.launched && r.t < 1.1 - r.tires * 0.15 && Math.random() < 0.8) puff(r, z); });
   RACE.smoke.forEach((p) => { if (p.life <= 0) return; p.life -= dt * 1.1; p.sp.material.opacity = Math.max(0, p.life * 0.55); p.sp.scale.multiplyScalar(1 + dt * 1.8); p.sp.position.y += dt * 0.6; if (p.life <= 0) p.sp.visible = false; });
   spinWheels(RACE.myCar); spinWheels(RACE.opCar);
   const cx = RACE.myCar.root.position.x;
-  const spd = me.v;
+  const spd = velOf(me);
+  if (R.post) postScene(dt);
+  if (R.post && R.post.t > 0.5 && !R.post.jump) { // the result: circle the winner
+    const wc = (R.post.win ? RACE.myCar : RACE.opCar).root.position, a = 0.9 + (R.post.t - 0.5) * 0.32;
+    const want = new THREE.Vector3(wc.x - Math.cos(a) * 8.5, 3.2, wc.z + Math.sin(a) * 8.5);
+    if (!RACE.camPos) RACE.camPos = want.clone(); RACE.camPos.lerp(want, 0.05);
+    RACE.cam.position.copy(RACE.camPos); RACE.cam.lookAt(wc.x, 0.8, wc.z);
+  } else if (me.finished && !(R.post && R.post.jump) && !(R.live && !op.finished) && op.launched && !op.finished) { // you're through: watch the other car come across the line
+    const fx = DIST * SCALE - 0.6, want = new THREE.Vector3(fx + 7, 2.6, 6.5);
+    if (!RACE.camPos) RACE.camPos = want.clone(); RACE.camPos.lerp(want, 0.06);
+    RACE.cam.position.copy(RACE.camPos); RACE.cam.lookAt(Math.min(RACE.opCar.root.position.x, fx) - 4, 0.6, -1.2);
+  } else {
   const want = new THREE.Vector3(cx - 8.5 - spd * 0.03, 3.4 + spd * 0.01, 5.2 + spd * 0.01);
   if (!RACE.camPos) RACE.camPos = want.clone(); RACE.camPos.lerp(want, 0.12);
   RACE.cam.position.copy(RACE.camPos);
   if (me.nitroT > 0 || me.boost > 0) RACE.cam.position.y += rand(-0.03, 0.03);
   RACE.cam.lookAt(cx + 6, 0.3, -0.6);
+  }
   RACE.cam.fov = lerp(RACE.cam.fov, (innerWidth / innerHeight < 0.8 ? 68 : 48) + spd * 0.15, 0.05); RACE.cam.updateProjectionMatrix();
   // HUD
   $('#rMeBar').style.width = clamp(me.x / DIST * 100, 0, 100) + '%';
   $('#rOpBar').style.width = clamp(op.x / DIST * 100, 0, 100) + '%';
   $('#rGear').textContent = me.launched ? me.g : 'N';
-  $('#rSpd').textContent = Math.round(me.v * 2.237);
+  $('#rSpd').textContent = Math.round(spd * 2.237);
   drawTach(me);
 }
 function spinWheels(c) { c.wheels.forEach((w) => { w.rotation.x = c.spin; }); }
@@ -4673,7 +4687,9 @@ function finishRace(reason) {
   if (R.phase === 'done') return; R.phase = 'done';
   const me = R.me, op = R.op, t = R.tier;
   setRaceBtn('', ''); $('#rBtn').style.visibility = 'hidden'; $('#rNos').hidden = true;
-  const win = reason !== 'jump' && me.finished && (!op.finished || me.et < op.et);
+  const opEt = op.finished ? op.et : R.opEt || 0;
+  const win = reason !== 'jump' && me.finished && (!opEt || me.et < opEt);
+  R.post = { t: 0, win, jump: reason === 'jump', fwT: 0 };
   S.stats.races++;
   let purse = 0;
   if (win && t.id === 'legend') S.stats.legendWins = (S.stats.legendWins || 0) + 1;
@@ -4684,8 +4700,8 @@ function finishRace(reason) {
   setTimeout(() => {
     if (!R) return;
     AU.stopEngine();
-    const gap = op.et && me.et ? Math.abs(me.et - op.et) : 9;
-    raceMsg(reason === 'jump' ? 'RED LIGHT' : win ? 'YOU WIN!' : gap < 0.6 ? 'SO CLOSE' : 'BEATEN');
+    const gap = opEt && me.et ? Math.abs(me.et - opEt) : 9;
+    raceMsg(reason === 'jump' ? 'RED LIGHT' : win ? 'YOU WIN!' : gap < 0.6 ? 'SO CLOSE' : 'BEATEN'); if (reason !== 'jump') $('#rMsg').className = 'banner ' + (win ? 'win' : 'lose');
     if (win) { AU.levelUp(); confetti(); } else AU.error();
     setTimeout(() => {
       if (!R || !RACE.active) return;
@@ -4695,13 +4711,48 @@ function finishRace(reason) {
       if (blWin) { S.bl.beaten[R.bl.rank] = true; S.bl.wins[R.bl.rank] = (S.bl.wins[R.bl.rank] || 0) + 1; saveSoon(); }
       modal(`<h3>${reason === 'jump' ? 'Jump start!' : win ? 'Victory!' : 'Beaten'}</h3>
       <p>${reason === 'jump' ? 'You left before the green. Wait for it next time.' : win ? `${esc(R.oppName)} is buying the sodas.` : (gap < 0.6 ? `${esc(R.oppName)} edged you out by ${gap.toFixed(2)}s. Tighter shifts!` : `${esc(R.oppName)} won by ${gap.toFixed(1)}s. An engine or gearbox upgrade will help.`)}</p>
-      ${reason === 'jump' ? '' : `<div class="res"><span>Your time</span><span>${me.et.toFixed(3)}s</span><span>Rival time</span><span>${op.et ? op.et.toFixed(3) + 's' : '—'}</span><span>Reaction</span><span>${me.react.toFixed(3)}s</span><span>Trap speed</span><span>${Math.round(me.trap * 2.237)} mph</span><span>Elite shifts</span><span>${perfect} / ${me.shifts.length}</span></div>`}
+      ${reason === 'jump' ? '' : `<div class="res"><span>Your time</span><span>${me.et.toFixed(3)}s</span><span>Rival time</span><span>${opEt && opEt < 90 ? opEt.toFixed(3) + 's' : '—'}</span><span>Reaction</span><span>${me.react.toFixed(3)}s</span><span>Trap speed</span><span>${Math.round(me.trap * 2.237)} mph</span><span>Elite shifts</span><span>${perfect} / ${me.shifts.length}</span></div>`}
       ${win ? `<div class="big">+${fmt(purse)}</div>` : ''}
       <div class="acts">${blWin ? `<button class="btn gold" data-act="blCards">Flip a card</button>` : `<button class="btn ghost" data-act="raceLeave">Back to garage</button>${R.live || t.id === 'ghost' ? '' : (R.cash ? `<button class="btn gold" data-act="raceAgain">Cash run again</button>` : `<button class="btn red" data-act="raceAgain">${R.bl ? 'Rematch' : 'Race again'} (fuel ${fuelNow().n})</button>`)}`}</div>`);
 
-    }, 1300);
+    }, reason === 'jump' ? 1300 : 3400);
   }, reason === 'jump' ? 200 : 900);
 }
+// the trailing car's time, worked out on a copy so the real car can keep driving on screen
+function ghostEt(op) {
+  const g = JSON.parse(JSON.stringify(op)); g.launched = true; let guard = 0;
+  while (!g.finished && guard++ < 40000) { stepRacer(g, 1 / 240); aiStep(g, 1 / 240); }
+  return g.finished ? g.et : 99;
+}
+// after the line: the winner spins a celebration donut in its own smoke, fireworks go up when you win
+function postScene(dt) {
+  const P = R.post; P.t += dt; if (P.jump) return;
+  const wr = P.win ? R.me : R.op, wc = P.win ? RACE.myCar : RACE.opCar;
+  if (wr.finished && (wr.cv == null || wr.cv < 14) && P.t < 8) {
+    P.spin = (P.spin || 0) + dt; wc.root.rotation.y = Math.PI / 2 + Math.min(P.spin, 0.6) / 0.6 * P.spin * 2.6; wc.spin += dt * 30;
+    if (Math.random() < 0.7) { const p = RACE.smoke[RACE.smokeI++ % RACE.smoke.length]; p.life = 1; p.sp.visible = true; p.sp.position.set(wc.root.position.x + rand(-1, 1), 0.3, wc.root.position.z + rand(-1, 1)); p.sp.scale.setScalar(0.8); }
+  }
+  if (P.win && P.t < 5) { P.fwT -= dt; if (P.fwT <= 0) { P.fwT = rand(0.25, 0.5); fireworkBurst(new THREE.Vector3(wc.root.position.x + rand(-14, 14), rand(9, 17), rand(-16, 16))); } }
+  fireworksTick(dt);
+}
+const FW = [];
+function fireworkBurst(at) {
+  const n = 70, pos = new Float32Array(n * 3), vel = [];
+  for (let i = 0; i < n; i++) { pos.set([at.x, at.y, at.z], i * 3); const v = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(rand(5, 9)); vel.push(v); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const m = new THREE.PointsMaterial({ color: pick(['#ff5a36', '#ffc533', '#5fd4ff', '#7ef0cf', '#ff5fa2', '#b07cff', '#ffffff']), size: 0.55, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const pts = new THREE.Points(geo, m); RACE.scene.add(pts); FW.push({ pts, vel, life: 1.7 });
+  AU.noise(0.25, 0.12, 300);
+}
+function fireworksTick(dt) {
+  for (let k = FW.length - 1; k >= 0; k--) {
+    const f = FW[k]; f.life -= dt; const a = f.pts.geometry.attributes.position;
+    for (let i = 0; i < f.vel.length; i++) { const v = f.vel[i]; v.y -= 5 * dt; v.multiplyScalar(1 - dt * 0.9); a.array[i * 3] += v.x * dt; a.array[i * 3 + 1] += v.y * dt; a.array[i * 3 + 2] += v.z * dt; }
+    a.needsUpdate = true; f.pts.material.opacity = Math.max(0, f.life / 1.7);
+    if (f.life <= 0) { RACE.scene.remove(f.pts); f.pts.geometry.dispose(); f.pts.material.dispose(); FW.splice(k, 1); }
+  }
+}
+function clearFireworks() { while (FW.length) { const f = FW.pop(); if (RACE.scene) RACE.scene.remove(f.pts); f.pts.geometry.dispose(); f.pts.material.dispose(); } }
 function payRace() {
   if (!R || !R.reward || R.paid) return; R.paid = true;
   const { purse, xp, gems } = R.reward;
@@ -4719,7 +4770,7 @@ async function endRaceMode() {
   if (R && R.leaving) return; if (R) R.leaving = true;
   AU.whoosh(); await wipe();
   payRace();
-  RACE.active = false; document.body.classList.remove('racing'); AU.stopEngine(); $('#race').hidden = true; $('#hud').style.display = ''; $('#nav').style.display = ''; $('#rBtn').style.visibility = ''; $('#rMsg').textContent = '';
+  RACE.active = false; document.body.classList.remove('racing'); AU.stopEngine(); $('#race').hidden = true; $('#hud').style.display = ''; $('#nav').style.display = ''; $('#rBtn').style.visibility = ''; $('#rMsg').textContent = ''; $('#rMsg').className = ''; clearFireworks();
   setNav('garage'); R = null;
 }
 
@@ -5436,7 +5487,7 @@ function liveOpponent(dt) {
 }
 function liveReport() {
   const me = R.me;
-  setPresence({ acc: null, race: { id: R.live.id, x: +me.x.toFixed(2), v: +me.v.toFixed(2), rpm: Math.round(me.rpm), g: me.g, done: !!me.finished, et: me.finished ? +me.et.toFixed(3) : null, jump: !!R.jump } });
+  setPresence({ acc: null, race: { id: R.live.id, x: +(me.cx != null ? me.cx : me.x).toFixed(2), v: +(me.finished ? me.cv || 0 : me.v).toFixed(2), rpm: Math.round(me.rpm), g: me.g, done: !!me.finished, et: me.finished ? +me.et.toFixed(3) : null, jump: !!R.jump } });
 }
 // ---- friends sheet
 function refreshFriendDot() {
