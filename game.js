@@ -4404,6 +4404,8 @@ const wagesTotal = () => S.crew.reduce((a, id) => a + (crewDef(id).wage || 0), 0
 function staffName() {
   const used = new Set([...S.crew.map((id) => crewDef(id).name), ...S.apps.map((a) => a.name)]);
   const firsts = new Set([...used].map((n) => n.split(' ')[0])); // the crew go by first names, so keep those different
+  const lasts = new Set([...used].map((n) => n.split(' ').slice(-1)[0]));
+  for (let k = 0; k < 40; k++) { const f = pick(FIRST_NAMES), l = pick(LAST_NAMES); if (!firsts.has(f) && !lasts.has(l)) return `${f} ${l}`; }
   for (let k = 0; k < 40; k++) { const f = pick(FIRST_NAMES), n = `${f} ${pick(LAST_NAMES)}`; if (!used.has(n) && !firsts.has(f)) return n; }
   for (let k = 0; k < 30; k++) { const n = `${pick(FIRST_NAMES)} ${pick(LAST_NAMES)}`; if (!used.has(n)) return n; }
   return `${pick(FIRST_NAMES)} ${pick(LAST_NAMES)} ${randi(2, 9)}`;
