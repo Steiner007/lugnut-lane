@@ -226,6 +226,20 @@ export const BL_TIER2 = [
   { rank: 81, type: 'street',  name: 'The Duchess',   car: 'falcata',     eng: 0, tires: 3, gear: 3, nitro: 1, ai: AB2, cash: 8000, bm: 'stage3',    paint: '#e8e8e8', boss: true, line: 'Tier two ends here, darling.' },
 ];
 export const BL_UNLOCK2 = { level: 9 }; // what opens #90 (after #91 is beaten)
+const A5 = [0.125, 0.172, 0.91, 0.3], A6 = [0.12, 0.165, 0.92, 0.33], AB3 = [0.115, 0.158, 0.935, 0.37];
+export const BL_TIER3 = [
+  { rank: 80, type: 'street',  name: 'Juno Park',     car: 'falcata',     eng: 3, tires: 3, gear: 3, nitro: 1, ai: A5, cash: 6000,  bm: 'turbo',      paint: '#ff8a2b', line: 'Welcome to the deep end.' },
+  { rank: 79, type: 'offroad', name: 'Big Walt',      car: 'pumper',      eng: 5, tires: 3, gear: 3, nitro: 1, ai: A5, cash: 6400,  bm: 'block',      paint: '#c0392b', line: 'I put out fires. I start them too.' },
+  { rank: 78, type: 'drift',   name: 'Saki Mori',     car: 'falcata',     eng: 4, tires: 3, gear: 3, nitro: 1, ai: A5, cash: 6800,  bm: 'ghost',      paint: '#1fd1b2', line: 'You shift like you are asking permission.' },
+  { rank: 77, type: 'street',  name: 'Ray Calloway',  car: 'interceptor-x', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A5, cash: 7200,  bm: 'stage3',     paint: '#f5f5f5', line: 'Retired cop. Not retired from chasing.' },
+  { rank: 76, type: 'offroad', name: 'Dolores Fenn',  car: 'monarch',     eng: 5, tires: 3, gear: 3, nitro: 1, ai: A6, cash: 7700,  bm: 'blower',     paint: '#2d3a8c', line: 'Leather seats and a dirt habit.' },
+  { rank: 75, type: 'drift',   name: 'Theo Laine',    car: 'falcata',     eng: 5, tires: 3, gear: 3, nitro: 1, ai: A6, cash: 8200,  bm: 'staticbox',  paint: '#ff5fa2', line: 'I can drift a straight line.' },
+  { rank: 74, type: 'street',  name: 'Ivy Marsh',     car: 'falcata',     eng: 5, tires: 3, gear: 3, nitro: 1, ai: A6, cash: 8700,  bm: 'block',      paint: '#3fae49', line: 'Quiet car. Loud finish.' },
+  { rank: 73, type: 'offroad', name: 'Gus Harlan',    car: 'pumper-inferno', eng: 4, tires: 3, gear: 3, nitro: 1, ai: A6, cash: 9200,  bm: 'turbo',      paint: '#7a4b2a', line: 'Built this truck from three other trucks.' },
+  { rank: 72, type: 'street',  name: 'Cass Moreau',   car: 'falcata',     eng: 5, tires: 3, gear: 3, nitro: 1, ai: A6, cash: 9800,  bm: 'blower',     paint: '#1b1d22', line: 'Silas does not race just anyone.' },
+  { rank: 71, type: 'street',  name: 'Silas Crane',   car: 'vector',      eng: 4, tires: 3, gear: 3, nitro: 1, ai: AB3, cash: 15000, bm: 'hyper',      paint: '#8b5cf6', boss: true, line: 'Tier three is mine. It has been for years.' },
+];
+export const BL_UNLOCK3 = { level: 13 }; // what opens #80 (after #81 is beaten)
 // Black market parts: only from Redline 100 card flips. One fitted per car.
 export const BLACK_MARKET = {
   feather:    { name: 'Featherweight Hood', desc: '+5% power' },
@@ -239,6 +253,8 @@ export const BLACK_MARKET = {
   twinshot:   { name: 'Twin-Shot Nitrous', desc: 'Two nitrous shots instead of one (needs nitrous fitted)' },
   turbo:      { name: 'Twin Turbo Kit', desc: '+10% power' },
   stage3:     { name: 'Stage 3 Cams', desc: '+12% power' },
+  blower:     { name: 'Roots Blower', desc: '+14% power' },
+  hyper:      { name: 'Hypercharger', desc: '+16% power' },
 };
 // Card flip after a Redline win. Easy to change: how many cards you may flip, pink slip odds, guaranteed slip by this many wins against one racer.
 export const CARD_RULES = { pick: 1, slipOdds: 1 / 3, pityWins: 3 };
