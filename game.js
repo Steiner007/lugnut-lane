@@ -2603,7 +2603,8 @@ function startIdleGag(ch, kind) {
 }
 function endGag2(ch) {
   const g = ch.gag; if (!g) return; ch.gag = null;
-  g.props.forEach((m) => { if (m.parent) m.parent.remove(m); });
+  const shared = new Set(Object.values(GAG_M));
+  g.props.forEach((m) => { if (m.parent) m.parent.remove(m); m.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (!shared.has(o.material)) o.material.dispose(); } }); });
   if (ch.tool) ch.tool.visible = true;
   if (ch.root) { ch.root.rotation.set(0, 0, 0); ch.root.position.set(0, 0, 0); }
 }
@@ -4274,7 +4275,7 @@ function carPhoto(c) {
   const cam = new THREE.PerspectiveCamera(28, W / CH, 0.1, 200), rad = size.length() * 0.5, dist = rad / Math.sin(18 * Math.PI / 180);
   const dir = new THREE.Vector3(0.78, 0.34, 0.62).normalize();
   cam.position.copy(ctr).addScaledVector(dir, dist); cam.lookAt(ctr.x, ctr.y - size.y * 0.08, ctr.z);
-  photoR.render(sc, cam);
+  photoR.render(sc, cam); disposeCar(car);
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
   const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#20345c'); bg.addColorStop(0.62, '#14223d'); bg.addColorStop(1, '#0c1424'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
   const glow = g.createRadialGradient(W / 2, 400, 20, W / 2, 400, 360); glow.addColorStop(0, 'rgba(31,209,178,.35)'); glow.addColorStop(1, 'rgba(31,209,178,0)'); g.fillStyle = glow; g.fillRect(0, 0, W, H);
