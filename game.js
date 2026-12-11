@@ -2103,24 +2103,22 @@ ACTS_LATE.push(() => {
     if (S.level < nx.l) { toast(`Needs level ${nx.l}`, 'bad'); return; }
     if (!spend(nx.c)) return;
     if (!S.recep.model) S.recep.model = freeModel();
-    S.recep.lv++; AU.levelUp(); syncRecepChar(true); toast(S.recep.lv === 1 ? 'Rosa is running the front desk!' : `Front desk upgraded. Customers wait about ${fmtT(RECEP[S.recep.lv].wait)} now.`, 'good'); renderSheet(); saveSoon();
+    S.recep.lv++; AU.levelUp(); toast(S.recep.lv === 1 ? 'Rosa is handling customers now!' : `Front desk upgraded. Customers wait about ${fmtT(RECEP[S.recep.lv].wait)} now.`, 'good'); renderSheet(); saveSoon();
   };
 });
 // the receptionist sits at the front desk in Reception
 let recepChar = null;
-function syncRecepChar(walkIn) {
-  if (!S.recep.lv) { if (recepChar) { world.remove(recepChar.obj); mechs.delete(recepChar); recepChar = null; } return; }
+function syncRecepChar() { // Rosa always sits at the front desk, where applicants come in; hiring her for customers is the upgrade
   if (recepChar) return;
   recepChar = makeChar(S.recep.model || freeModel(), 2.25, '#ff5a36', { hat: 'band', c: '#ff5a36' }); world.add(recepChar.obj);
-  const spot = DESK_SPOT.clone().add(new THREE.Vector3(1.5, 0, 0)); // beside the hiring desk seat
-  recepChar.obj.position.copy(walkIn ? RECEPT_DOOR : spot);
-  const sit = (smooth) => { recepChar.obj.position.copy(spot); if (smooth) turnTo(recepChar, 0); else recepChar.obj.rotation.y = 0; recepChar.play('idle'); };
-  if (walkIn) walkTo(recepChar, spot.clone(), () => sit(true)); else sit();
+  recepChar.obj.position.copy(DESK_SPOT).add(new THREE.Vector3(0, RECEP_SEAT_Y, 0.08)); recepChar.obj.rotation.y = 0; recepChar.play('sit');
+  recepChar.seated = true;
 }
+const RECEP_SEAT_Y = 0.3;
 function deskView() {
   const lv = S.recep.lv, cur = RECEP[lv], nx = RECEP[lv + 1];
-  return `<div class="row ${lv ? 'sel' : ''}"><span class="ic">${ICON.person}</span><span class="mid"><b>${lv ? `Rosa, front desk · level ${lv}` : 'Front desk: nobody yet'}</b><small>${lv ? `When a customer has waited about ${fmtT(cur.wait)}, Rosa sends them to the best free bay whose worker can do the job. Tapping the car yourself is still faster. Wage $${fmt(cur.wage)} a day.` : 'Hire a receptionist and customers who wait a couple of minutes get sent to a free bay for you.'}</small></span></div>
-  ${nx ? `<button class="btn wide gold" data-act="recepUp" ${S.level < nx.l ? 'disabled' : ''}>${lv ? `Train Rosa: wait ${fmtT(nx.wait)}` : 'Hire Rosa'} <span class="tag c">${fmt(nx.c)}</span>${S.level < nx.l ? ` <span class="tag t">Lv ${nx.l}</span>` : ''}</button><p class="note">${lv ? 'Training cuts how long customers wait before Rosa steps in.' : `Wage $${fmt(nx.wage)} a day.`}</p>` : '<p class="note">Rosa is fully trained.</p>'}`;
+  return `<div class="row ${lv ? 'sel' : ''}"><span class="ic">${ICON.person}</span><span class="mid"><b>${lv ? `Rosa, front desk · level ${lv}` : 'Rosa, front desk · applicants only'}</b><small>${lv ? `When a customer has waited about ${fmtT(cur.wait)}, Rosa sends them to the best free bay whose worker can do the job. Tapping the car yourself is still faster. Wage $${fmt(cur.wage)} a day.` : 'Rosa sits at the front desk and greets job applicants. Put her on customers too and anyone who waits a couple of minutes gets sent to a free bay for you.'}</small></span></div>
+  ${nx ? `<button class="btn wide gold" data-act="recepUp" ${S.level < nx.l ? 'disabled' : ''}>${lv ? `Train Rosa: wait ${fmtT(nx.wait)}` : 'Put Rosa on customers'} <span class="tag c">${fmt(nx.c)}</span>${S.level < nx.l ? ` <span class="tag t">Lv ${nx.l}</span>` : ''}</button><p class="note">${lv ? 'Training cuts how long customers wait before Rosa steps in.' : `Wage $${fmt(nx.wage)} a day.`}</p>` : '<p class="note">Rosa is fully trained.</p>'}`;
 }
 
 function rushJob(i) {
@@ -2132,7 +2130,8 @@ function rushJob(i) {
 }
 
 /* ------------------------------------------------------------------ crew placement */
-const DESK_SPOT = new THREE.Vector3(RECEPT_X - 0.6, 0, -2.4); // behind the reception desk
+const DESK_SPOT = new THREE.Vector3(RECEPT_X - 0.6, 0, -2.4); // Rosa's chair behind the reception desk
+const DESK_HELP = new THREE.Vector3(RECEPT_X + 1.1, 0, -2.4); // where a hiring specialist stands, beside her
 const STATIONS = [
   [8.6, -4.6, Math.PI, 'coffee'], [8.75, -1.5, -Math.PI / 2, 'pushups'], [8.6, 1.6, -Math.PI / 2, 'toss'],
   [-10.15, -2.6, Math.PI / 2, 'stretch'], [-10.15, 1.0, Math.PI / 2, 'phone'],
@@ -2147,7 +2146,7 @@ function freeStation(id) {
 }
 function crewHomeSpot(id) {
   const bi = bayOf(id); if (bi >= 0 && BAYS3D[bi]) return new THREE.Vector3(BAYS3D[bi].x + 1.6, 0, BAY_Z + 2.3);
-  if (isDeskCrew(id)) return DESK_SPOT;
+  if (isDeskCrew(id)) return DESK_HELP;
   const ch = crewChars[id]; const st = ch && ch.station != null ? ch.station : freeStation(id); if (ch) ch.station = st;
   return STATIONS[st].p;
 }
@@ -2156,7 +2155,7 @@ function arriveHome(ch, id, emote, instant) {
   const st = ch.station != null ? STATIONS[ch.station] : null;
   const face = (y) => { if (instant) ch.obj.rotation.y = y; else turnTo(ch, y); };
   if (st && ch.atBay === -1 && ch.obj.position.distanceTo(st.p) < 0.4) { face(st.face); startIdleGag(ch, st.kind); }
-  else { face(crewHomeSpot(id) === DESK_SPOT ? -Math.PI / 2 : rand(-2.4, -0.8)); if (emote) ch.play('emote-yes'); }
+  else { face(crewHomeSpot(id) === DESK_HELP ? 0 : rand(-2.4, -0.8)); if (emote) ch.play('emote-yes'); }
 }
 const GAG_M = {};
 function gagMat(k, c) { return GAG_M[k] || (GAG_M[k] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: k === 'steel' ? 0.6 : 0 })); }

@@ -6,11 +6,14 @@ Play it in a phone browser, or add it to your home screen so it opens full scree
 
 **Cash runs** (Race & Games) let you race as often as you like for coins: no fuel and no entry fee, and a win pays 60% of that race's normal purse. Customers wait at the curb in their cars with no pop-up bubbles; tap a car to start its job. The friends list only shows players who picked a name and played in the last 3 weeks.
 
-Customers park in the lot on the right side of the shop. Tap a car to see what they want, then pick **Do it yourself** or **Assign worker**; the bay door rolls up and the car drives in. Tap any area (bays, car storage, lounge, parking, front yard) to zoom to it, and tap again or press **Overview** to zoom back out. Custom work (custom orders, custom convoys, custom specialists) opens at level 5, and build work (build convoys, racers and hiring specialists) at level 8. Job applicants walk in about once an hour.
+Customers park in the lot on the right side of the shop. Tap a car to see what they want, then pick **Do it yourself** or **Assign worker**; the bay door rolls up and the car drives in. Tap any area (bays, car storage, reception, parking, front yard) to zoom to it, and tap again or press **Overview** to zoom back out. Custom work (custom orders, custom convoys, custom specialists) opens at level 5, and build work (build convoys, racers and hiring specialists) at level 8. Job applicants walk in about once an hour.
 
 ## Credits
 
 - Workers: [Mini Characters](https://kenney.nl/assets/mini-characters) by Kenney (kenney.nl), CC0 1.0 (public domain), including their walk, idle, work and cheer animations. Files in `chars/`.
+- Cars: [Car Kit](https://kenney.nl/assets/car-kit) by Kenney (kenney.nl), CC0 1.0 (public domain). Files in `cars/`.
+- Arcade machines: [Mini Arcade](https://kenney.nl/assets/mini-arcade) by Kenney (kenney.nl), CC0 1.0 (public domain). Files in `arcade/`.
+- Reception furniture: [Furniture Kit](https://kenney.nl/assets/furniture-kit) by Kenney (kenney.nl), CC0 1.0 (public domain). Files in `furn/`.
 - Job effects: [Particle Pack](https://kenney.nl/assets/particle-pack) by Kenney (kenney.nl), CC0 1.0 (public domain), tinted and resized. Files in `fx/`.
 
 ## Your save
