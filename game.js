@@ -5246,6 +5246,9 @@ const GOALS = [
   { id: 'crew',  name: 'Hire crew',          tiers: [3, 5, 8, 10],              v: () => S.crew.length },
   { id: 'shows', name: 'Enter car shows',    tiers: [1, 5, 20],                 v: () => S.stats.shows || 0 },
   { id: 'level', name: 'Reach level',        tiers: [3, 5, 10, 15, 20, 30],     v: () => S.level },
+  { id: 'redline', name: 'Beat Redline 100 racers', tiers: [1, 5, 10, 15, 20], v: () => BL_ALL.filter((b) => S.bl.beaten[b.rank]).length },
+  { id: 'convoy', name: 'Finish convoys',    tiers: [1, 3, 10, 25],             v: () => S.cv.done.length },
+  { id: 'earned', name: 'Earn cash',         tiers: [5000, 25000, 100000, 500000, 2000000], v: () => S.stats.earned },
 ];
 function goalState(g) {
   if (!S.goals) S.goals = {};
