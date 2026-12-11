@@ -2519,10 +2519,10 @@ function openBayInfo(i) {
     const chips = bayCrewPool().map((id) => { const d = crewDef(id), at = bayOf(id); return `<button class="chip ${b.crew === id ? 'on' : ''}" data-act="bayCrew" data-a="${id}" data-b="${i}"><span class="av" style="background:${d.color}">${esc(d.name[0])}</span>${esc(d.name.replace(/ ".*?"/, '').split(' ')[0])} <small>${at >= 0 && at !== i ? `in Bay ${at + 1}` : `${gradeOf(statOf(id, 'wrench'))} wrench`}</small></button>`; }).join('');
     const jobs = JOBS.filter((j) => j.l <= S.level);
     return `<div class="sec">Worker for this bay</div><div class="seat">${chips}<button class="chip ${!b.crew ? 'on' : ''}" data-act="bayCrew" data-a="" data-b="${i}">Nobody</button></div>
-    <div class="row"><span class="mid"><b>Auto-assign</b><small>Best worker in Bay 1, next best in Bay 2 and so on. It re-sorts when you hire or train someone.</small></span><span class="end"><button class="btn sm ${S.autoSort ? 'gold' : 'ghost'}" data-act="autoSort">${S.autoSort ? 'On' : 'Off'}</button></span></div>
-    <div class="row"><span class="mid"><b>Drive-through</b><small>Waiting cars roll into a free bay by themselves and its worker starts right away. Turn it off to pick each car yourself.</small></span><span class="end"><button class="btn sm ${S.driveThru !== false ? 'gold' : 'ghost'}" data-act="driveThru">${S.driveThru !== false ? 'On' : 'Off'}</button></span></div>
+    <div class="row"><span class="mid"><b>Auto-assign</b><small>Best worker in Bay 1, next best in Bay 2.</small></span><span class="end"><button class="btn sm ${S.autoSort ? 'gold' : 'ghost'}" data-act="autoSort">${S.autoSort ? 'On' : 'Off'}</button></span></div>
+    <div class="row"><span class="mid"><b>Drive-through</b><small>Waiting cars roll into free bays by themselves.</small></span><span class="end"><button class="btn sm ${S.driveThru !== false ? 'gold' : 'ghost'}" data-act="driveThru">${S.driveThru !== false ? 'On' : 'Off'}</button></span></div>
     <div class="sec">Keep doing</div><div class="seat"><button class="chip ${!b.repeat ? 'on' : ''}" data-act="bayRepeat" data-a="" data-b="${i}">Any job</button>${jobs.map((j) => `<button class="chip ${b.repeat === j.id ? 'on' : ''}" data-act="bayRepeat" data-a="${j.id}" data-b="${i}">${esc(j.name)}</button>`).join('')}</div>
-    <p class="note">Pick a job and this bay pulls in the next customer who wants it by itself. With "Any job" it waits for you${S.recep.lv ? ' or the front desk' : ''}.</p>
+    ${b.repeat ? '<p class="note">This bay only takes customers who want this job.</p>' : ''}
     ${b.job ? '' : S.curb.length ? `<button class="btn wide" data-act="goCurb">See waiting customers (${S.curb.length})</button>` : `<p class="note">Nobody is waiting. The next customer pulls up in about ${fmtT(Math.max(20, (S.nextCurb - now()) / 1000))}.</p>`}`;
   });
 }
@@ -3102,8 +3102,7 @@ function openBay(i) {
   openSheet(`Bay ${i + 1}: pick a job`, () => {
     const free = freeCrew().length;
     return `${orderRow()}
-      ${free ? '' : '<p class="note">All your crew are busy, but you can do a job yourself.</p>'}<div class="sec">Jobs</div><div class="list">${nextLockOnly(JOBS).map((j) => jobRow(j, pickLead(j))).join('')}</div>
-      <p class="note">Short jobs pay the most per hour. Long jobs are for when you're away.</p>`;
+      ${free ? '' : '<p class="note">All your crew are busy, but you can do a job yourself.</p>'}<div class="sec">Jobs</div><div class="list">${nextLockOnly(JOBS).map((j) => jobRow(j, pickLead(j))).join('')}</div>`;
   });
 }
 ACTS.pickCrew = (id) => { bayCtx.crew = id; AU.click(); renderSheet(); };
@@ -3118,10 +3117,9 @@ function crewModal() {
   const dur = c.lead ? jobDuration(job, c.lead, c.helpers) : 0;
   modal(`<h3>${esc(job.name)}</h3><p>${sk.stat === 'style' ? 'A custom job' : 'A service job'} that uses ${STAT_NAMES[sk.stat]}.${sk.need ? ` The lead needs ${gradeOf(sk.need)} or better.` : ''}</p>
   <div class="sec">Lead</div>${free.length ? `<div class="seat">${leads}</div>` : '<p class="note">Everyone is busy right now.</p>'}
-  ${c.lead && free.length > 1 ? `<div class="sec">Helpers (up to ${sk.help})</div><div class="seat">${helpers}</div><p class="note">Each helper makes it faster.</p>` : ''}
+  ${c.lead && free.length > 1 ? `<div class="sec">Helpers (up to ${sk.help})</div><div class="seat">${helpers}</div>` : ''}
   ${c.lead ? `<div class="res"><span>Time</span><span>${fmtT(dur)}</span><span>Pay</span><span>$${fmt(jobPay(job, c.lead))}</span><span>XP</span><span>+${jobXp(job, c.lead)}</span></div>` : ''}
-  <div class="acts"><button class="btn ghost" data-act="diyStart">Do it yourself</button><button class="btn gold" data-act="jobGo" ${c.lead ? '' : 'disabled'}>Assign</button></div>
-  <p class="note">Doing it yourself is quicker. You can hand it to a worker at any point.</p>`);
+  <div class="acts"><button class="btn ghost" data-act="diyStart">Do it yourself</button><button class="btn gold" data-act="jobGo" ${c.lead ? '' : 'disabled'}>Assign</button></div>`);
 }
 ACTS.jobLead = (id) => { if (!jobCtx) return; jobCtx.lead = id; jobCtx.helpers = jobCtx.helpers.filter((h) => h !== id); AU.click(); crewModal(); };
 ACTS.jobHelp = (id) => { if (!jobCtx) return; const k = jobCtx.helpers.indexOf(id); if (k >= 0) jobCtx.helpers.splice(k, 1); else { if (jobCtx.helpers.length >= jobSkill(jobById(jobCtx.id)).help) { toast(`Only ${jobSkill(jobById(jobCtx.id)).help} helper${jobSkill(jobById(jobCtx.id)).help === 1 ? '' : 's'} fit on this job`); return; } jobCtx.helpers.push(id); } AU.click(); crewModal(); };
