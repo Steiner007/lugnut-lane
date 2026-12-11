@@ -211,6 +211,21 @@ export const BL_TIER1 = [
   { rank: 91, type: 'offroad',  name: 'Sable Kincaid',  car: 'trailhound', eng: 4, tires: 3, gear: 3, nitro: 1, ai: AB, cash: 3000, bm: 'twinshot', paint: '#1b1d22', boss: true, line: 'You made it this far. Cute.' },
 ];
 export const BL_UNLOCK = { level: 3, wins: 3 }; // what opens #100
+// Tier 2: #90 to #81. Opens once #91 is beaten and you reach BL_UNLOCK2.level. Faster cars, sharper drivers, bigger cash.
+const A3 = [0.135, 0.185, 0.88, 0.23], A4 = [0.13, 0.175, 0.9, 0.27], AB2 = [0.12, 0.165, 0.92, 0.32];
+export const BL_TIER2 = [
+  { rank: 90, type: 'street',  name: 'Dante Reyes',   car: 'vexo',        eng: 2, tires: 3, gear: 3, nitro: 1, ai: A3, cash: 3200, bm: 'ecu',        paint: '#e84a3c', line: 'The wing is not just for looks. Mostly.' },
+  { rank: 89, type: 'offroad', name: 'Marta Kowal',   car: 'hank',        eng: 2, tires: 3, gear: 3, nitro: 1, ai: A3, cash: 3400, bm: 'stickies',   paint: '#3f9e6b', line: 'This truck has towed bigger things than you.' },
+  { rank: 88, type: 'drift',   name: 'Kenji Ito',     car: 'vexo',        eng: 3, tires: 3, gear: 3, nitro: 1, ai: A3, cash: 3600, bm: 'staticbox',  paint: '#f5f5f5', line: 'Sideways is a direction.' },
+  { rank: 87, type: 'street',  name: 'Rosa Vega',     car: 'interceptor', eng: 2, tires: 3, gear: 3, nitro: 1, ai: A3, cash: 3800, bm: 'turbo',      paint: '#1b1d22', line: 'I used to chase cars like yours. For work.' },
+  { rank: 86, type: 'offroad', name: 'Hollis Grant',  car: 'monarch',     eng: 2, tires: 3, gear: 3, nitro: 1, ai: A4, cash: 4100, bm: 'ram',        paint: '#7a4b2a', line: 'Heated seats. Cold heart.' },
+  { rank: 85, type: 'street',  name: 'Nia Brooks',    car: 'weewoo',      eng: 4, tires: 3, gear: 3, nitro: 1, ai: A4, cash: 4400, bm: 'feather',    paint: '#ffffff', line: 'Somebody call an ambulance. Not for me.' },
+  { rank: 84, type: 'drift',   name: 'Luca Ferro',    car: 'vexo',        eng: 4, tires: 3, gear: 3, nitro: 1, ai: A4, cash: 4700, bm: 'ghost',      paint: '#8b5cf6', line: 'I only use the brakes to show off.' },
+  { rank: 83, type: 'offroad', name: 'Earl Tibbs',    car: 'hank',        eng: 4, tires: 3, gear: 3, nitro: 1, ai: A4, cash: 5000, bm: 'block',      paint: '#b0372d', line: 'Mud is just slow road.' },
+  { rank: 82, type: 'street',  name: 'Vera Sol',      car: 'interceptor', eng: 4, tires: 3, gear: 3, nitro: 1, ai: A4, cash: 5400, bm: 'shortshift', paint: '#2d3a8c', line: 'Last stop before the Duchess.' },
+  { rank: 81, type: 'street',  name: 'The Duchess',   car: 'falcata',     eng: 1, tires: 3, gear: 3, nitro: 1, ai: AB2, cash: 8000, bm: 'stage3',    paint: '#e8e8e8', boss: true, line: 'Tier two ends here, darling.' },
+];
+export const BL_UNLOCK2 = { level: 9 }; // what opens #90 (after #91 is beaten)
 // Black market parts: only from Redline 100 card flips. One fitted per car.
 export const BLACK_MARKET = {
   feather:    { name: 'Featherweight Hood', desc: '+5% power' },
@@ -222,6 +237,8 @@ export const BLACK_MARKET = {
   ecu:        { name: 'Street ECU', desc: '+8% pull in 3rd gear and up' },
   block:      { name: 'Forged Block', desc: '+8% power' },
   twinshot:   { name: 'Twin-Shot Nitrous', desc: 'Two nitrous shots instead of one (needs nitrous fitted)' },
+  turbo:      { name: 'Twin Turbo Kit', desc: '+10% power' },
+  stage3:     { name: 'Stage 3 Cams', desc: '+12% power' },
 };
 // Card flip after a Redline win. Easy to change: how many cards you may flip, pink slip odds, guaranteed slip by this many wins against one racer.
 export const CARD_RULES = { pick: 1, slipOdds: 1 / 3, pityWins: 3 };

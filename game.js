@@ -9,7 +9,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
-  BL_NAME, BL_TIER1, BL_UNLOCK, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
+  BL_NAME, BL_TIER1, BL_TIER2, BL_UNLOCK, BL_UNLOCK2, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
 } from './data.js';
 import * as RP from './race.js';
 
@@ -2123,7 +2123,7 @@ function bestFreeCrew(perkPref) {
   if (perkPref) { const p = f.find((id) => crewDef(id).perk === perkPref); if (p) return p; }
   return f[0];
 }
-const BM_POWER = { feather: 1.05, ram: 1.06, block: 1.08 };
+const BM_POWER = { feather: 1.05, ram: 1.06, block: 1.08, turbo: 1.1, stage3: 1.12 };
 function bmOf(c) { return (c && c.uid && S && S.bm && S.bm.fit[c.uid]) || null; }
 const tierOf = (id) => TIERS.find((t) => carDef(id).hp < t.max);
 function carStats(c) {
@@ -4677,10 +4677,15 @@ ACTS.raceGo = (id) => {
 
 
 /* ------------------------------------------------------------------ Redline 100 (ranked racers + card flip) */
-const blTier = (b) => ({ id: 'bl', type: b.type || 'street', name: BL_NAME, purse: 0, xp: b.boss ? 120 : 60, fee: 0, gems: b.boss ? 2 : 0, ai: b.ai, pi: [0, 9999], harder: 1 });
+const BL_ALL = [...BL_TIER1, ...BL_TIER2];
+const blTierNo = (b) => (b.rank > 90 ? 1 : 2);
+const blReady = (b) => blTierNo(b) === 1 || S.level >= BL_UNLOCK2.level;
+const blTier = (b) => ({ id: 'bl', type: b.type || 'street', name: BL_NAME, purse: 0, xp: (b.boss ? 120 : 60) * blTierNo(b), fee: 0, gems: (b.boss ? 2 : 0) * blTierNo(b), ai: b.ai, pi: [0, 9999], harder: 1 });
 const blOpen = () => S.level >= BL_UNLOCK.level && S.stats.wins >= BL_UNLOCK.wins;
-const blNext = () => BL_TIER1.find((b) => !S.bl.beaten[b.rank]);
+const blNext = () => BL_ALL.find((b) => !S.bl.beaten[b.rank]);
 const blPi = (b) => Math.round(carDef(b.car).hp * (1 + 0.12 * b.eng) * (BM_POWER[b.bm] || 1) * 0.9 + 80 + b.tires * 20 + b.gear * 15 + b.nitro * 30);
+let blShowOld = false;
+ACTS.blOld = () => { blShowOld = !blShowOld; AU.click(); renderSheet(); };
 function blRow(b, kind) {
   const d = carDef(b.car), tier = tierOf(b.car);
   return `<div class="row ${kind === 'next' ? 'sel' : ''}"><span class="ic"><span class="rank">#${b.rank}</span></span><span class="mid"><b>${esc(b.name)}${b.boss ? ' <span class="tag" style="color:var(--red2)">Boss</span>' : ''}</b><small>${typeTag(b.type || 'street')} ${esc(d.name)} · ${tier.t}-tier · PI ${blPi(b)}</small>${kind === 'next' ? `<small>Your car: ${fitTag(S.cars.find((c) => c.uid === S.activeCar) || S.cars[0], b.type || 'street')}</small>` : ''}<small>${kind === 'next' ? `Engine ${b.eng} · Tires ${b.tires} · Gearbox ${b.gear}${b.nitro ? ' · Nitrous' : ''}` : `Beaten ${S.bl.wins[b.rank] || 0}x${S.bl.slip[b.rank] ? ' · slip won' : ''}`}</small></span><span class="end"><button class="btn sm ${kind === 'next' ? 'red' : 'ghost'}" data-act="blGo" data-a="${b.rank}" ${carBusy(S.activeCar) ? 'disabled' : ''}>${kind === 'next' ? 'Race' : 'Rematch'}</button></span></div>`;
@@ -4691,13 +4696,17 @@ function blSection() {
     const bar = (label, v, max) => `<div class="stat"><span>${label}</span><i><b style="width:${Math.round(100 * v / max)}%"></b></i><span>${v}/${max}</span></div>`;
     return `<div class="rcLock"><span class="rcLockTop">${ICON.flag}<b>The ${BL_NAME}</b></span><p>The 100 toughest street racers in town. Reach level ${BL_UNLOCK.level} and win ${BL_UNLOCK.wins} races to get a shot at #100.</p>${bar('Level', lv, BL_UNLOCK.level)}${bar('Wins', w, BL_UNLOCK.wins)}</div>`;
   }
-  const nx = blNext(); const beaten = BL_TIER1.filter((b) => S.bl.beaten[b.rank]);
-  return `<div class="sec">${BL_NAME} · Tier 1</div><p class="note">These racers are much better than street rivals. Beat one and flip a card: their pink slip, a black market part or cash. Uses 1 fuel.</p>
-  <div class="list">${nx ? blRow(nx, 'next') : `<div class="row sel"><span class="ic">${ICON.star}</span><span class="mid"><b>Tier 1 cleared!</b><small>Tier 2 (#90 to #81) comes in the next build.</small></span></div>`}${beaten.slice().reverse().map((b) => blRow(b, 'old')).join('')}</div>`;
+  const nx = blNext(), tn = nx ? blTierNo(nx) : 2, here = BL_ALL.filter((b) => blTierNo(b) === tn), beaten = here.filter((b) => S.bl.beaten[b.rank]);
+  const t1done = tn > 1 ? `<div class="row"><span class="ic">${ICON.star}</span><span class="mid"><b>Tier 1 cleared</b><small>Rematch them any time for cash and cards.</small></span><span class="end"><button class="btn sm ghost" data-act="blOld">${blShowOld ? 'Hide' : 'Show'}</button></span></div>${blShowOld ? BL_TIER1.slice().reverse().map((b) => blRow(b, 'old')).join('') : ''}` : '';
+  const head = !nx ? `<div class="row sel"><span class="ic">${ICON.star}</span><span class="mid"><b>Tier 2 cleared!</b><small>You beat all 20. Numbers #80 and up come in a later update.</small></span></div>`
+    : !blReady(nx) ? `<div class="rcLock"><span class="rcLockTop">${ICON.flag}<b>Tier 2 opens at level ${BL_UNLOCK2.level}</b></span><p>Ten faster racers, #90 to #81, with new black market parts. The Duchess waits at #81.</p><div class="stat"><span>Level</span><i><b style="width:${Math.round(100 * Math.min(S.level, BL_UNLOCK2.level) / BL_UNLOCK2.level)}%"></b></i><span>${Math.min(S.level, BL_UNLOCK2.level)}/${BL_UNLOCK2.level}</span></div></div>`
+    : blRow(nx, 'next');
+  return `<div class="sec">${BL_NAME} · Tier ${tn}</div><p class="note">${tn > 1 ? 'Tier 2 racers drive faster cars and rarely miss a shift. Bigger cash, double XP and two new black market parts.' : 'These racers are much better than street rivals.'} Beat one and flip a card: their pink slip, a black market part or cash. Uses 1 fuel.</p>
+  <div class="list">${head}${beaten.slice().reverse().map((b) => blRow(b, 'old')).join('')}${t1done}</div>`;
 }
 ACTS.blGo = (rank) => {
   if (raceBusy) return;
-  const b = BL_TIER1.find((x) => x.rank === +rank); if (!b || !blOpen()) return;
+  const b = BL_ALL.find((x) => x.rank === +rank); if (!b || !blOpen() || !blReady(b)) return;
   if (b !== blNext() && !S.bl.beaten[b.rank]) return;
   if (fuelNow().n < 1) { toast(`Out of race fuel. +1 in ${fmtT(fuelNext())}`, 'bad'); AU.error(); return; }
   S.fuel.n--; if (S.fuel.n === FUEL_MAX - 1) S.fuel.last = now();
