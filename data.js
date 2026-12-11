@@ -13,6 +13,9 @@ export const JOBS = [
   { id: 'turbo',   name: 'Turbo Install',      t: 5400, c: 1256, x: 156, l: 11, blurb: 'Pssshhh, but legally' },
   { id: 'rebuild', name: 'Engine Rebuild',     t: 10800, c: 2000, x: 240, l: 13, blurb: 'Every bolt, by hand' },
   { id: 'jet',     name: 'Jet Engine Retrofit',t: 21600, c: 3600, x: 400, l: 16, blurb: 'Questionable. Lucrative.' },
+  { id: 'hybrid',  name: 'Hybrid Swap',        t: 28800, c: 4600, x: 520, l: 19, blurb: 'Quiet power, loud invoice' },
+  { id: 'restore', name: 'Full Restoration',   t: 43200, c: 7200, x: 780, l: 23, blurb: 'Barn find to showroom' },
+  { id: 'rocket',  name: 'Rocket Boost Kit',   t: 64800, c: 11000, x: 1150, l: 28, blurb: 'Strictly for parade use' },
 ];
 
 // Cars you can own. hp drives race performance, seats drives road trips.
@@ -174,6 +177,8 @@ export const TRIPS = [
   { id: 'beach', name: 'Beach Cruise',   t: 1800, c: 300, x: 50, l: 4,  blurb: 'Windows down, sand everywhere' },
   { id: 'mtn',   name: 'Mountain Pass',  t: 5400, c: 780, x: 112, l: 7,  blurb: 'Switchbacks and a scenic overlook' },
   { id: 'xc',    name: 'Cross-Country',  t: 14400, c: 1960, x: 245, l: 10, blurb: 'Coast to coast, one tank at a time' },
+  { id: 'desert', name: 'Desert Rally',  t: 28800, c: 3900, x: 480, l: 15, blurb: 'Dunes, dust and one very brave cactus' },
+  { id: 'aurora', name: 'Northern Lights', t: 43200, c: 6000, x: 720, l: 21, blurb: 'A long drive north to see the sky glow' },
 ];
 
 export const RACE_TIERS = [
@@ -183,6 +188,10 @@ export const RACE_TIERS = [
   { id: 'pro',    type: 'street', name: 'Pro Circuit',    l: 5,  pi: [360, 560], purse: 650,  xp: 45,  fee: 50,  gems: 0, ai: [0.17, 0.36, 0.55] },
   { id: 'ridge',  type: 'offroad', name: 'Ridge Rally',   l: 7,  pi: [380, 600], purse: 800,  xp: 55,  fee: 70,  gems: 0, ai: [0.16, 0.34, 0.6] },
   { id: 'legend', type: 'street', name: 'Legends Night',  l: 10, pi: [600, 880], purse: 2000, xp: 100, fee: 200, gems: 1, ai: [0.12, 0.28, 0.75] },
+  { id: 'mdrift', type: 'drift', name: 'Midnight Drift',  l: 14, pi: [620, 960], purse: 2400, xp: 115, fee: 250, gems: 1, ai: [0.115, 0.27, 0.78] },
+  { id: 'summit', type: 'offroad', name: 'Summit Climb',  l: 18, pi: [650, 1000], purse: 3000, xp: 140, fee: 300, gems: 1, ai: [0.11, 0.26, 0.8] },
+  { id: 'hyper',  type: 'street', name: 'Hypercar Night', l: 22, pi: [900, 1400], purse: 4800, xp: 200, fee: 450, gems: 2, ai: [0.105, 0.25, 0.83] },
+  { id: 'crown',  type: 'street', name: 'Crown of the Lane', l: 27, pi: [1100, 1700], purse: 7500, xp: 300, fee: 700, gems: 3, ai: [0.1, 0.24, 0.86] },
 ];
 export const RIVALS = ['Skid Vicious', 'Lil Torque', 'Rev Gearhart', 'Turbo Tina', 'Diesel Dan', 'Burnout Bev', 'Coupe de Grace', 'Muffler Mike', 'Nitro Nadia', 'Clutch Cassidy', 'Baron von Brake', 'Sprocket Sam'];
 
