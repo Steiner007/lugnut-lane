@@ -5108,7 +5108,7 @@ function cvView() {
   const offer = (t) => {
     const lock = cvLevel(t) > S.level, have = mine.some((x) => x.id === t.id && cvLive(x));
     const what = t.kind === 'build' ? `${t.goal} vehicles (${[...new Set(t.models)].map((m) => carNameFor(m)).join(', ')})` : t.kind === 'repair' ? `${t.goal} bay jobs` : `${t.goal} custom ${carNameFor(ORDERS[t.order].model)}s`;
-    return `<div class="row ${lock ? 'lock' : ''}"><span class="ic">${ICON.car}</span><span class="mid"><b>${esc(t.who)}</b><small>${esc(t.ask)}: ${what} in ${t.days === 1 ? '1 day' : t.days + ' days'}</small><small>Pays $${fmt(t.coins)} + ${esc(cvPerkText(t.perk))} to everyone who helps</small></span>
+    return `<div class="row ${lock ? 'lock' : ''}"><span class="ic">${ICON.car}</span><span class="mid"><b>${esc(t.who)}</b>${lock ? `<small>Opens at level ${cvLevel(t)}</small>` : `<small>${esc(t.ask)}: ${what} in ${t.days === 1 ? '1 day' : t.days + ' days'}</small><small>Pays $${fmt(t.coins)} + ${esc(cvPerkText(t.perk))}</small>`}</span>
       <span class="end">${lock ? `<span class="tag t">Lv ${cvLevel(t)}</span>` : have ? `<span class="tag">Running</span>` : `<button class="btn sm red" data-act="cvStart" data-a="${t.id}" ${running >= CONVOY_MAX ? 'disabled' : ''}>Start</button>`}</span></div>`;
   };
   const inv = (S.cvInv || []).filter((x) => !S.cv.list.some((c) => c.code === x.code));
@@ -5117,9 +5117,8 @@ function cvView() {
   return `${invHtml}${mine.length ? `<div class="sec">Your convoys</div><div class="list">${mine.map(cvRow).join('')}</div>` : ''}
   <div class="sec">Convoy board · today</div>
   <p class="note">Big jobs with a deadline. Run up to ${CONVOY_MAX} at once${NET.ready ? ', and share the code so friends can help' : ''}.</p>
-  <div class="list">${offers.map(offer).join('')}</div>
-  <div class="sec">Team up</div>
-  ${NET.ready ? `<button class="btn wide ghost" data-act="cvJoinAsk">Join a friend's convoy with a code</button>` : ''}`;
+  <div class="list">${[...offers].sort((a, b) => (cvLevel(a) > S.level) - (cvLevel(b) > S.level) || (cvLevel(a) > S.level ? cvLevel(a) - cvLevel(b) : 0)).map(offer).join('')}</div>
+  ${NET.ready ? `<div class="sec">Team up</div><button class="btn wide ghost" data-act="cvJoinAsk">Join a friend's convoy with a code</button>` : ''}`;
 }
 ACTS.cvStart = async (id) => {
   const t = cvTpl(id); if (!t || cvLevel(t) > S.level) return;
