@@ -3533,23 +3533,176 @@ async function grantCar(id, how) {
 ACTS.barn = () => {
   if (S.level < BARN.unlock || barnLeft()) return;
   const cost = BARN.cost(S.level); if (!spend(cost)) return;
-  S.barnAt = now();
+  S.barnAt = now(); saveSoon();
   const r = Math.random(), rarity = r < BARN.odds.legendary ? 'legendary' : r < BARN.odds.legendary + BARN.odds.epic ? 'epic' : 'rare';
-  const pool = CARS.filter((x) => x.special === 'barn' && x.rarity === rarity);
-  const fresh = pool.filter((x) => !ownsCar(x.id));
-  closeModal(); AU.whoosh();
-  modal('<div class="burst spin">?</div><h3>Searching the barn…</h3><p>Moving hay bales. Dodging a goose.</p>'); $('#modal').dataset.lock = '1';
-  setTimeout(() => {
-    delete $('#modal').dataset.lock; closeModal();
-    if (fresh.length) grantCar(pick(fresh).id, 'Barn Find');
-    else { // already own every car of that rarity: pay out instead
-      const coins = Math.round(cost * (rarity === 'legendary' ? 3 : rarity === 'epic' ? 1.6 : 1.1)), gems = rarity === 'legendary' ? 10 : rarity === 'epic' ? 5 : 2;
-      S.gems += gems; addCoins(coins, { x: innerWidth / 2, y: innerHeight * 0.4 });
-      modal(`<h3>Spare parts!</h3><p>You already own every ${RARITY[rarity].name.toLowerCase()} barn car, so you sold what you found.</p><div class="big">+${fmt(coins)}</div><p>+${gems} gems</p><div class="acts"><button class="btn" data-act="closeModal">Nice</button></div>`);
-    }
-    saveSoon(); if (UI.view) renderSheet();
-  }, 1600);
+  closeModal(); closeSheet();
+  startBarnScene(barnPick(rarity), rarity, cost);
 };
+/* ---- Barn Find scene: inside an old barn, tap hay bales out of the way, open the glowing crate, the car rolls out */
+const BARNX = { built: false, scene: null, cam: null };
+function buildBarnScene() {
+  const sc = new THREE.Scene(); BARNX.scene = sc;
+  sc.background = new THREE.Color('#1c1410'); sc.fog = new THREE.Fog('#1c1410', 14, 34);
+  sc.environment = scene.environment; sc.environmentIntensity = 0.25;
+  sc.add(new THREE.HemisphereLight('#ffe2b0', '#3a2a1c', 0.55));
+  const sun = new THREE.DirectionalLight('#ffd79a', 2.4); sun.position.set(-6, 9, 4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 30 }); sun.shadow.bias = -0.0008; sc.add(sun);
+  const plank = canvasTex(256, 256, (g, w, h) => { for (let y = 0; y < h; y += 32) { g.fillStyle = pick(['#7a4a2b', '#6e4126', '#83512f', '#6a3d24']); g.fillRect(0, y, w, 31); speckle(g, w, 32, 120, ['#5a331d', '#8d5a36'], 2); g.fillStyle = '#3e2414'; g.fillRect(0, y + 30, w, 2); } }, true);
+  plank.repeat.set(4, 2);
+  const wallM = new THREE.MeshStandardMaterial({ map: plank, roughness: 0.9 });
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(18, 8), wallM); back.position.set(0, 4, -6); back.receiveShadow = true; sc.add(back);
+  [-9, 9].forEach((x) => { const w = new THREE.Mesh(new THREE.PlaneGeometry(14, 8), wallM); w.position.set(x, 4, 1); w.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; sc.add(w); });
+  const hayT = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#c99a45'; g.fillRect(0, 0, w, h); for (let k = 0; k < 500; k++) { g.strokeStyle = pick(['#e2b85e', '#a87b31', '#d6aa52', '#b88a3a']); g.lineWidth = 1.5; const x = Math.random() * w, y = Math.random() * h, a = rand(-0.4, 0.4); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 12, y + Math.sin(a) * 12); g.stroke(); } }, true);
+  const floorT = hayT.clone(); floorT.needsUpdate = true; floorT.repeat.set(8, 6);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(18, 14), new THREE.MeshStandardMaterial({ color: '#8a6a3c', map: floorT, roughness: 1 })); floor.rotation.x = -Math.PI / 2; floor.position.z = 1; floor.receiveShadow = true; sc.add(floor);
+  // beams, a hanging lamp, old junk along the walls
+  const beamM = new THREE.MeshStandardMaterial({ color: '#4a2c18', roughness: 0.9 });
+  [-4, 0, 4].forEach((z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(18, 0.4, 0.4), beamM); b.position.set(0, 6.4, z); sc.add(b); });
+  [-8.6, 8.6].forEach((x) => [-5.6, -1, 3.6].forEach((z) => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.4, 8, 0.4), beamM); p.position.set(x, 4, z); sc.add(p); }));
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), new THREE.MeshStandardMaterial({ color: '#ffd27a', emissive: '#ffb84a', emissiveIntensity: 3 })); lamp.position.set(1.5, 5.2, -1.2); sc.add(lamp);
+  const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.2), beamM); cord.position.set(1.5, 5.85, -1.2); sc.add(cord);
+  const pl = new THREE.PointLight('#ffbf6a', 18, 14, 1.6); pl.position.copy(lamp.position); sc.add(pl);
+  // light shafts through gaps in the wall
+  const shaftM = new THREE.MeshBasicMaterial({ color: '#ffe0a0', transparent: true, opacity: 0.08, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  BARNX.shafts = [];
+  [-3, 0.5, 3.5].forEach((x, k) => { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 1.1, 9, 10, 1, true), shaftM.clone()); s.position.set(x, 3.6, -2); s.rotation.z = -0.55; s.rotation.x = 0.15; sc.add(s); BARNX.shafts.push({ m: s, ph: k * 2 }); });
+  const tireM = new THREE.MeshStandardMaterial({ color: '#1f1f22', roughness: 0.9 });
+  for (let k = 0; k < 3; k++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.18, 8, 16), tireM); t.rotation.x = Math.PI / 2; t.position.set(-7.4, 0.18 + k * 0.36, -4.4); t.castShadow = true; sc.add(t); }
+  const can = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.8, 12), new THREE.MeshStandardMaterial({ color: '#8c2d22', roughness: 0.6, metalness: 0.3 })); can.position.set(7, 0.4, -4.6); sc.add(can);
+  // dust floating in the air
+  BARNX.dust = [];
+  for (let k = 0; k < 40; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.glow, color: '#ffe6b0', transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending })); sp.scale.setScalar(rand(0.05, 0.12)); sp.position.set(rand(-6, 6), rand(0.5, 5.5), rand(-5, 3)); sc.add(sp); BARNX.dust.push({ sp, v: rand(0.05, 0.18), ph: Math.random() * 6 }); }
+  BARNX.hayM = new THREE.MeshStandardMaterial({ map: hayT, roughness: 1 });
+  BARNX.cam = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 80);
+  BARNX.built = true;
+}
+function barnPick(rarity) { const fresh = CARS.filter((x) => x.special === 'barn' && x.rarity === rarity && !ownsCar(x.id)); return fresh.length ? pick(fresh) : null; }
+async function startBarnScene(found, rarity, cost) {
+  if (found) await need(['car:' + found.model]);
+  AU.whoosh(); await wipe();
+  if (!BARNX.built) buildBarnScene();
+  const sc = BARNX.scene;
+  (BARNX.temp || []).forEach((o) => sc.remove(o)); BARNX.temp = [];
+  const add = (o) => { sc.add(o); BARNX.temp.push(o); return o; };
+  const col = RARITY[rarity].col;
+  // the crate (glows in the rarity color) sits behind a wall of hay
+  const crate = add(new THREE.Group()); crate.position.set(0, 0, -2.6);
+  const crateM = new THREE.MeshStandardMaterial({ color: '#8a5a32', roughness: 0.85, emissive: col, emissiveIntensity: 0.25 });
+  const box = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2, 2.6), crateM); box.position.y = 1; box.castShadow = true; crate.add(box);
+  const slatM = new THREE.MeshStandardMaterial({ color: '#5c3a1e', roughness: 0.9 });
+  [-1.6, 0, 1.6].forEach((x) => { const s = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.06, 2.66), slatM); s.position.set(x, 1, 0); crate.add(s); });
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshBasicMaterial({ map: signTex('?', col, '#ffffff', 256, 256), transparent: true })); q.position.set(0, 1.1, 1.32); crate.add(q);
+  const aura = new THREE.Mesh(new THREE.PlaneGeometry(9, 6), new THREE.MeshBasicMaterial({ map: TEX.glow, color: col, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); aura.position.set(0, 1.4, -1.4); crate.add(aura);
+  const crateL = add(new THREE.PointLight(col, 0, 9, 1.4)); crateL.position.set(0, 1.6, -0.8);
+  // hay bales stacked in front, two rows
+  const bales = [];
+  const spots = [[-2.1, 0, 0], [0, 0, 0], [2.1, 0, 0], [-1.05, 1, 0], [1.05, 1, 0], [0, 2, 0], [-2.5, 0, 1.25], [2.5, 0, 1.25]];
+  spots.forEach(([x, row, dz], k) => {
+    const b = add(new THREE.Mesh(new THREE.BoxGeometry(2, 1, 1.15), BARNX.hayM)); b.position.set(x, 0.5 + row, -0.6 + dz + rand(-0.08, 0.08)); b.rotation.y = rand(-0.08, 0.08); b.castShadow = true; b.receiveShadow = true;
+    [-0.5, 0.5].forEach((ox) => { const tw = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.02, 1.17), new THREE.MeshStandardMaterial({ color: '#6b4a22' })); tw.position.x = ox; b.add(tw); });
+    bales.push({ m: b, row, gone: false, t: 0, vx: 0, vy: 0, vz: 0, spin: 0 });
+  });
+  let car = null;
+  if (found) { car = makeCar(found.model, { paint: found.paint, finish: found.finish, rims: 'chrome', glow: rarity === 'legendary' ? '#ffcf3d' : null }); car.root.position.set(0, 0, -2.6); car.root.visible = false; add(car.root); }
+  const B = { found, rarity, cost, stage: 'hay', t: 0, cam: 0, crateT: 0, pop: 0, shake: 0, done: false };
+  BARNX.run = B;
+  MG.active = true; MG.kind = 'barn'; MG.quit = false; MG.scene = sc; MG.cam = BARNX.cam;
+  const el = mgOverlay('Barn Find'); el.classList.add('barnfind');
+  $('#mgBody').innerHTML = `<div class="bfHint" id="bfHint">Tap the hay bales to move them</div><div class="bfCard" id="bfCard" hidden></div>`;
+  const hint = $('#bfHint'), card = $('#bfCard');
+  const left = () => bales.filter((b) => !b.gone).length;
+  $('#mgInfo').textContent = `${left()} bales`;
+  const toss = (b) => {
+    // a bale can only move once nothing sits on top of it
+    if (bales.some((o) => !o.gone && o.row > b.row && Math.abs(o.m.position.x - b.m.position.x) < 1.9)) { AU.error(); b.wob = 0.3; hint.textContent = 'Move the top bales first'; return; }
+    b.gone = true; const side = b.m.position.x >= 0 ? 1 : -1;
+    b.vx = side * rand(5, 7.5); b.vy = rand(4, 6); b.vz = rand(1, 3); b.spin = rand(-6, 6);
+    AU.tone(180 + Math.random() * 60, 0.12, 'triangle', 0.08); if (navigator.vibrate) navigator.vibrate(12);
+    B.shake = 0.08;
+    const n = left(); $('#mgInfo').textContent = n ? `${n} bales` : '';
+    if (!n) { B.stage = 'crate'; hint.textContent = 'Something is glowing. Tap the crate!'; AU.beep(true); }
+    else hint.textContent = n > 4 ? 'Keep going' : n > 1 ? 'Almost there' : 'One more';
+  };
+  const openCrate = () => {
+    if (B.stage !== 'crate') return; B.stage = 'open'; B.crateT = 0; hint.textContent = '';
+    AU.levelUp(); B.shake = 0.18; if (navigator.vibrate) navigator.vibrate([20, 40, 30]);
+  };
+  const onDown = (e) => {
+    if (MG.kind !== 'barn' || e.target.closest('#mgQuit') || e.target.closest('#bfCard')) return;
+    const r = renderer.domElement.getBoundingClientRect();
+    const v = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    _ray.setFromCamera(v, BARNX.cam);
+    if (B.stage === 'hay') {
+      const hit = _ray.intersectObjects(bales.filter((b) => !b.gone).map((b) => b.m), true)[0];
+      if (hit) { let o = hit.object; while (o.parent && !bales.find((b) => b.m === o)) o = o.parent; const b = bales.find((x) => x.m === o); if (b) toss(b); }
+    } else if (B.stage === 'crate') { if (_ray.intersectObject(box, false)[0]) openCrate(); else hint.textContent = 'Tap the glowing crate'; }
+  };
+  el.onpointerdown = onDown;
+  const showCard = () => {
+    B.stage = 'card';
+    if (found) {
+      card.innerHTML = `<div class="bfRar" style="background:${col}">${RARITY[rarity].name}</div><b>${esc(found.name)}</b><p>${esc(found.blurb)}</p><div class="bfStats"><span><i>${found.hp}</i>hp</span><span><i>${finishDef(found.finish).name}</i>finish</span><span><i>${found.seats || 2}</i>seats</span></div><button class="btn red wide" data-act="barnHome">Take it home</button>`;
+    } else {
+      const coins = Math.round(cost * (rarity === 'legendary' ? 3 : rarity === 'epic' ? 1.6 : 1.1)), gems = rarity === 'legendary' ? 10 : rarity === 'epic' ? 5 : 2;
+      B.pay = { coins, gems };
+      card.innerHTML = `<div class="bfRar" style="background:${col}">${RARITY[rarity].name} parts</div><b>Spare parts!</b><p>You already own every ${RARITY[rarity].name.toLowerCase()} barn car, so you sold what was in the crate.</p><div class="bfStats"><span><i>${fmt(coins)}</i>cash</span><span><i>${gems}</i>gems</span></div><button class="btn red wide" data-act="barnHome">Collect</button>`;
+    }
+    card.hidden = false; bindActions(card);
+  };
+  MG.update = (dt) => {
+    B.t += dt;
+    for (const b of bales) {
+      if (b.wob) { b.wob = Math.max(0, b.wob - dt); b.m.rotation.z = Math.sin(b.wob * 60) * b.wob * 0.15; }
+      if (!b.gone) continue;
+      if (b.t > 1.6) { b.m.visible = false; continue; }
+      b.t += dt; b.vy -= 18 * dt; b.m.position.x += b.vx * dt; b.m.position.y = Math.max(0.5, b.m.position.y + b.vy * dt); b.m.position.z += b.vz * dt;
+      if (b.m.position.y <= 0.5 && b.vy < 0) { b.vy *= -0.3; b.vx *= 0.6; b.spin *= 0.5; }
+      b.m.rotation.z += b.spin * dt; b.m.scale.setScalar(Math.max(0.01, 1 - Math.max(0, b.t - 1.1) * 2));
+    }
+    // the crate glows brighter as the hay comes off
+    const reveal = 1 - left() / bales.length;
+    if (B.stage !== 'open' && B.stage !== 'card') {
+      const pulse = 0.5 + 0.5 * Math.sin(B.t * 4);
+      crateM.emissiveIntensity = 0.15 + reveal * (0.4 + pulse * 0.5); aura.material.opacity = reveal * (0.35 + pulse * 0.25); crateL.intensity = reveal * (6 + pulse * 6);
+      if (B.stage === 'crate') crate.scale.setScalar(1 + pulse * 0.03);
+    }
+    if (B.stage === 'open') {
+      B.crateT += dt; const k = B.crateT;
+      // shake, then the boards fly apart in a flash and the car rolls forward
+      crate.position.x = k < 0.6 ? Math.sin(k * 70) * 0.06 : 0;
+      if (k > 0.6 && box.visible) { box.visible = false; q.visible = false; crate.children.forEach((s) => { if (s !== aura && s !== box && s !== q) { s.userData.v = new THREE.Vector3(rand(-4, 4), rand(4, 8), rand(2, 5)); s.userData.s = rand(-5, 5); } }); confetti(70); if (car) { car.root.visible = true; B.pop = 0; } }
+      if (k > 0.6) {
+        crate.children.forEach((s) => { const v = s.userData.v; if (!v) return; v.y -= 16 * dt; s.position.addScaledVector(v, dt); s.rotation.x += s.userData.s * dt; if (s.position.y < -3) s.visible = false; });
+        aura.material.opacity = Math.max(0.3, 1.4 - (k - 0.6) * 0.8); crateL.intensity = Math.max(5, 30 - (k - 0.6) * 16);
+        if (car) { B.pop = Math.min(1, B.pop + dt * 1.8); const e = 1 + Math.sin(B.pop * Math.PI) * 0.12; car.root.scale.setScalar(B.pop * e); car.root.position.z = -2.6 + Math.min(1, (k - 0.6) / 1.4) * 2.4; car.spin -= dt * 6 * Math.max(0, 1 - (k - 0.6) / 1.4); spinWheels(car); }
+      }
+      if (k > 2.2) showCard();
+    }
+    if (B.stage === 'card' && car) car.root.rotation.y += dt * 0.6;
+    for (const s of BARNX.shafts) s.m.material.opacity = 0.06 + 0.03 * Math.sin(B.t * 0.8 + s.ph);
+    for (const d of BARNX.dust) { d.sp.position.y += d.v * dt; d.sp.position.x += Math.sin(B.t + d.ph) * 0.002; if (d.sp.position.y > 5.8) d.sp.position.y = 0.4; }
+    // camera: wide on the hay, then eases in toward the crate and car
+    const c = BARNX.cam, portrait = innerWidth < innerHeight; c.aspect = innerWidth / innerHeight; c.fov = portrait ? 62 : 46; c.updateProjectionMatrix();
+    const goal = B.stage === 'hay' ? 0 : B.stage === 'crate' ? 0.4 : 1; B.cam = lerp(B.cam, goal, 1 - Math.pow(0.15, dt));
+    B.shake = Math.max(0, B.shake - dt * 0.4);
+    const d = (portrait ? 11 : 8.5) - B.cam * (portrait ? 2.5 : 1.8), y = 2.8 - B.cam * 0.6;
+    c.position.set(Math.sin(B.t * 0.25) * 0.5 + rand(-B.shake, B.shake), y + rand(-B.shake, B.shake), d);
+    c.lookAt(0, B.stage === 'card' && portrait ? 0.4 : 1.3, -1.6);
+    renderer.shadowMap.needsUpdate = true;
+  };
+}
+// grants the car (or the parts payout) whenever the scene ends, even if they close it early
+function barnFinish() {
+  const B = BARNX.run; if (!B || B.done) return; B.done = true;
+  if (B.found) {
+    const d = B.found;
+    if (S.cars.length >= MAX_CARS) { const v = Math.round(d.price * 0.5); addCoins(v, { x: innerWidth / 2, y: innerHeight / 2 }); toast(`Lot is full (${MAX_CARS} cars). Sold the ${d.name} for ${fmt(v)}.`, 'bad'); }
+    else { const c = { uid: S.nextUid++, id: d.id, paint: d.paint, finish: d.finish || 'gloss', glow: d.rarity === 'legendary' ? '#ffcf3d' : null, ride: 'stock', rims: 'chrome', eng: 0, tires: 0, gear: 0, nitro: 0 }; S.cars.push(c); carSel = c.uid; syncLot(); toast(`${d.name} is parked in your garage`, 'good'); }
+  } else if (B.pay) { S.gems += B.pay.gems; addCoins(B.pay.coins, { x: innerWidth / 2, y: innerHeight * 0.4 }); }
+  else { const coins = Math.round(B.cost * 1.1); addCoins(coins, { x: innerWidth / 2, y: innerHeight * 0.4 }); }
+  saveSoon();
+}
+ACTS.barnHome = async () => { barnFinish(); AU.whoosh(); await wipe(); mgClose(); if (UI.view) renderSheet(); };
 ACTS.claimSpecial = (id) => { const d = carDef(id); if (!d || ownsCar(id) || !specialReady(d)) return; grantCar(id, 'Event prize'); };
 function checkSpecials() {
   if (!S.notified) S.notified = {};
@@ -5548,6 +5701,7 @@ function mgOverlay(title) {
   return el;
 }
 function mgClose() {
+  if (MG.kind === 'barn') barnFinish();
   setPresence({ busy: false });
   $('#mg').hidden = true; $('#mgBody').innerHTML = ''; $('#hud').style.display = ''; $('#nav').style.display = ''; document.body.classList.remove('racing');
   MG.active = false; MG.kind = null; MG.update = null; setNav('garage'); AU.stopEngine();
@@ -6332,7 +6486,7 @@ function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.05);
   tick += dt; slowT += dt;
-  if (MG.active && (MG.kind === 'dash' || MG.kind === 'sprint') && MG.update) { MG.update(dt); draw(MG.scene, MG.cam); return; }
+  if (MG.active && (MG.kind === 'dash' || MG.kind === 'sprint' || MG.kind === 'barn') && MG.update) { MG.update(dt); draw(MG.scene, MG.cam); return; }
   if (RACE.active && R) {
     updateRace(dt);
     renderer.shadowMap.needsUpdate = true;
