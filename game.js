@@ -3637,7 +3637,7 @@ ACTS.collect = (i) => { collectJob(+i); closeSheet(); };
 function buyBayPrompt(i) {
   const p = BAY_PRICES[i];
   if (S.level < p.l) { toast(`Bay ${i + 1} unlocks at level ${p.l}`); return; }
-  modal(`<h3>Bay ${i + 1}</h3><p>Another lift means another job running at once.</p><div class="big">${fmt(p.c)}</div><div class="acts"><button class="btn ghost" data-act="closeModal">Not now</button><button class="btn" data-act="buyBay" data-a="${i}">Buy bay</button></div>`);
+  modal(`<h3>Bay ${i + 1}</h3><p>Another lift means another job running at once.</p><div class="big">$${fmt(p.c)}</div><div class="acts"><button class="btn ghost" data-act="closeModal">Not now</button><button class="btn" data-act="buyBay" data-a="${i}">Buy bay</button></div>`);
 }
 ACTS.buyBay = (i) => {
   i = +i; const p = BAY_PRICES[i]; if (S.bays.length !== i) return;
@@ -4155,7 +4155,7 @@ ACTS.upg = (id) => {
 ACTS.buyCar = (id) => {
   const d = carDef(id); if (!d || d.l > S.level) return;
   if (UI.view && UI.view.title === 'My Cars') { pvCancel(true); AU.click(); workEnter(id).then(() => { WORK.dealer = id; workFocus('full'); WORK.auto = true; dealerBar(); workSyncCar(true); }); return; }
-  modal(`<h3>${esc(d.name)}</h3><p>${esc(d.blurb)}</p><div class="big">${fmt(carPrice(d))}</div><div class="acts"><button class="btn ghost" data-act="closeModal">Not now</button><button class="btn" data-act="buyCarYes" data-a="${id}">Buy it</button></div>`);
+  modal(`<h3>${esc(d.name)}</h3><p>${esc(d.blurb)}</p><div class="big">$${fmt(carPrice(d))}</div><div class="acts"><button class="btn ghost" data-act="closeModal">Not now</button><button class="btn" data-act="buyCarYes" data-a="${id}">Buy it</button></div>`);
 };
 ACTS.buyCarYes = async (id) => {
   if (S.cars.length >= maxCars()) { toast(`Your lot holds ${maxCars()} cars per shop. Sell one first.`, 'bad'); AU.error(); closeModal(); return; }
@@ -5256,8 +5256,8 @@ ACTS.carShow = () => {
   closeSheet(); AU.open();
   modal(`<div class="burst">${place}</div><h3>${place === 1 ? 'Best in show!' : place === 2 ? 'Runner-up' : place === 3 ? 'Third place' : 'Honorable mention'}</h3><p>The judges looked at your ${esc(d.name)}.</p>
   <div class="res">${field.map((f, i) => `<span>${i + 1}. ${esc(f.name)} · ${esc(f.car)}</span><span>${f.score}</span>`).join('')}</div>
-  <p class="note">Style points: ${styleScore(me)}. Paint, underglow, rims and ride height all count.</p>
-  <div class="big">+${fmt(prize)}</div><div class="acts"><button class="btn" data-act="closeModal">Nice</button></div>`);
+  <p class="note">Style points: ${styleScore(me)}</p>
+  <div class="big">+$${fmt(prize)}</div><div class="acts"><button class="btn" data-act="closeModal">Nice</button></div>`);
   if (place === 1) { AU.levelUp(); confetti(); } else AU.coin();
   setTimeout(() => { addCoins(prize, { x: innerWidth / 2, y: innerHeight * 0.4 }); addXp(xp); }, 400);
   S.stats.shows = (S.stats.shows || 0) + 1; if (place === 1) S.stats.showWins = (S.stats.showWins || 0) + 1; saveSoon(); checkSpecials();
@@ -5900,8 +5900,8 @@ function finishRace(reason) {
       if (blWin) { S.bl.beaten[R.bl.rank] = true; S.bl.wins[R.bl.rank] = (S.bl.wins[R.bl.rank] || 0) + 1; saveSoon(); }
       modal(`<h3>${reason === 'jump' ? 'Jump start!' : win ? 'Victory!' : 'Beaten'}</h3>
       <p>${reason === 'jump' ? 'You left before the green. Wait for it next time.' : win ? `${esc(R.oppName)} is buying the sodas.` : (gap < 0.6 ? `${esc(R.oppName)} edged you out by ${gap.toFixed(2)}s. Tighter shifts!` : `${esc(R.oppName)} won by ${gap.toFixed(1)}s. An engine or gearbox upgrade will help.`)}</p>
-      ${reason === 'jump' ? '' : `<div class="res"><span>Your time</span><span>${me.et.toFixed(3)}s</span><span>Rival time</span><span>${opEt && opEt < 90 ? opEt.toFixed(3) + 's' : '—'}</span><span>Reaction</span><span>${me.react.toFixed(3)}s</span><span>Trap speed</span><span>${Math.round(me.trap * 2.237)} mph</span><span>Elite shifts</span><span>${perfect} / ${me.shifts.length}</span></div>`}
-      ${win ? `<div class="big">+${fmt(purse)}</div>` : ''}${R.wager ? `<p class="note"><b>Bet ${win ? 'won' : 'lost'}: ${win ? '+' : '-'}$${fmt(R.wager)}</b></p>` : ''}
+      ${reason === 'jump' ? '' : `<div class="res"><span>Your time</span><span>${me.et.toFixed(3)}s</span><span>Rival time</span><span>${opEt && opEt < 90 ? opEt.toFixed(3) + 's' : '—'}</span><span>Reaction</span><span>${me.react.toFixed(3)}s</span><span>Elite shifts</span><span>${perfect} / ${me.shifts.length}</span></div>`}
+      ${win ? `<div class="big">+$${fmt(purse)}</div>` : ''}${R.wager ? `<p class="note"><b>Bet ${win ? 'won' : 'lost'}: ${win ? '+' : '-'}$${fmt(R.wager)}</b></p>` : ''}
       <div class="acts">${blWin ? `<button class="btn gold" data-act="blCards">Flip a card</button>` : `<button class="btn ghost" data-act="raceLeave">Back to garage</button>${R.live || t.id === 'ghost' ? '' : (R.cash ? `<button class="btn gold" data-act="raceAgain">Cash run again</button>` : `<button class="btn red" data-act="raceAgain">${R.bl ? 'Rematch' : 'Race again'} (fuel ${fuelNow().n})</button>`)}`}</div>`);
 
     }, reason === 'jump' ? 1300 : 3400);
@@ -6111,7 +6111,7 @@ function checkDaily(lines) {
   S.daily = { last: today, streak };
   const coins = 80 * streak + 20 * S.level; const gems = streak === 7 ? 3 : streak >= 4 ? 1 : 0;
   S.coins += coins; S.gems += gems; bumpHud(true); saveSoon();
-  modal(`<div class="burst">${streak}</div><h3>Day ${streak} bonus</h3><p>Come back every day to grow your streak (up to 7).</p><div class="big">+${fmt(coins)}</div>${gems ? `<p>+${gems} gem${gems > 1 ? 's' : ''}</p>` : ''}${lines.length ? `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}<div class="acts"><button class="btn" data-act="closeModal">Open the shop</button></div>`);
+  modal(`<div class="burst">${streak}</div><h3>Day ${streak} bonus</h3><p>Come back every day to grow your streak (up to 7).</p><div class="big">+$${fmt(coins)}</div>${gems ? `<p>+${gems} gem${gems > 1 ? 's' : ''}</p>` : ''}${lines.length ? `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}<div class="acts"><button class="btn" data-act="closeModal">Open the shop</button></div>`);
   AU.bigCoin();
   return true;
 }
@@ -6259,7 +6259,7 @@ function useFuel() {
 }
 function mgResult(title, lines, coins, xp, again) {
   $('#modal').dataset.lock = '1';
-  modal(`<h3>${title}</h3><div class="res">${lines.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('')}</div>${coins ? `<div class="big">+${fmt(coins)}</div>` : ''}<p class="note">+${xp} XP</p>
+  modal(`<h3>${title}</h3><div class="res">${lines.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('')}</div>${coins ? `<div class="big">+$${fmt(coins)}</div>` : ''}<p class="note">+${xp} XP</p>
   <div class="acts"><button class="btn ghost" data-act="mgLeave">Back to garage</button><button class="btn red" data-act="${again}">Play again (fuel ${fuelNow().n})</button></div>`);
   MG.pay = { coins, xp };
 }
