@@ -6570,7 +6570,7 @@ function refreshFriendDot() {
   b.classList.toggle('live', onlinePeers().length > 0);
 }
 function openFriends(tab) {
-  openSheet('Friends', (t) => friendsView(t), { tabs: [['online', 'Online'], ['garages', 'Garages'], ['board', 'Leaderboard'], ['gifts', `Gifts${NET.gifts.length ? ` (${NET.gifts.length})` : ''}`]], tab: tab || (NET.gifts.length ? 'gifts' : Object.keys(S.chatNew || {}).length ? 'garages' : 'online'), tall: true });
+  openSheet('Friends', (t) => friendsView(t), { tabs: !NET.ready && !NET.roomReady ? null : [['online', 'Online'], ['garages', 'Garages'], ['board', 'Leaderboard'], ['gifts', `Gifts${NET.gifts.length ? ` (${NET.gifts.length})` : ''}`]], tab: tab || (NET.gifts.length ? 'gifts' : Object.keys(S.chatNew || {}).length ? 'garages' : 'online'), tall: true });
   publishProfile();
 }
 let boardKind = 'lvl';
