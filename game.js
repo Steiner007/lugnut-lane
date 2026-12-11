@@ -862,7 +862,7 @@ function plateTex(text) {
   plateTexCache.set(text, t); return t;
 }
 function buildParts(car, o) {
-  if (car.parts) { car.holder.remove(car.parts); car.parts.traverse((m) => { if (m.isMesh && m.geometry) m.geometry.dispose(); }); car.parts = null; }
+  if (car.parts) { car.holder.remove(car.parts); car.parts.traverse((m) => { if (m.isMesh && m.geometry) { m.geometry.dispose(); if (m.userData.own) m.material.dispose(); } }); car.parts = null; }
   const want = ['livery', 'spoiler', 'roof', 'exhaust', 'bumper'].some((k) => o[k] && o[k] !== 'none') || o.plate;
   if (!want) return;
   const s = carShape(car.model), grp = new THREE.Group(); car.parts = grp; car.holder.add(grp);
@@ -914,7 +914,15 @@ function buildParts(car, o) {
   if (o.plate) { const pl = add(new THREE.PlaneGeometry(0.34, 0.17), new THREE.MeshStandardMaterial({ map: plateTex(o.plate), roughness: 0.5 }), 0, bx.min.y + s.H * 0.3, s.rearZ - 0.012, true); pl.rotation.y = Math.PI; pl.castShadow = false; }
 }
 
-function disposeCar(car) { if (car && car.root.parent) car.root.parent.remove(car.root); }
+// take a car out of the world and free what it alone owns (its shadow, glow and add-on parts). The body and wheels
+// share their geometry with the loaded model, so those stay.
+function disposeCar(car) {
+  if (!car) return; if (car.root.parent) car.root.parent.remove(car.root);
+  if (car.freed) return; car.freed = true;
+  if (car.shadow) { car.shadow.geometry.dispose(); car.shadow.material.dispose(); }
+  if (car.glow) { car.glow.geometry.dispose(); car.glow.material.dispose(); }
+  if (car.parts) car.parts.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); if (m.userData.own) m.material.dispose(); } });
+}
 
 /* ------------------------------------------------------------------ characters: toy mechanics, built from shapes */
 const mixers = new Set();
@@ -947,7 +955,7 @@ const CHAR_MODELS = ['male-a', 'male-b', 'male-c', 'male-d', 'male-e', 'male-f',
 const K_SCALE = 2.55;
 function kBuild(ch, model, scale) { // put a Kenney Mini Character (CC0) model inside ch.obj, replacing any earlier one
   const gl = ASSETS['chr:' + model]; if (!gl) return false;
-  if (ch.root) ch.obj.remove(ch.root);
+  if (ch.root) { freeKParts(ch); ch.obj.remove(ch.root); }
   const root = SkeletonUtils.clone(gl.scene); const rs = K_SCALE * scale / 2.25; root.scale.setScalar(rs);
   root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
   ch.obj.add(root); ch.root = root; ch.model = model;
@@ -974,6 +982,14 @@ function addHat(ch, look) {
   else if (look.hat === 'band') { add(new THREE.TorusGeometry(w * 0.55, w * 0.075, 6, 20), m, 0, -w * 0.12, 0).rotation.x = Math.PI / 2; }
   hm.add(g);
 }
+// free what one worker owns (the tool in their hand, their hat, their animation cache). The body is shared with the loaded model.
+function freeOwned(o) { if (!o) return; o.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose()); } }); }
+function freeKParts(ch) { freeOwned(ch.tool); ch.tool = null; if (ch.root) { freeOwned(ch.root.getObjectByName('hat')); if (ch.mixer) { ch.mixer.stopAllAction(); ch.mixer.uncacheRoot(ch.root); } } }
+function freeChar(ch) {
+  if (!ch) return; if (ch.obj.parent) ch.obj.parent.remove(ch.obj); mechs.delete(ch);
+  if (ch.freed) return; ch.freed = true;
+  if (ch.kenney) freeKParts(ch); else freeOwned(ch.obj);
+}
 function makeKChar(model, scale, look) {
   const want = model, have = ASSETS['chr:' + want] ? want : ASSETS['chr:character-male-a'] ? 'character-male-a' : null; if (!have) return null;
   const obj = new THREE.Group();
@@ -985,7 +1001,7 @@ function makeKChar(model, scale, look) {
     if (ch.act) a.crossFadeFrom(ch.act, 0.2, false); a.play(); ch.act = a; ch.cur = clip.name;
     if (clip.name === 'emote-yes') ch.yesT = 1.4;
   };
-  ch.setTool = (lv) => { if (ch.toolLv === lv || !ch.hand) return; if (ch.tool) ch.hand.remove(ch.tool); ch.tool = makeTool(lv); ch.hand.add(ch.tool); ch.toolLv = lv; };
+  ch.setTool = (lv) => { if (ch.toolLv === lv || !ch.hand) return; if (ch.tool) { ch.hand.remove(ch.tool); freeOwned(ch.tool); } ch.tool = makeTool(lv); ch.hand.add(ch.tool); ch.toolLv = lv; };
   kBuild(ch, have, scale);
   if (have !== want) need(['chr:' + want]).then(() => { if (ASSETS['chr:' + want]) kBuild(ch, want, scale); }); // the real look loads in a moment
   mechs.add(ch);
@@ -4428,7 +4444,7 @@ function syncApps(walkIn) {
     if (!ch) { ch = makeChar(a.model, 2.25, a.color, lookFor(a)); world.add(ch.obj); appChars[a.id] = ch; ch.app = true; if (walkIn) { ch.obj.position.copy(RECEPT_DOOR); } else ch.obj.position.copy(appSpot(k)); }
     walkTo(ch, appSpot(k), () => { turnTo(ch, Math.PI); ch.play('idle'); });
   });
-  for (const id of Object.keys(appChars)) if (!S.apps.some((a) => a.id === id)) { const ch = appChars[id]; delete appChars[id]; ch.app = 'gone'; walkTo(ch, RECEPT_DOOR.clone(), () => { world.remove(ch.obj); mechs.delete(ch); }); }
+  for (const id of Object.keys(appChars)) if (!S.apps.some((a) => a.id === id)) { const ch = appChars[id]; delete appChars[id]; ch.app = 'gone'; walkTo(ch, RECEPT_DOOR.clone(), () => freeChar(ch)); }
 }
 function appTick() {
   const t = now(); let changed = false;
@@ -4456,7 +4472,7 @@ ACTS.hireApp = async (id) => {
   hiring = true; setTimeout(() => { hiring = false; }, 600);
   S.apps = S.apps.filter((x) => x !== a); delete a.leaves; delete a.arrived;
   S.staff[a.id] = finishStaff(a); S.crew.push(a.id);
-  const ach = appChars[a.id]; let from = null; if (ach) { from = ach.obj.position.clone(); delete appChars[a.id]; world.remove(ach.obj); mechs.delete(ach); }
+  const ach = appChars[a.id]; let from = null; if (ach) { from = ach.obj.position.clone(); delete appChars[a.id]; freeChar(ach); }
   spawnCrewChars(); const ch = crewChars[a.id]; if (ch && from) { ch.obj.position.copy(from); walkTo(ch, crewHomeSpot(a.id), () => { ch.play('idle'); arriveHome(ch, a.id, true); }); }
   AU.levelUp(); if (a.leg) confetti(); toast(`${a.name} joined the crew!`, 'good'); autoAssign(); syncApps(); if (!$('#modal').hidden && $('#modalCard .staffwin')) { staffPick = a.id; staffModal('crew'); } else if (!$('#modal').hidden && $('#modalCard .hirelist')) closeModal(); else renderSheet(); refreshNavDots(); saveSoon();
 };
@@ -4465,7 +4481,7 @@ ACTS.fireAsk = (id) => { const d = crewDef(id); if (!d) return; modal(`<h3>Let $
 ACTS.fireYes = (id) => {
   if (!S.crew.includes(id) || S.crew.length < 2 || crewBusy(id)) { closeModal(); return; }
   const d = crewDef(id); S.crew = S.crew.filter((x) => x !== id); S.bays.forEach((b) => { if (b.crew === id) b.crew = null; }); delete S.staff[id]; autoAssign(); if (S.driver === id) S.driver = 'you';
-  const ch = crewChars[id]; if (ch) { delete crewChars[id]; if (ch.label) ch.label.remove && ch.label.remove(); ch.play('walk'); walkTo(ch, new THREE.Vector3(13.8, 0, 9.5), () => { world.remove(ch.obj); mechs.delete(ch); }); }
+  const ch = crewChars[id]; if (ch) { delete crewChars[id]; if (ch.label) ch.label.remove && ch.label.remove(); ch.play('walk'); walkTo(ch, new THREE.Vector3(13.8, 0, 9.5), () => freeChar(ch)); }
   closeModal(); AU.click(); toast(`${d.name} packed up their toolbox.`); renderSheet(); saveSoon();
 };
 /* ---- racers drive your races, then rest */
@@ -5685,7 +5701,7 @@ async function startRace0(tier, opts = {}) {
   R.op.react = rand(R.op.ai[0], R.op.ai[1]);
   if (RACE.smoke) RACE.smoke.forEach((p) => p.sp.material.color.set(me.smoke || '#d9dde4'));
   // build cars
-  if (RACE.myCar) RACE.scene.remove(RACE.myCar.root); if (RACE.opCar) RACE.scene.remove(RACE.opCar.root);
+  disposeCar(RACE.myCar); disposeCar(RACE.opCar);
   RACE.myCar = makeCar(md.model, me); RACE.opCar = makeCar(oppDef.model, look || (bl ? { paint: bl.paint, rims: 'black', ride: 'lowered', glow: bl.boss ? '#ff3df2' : null } : null) || { paint: pick(PAINTS.filter((p) => p !== me.paint)), rims: pick(['black', 'chrome', 'gold']), glow: Math.random() < 0.4 ? pick(GLOWS) : null });
   [RACE.myCar, RACE.opCar].forEach((c, i) => { c.root.rotation.y = Math.PI / 2; c.root.position.set(-0.6, 0, i === 0 ? 2.2 : -2.2); RACE.scene.add(c.root); });
   RACE.bulbs.forEach((b) => (b.m.emissiveIntensity = 0));
@@ -6028,7 +6044,7 @@ function guestArrives(bay, from, instant) {
 }
 function guestGo(gu) {
   gu.state = 'leave'; gu.label.remove(); const ch = gu.ch; ch.obj.position.y = 0; ch.play('walk');
-  walkStraight(ch, new THREE.Vector3(ch.obj.position.x, 0, SHOP_Z1 + 1.7), () => walkStraight(ch, new THREE.Vector3(19.6, 0, 6.2), () => walkStraight(ch, new THREE.Vector3(30, 0, 7.0), () => { world.remove(ch.obj); mechs.delete(ch); LOUNGE.guests = LOUNGE.guests.filter((g) => g !== gu); }, { carry: true }), { through: true, carry: true }), { through: true });
+  walkStraight(ch, new THREE.Vector3(ch.obj.position.x, 0, SHOP_Z1 + 1.7), () => walkStraight(ch, new THREE.Vector3(19.6, 0, 6.2), () => walkStraight(ch, new THREE.Vector3(30, 0, 7.0), () => { freeChar(ch); LOUNGE.guests = LOUNGE.guests.filter((g) => g !== gu); }, { carry: true }), { through: true, carry: true }), { through: true });
 }
 function guestLeaves(bay, tip) {
   const gu = LOUNGE.guests.find((g) => g.bay === bay && g.state !== 'leave'); if (!gu) return;
