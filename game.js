@@ -5030,7 +5030,7 @@ ACTS.orderDeliver = () => {
   const car = orderCar; orderCar = null; if (orderWait) { disposeCar(orderWait); orderWait = null; } syncOrderCar();
   if (car) { world.add(car.root); leaveCustoms(car); }
   addCoins(pay, { x: innerWidth / 2, y: innerHeight * 0.45 }); addXp(xp); score >= 60 ? AU.levelUp() : AU.coin();
-  modal(`<div style="text-align:center">${face}</div><h3>${esc(o.who)}: "${say}"</h3><p>Match ${score}%. They paid $${fmt(pay)}.</p><div class="acts"><button class="btn" data-act="closeModal">Nice</button></div>`);
+  modal(`<div style="text-align:center">${face}</div><h3>${esc(o.who)}: "${say}"</h3><p>Match ${score}%. They paid $${fmt(pay)}.</p><div class="acts"><button class="btn" data-act="closeModal">${score >= 60 ? 'Nice' : 'OK'}</button></div>`);
   saveSoon();
 };
 /* ------------------------------------------------------------------ convoys (team goals)
