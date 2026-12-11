@@ -3081,7 +3081,7 @@ function openBay(i) {
   openSheet(`Bay ${i + 1}: pick a job`, () => {
     const free = freeCrew().length;
     return `${orderRow()}
-      ${free ? '' : '<p class="note">All your crew are busy, but you can do a job yourself.</p>'}<div class="sec">Jobs</div><div class="list">${JOBS.filter((j) => j.l <= S.level + 2).map((j) => jobRow(j, pickLead(j))).join('')}</div>
+      ${free ? '' : '<p class="note">All your crew are busy, but you can do a job yourself.</p>'}<div class="sec">Jobs</div><div class="list">${nextLockOnly(JOBS).map((j) => jobRow(j, pickLead(j))).join('')}</div>
       <p class="note">Short jobs pay the most per hour. Long jobs are for when you're away.</p>`;
   });
 }
@@ -4352,19 +4352,7 @@ function shopView(tab) {
       return `<div class="node ${own ? 'own' : next ? 'next' : 'later'}"><i class="pip"></i><span class="mid"><b>${esc(d.name)}</b><small>$${d.rate} every ${fmtT(d.every)}</small></span><span class="end">${end}</span></div>`;
     }).join('')}</div>${nx < 0 ? '<p class="note">The lounge is complete. Nice work.</p>' : ''}`;
   }
-  if (tab === 'crew') return crewView();
-  if (tab === 'apps') return appsView();
-  if (tab === 'bays') {
-    return `<div class="list">${BAY_PRICES.map((p, i) => {
-      const own = i < S.bays.length, next = i === S.bays.length;
-      return `<div class="row ${!own && !next ? 'lock' : ''}"><span class="ic">${ICON.bay}</span><span class="mid"><b>Bay ${i + 1}</b><small>${own ? 'Open for business' : `Level ${p.l}`}</small></span><span class="end">${own ? '<span class="tag x">Owned</span>' : next ? (S.level >= p.l ? `<button class="btn sm" data-act="buyBayShop" data-a="${i}"><span class="tag c">${fmt(p.c)}</span></button>` : `<span class="tag t">Lv ${p.l}</span>`) : '<span class="tag t">Locked</span>'}</span></div>`;
-    }).join('')}</div>`;
-  }
   if (tab === 'style') return styleView();
-  if (tab === 'gems') {
-    return `<div class="row"><span class="ic">${ICON.bolt}</span><span class="mid"><b>You have ${S.gems} gems</b><small>1 gem rushes up to 15 minutes of a job</small></span></div>
-    <div class="sec">Swap</div><div class="row"><span class="ic">${ICON.coin}</span><span class="mid"><b>Trade 1 gem for cash</b><small>$${fmt(gemCoinRate())} at your level</small></span><span class="end"><button class="btn sm gold" data-act="gemSwap" ${S.gems < 1 ? 'disabled' : ''}>Swap</button></span></div>`;
-  }
   return '';
 }
 const gemCoinRate = () => 100 + S.level * 60;
@@ -4425,18 +4413,6 @@ function statLine(w, seen) {
   return `<div class="stats">${STAT_KEYS.filter((k) => k !== 'scout' || w.type === 'desk').map((k) => { const v = seen ? seenStat(w, k) : gradeOf(w.st[k]); return `<span class="st ${k === STAFF_TYPES[w.type].stat ? 'main' : ''} ${v === '?' ? 'q' : ''}"><i>${STAT_NAMES[k]}</i>${v}</span>`; }).join('')}</div>`;
 }
 const fee = (w) => w.wage * 6;
-function crewView() {
-  const total = wagesTotal(), next = Math.max(0, (S.pay.last + PAY_EVERY - now()) / 1000);
-  return `<div class="row ${S.coins < 0 ? 'warn' : 'sel'}"><span class="ic">${ICON.person}</span><span class="mid"><b>${S.crew.length} / ${CREW_MAX} crew · ${total ? `wages ${fmt(total)} a day` : 'no wages yet'}</b><small>A shop day is one hour. Next payday in ${fmtT(next)}. While you're away you pay for ${PAY_CAP} days at most.${S.coins < 0 ? ' You are in the red: finish jobs or let someone go.' : ''}</small></span></div>
-  <p class="note">Anyone can do any job. Mechanics are fastest on service jobs, custom specialists on washes and paint, racers drive your races, and a hiring specialist at the front desk shows more about applicants.</p>
-  <div class="list">${S.crew.map((id) => { const d = crewDef(id), busy = crewBusy(id), cd = d.raceCd > now(); return `<div class="row"><span class="ic"><span class="av" style="background:${d.color};width:36px;height:36px;font-size:16px">${esc(d.name[0])}</span></span><span class="mid"><b>${d.leg ? '★ ' : ''}${esc(d.name)}</b><small>${STAFF_TYPES[d.type].name} · ${d.free ? 'works for a share' : `${fmt(d.wage)} a day`}${d.perk !== 'none' && d.v ? ` · +${Math.round(d.v * 100)}% ${PERK_TXT[d.perk]}` : ''}</small>${statLine(d, false)}<small>${esc(d.fact)}</small></span><span class="end"><span class="tag x">${busy === 'bay' ? 'Working' : busy === 'trip' ? 'On a trip' : cd ? 'Resting' : 'On break'}</span>${S.crew.length > 1 && !busy ? `<button class="btn sm ghost" data-act="fireAsk" data-a="${id}">Let go</button>` : ''}</span></div>`; }).join('')}</div>`;
-}
-function appsView() {
-  const sc = deskScout();
-  return `<p class="note">${sc < 0 ? 'People walk in to the front desk looking for work. Hire a hiring specialist to see more about each one.' : `Your hiring specialist shows ${sc >= 80 ? 'everything' : sc >= 65 ? 'a range for every stat' : sc >= 50 ? 'their exact best stat and a hint of another' : 'a closer range on their best stat'}.`} Applicants leave after a while.</p>
-  ${S.apps.length ? `<div class="list">${S.apps.map((a) => `<div class="row ${a.leg ? 'legend' : ''}"><span class="ic"><span class="av" style="background:${a.color};width:36px;height:36px;font-size:16px">${esc(a.name[0])}</span></span><span class="mid"><b>${a.leg ? '★ Legendary · ' : ''}${esc(a.name)}</b><small>${STAFF_TYPES[a.type].name} · wants ${fmt(a.wage)} a day · leaves in ${fmtT(Math.max(0, (a.leaves - now()) / 1000))}</small>${statLine(a, true)}<small>"${esc(a.fact)}"</small></span><span class="end"><button class="btn sm gold" data-act="hireApp" data-a="${a.id}" ${S.crew.length >= CREW_MAX ? 'disabled' : ''}>Hire <span class="tag c">${fmt(fee(a))}</span></button><button class="btn sm ghost" data-act="passApp" data-a="${a.id}">Pass</button></span></div>`).join('')}</div>` : `<div class="empty">Nobody is waiting right now. Next applicant in about ${fmtT(Math.max(30, (S.appNext - now()) / 1000))}.</div>`}
-  ${S.crew.length >= CREW_MAX ? `<p class="note">Your crew is full (${CREW_MAX}). Let someone go to hire.</p>` : ''}`;
-}
 const appChars = {};
 const appSpot = (k) => new THREE.Vector3(RECEPT_X - 2.2 + k * 1.3, 0, 0.6); // applicants wait in front of the reception desk
 const RECEPT_DOOR = new THREE.Vector3(RECEPT_X + 3.6, 0, 5.2);
@@ -4978,7 +4954,7 @@ const KIND_LEVEL = { repair: 2, custom: 5, build: 8 };
 const ORDER_LEVEL = KIND_LEVEL.custom;
 const cvLevel = (t) => Math.max(t.l, KIND_LEVEL[t.kind] || 1);
 function orderRow() {
-  if (!S.order) return S.level < ORDER_LEVEL ? `<p class="note">Custom orders unlock at level ${ORDER_LEVEL}.</p>` : `<p class="note">Next custom order in ${fmtT(Math.max(0, (S.orderNext - now()) / 1000))}.</p>`;
+  if (!S.order) return S.level < ORDER_LEVEL ? '' : `<p class="note">Next custom order in ${fmtT(Math.max(0, (S.orderNext - now()) / 1000))}.</p>`;
   const o = ORDERS[S.order.k];
   return `<div class="sec">Custom order</div><button class="row sel" data-act="orderOpen"><span class="ic">${ICON.person}</span><span class="mid"><b>${esc(o.who)} wants a custom ${carNameFor(o.model)}</b><small>"${esc(o.text)}"</small></span><span class="end"><span class="tag c">Up to ${fmt(orderPay(100))}</span></span></button>`;
 }
