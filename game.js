@@ -3822,8 +3822,8 @@ ACTS.dealerBuy = async () => { const id = WORK.dealer; if (!id) return; WORK.dea
 /* ---- rare cars: barn finds + event prizes */
 function specialReady(d) {
   const st = S.stats, mg = S.mg || {};
-  if (d.special === 'dash') return (mg.dashBest || 0) >= 1500;
-  if (d.special === 'pit') return !!mg.pitBest && mg.pitBest < 8;
+  if (d.special === 'sprintStreet') return sprintRec('street').wins >= 3;
+  if (d.special === 'sprintAll') return sprintWins() >= 10;
   if (d.special === 'race') return st.wins >= 15;
   if (d.special === 'show') return (st.showWins || 0) >= 5;
   if (d.special === 'legend') return (st.legendWins || 0) >= 3;
@@ -3831,8 +3831,8 @@ function specialReady(d) {
 }
 function specialProgress(d) {
   const st = S.stats, mg = S.mg || {};
-  if (d.special === 'dash') return `best ${fmt(mg.dashBest || 0)}`;
-  if (d.special === 'pit') return mg.pitBest ? `best ${mg.pitBest.toFixed(1)}s` : 'not tried yet';
+  if (d.special === 'sprintStreet') return `${Math.min(3, sprintRec('street').wins)} / 3`;
+  if (d.special === 'sprintAll') return `${Math.min(10, sprintWins())} / 10`;
   if (d.special === 'race') return `${st.wins} / 15`;
   if (d.special === 'show') return `${st.showWins || 0} / 5`;
   if (d.special === 'legend') return `${st.legendWins || 0} / 3`;
@@ -6073,171 +6073,6 @@ function mgPay() { if (!MG.pay) return; const { coins, xp } = MG.pay; MG.pay = n
 ACTS.mgLeave = async () => { delete $('#modal').dataset.lock; closeModal(); mgPay(); AU.whoosh(); await wipe(); mgClose(); };
 $('#mgQuit').addEventListener('click', async () => { if (!MG.active) return; MG.quit = true; AU.whoosh(); await wipe(); mgClose(); });
 
-/* ---- Pit Stop: take off all the lug nuts, one wheel at a time */
-const PIT_MEDALS = [[8, 'Gold', 2.2], [11, 'Silver', 1.5], [15, 'Bronze', 1]];
-ACTS.pitGo = () => { if (!useFuel()) return; closeSheet(); startPit(); };
-ACTS.pitAgain = () => { delete $('#modal').dataset.lock; closeModal(); mgPay(); if (!useFuel()) { mgClose(); return; } startPit(); };
-async function startPit() {
-  AU.whoosh(); await wipe();
-  MG.active = true; MG.kind = 'pit'; MG.quit = false;
-  const el = mgOverlay('Pit Stop'); el.classList.add('pit');
-  const car = S.cars.find((c) => c.uid === S.activeCar) || S.cars[0];
-  const pos = [['fl', 22, 24], ['fr', 78, 24], ['rl', 22, 76], ['rr', 78, 76]];
-  $('#mgBody').innerHTML = `<div class="pitcar" style="--paint:${car.paint}"><div class="pitbody"><i class="win f"></i><i class="win r"></i></div>${pos.map(([id, x, y]) => `<div class="wheel" data-w="${id}" style="left:${x}%;top:${y}%">${Array.from({ length: 5 }, (_, k) => { const a = k / 5 * Math.PI * 2 - Math.PI / 2; return `<button class="nut" data-k="${k}" style="left:${50 + Math.cos(a) * 31}%;top:${50 + Math.sin(a) * 31}%"></button>`; }).join('')}<i class="hub"></i></div>`).join('')}</div><div id="pitMsg">Get ready…</div><p class="note pitnote">Tap the lug nuts on the glowing wheel. Wrong taps cost half a second.</p>`;
-  const order = pos.map((p) => p[0]).sort(() => Math.random() - 0.5);
-  let w = -1, left = 0, t0 = 0, pen = 0, running = false, misses = 0;
-  const msg = $('#pitMsg');
-  const nextWheel = () => {
-    w++; document.querySelectorAll('.wheel').forEach((x) => x.classList.remove('on'));
-    if (w >= 4) return finish();
-    const we = document.querySelector(`.wheel[data-w="${order[w]}"]`); we.classList.add('on'); left = 5;
-  };
-  const finish = () => {
-    running = false; const time = (performance.now() - t0) / 1000 + pen;
-    const medal = PIT_MEDALS.find((m) => time < m[0]);
-    const base = 40 + S.level * 14, coins = Math.round(base * (medal ? medal[2] : 0.5) * moneyMult()), xp = Math.round(8 + S.level * 1.5) * (medal ? 2 : 1);
-    S.mg.pitPlays = (S.mg.pitPlays || 0) + 1; const best = !S.mg.pitBest || time < S.mg.pitBest; if (best) S.mg.pitBest = +time.toFixed(2);
-    msg.textContent = medal ? `${medal[1]}!` : 'Done!'; if (medal) { AU.levelUp(); if (medal[1] === 'Gold') confetti(); } else AU.coin();
-    setTimeout(() => mgResult(medal ? `${medal[1]} medal!` : 'Pit stop done', [['Time', time.toFixed(2) + 's'], ['Wrong taps', `${misses} (+${pen.toFixed(1)}s)`], ['Best', S.mg.pitBest.toFixed(2) + 's' + (best ? ' · new!' : '')], ['Gold / Silver / Bronze', '8s / 11s / 15s']], coins, xp, 'pitAgain'), 700);
-  };
-  $('#mgBody').addEventListener('pointerdown', (e) => {
-    if (!running) return;
-    const nut = e.target.closest('.nut'); e.preventDefault();
-    if (nut && nut.closest('.wheel.on') && !nut.classList.contains('off')) {
-      nut.classList.add('off'); left--; AU.tone(500 + (5 - left) * 120, 0.05, 'square', 0.08); AU.wrench();
-      if (navigator.vibrate) navigator.vibrate(8);
-      if (left === 0) { const we = nut.closest('.wheel'); we.classList.add('swap'); AU.noise(0.12, 0.2, 700); setTimeout(() => { we.classList.remove('swap'); we.classList.add('done'); nextWheel(); }, 260); }
-    } else if (e.target.closest('.pitcar')) { pen += 0.5; misses++; AU.error(); const pc = $('.pitcar'); pc.classList.remove('miss'); void pc.offsetWidth; pc.classList.add('miss'); }
-  });
-  const tickT = () => { if (!MG.active || MG.kind !== 'pit') return; if (running) $('#mgScore').textContent = ((performance.now() - t0) / 1000 + pen).toFixed(1) + 's'; requestAnimationFrame(tickT); };
-  ['3', '2', '1'].forEach((s, i) => setTimeout(() => { if (MG.quit) return; msg.textContent = s; AU.beep(false); }, 400 + i * 600));
-  setTimeout(() => { if (MG.quit) return; msg.textContent = 'GO!'; AU.beep(true); running = true; t0 = performance.now(); nextWheel(); tickT(); }, 2200);
-}
-
-/* ---- Highway Dash: weave through traffic in your own car, grab coins */
-const DASH = { built: false, lanes: [-3.1, 0, 3.1] };
-function buildDashScene() {
-  const ds = new THREE.Scene(); DASH.scene = ds;
-  ds.background = new THREE.Color('#9ad8f7'); ds.fog = new THREE.Fog('#9ad8f7', 45, 150);
-  ds.environment = scene.environment; ds.environmentIntensity = 0.5;
-  ds.add(new THREE.HemisphereLight('#e6f4ff', '#6b8a4a', 1.2));
-  const s = new THREE.DirectionalLight('#fff1d6', 2.2); s.position.set(8, 18, 6); s.castShadow = true; s.shadow.mapSize.set(1024, 1024);
-  Object.assign(s.shadow.camera, { left: -12, right: 12, top: 20, bottom: -20, near: 1, far: 60 }); s.shadow.bias = -0.0008; s.target.position.set(0, 0, -6); ds.add(s, s.target); DASH.sun = s;
-  const roadTex = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#454a54'; g.fillRect(0, 0, w, h); speckle(g, w, h, 1800, ['#3b3f48', '#50555f'], 2); g.fillStyle = '#f4f1e8'; g.fillRect(8, 0, 6, h); g.fillRect(w - 14, 0, 6, h); g.fillStyle = '#f7d046'; for (const x of [w / 3, (2 * w) / 3]) for (let y = 0; y < h; y += 64) g.fillRect(x - 3, y, 6, 36); }, [1, 30]);
-  roadTex.anisotropy = 8; DASH.roadTex = roadTex;
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 300), new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.85 }));
-  road.rotation.x = -Math.PI / 2; road.position.z = -120; road.receiveShadow = true; ds.add(road);
-  const grassTex = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#7cc35a'; g.fillRect(0, 0, w, h); speckle(g, w, h, 900, ['#6db34d', '#8bd066', '#5ea544'], 3); }, [20, 60]);
-  DASH.grassTex = grassTex;
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(200, 300), new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1 }));
-  grass.rotation.x = -Math.PI / 2; grass.position.set(0, -0.02, -120); grass.receiveShadow = true; ds.add(grass);
-  // roadside props, recycled
-  DASH.props = [];
-  const trunk = new THREE.MeshStandardMaterial({ color: '#8a5a3a' }), leaf = new THREE.MeshStandardMaterial({ color: '#3fa04b', roughness: 0.8, flatShading: true }), pole = new THREE.MeshStandardMaterial({ color: '#59606b' });
-  for (let i = 0; i < 26; i++) {
-    const g = new THREE.Group(); const side = i % 2 ? 1 : -1;
-    if (i % 5 === 4) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 4.6, 6), pole); p.position.y = 2.3; g.add(p); const arm = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.12, 0.2), pole); arm.position.set(-side * 0.6, 4.55, 0); g.add(arm); g.userData.x = side * 6.2; }
-    else { const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.2, 6), trunk); tr.position.y = 0.6; g.add(tr); const top = new THREE.Mesh(new THREE.ConeGeometry(rand(0.9, 1.3), rand(2, 2.8), 7), leaf); top.position.y = 2.2; top.castShadow = true; g.add(top); g.userData.x = side * rand(7, 14); }
-    g.position.set(g.userData.x, 0, -i * 11); ds.add(g); DASH.props.push(g);
-  }
-  // coins + boost cans
-  DASH.coinGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.12, 18); DASH.coinMat = new THREE.MeshStandardMaterial({ color: '#ffc533', metalness: 0.8, roughness: 0.25, emissive: '#7a4d00', emissiveIntensity: 0.4 });
-  DASH.canMat = new THREE.MeshStandardMaterial({ color: '#3cc8ff', emissive: '#1a8cff', emissiveIntensity: 1.6, roughness: 0.3 });
-  DASH.cam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 220);
-  DASH.built = true;
-}
-ACTS.dashGo = () => { if (!useFuel()) return; closeSheet(); startDash(); };
-ACTS.dashAgain = () => { delete $('#modal').dataset.lock; closeModal(); mgPay(); if (!useFuel()) { AU.whoosh(); wipe().then(mgClose); return; } startDash(); };
-async function startDash() {
-  if (!DASH.built) buildDashScene();
-  const me = S.cars.find((c) => c.uid === S.activeCar) || S.cars[0], md = carDef(me.id), st = carStats(me);
-  await need(['car:' + md.model, ...CUSTOMER_MODELS.slice(0, 6).map((m) => 'car:' + m)]);
-  AU.whoosh(); await wipe();
-  const ds = DASH.scene;
-  // clear previous run
-  (DASH.items || []).forEach((o) => ds.remove(o.obj)); DASH.items = [];
-  if (DASH.car) ds.remove(DASH.car.root);
-  DASH.car = makeCar(md.model, me); DASH.car.root.rotation.y = Math.PI; ds.add(DASH.car.root);
-  const D = DASH.run = { t: 0, dist: 0, coins: 0, lives: 3, inv: 0, boost: 0, lane: 1, x: 0, speed: 20, base: 20 + Math.min(10, st.hp / 70), steer: 9 + me.tires * 2.5, spawnZ: -40, over: false, shake: 0, cd: 2.4 };
-  MG.active = true; MG.kind = 'dash'; MG.quit = false; MG.scene = ds; MG.cam = DASH.cam;
-  const el = mgOverlay('Highway Dash'); el.classList.add('dash');
-  $('#mgBody').innerHTML = `<div class="dashzones"><button class="dz l" aria-label="Left">‹</button><button class="dz r" aria-label="Right">›</button></div><div id="dashMsg">3</div><div class="dashlives"></div>`;
-  const steer = (d) => { if (D.over || D.cd > 0) return; const nl = clamp(D.lane + d, 0, 2); if (nl !== D.lane) { D.lane = nl; AU.tone(330 + nl * 60, 0.05, 'triangle', 0.06); } };
-  $('.dz.l').addEventListener('pointerdown', (e) => { e.preventDefault(); steer(-1); });
-  $('.dz.r').addEventListener('pointerdown', (e) => { e.preventDefault(); steer(1); });
-  let sx = null; el.onpointerdown = (e) => { sx = e.clientX; }; el.onpointerup = (e) => { if (sx !== null && Math.abs(e.clientX - sx) > 40) steer(e.clientX > sx ? 1 : -1); sx = null; };
-  DASH.key = (e) => { if (MG.kind !== 'dash') return; if (e.code === 'ArrowLeft' || e.code === 'KeyA') steer(-1); if (e.code === 'ArrowRight' || e.code === 'KeyD') steer(1); };
-  window.removeEventListener('keydown', DASH.keyRef || (() => {})); DASH.keyRef = DASH.key; window.addEventListener('keydown', DASH.key);
-  const lives = () => { $('.dashlives').innerHTML = Array.from({ length: 3 }, (_, k) => `<i class="${k < D.lives ? 'on' : ''}"></i>`).join(''); };
-  lives();
-  AU.startEngine();
-  const spawnRow = (z) => {
-    const r = Math.random(); const free = [0, 1, 2].sort(() => Math.random() - 0.5);
-    const nCars = D.t < 8 ? 1 : r < 0.45 ? 1 : 2; // never block all three lanes
-    for (let k = 0; k < nCars; k++) {
-      const lane = free[k]; const car = makeCar(pick(CUSTOMER_MODELS.slice(0, 6)), { paint: pick(PAINTS) }); car.root.rotation.y = Math.PI;
-      car.root.position.set(DASH.lanes[lane], 0, z); ds.add(car.root); DASH.items.push({ type: 'car', obj: car.root, car, lane, v: rand(8, 13) });
-    }
-    const cl = free[2];
-    if (Math.random() < 0.07) { const can = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.9, 12), DASH.canMat); can.position.set(DASH.lanes[cl], 0.7, z); ds.add(can); DASH.items.push({ type: 'boost', obj: can, lane: cl, v: 0 }); }
-    else for (let k = 0; k < 4; k++) { const c = new THREE.Mesh(DASH.coinGeo, DASH.coinMat); c.rotation.z = Math.PI / 2; c.position.set(DASH.lanes[cl], 0.75, z - k * 2.6); ds.add(c); DASH.items.push({ type: 'coin', obj: c, lane: cl, v: 0 }); }
-  };
-  const msg = $('#dashMsg');
-  MG.update = (dt) => {
-    if (D.over) return;
-    if (D.cd > 0) { const prev = Math.ceil(D.cd); D.cd -= dt; const n = Math.ceil(D.cd); if (n !== prev && n > 0) { msg.textContent = n; AU.beep(false); } if (D.cd <= 0) { msg.textContent = 'GO!'; AU.beep(true); setTimeout(() => { if (msg.textContent === 'GO!') msg.textContent = ''; }, 600); } }
-    const going = D.cd <= 0;
-    if (going) D.t += dt;
-    const target = going ? (D.base + Math.min(18, D.t * 0.45)) * (D.boost > 0 ? 1.45 : 1) : 0;
-    D.speed = lerp(D.speed, target, 1 - Math.pow(0.25, dt));
-    D.dist += D.speed * dt; D.inv = Math.max(0, D.inv - dt); D.boost = Math.max(0, D.boost - dt);
-    AU.setRpm(1600 + (D.speed / 50) * 4800, 0.8);
-    // car steering
-    const tx = DASH.lanes[D.lane]; const px = D.x; D.x += clamp(tx - D.x, -D.steer * dt, D.steer * dt);
-    const car = DASH.car; car.root.position.x = D.x; car.root.rotation.y = Math.PI - (D.x - px) / Math.max(dt, 0.001) * 0.025; car.root.visible = D.inv <= 0 || Math.floor(D.inv * 12) % 2 === 0;
-    car.spin -= D.speed * dt / 0.35; spinWheels(car);
-    // world scroll
-    DASH.roadTex.offset.y += (D.speed * dt) / 10; DASH.grassTex.offset.y += (D.speed * dt) / 5;
-    for (const p of DASH.props) { p.position.z += D.speed * dt; if (p.position.z > 12) p.position.z -= 26 * 11; }
-    // spawning
-    D.spawnZ += D.speed * dt;
-    if (going && D.spawnZ > -150 + 40) { spawnRow(-150); D.spawnZ = -150 - Math.max(16, 34 - D.t * 0.35); }
-    // items
-    for (let i = DASH.items.length - 1; i >= 0; i--) {
-      const it = DASH.items[i]; it.obj.position.z += (D.speed - it.v) * dt;
-      if (it.type === 'coin' || it.type === 'boost') it.obj.rotation.y += dt * 4;
-      if (it.type === 'car') { it.car.spin -= it.v * dt / 0.35; spinWheels(it.car); }
-      const dz = it.obj.position.z, dx = Math.abs(it.obj.position.x - D.x);
-      if (dz > -2.3 && dz < 2.3 && dx < (it.type === 'car' ? 1.55 : 1.2)) {
-        if (it.type === 'coin') { D.coins++; AU.tone(1320 + (D.coins % 4) * 90, 0.06, 'square', 0.05); ds.remove(it.obj); DASH.items.splice(i, 1); continue; }
-        if (it.type === 'boost') { D.boost = 3; D.inv = Math.max(D.inv, 3); AU.noise(0.9, 0.25, 900); msg.textContent = 'BOOST!'; setTimeout(() => { if (msg.textContent === 'BOOST!') msg.textContent = ''; }, 900); ds.remove(it.obj); DASH.items.splice(i, 1); continue; }
-        if (it.type === 'car' && D.inv <= 0) {
-          D.lives--; D.inv = 1.6; D.speed *= 0.45; D.shake = 0.5; lives(); AU.noise(0.4, 0.4, 300); AU.error(); if (navigator.vibrate) navigator.vibrate(60);
-          it.v = D.speed + 12; // knock it ahead
-          if (D.lives <= 0) { endDash(); return; }
-        }
-      }
-      if (dz > 14 || dz < -260) { ds.remove(it.obj); DASH.items.splice(i, 1); }
-    }
-    if (D.t >= 60) { endDash(); return; }
-    D.shake = Math.max(0, D.shake - dt);
-    $('#mgScore').textContent = fmt(dashScore(D)); $('#mgInfo').textContent = `${Math.max(0, 60 - D.t).toFixed(0)}s · ${D.coins} coins`;
-    // camera
-    const c = DASH.cam, portrait = innerWidth < innerHeight; c.fov = portrait ? 72 : 60; c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix();
-    c.position.set(D.x * 0.55 + (D.shake ? rand(-0.15, 0.15) : 0), portrait ? 3.7 : 3.3, portrait ? 7.6 : 7); c.lookAt(D.x * 0.7, 0.5, -9);
-    DASH.sun.position.set(D.x + 8, 18, 6); DASH.sun.target.position.set(D.x, 0, -6);
-    renderer.shadowMap.needsUpdate = true;
-  };
-  function endDash() {
-    D.over = true; AU.stopEngine(); window.removeEventListener('keydown', DASH.key);
-    const score = dashScore(D); const best = score > (S.mg.dashBest || 0); if (best) S.mg.dashBest = score; S.mg.dashPlays = (S.mg.dashPlays || 0) + 1;
-    const coins = Math.round((D.coins * 3 + score * (0.08 + S.level * 0.006)) * moneyMult()), xp = Math.round(score / 45) + 5;
-    msg.textContent = D.lives <= 0 ? 'WRECKED' : 'FINISH!'; if (best && score > 300) confetti();
-    setTimeout(() => mgResult(D.lives <= 0 ? 'Wrecked!' : 'Made it!', [['Distance', `${fmt(Math.round(D.dist))} m`], ['Coins grabbed', D.coins], ['Score', fmt(score)], ['Best', fmt(S.mg.dashBest) + (best ? ' · new!' : '')]], coins, xp, 'dashAgain'), 900);
-  }
-}
-const dashScore = (D) => Math.round(D.dist / 2 + D.coins * 15);
-
 /* ---- Tap Sprint: tap as fast as you can, the faster you tap the faster your car goes */
 const SPRINT = { scene: null, cam: null, built: false, len: 260, lanes: [-2.6, 0, 2.6] };
 const SPRINT_TIERS = [
@@ -6247,6 +6082,7 @@ const SPRINT_TIERS = [
   { id: 'legend', name: 'Legend Sprint', l: 12, tps: 8.4, prize: 2200, who: ['Ghost', 'Nova'] },
 ];
 function sprintRec(id) { S.mg.sprint = S.mg.sprint && typeof S.mg.sprint === 'object' ? S.mg.sprint : {}; const r = S.mg.sprint[id]; return r && typeof r === 'object' ? { best: Number(r.best) > 0 ? Number(r.best) : 0, wins: Math.max(0, Math.floor(Number(r.wins) || 0)) } : { best: 0, wins: 0 }; }
+function sprintWins() { return SPRINT_TIERS.reduce((n, t) => n + sprintRec(t.id).wins, 0); }
 function sprintMedals() { return SPRINT_TIERS.filter((t) => t.l <= S.level).map((t) => { const r = sprintRec(t.id); return `${t.name.replace(' Sprint', '')}: ${r.best ? r.best.toFixed(2) + 's' : '–'}`; }).join(' · '); }
 ACTS.sprintPick = () => {
   modal(`<h3>Tap Sprint</h3><p>Tap as fast as you can. The faster you tap, the faster your car goes. Beat both rivals to the line.</p><div class="list">${SPRINT_TIERS.map((t, k) => {
@@ -6839,7 +6675,7 @@ function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.05);
   tick += dt; slowT += dt;
-  if (MG.active && (MG.kind === 'dash' || MG.kind === 'sprint' || MG.kind === 'barn') && MG.update) { MG.update(dt); draw(MG.scene, MG.cam); return; }
+  if (MG.active && (MG.kind === 'sprint' || MG.kind === 'barn') && MG.update) { MG.update(dt); draw(MG.scene, MG.cam); return; }
   if (RACE.active && R) {
     updateRace(dt);
     renderer.shadowMap.needsUpdate = true;
