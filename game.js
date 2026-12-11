@@ -1329,6 +1329,17 @@ function buildReception() {
 }
 /* ---- the town around the shop, kept apart from the work area by sidewalks, curbs and fences */
 const FUTURE = []; // run-down buildings that become your Custom shop and Build shop
+const FUTURE_FX = []; // paint mist and welding sparks inside the opened shops
+function futureTick(dt) {
+  for (const F of FUTURE_FX) {
+    if (!F.fresh.visible) continue;
+    for (const p of F.fx) {
+      p.t = (p.t + dt * (p.kind === 'mist' ? 0.45 : 1.6)) % 1;
+      if (p.kind === 'mist') { p.sp.position.set(p.x0 + p.t * 1.6, p.y0 + Math.sin(p.t * 6 + p.x0) * 0.15, p.z0 + Math.sin(p.t * 9) * 0.5); p.sp.scale.setScalar(0.3 + p.t * 0.9); p.sp.material.opacity = Math.sin(p.t * Math.PI) * 0.5; }
+      else { const on = Math.random() < 0.6; p.sp.position.set(p.x0 + (Math.random() - 0.5) * 0.3, p.y0 + p.t * 0.6, p.z0 + (Math.random() - 0.5) * 0.3); p.sp.scale.setScalar(on ? 0.12 + Math.random() * 0.25 : 0.01); p.sp.material.opacity = on ? 1 - p.t : 0; }
+    }
+  }
+}
 function buildTown() {
   const sideM = mat('#d8d2c6'), curbM = mat('#e9e4da'), fenceM = mat('#3a4150', { roughness: 0.6, metalness: 0.3 });
   // sidewalks that wrap the shop's block, so the town sits outside them
@@ -1479,14 +1490,71 @@ function makeFutureShop(kind, x, z, w, d, face) {
   sale.position.set(0.9, 3.45, d / 2 + 0.06); sale.scale.set(0.95, 0.95, 1); old.add(sale);
   const sub = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.6), new THREE.MeshStandardMaterial({ map: signTex(info.name, '#1f2633', '#ffc533', 1024, 140), roughness: 0.6 }));
   sub.position.set(0.9, 2.62, d / 2 + 0.07); old.add(sub);
-  // opened: fresh paint, a roll-up door, windows and its own sign
-  const paint = mat('#f4f1e8', { roughness: 0.8 }), brand = mat(info.color, { roughness: 0.5 });
-  box(w, 4.2, d, paint, 0, 0, 0, fresh, false); box(w + 0.3, 0.35, d + 0.3, brand, 0, 4.2, 0, fresh, false);
-  box(w + 0.02, 0.9, d + 0.02, brand, 0, 0, 0, fresh, false);
-  const door = makeDoor(); door.position.set(0, 0, d / 2 + 0.05); fresh.add(door);
-  [-3.0, 3.0].forEach((dx) => box(1.6, 1.3, 0.05, mat('#cfe8ff', { roughness: 0.1 }), dx, 1.5, d / 2 + 0.03, fresh, false));
-  const sg = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.2), new THREE.MeshStandardMaterial({ map: signTex(info.name, info.color, '#ffffff'), roughness: 0.6, emissive: '#fff', emissiveIntensity: 0 })); sg.material.emissiveMap = sg.material.map; lamps.push({ m: sg.material, on: 0.55 });
-  sg.position.set(0, 3.6, d / 2 + 0.06); fresh.add(sg);
+  // opened: a working shop whose walls cut away like the main shop's, so you can look inside
+  const paint = mat('#f4f1e8', { roughness: 0.8 }), brand = mat(info.color, { roughness: 0.5 }), capM = mat('#1f2633'), cutM = mat('#2b3240', { roughness: 0.7 });
+  const floorM = new THREE.MeshStandardMaterial({ map: TEX.concrete, color: kind === 'custom' ? '#e2dcf0' : '#d8e1ee', roughness: 0.6 });
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.3, d - 0.3), floorM); fl.rotation.x = -Math.PI / 2; fl.position.y = 0.025; fl.receiveShadow = true; fresh.add(fl);
+  const HH = 4.2, LOW = 1.05;
+  const sideG = (name, n) => { const g = new THREE.Group(); fresh.add(g); WALLS3D.sides.push({ name: kind + name, normal: n, upper: g, cut: false }); return g; };
+  const gB = sideG('back', new THREE.Vector3(0, 0, -1)), gL = sideG('left', new THREE.Vector3(-1, 0, 0)), gR = sideG('right', new THREE.Vector3(1, 0, 0)), gF = sideG('front', new THREE.Vector3(0, 0, 1));
+  const wallRun = (alongX, a0, a1, fixed, g) => { // low wall that always shows, upper wall that hides when it faces the camera
+    const len = a1 - a0, mid = (a0 + a1) / 2, X = alongX ? mid : fixed, Z = alongX ? fixed : mid, bw = alongX ? len : 0.35, bd = alongX ? 0.35 : len;
+    box(bw, LOW, bd, paint, X, 0, Z, fresh, false);
+    box(alongX ? len : 0.4, 0.45, alongX ? 0.4 : len, brand, X, 0, Z, fresh, false);
+    box(alongX ? len + 0.02 : 0.38, 0.06, alongX ? 0.38 : len + 0.02, cutM, X, LOW, Z, fresh, false);
+    box(bw, HH - LOW, bd, paint, X, LOW, Z, g, false);
+    box(alongX ? len + 0.1 : 0.45, 0.3, alongX ? 0.45 : len + 0.1, brand, X, HH - 0.3, Z, g, false);
+  };
+  wallRun(true, -w / 2, w / 2, -d / 2, gB); wallRun(false, -d / 2, d / 2, -w / 2, gL); wallRun(false, -d / 2, d / 2, w / 2, gR);
+  wallRun(true, -w / 2, -1.8, d / 2, gF); wallRun(true, 1.8, w / 2, d / 2, gF);
+  box(3.6, HH - 3.3, 0.35, paint, 0, 3.3, d / 2, gF, false); [-1.8, 1.8].forEach((dx) => box(0.2, 3.3, 0.45, capM, dx, 0, d / 2, fresh, true)); // the big open doorway
+  [[-w / 2, -d / 2, gB], [w / 2, -d / 2, gB], [-w / 2, d / 2, gF], [w / 2, d / 2, gF]].forEach(([cx, cz, g]) => { box(0.5, LOW + 0.2, 0.5, capM, cx, 0, cz, fresh, false); box(0.5, HH - LOW, 0.5, capM, cx, LOW, cz, g, false); });
+  // its name on the back wall inside, and a tall sign out front that never hides
+  const sgIn = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.0), new THREE.MeshStandardMaterial({ map: signTex(info.name, info.color, '#ffffff'), roughness: 0.6, emissive: '#fff', emissiveIntensity: 0 })); sgIn.material.emissiveMap = sgIn.material.map; lamps.push({ m: sgIn.material, on: 0.7 });
+  sgIn.position.set(0, 3.2, -d / 2 + 0.2); gB.add(sgIn);
+  const px = -w / 2 - 0.9;
+  if (kind !== 'custom') cyl(0.1, 0.1, 4.2, capM, px, 0, d / 2 + 0.7, 8, fresh);
+  const sgOut = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.0, 0.16), [capM, capM, capM, capM, new THREE.MeshStandardMaterial({ map: signTex(kind === 'custom' ? 'CUSTOMS' : 'BUILDS', '#ffffff', info.color, 1024, 400), roughness: 0.6, emissive: '#fff', emissiveIntensity: 0 }), capM]);
+  sgOut.material[4].emissiveMap = sgOut.material[4].map; lamps.push({ m: sgOut.material[4], on: 0.7 }); sgOut.position.set(px, 4.5, d / 2 + 0.7); if (kind !== 'custom') fresh.add(sgOut);
+  // inside: the work
+  const fx = [], liftM = mat('#ff5a36', { roughness: 0.45, metalness: 0.3 }), carKey = Object.keys(ASSETS).find((k) => k.startsWith('car:'));
+  const putCar = (opts, x2, y2, z2, ry) => { if (!carKey) return null; const c = makeCar(carKey.slice(4), opts); c.root.position.set(x2, y2, z2); c.root.rotation.y = ry; c.shadow.visible = y2 < 0.1; fresh.add(c.root); return c; };
+  const chest = mat('#d8312a', { roughness: 0.4, metalness: 0.2 });
+  box(1.3, 1.0, 0.55, chest, w / 2 - 1.0, 0, -d / 2 + 0.6, fresh); box(1.32, 0.06, 0.57, capM, w / 2 - 1.0, 1.0, -d / 2 + 0.6, fresh, false);
+  if (kind === 'custom') {
+    // a car up on a lift getting new parts, and a paint booth with a car being sprayed in the shop's color
+    [-1.25, 1.25].forEach((dx) => box(0.24, 2.6, 0.24, liftM, -2.0 + dx, 0, -1.2, fresh));
+    box(2.7, 0.14, 0.18, liftM, -2.0, 2.6, -1.2, fresh, false);
+    putCar({ paint: '#9aa0a8', finish: 'matte', rims: 'chrome' }, -2.0, 0.75, -0.6, 0.15);
+    [-0.95, 0.95].forEach((dx) => box(0.12, 0.08, 2.6, mat('#3a3f4a'), -2.0 + dx, 0.68, -0.6, fresh, false));
+    const bx = 2.1, bz = -0.6, booth = mat('#2b3240', { metalness: 0.4, roughness: 0.5 });
+    [[-1.4, -1.9], [1.4, -1.9], [-1.4, 1.9], [1.4, 1.9]].forEach(([dx, dz]) => box(0.14, 2.9, 0.14, booth, bx + dx, 0, bz + dz, fresh));
+    [-1.4, 1.4].forEach((dx) => box(0.14, 0.14, 3.95, booth, bx + dx, 2.9, bz, fresh, false)); [-1.9, 1.9].forEach((dz) => box(2.95, 0.14, 0.14, booth, bx, 2.9, bz + dz, fresh, false));
+    const strip = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.9 }); lamps.push({ m: strip, on: 1.4, off: 0.9 });
+    [-0.9, 0.9].forEach((dx) => box(0.16, 0.06, 3.6, strip, bx + dx, 2.84, bz, fresh, false));
+    const curtain = new THREE.MeshStandardMaterial({ color: '#cfe8ff', transparent: true, opacity: 0.22, roughness: 0.1, depthWrite: false, side: THREE.DoubleSide });
+    const cu = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 2.7), curtain); cu.rotation.y = Math.PI / 2; cu.position.set(bx + 1.42, 1.4, bz); fresh.add(cu);
+    putCar({ paint: info.color, finish: 'gloss' }, bx, 0.03, bz, Math.PI);
+    for (let k = 0; k < 10; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.glow, color: info.color, transparent: true, opacity: 0, depthWrite: false })); fresh.add(sp); fx.push({ sp, kind: 'mist', x0: bx - 0.9, y0: 1.2, z0: bz + 0.2, t: k / 10 }); }
+    // a rack of paint and a wall of rims
+    box(2.2, 0.08, 0.45, capM, -2.4, 1.2, -d / 2 + 0.45, fresh, false); box(2.2, 0.08, 0.45, capM, -2.4, 0.6, -d / 2 + 0.45, fresh, false);
+    const cols = ['#e84a3c', '#ffc21a', '#1fd1b2', '#5b8def', '#ff5fa2', '#7c3aed', '#f5f5f5', '#1b1d22'];
+    cols.forEach((c, k) => cyl(0.13, 0.13, 0.3, mat(c, { roughness: 0.35, metalness: 0.3 }), -3.25 + (k % 4) * 0.55, k < 4 ? 1.28 : 0.68, -d / 2 + 0.45, 10, fresh));
+    const rimM = mat('#d6dbe2', { metalness: 0.9, roughness: 0.25 });
+    [-0.2, 0.6, 1.4].forEach((dx) => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.1, 8, 20), rimM); r.position.set(dx, 1.6, -d / 2 + 0.28); gB.add(r); });
+  } else {
+    // a frame on stands being built into a whole vehicle, an engine on a stand, and welding sparks
+    const steel = mat('#5a6170', { metalness: 0.6, roughness: 0.4 });
+    [-0.7, 0.7].forEach((dx) => box(0.16, 0.16, 3.8, steel, -1.4 + dx, 0.55, -0.6, fresh));
+    [-1.3, 0, 1.3].forEach((dz) => box(1.6, 0.12, 0.12, steel, -1.4, 0.57, -0.6 + dz, fresh, false));
+    [[-0.9, -1.6], [0.9, -1.6], [-0.9, 0.4], [0.9, 0.4]].forEach(([dx, dz]) => box(0.22, 0.55, 0.22, liftM, -1.4 + dx, 0, -0.6 + dz, fresh));
+    const eng = mat('#3a3f4a', { metalness: 0.5, roughness: 0.4 });
+    box(0.9, 0.7, 0.7, eng, 2.2, 0.6, -1.4, fresh); cyl(0.05, 0.08, 0.6, liftM, 2.2, 0, -1.4, 8, fresh);
+    putCar({ paint: info.color, finish: 'gloss' }, 2.4, 0.03, 1.2, Math.PI * 0.85);
+    for (let k = 0; k < 8; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.glow, color: '#ffd27a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); fresh.add(sp); fx.push({ sp, kind: 'spark', x0: -0.75, y0: 0.75, z0: -1.4, t: k / 8 }); }
+  }
+  FUTURE_FX.push({ fresh, fx });
+  const pl = new THREE.PointLight('#ffe6c0', 0, 12, 1.6); pl.position.set(0, 3.6, 0); fresh.add(pl); shopLights.push(pl);
   const hb = hitbox(w, 4.2, d, new THREE.Vector3(x, 0, z), { type: 'future', kind });
   return { kind, old, fresh, hb, x, z, lotOpen: lotG.userData.open || null };
 }
@@ -1496,7 +1564,8 @@ function syncFutureShops() {
 function tapFuture(kind) {
   const info = FUTURE_INFO[kind]; AU.click();
   if (S.level < info.level) { modal(`<h3>${kind === 'custom' ? 'Your future Custom shop' : 'Your future Build shop'}</h3><p>This old building becomes ${esc(info.name.replace('LUGNUT', 'Lugnut').replace('CUSTOMS', 'Customs').replace('BUILDS', 'Builds'))} at level ${info.level}. That's when ${info.what} starts coming in.</p><p class="note">You're level ${S.level}.</p><div class="acts"><button class="btn" data-act="closeModal">Got it</button></div>`); return; }
-  modal(`<h3>${kind === 'custom' ? 'Lugnut Customs' : 'Lugnut Builds'}</h3><p>${kind === 'custom' ? 'Custom orders pull into your parking lot. Tap the car to build what the customer wants.' : 'Build convoys ask for whole vehicles. Find them under Trips, Convoys.'}</p><div class="acts"><button class="btn" data-act="closeModal">OK</button></div>`);
+  const f = FUTURE.find((x) => x.kind === kind); if (f) camFocus(new THREE.Vector3(f.x, 0, f.z + 0.6), innerWidth / innerHeight < 0.8 ? 2.0 : 1.8);
+  toast(kind === 'custom' ? 'Lugnut Customs: custom orders park out front. Tap the car to build what they want.' : 'Lugnut Builds: build convoys are under Trips, Convoys.');
 }
 
 /* ---- roll-up bay doors */
@@ -6509,7 +6578,7 @@ function frame() {
   Object.values(crewChars).forEach((ch) => { if (ch.label) { ch.label.pos.set(ch.obj.position.x, 1.75, ch.obj.position.z); ch.label.show = ch.obj.visible && camState.zoom > 1.3; } });
   trafficT -= dt;
   if (trafficT <= 0) { trafficT = rand(2.2, 6); spawnTraffic(); }
-  fbTick(dt); bagTick(dt); loungeTick(dt);
+  fbTick(dt); bagTick(dt); loungeTick(dt); futureTick(dt);
   wanderT -= dt;
   if (wanderT <= 0) { wanderT = rand(5, 11); crewWander(); }
   if (slowT > 0.25) {
