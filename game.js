@@ -3119,7 +3119,7 @@ function crewModal() {
   modal(`<h3>${esc(job.name)}</h3><p>${sk.stat === 'style' ? 'A custom job' : 'A service job'} that uses ${STAT_NAMES[sk.stat]}.${sk.need ? ` The lead needs ${gradeOf(sk.need)} or better.` : ''}</p>
   <div class="sec">Lead</div>${free.length ? `<div class="seat">${leads}</div>` : '<p class="note">Everyone is busy right now.</p>'}
   ${c.lead && free.length > 1 ? `<div class="sec">Helpers (up to ${sk.help})</div><div class="seat">${helpers}</div><p class="note">Each helper makes it faster.</p>` : ''}
-  ${c.lead ? `<div class="res"><span>Time</span><span>${fmtT(dur)}</span><span>Pay</span><span>${fmt(jobPay(job, c.lead))}</span><span>XP</span><span>+${jobXp(job, c.lead)}</span></div>` : ''}
+  ${c.lead ? `<div class="res"><span>Time</span><span>${fmtT(dur)}</span><span>Pay</span><span>$${fmt(jobPay(job, c.lead))}</span><span>XP</span><span>+${jobXp(job, c.lead)}</span></div>` : ''}
   <div class="acts"><button class="btn ghost" data-act="diyStart">Do it yourself</button><button class="btn gold" data-act="jobGo" ${c.lead ? '' : 'disabled'}>Assign</button></div>
   <p class="note">Doing it yourself is quicker. You can hand it to a worker at any point.</p>`);
 }
