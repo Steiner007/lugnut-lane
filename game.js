@@ -4372,7 +4372,7 @@ function shopView(tab) {
     return `<p class="note">Each lounge piece earns cash, even while you're away.</p><div class="tree">${ownRow}${DECOR.map((d, k) => {
       const own = k < S.decor.length, next = k === nx, lock = d.l > S.level;
       if (own || (nx >= 0 && k > nx + 2)) return ''; // owned pieces sum up in one line, and only the next 3 show
-      const end = own ? '<span class="tag x">In the lounge</span>' : next ? (lock ? `<span class="tag t">Lv ${d.l}</span>` : `<button class="btn sm gold" data-act="buyDecor" data-a="${d.id}">${fmt(d.price)}</button>`) : `<span class="tag t">${lock ? `Lv ${d.l}` : fmt(d.price)}</span>`;
+      const end = own ? '<span class="tag x">In the lounge</span>' : next ? (lock ? `<span class="tag t">Lv ${d.l}</span>` : `<button class="btn sm" data-act="buyDecor" data-a="${d.id}"><span class="tag c">${fmt(d.price)}</span></button>`) : `<span class="tag t">${lock ? `Lv ${d.l}` : fmt(d.price)}</span>`;
       return `<div class="node ${own ? 'own' : next ? 'next' : 'later'}"><i class="pip"></i><span class="mid"><b>${esc(d.name)}</b><small>$${d.rate} every ${fmtT(d.every)}</small></span><span class="end">${end}</span></div>`;
     }).join('')}</div>${nx < 0 ? '<p class="note">The lounge is complete. Nice work.</p>' : ''}`;
   }
