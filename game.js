@@ -3015,12 +3015,13 @@ document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('clic
   if (t === 'trips') openTrips();
   if (t === 'shop') { if (camState.scene !== 'shop') await goScene('shop', { keepCam: true }); if (my !== navSeq) return; openShop(upgAffordable() ? 'upg' : 'decor'); }
 }));
+let storeSeenN = 0;
 function refreshNavDots() {
   const t = now();
   const ready = S.trips.filter((x) => t >= x.end).length;
   const dot = (tab, n) => { const b = document.querySelector(`#nav button[data-tab="${tab}"]`); let d = b.querySelector('.dot'); if (n > 0) { if (!d) { d = document.createElement('span'); d.className = 'dot'; b.appendChild(d); } d.textContent = n; } else if (d) d.remove(); };
   dot('trips', ready + cvReady() + (S.cv.seen !== todayStr() && S.level >= 2 ? 1 : 0));
-  dot('shop', upgAffordable());
+  const ua = upgAffordable(); storeSeenN = Math.min(storeSeenN, ua); dot('shop', ua - storeSeenN); // only upgrades you haven't looked at yet
   dot('reception', S.apps.length);
 }
 
@@ -4225,7 +4226,7 @@ ACTS.buyGarage = () => {
   toast(`${nx.name} built! ${nx.cap} car spots now.`, 'good');
 };
 function openShop(tab = 'upg', slot = null) {
-  shopSlot = slot;
+  shopSlot = slot; storeSeenN = upgAffordable(); refreshNavDots();
   if (tab === 'crew' || tab === 'apps') { openReception(tab); return; }
   setNav('shop');
   if (camState.scene !== 'shop') goScene('shop', { instant: true });
@@ -5459,9 +5460,6 @@ function updateHint() {
   const anyJob = S.bays.some((b) => b.job), anyDone = S.bays.some((b) => b.job && now() >= b.job.end);
   if (S.tut === 0 && !anyJob) txt = S.curb.length ? (S.driveThru !== false ? 'Customers roll into a free bay by themselves. Tap one to send it now' : 'Tap a waiting customer car to start a job') : 'Customers pull up at the drive-through. Tap their car to start';
   else if (S.stats.jobs <= 3 && S.bays.some((b) => b.cash)) txt = 'Job done! Tap the cash by the bay';
-  else if (S.tut <= 1 && anyDone) txt = 'Done! The car leaves by itself';
-  else if (S.tut === 2 && S.stats.races === 0 && S.stats.jobs >= 2) txt = 'Try the Race button for quick cash';
-  else if (S.tut === 2 && S.decor.length === 0 && S.coins >= 120 && S.stats.jobs >= 4) txt = 'Buy decor in the lounge to earn while away';
   h.hidden = !txt; if (txt && h.textContent !== txt) h.textContent = txt;
 }
 
