@@ -2135,6 +2135,11 @@ function carStats(c) {
 const typeOfTier = (t) => (t && t.type && RACE_TYPES[t.type] ? t.type : 'street');
 const carFit = (c, type) => FIT[fitFor(carDef(c.id).model, type)];
 const typeTag = (type) => `<span class="tag rt" style="--rt:${RACE_TYPES[type].color}">${RACE_TYPES[type].name}</span>`;
+// short form for small tiles: 'Poor fit −12%'
+function fitShort(c, type) {
+  const f = carFit(c, type), pct = Math.round((f.mult - 1) * 100);
+  return `<span class="fit" style="--fc:${f.color}">${f.name}${pct ? ` ${pct > 0 ? '+' : '−'}${Math.abs(pct)}%` : ''}</span>`;
+}
 function fitTag(c, type) {
   const f = carFit(c, type), pct = Math.round((f.mult - 1) * 100);
   return `<span class="fit" style="--fc:${f.color}">${f.name}${pct ? ` (${pct > 0 ? '+' : ''}${pct}% power)` : ''}</span>`;
@@ -4549,11 +4554,23 @@ let raceTab = 'race';
 function openRace(tab) {
   setNav('race');
   if (tab) raceTab = tab;
-  openSheet('Race', (t) => { raceTab = t; return raceView(t); }, { tabs: [['race', 'Daily races'], ['bl', BL_NAME], ['friends', 'Friend races'], ['games', 'Mini games']], tab: raceTab });
+  openSheet('Race', (t) => { raceTab = t; return raceView(t); }, { tabs: [['race', 'Daily'], ['bl', BL_NAME], ['friends', 'Friends'], ['games', 'Games']], tab: raceTab, tall: true });
+  const bd = $('#sheetBody'); if (bd) bd.scrollTop = 0;
 }
+// the car you race with, its fuel and your record: one card at the top of every Race tab
 function raceCarRows(car, st, d, away) {
-  return `<div class="row sel"><span class="ic"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span></span><span class="mid"><b>${esc(d.name)}</b><small>PI ${st.pi} · ${Math.round(st.hp)} hp${away ? ' · on a road trip' : ''}</small></span><span class="end"><button class="btn ghost sm" data-act="raceSwap">Change</button></span></div>
-    <div class="row"><span class="ic">${ICON.bolt}</span><span class="mid"><b>Race fuel ${fuelNow().n} / ${FUEL_MAX}</b><small>${S.fuel.n >= FUEL_MAX ? 'Tank is full' : `+1 in ${fmtT(fuelNext())}`}</small><div class="pips">${Array.from({ length: FUEL_MAX }, (_, k) => `<i class="${k < S.fuel.n ? 'on' : ''}"></i>`).join('')}</div></span><span class="end">${S.fuel.n < FUEL_MAX ? `<button class="btn sm gold" data-act="refuel">Fill up <span class="tag g">1</span></button>` : ''}</span></div>`;
+  const n = fuelNow().n, full = n >= FUEL_MAX;
+  const rec = S.stats.races ? `${S.stats.wins} win${S.stats.wins === 1 ? '' : 's'} in ${S.stats.races}${S.stats.best ? ` · best ${S.stats.best.toFixed(2)}s` : ''}` : 'No races yet';
+  return `<div class="rcHero">
+    <div class="rcCar"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span><span class="mid"><b>${esc(d.name)}</b><small><em>PI ${st.pi}</em> · ${Math.round(st.hp)} hp${away ? ' · on a road trip' : ''}</small></span><button class="btn ghost sm" data-act="raceSwap">Change</button></div>
+    <div class="rcFuel"><span class="rcLbl" title="Race fuel">${ICON.bolt}</span><span class="pips">${Array.from({ length: FUEL_MAX }, (_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span><small>${full ? 'Fuel full' : `+1 in ${fmtT(fuelNext())}`}</small>${full ? '' : `<button class="btn sm gold" data-act="refuel">Fill <span class="tag g">1</span></button>`}</div>
+    <div class="rcRec">${ICON.flag}${rec}</div>
+  </div>`;
+}
+const rcIcon = (type) => `<span class="rcType" style="--rt:${RACE_TYPES[type].color}">${RACE_TYPES[type].name.charAt(0)}</span>`;
+function rcRow(t, car, away) {
+  const type = t.type || 'street';
+  return `<div class="row rcRow">${rcIcon(type)}<span class="mid"><b>${esc(t.name)}</b><small><span class="rcTy" style="--rt:${RACE_TYPES[type].color}">${RACE_TYPES[type].name}</span> · ${fitShort(car, type)}</small><small>Rivals PI ${t.pi[0]}–${t.pi[1]} · ${t.fee ? `$${fmt(t.fee)} entry` : 'free'}</small></span><span class="end"><span class="rcPrize"><span class="tag c">${fmt(t.purse)}</span>${t.gems ? `<span class="tag g">${t.gems}</span>` : ''}</span><button class="btn sm red" data-act="raceGo" data-a="${t.id}" ${away ? 'disabled' : ''}>Race</button></span></div>`;
 }
 function raceView(tab) {
   const car = S.cars.find((c) => c.uid === S.activeCar) || S.cars[0];
@@ -4561,16 +4578,19 @@ function raceView(tab) {
   const top = raceCarRows(car, st, d, away);
   if (tab === 'bl') return top + blSection();
   if (tab === 'friends') return top + friendRaceSection();
-  if (tab === 'games') return `${top}<div class="sec">Mini games</div>
-    <div class="row"><span class="ic">${ICON.flag}</span><span class="mid"><b>Tap Sprint</b><small>Tap as fast as you can. The faster you tap, the faster your car goes. Beat two rivals down a 260 m strip. Uses 1 fuel.</small><small>${sprintMedals()}</small></span><span class="end"><button class="btn sm gold" data-act="sprintPick" ${away ? 'disabled' : ''}>Play</button></span></div>
-
-    <div class="row"><span class="ic">${ICON.car}</span><span class="mid"><b>Sunday Car Show</b><small>Judges score style (paint, underglow, rims, ride height) plus performance. Uses 1 fuel.</small></span><span class="end"><span class="tag c">${fmt(showPrize(1))}</span><button class="btn sm gold" data-act="carShow" ${away ? 'disabled' : ''}>Enter</button></span></div>
-    <p class="note">Big Lou's higher-or-lower deal comes up when you move to a bigger shop and sell him the cars you don't keep.</p>`;
-  return `${top}${driverRow()}
-    <p class="note">Tap GAS on green. Tap SHIFT in the green zone. Hit the thin light-blue Elite band for a small boost. It moves every shift, so watch the bar. Jump the light and you lose.</p><p class="note">Races are Street, Off-road or Drift. Green means your car suits it, red means it'll be slower.</p>
-    <div class="list">${RACE_TIERS.map((t) => { const lock = t.l > S.level; return `<div class="row ${lock ? 'lock' : ''}"><span class="ic">${ICON.flag}</span><span class="mid"><b>${esc(t.name)}</b> ${typeTag(t.type || 'street')}<small>${lock ? `Level ${t.l}` : `${fitTag(car, t.type || 'street')}</small><small>Rivals PI ${t.pi[0]} to ${t.pi[1]}${t.fee ? ` · entry ${t.fee}` : ''}`}</small></span><span class="end">${lock ? `<span class="tag t">Lv ${t.l}</span>` : `<span class="tag c">${fmt(t.purse)}</span>${t.gems ? `<span class="tag g">${t.gems}</span>` : ''}<button class="btn sm red" data-act="raceGo" data-a="${t.id}" ${away ? 'disabled' : ''}>Race</button>`}</span></div>`; }).join('')}</div>
+  if (tab === 'games') return `${top}<div class="sec">Mini games</div><div class="list">
+    <div class="row rcRow"><span class="rcType" style="--rt:var(--red)">${ICON.flag}</span><span class="mid"><b>Tap Sprint</b><small>Tap fast to go fast. Beat two rivals down a 260 m strip. Uses 1 fuel.</small><small>${sprintMedals()}</small></span><span class="end"><button class="btn sm gold" data-act="sprintPick" ${away ? 'disabled' : ''}>Play</button></span></div>
+    <div class="row rcRow"><span class="rcType" style="--rt:#a35bd6">${ICON.star}</span><span class="mid"><b>Sunday Car Show</b><small>Judges score style (paint, glow, rims, ride height) plus speed. Uses 1 fuel.</small></span><span class="end"><span class="rcPrize"><span class="tag c">${fmt(showPrize(1))}</span></span><button class="btn sm gold" data-act="carShow" ${away ? 'disabled' : ''}>Enter</button></span></div>
+    </div><p class="note">Big Lou's higher-or-lower deal comes up when you move to a bigger shop and sell him the cars you don't keep.</p>`;
+  const open = RACE_TIERS.filter((t) => t.l <= S.level), locked = RACE_TIERS.filter((t) => t.l > S.level);
+  const nextLock = locked[0];
+  return `${top}
+    <div class="sec">Races</div>
+    <div class="list">${open.map((t) => rcRow(t, car, away)).join('')}
+    ${nextLock ? `<div class="row lock rcRow">${rcIcon(nextLock.type || 'street')}<span class="mid"><b>${esc(nextLock.name)}</b><small>Opens at level ${nextLock.l}${locked.length > 1 ? ` · ${locked.length - 1} more after that` : ''}</small></span><span class="end"><span class="tag t">Lv ${nextLock.l}</span></span></div>` : ''}</div>
+    ${driverRow()}
     ${cashSection(car, away)}
-    <p class="note">Record: ${S.stats.wins} wins in ${S.stats.races} races${S.stats.best ? ` · best ET ${S.stats.best.toFixed(2)}s` : ''}</p>`;
+    <div class="rcHow"><b>How to race</b> Tap GAS on green, then SHIFT in the green zone. The thin blue band gives a boost. Jump the light and you lose. Green fit means your car suits the race type.</div>`;
 }
 function friendRaceSection() {
   if (!NET.ready && !NET.roomReady) return `<div class="empty">Online play isn't on right now, or you're offline. When it is, friends who are playing show up here for live races, and you can race the cars in their garages.</div>`;
@@ -4585,8 +4605,8 @@ const CASH_CUT = 0.6;
 const cashPay = (t) => Math.round(t.purse * CASH_CUT / 10) * 10;
 function cashSection(car, away) {
   const open = RACE_TIERS.filter((t) => t.l <= S.level);
-  return `<div class="sec">Cash runs</div><p class="note">Race as much as you like for cash. No fuel and no entry fee. A win pays ${Math.round(CASH_CUT * 100)}% of the normal purse and a little XP.</p>
-  <div class="list">${open.map((t) => `<div class="row"><span class="ic">${ICON.coin}</span><span class="mid"><b>${esc(t.name)} cash run</b> ${typeTag(t.type || 'street')}<small>${fitTag(car, t.type || 'street')}</small></span><span class="end"><span class="tag c">${fmt(cashPay(t))}</span><button class="btn sm gold" data-act="cashGo" data-a="${t.id}" ${away ? 'disabled' : ''}>Go</button></span></div>`).join('')}</div>`;
+  return `<div class="sec">Cash runs</div><p class="note">Race as often as you like. No fuel, no entry fee. A win pays ${Math.round(CASH_CUT * 100)}% of the purse.</p>
+  <div class="rcCashGrid">${open.map((t) => { const type = t.type || 'street'; return `<div class="rcCash" style="--rt:${RACE_TYPES[type].color}"><b>${esc(t.name)}</b><small>${fitShort(car, type)}</small><span class="rcCashFoot"><span class="tag c">${fmt(cashPay(t))}</span><button class="btn sm gold" data-act="cashGo" data-a="${t.id}" ${away ? 'disabled' : ''}>Go</button></span></div>`; }).join('')}</div>`;
 }
 ACTS.cashGo = (id) => { const t = RACE_TIERS.find((x) => x.id === id); if (!t || t.l > S.level) return; closeSheet(); startRace(t, { cash: true }); };
 ACTS.raceSwap = () => { closeSheet(); openCars(S.activeCar); };
@@ -4611,7 +4631,11 @@ function blRow(b, kind) {
   return `<div class="row ${kind === 'next' ? 'sel' : ''}"><span class="ic"><span class="rank">#${b.rank}</span></span><span class="mid"><b>${esc(b.name)}${b.boss ? ' <span class="tag" style="color:var(--red2)">Boss</span>' : ''}</b><small>${typeTag(b.type || 'street')} ${esc(d.name)} · ${tier.t}-tier · PI ${blPi(b)}</small>${kind === 'next' ? `<small>Your car: ${fitTag(S.cars.find((c) => c.uid === S.activeCar) || S.cars[0], b.type || 'street')}</small>` : ''}<small>${kind === 'next' ? `Engine ${b.eng} · Tires ${b.tires} · Gearbox ${b.gear}${b.nitro ? ' · Nitrous' : ''}` : `Beaten ${S.bl.wins[b.rank] || 0}x${S.bl.slip[b.rank] ? ' · slip won' : ''}`}</small></span><span class="end"><button class="btn sm ${kind === 'next' ? 'red' : 'ghost'}" data-act="blGo" data-a="${b.rank}" ${carBusy(S.activeCar) ? 'disabled' : ''}>${kind === 'next' ? 'Race' : 'Rematch'}</button></span></div>`;
 }
 function blSection() {
-  if (!blOpen()) return `<div class="sec">${BL_NAME}</div><div class="row lock"><span class="ic">${ICON.flag}</span><span class="mid"><b>The ${BL_NAME}</b><small>The 100 toughest street racers in town. Reach level ${BL_UNLOCK.level} and win ${BL_UNLOCK.wins} street races to get a shot at #100. (Level ${S.level} · ${Math.min(S.stats.wins, BL_UNLOCK.wins)}/${BL_UNLOCK.wins} wins)</small></span></div>`;
+  if (!blOpen()) {
+    const lv = Math.min(S.level, BL_UNLOCK.level), w = Math.min(S.stats.wins, BL_UNLOCK.wins);
+    const bar = (label, v, max) => `<div class="stat"><span>${label}</span><i><b style="width:${Math.round(100 * v / max)}%"></b></i><span>${v}/${max}</span></div>`;
+    return `<div class="rcLock"><span class="rcLockTop">${ICON.flag}<b>The ${BL_NAME}</b></span><p>The 100 toughest street racers in town. Reach level ${BL_UNLOCK.level} and win ${BL_UNLOCK.wins} races to get a shot at #100.</p>${bar('Level', lv, BL_UNLOCK.level)}${bar('Wins', w, BL_UNLOCK.wins)}</div>`;
+  }
   const nx = blNext(); const beaten = BL_TIER1.filter((b) => S.bl.beaten[b.rank]);
   return `<div class="sec">${BL_NAME} · Tier 1</div><p class="note">These racers are much better than street rivals. Beat one and flip a card: their pink slip, a black market part or cash. Uses 1 fuel.</p>
   <div class="list">${nx ? blRow(nx, 'next') : `<div class="row sel"><span class="ic">${ICON.star}</span><span class="mid"><b>Tier 1 cleared!</b><small>Tier 2 (#90 to #81) comes in the next build.</small></span></div>`}${beaten.slice().reverse().map((b) => blRow(b, 'old')).join('')}</div>`;

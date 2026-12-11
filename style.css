@@ -722,3 +722,46 @@ body.working #labels,body.working #hint,body.working #waitBtn,body.working #allB
 .bfCard b{display:block;font:400 22px Bungee,sans-serif;margin:8px 0 4px}.bfCard p{margin:0 0 10px;font-size:14px}
 .bfRar{display:inline-block;color:#fff;font:900 12px Nunito,sans-serif;text-transform:uppercase;letter-spacing:.06em;padding:4px 12px;border-radius:999px;border:2px solid var(--ink)}
 .bfStats{display:flex;gap:8px;justify-content:center;margin-bottom:12px}.bfStats span{flex:1;background:rgba(31,38,51,.07);border-radius:12px;padding:6px;font-size:12px;font-weight:800;color:#5a6270}.bfStats i{display:block;font:400 16px Bungee,sans-serif;font-style:normal;color:var(--ink)}
+
+/* Race tab: one car card on top, tidy race tickets, compact cash runs */
+.rcHero{background:linear-gradient(180deg,#34405a,#1f2633);color:#fff;border:2.5px solid var(--ink);border-radius:18px;padding:10px 12px;box-shadow:0 3px 0 var(--ink),inset 0 2px 0 rgba(255,255,255,.12);margin:2px 0 4px;display:flex;flex-direction:column;gap:8px}
+.rcCar{display:flex;align-items:center;gap:10px}
+.rcCar .classb{min-width:34px;height:30px;font-size:15px;border-color:#000}
+.rcCar .mid{flex:1;display:flex;flex-direction:column;line-height:1.2}
+.rcCar b{font:400 16px/1.15 Bungee,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rcCar small{color:#c4cbd8;font-weight:800;font-size:13px}
+.rcCar small em{font-style:normal;color:var(--gold)}
+.rcFuel{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.08);border-radius:12px;padding:5px 8px;min-height:40px}
+.rcFuel .pips{margin:0;flex:none}
+.rcFuel .pips i{width:18px;height:10px;border-color:#000;background:#4a556b}
+.rcFuel .pips i.on{background:var(--gold)}
+.rcFuel small{flex:1;color:#c4cbd8;font-weight:800;font-size:12px;white-space:nowrap}
+.rcFuel .btn{min-height:30px}
+.rcLbl{display:inline-flex;align-items:center;gap:3px;font:400 12px Bungee,sans-serif;color:var(--gold)}
+.rcLbl svg{width:18px;height:18px}
+.rcRec{display:flex;align-items:center;gap:6px;color:#c4cbd8;font-weight:800;font-size:12px}
+.rcRec svg{width:16px;height:16px;opacity:.8}
+.rcRow{padding:9px 10px;gap:10px}
+.rcType{width:40px;height:40px;flex:none;border-radius:12px;background:var(--rt);border:2.5px solid var(--ink);display:grid;place-items:center;color:#fff;font:400 18px Bungee,sans-serif;box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.2);text-shadow:0 2px 0 rgba(0,0,0,.25)}
+.rcType svg{width:24px;height:24px}
+.rcRow .mid small{font-size:12px;line-height:1.3}
+.rcTy{color:var(--rt);font-weight:900}
+.rcRow .end{gap:4px}
+.rcPrize{display:flex;gap:6px;align-items:center}
+.rcRow.lock .rcType{filter:grayscale(1);opacity:.7}
+.rcCashGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rcCash{border:2.5px solid var(--ink);border-left:7px solid var(--rt);border-radius:14px;background:var(--paper);box-shadow:0 3px 0 var(--ink);padding:7px 8px 7px 9px;display:flex;flex-direction:column;gap:1px}
+.rcCash b{font-weight:900;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rcCash small{font-size:12px;line-height:1.25;min-height:15px}
+.rcCashFoot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px}
+.rcCashFoot .btn{min-height:32px;padding:3px 14px}
+.rcHow{margin:14px 2px 4px;padding:9px 11px;border:2px dashed #cfd5df;border-radius:14px;color:var(--mute);font-size:12.5px;font-weight:700;line-height:1.4}
+.rcHow b{display:block;font:400 12px Bungee,sans-serif;color:var(--ink);margin-bottom:2px}
+.rcLock{border:2.5px dashed var(--ink);border-radius:16px;padding:12px;background:var(--paper);margin-top:8px}
+.rcLockTop{display:flex;align-items:center;gap:8px;font:400 15px Bungee,sans-serif}
+.rcLockTop svg{width:24px;height:24px}
+.rcLock p{margin:6px 0 8px;color:var(--mute);font-size:13px;font-weight:700}
+.rcHero svg path{fill:var(--gold)}
+.rcFuel small{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.rcLbl svg{width:20px;height:20px}
+@media (max-width:380px){.rcFuel .pips i{width:12px}.rcFuel{gap:6px}.rcFuel .btn{padding:3px 9px}}
