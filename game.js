@@ -2256,8 +2256,8 @@ function tapCurb(key) {
   const job = jobById(c.job), bi = bestBayFor(job), lead = bi >= 0 ? S.bays[bi].crew : pickLead(job), left = Math.max(0, (c.expires - now()) / 1000);
   const who = bi >= 0 ? crewDef(lead).name.replace(/ ".*?"/, '').split(' ')[0] : '';
   AU.click();
-  modal(`<h3>${esc(job.name)}</h3><p>This customer wants a ${esc(job.name.toLowerCase())}. ${esc(job.blurb || '')}</p>
-  <div class="res"><span>Pay</span><span>$${lead ? fmt(Math.round(jobPay(job, lead) * (1 + c.bonus))) : `${fmt(job.c)}+`}</span><span>Tip</span><span>+30%</span><span>Waits</span><span>${fmtT(left)}</span></div>
+  modal(`<h3>${esc(job.name)}</h3><p>${c.crash ? `This driver just got rear-ended out front and wants a ${esc(job.name.toLowerCase())}.` : `This customer wants a ${esc(job.name.toLowerCase())}. ${esc(job.blurb || '')}`}</p>
+  <div class="res"><span>Pay</span><span>$${lead ? fmt(Math.round(jobPay(job, lead) * (1 + c.bonus))) : `${fmt(job.c)}+`}</span><span>Tip</span><span>+${Math.round(c.bonus * 100)}%</span><span>Waits</span><span>${fmtT(left)}</span></div>
   <div class="acts"><button class="btn ghost" data-act="curbDiy" data-a="${esc(key)}">Do it yourself</button><button class="btn gold" data-act="curbCrew" data-a="${esc(key)}" ${bi < 0 ? 'disabled' : ''}>${bi >= 0 ? `Send to Bay ${bi + 1} · ${esc(who)}` : 'No bay ready'}</button></div>
   <p class="note">${bi >= 0 ? 'Tap outside to leave them waiting.' : esc(whyNoBay(job))}</p>`);
 }
@@ -4909,7 +4909,73 @@ function spawnTraffic() {
   const east = Math.random() < 0.5; const z = east ? 8.75 : 11.3;
   const a = new THREE.Vector3(east ? -55 : 55, 0, z), b = new THREE.Vector3(east ? 55 : -55, 0, z);
   car.root.position.copy(a);
-  driveAlong(car.root, [a, a.clone().lerp(b, 0.5), b], { speed: rand(8, 12), car, ease: false, onDone: () => { disposeCar(car); trafficN--; } });
+  const sp = rand(8, 12);
+  driveAlong(car.root, [a, a.clone().lerp(b, 0.5), b], { speed: sp, car, ease: false, onDone: () => { disposeCar(car); trafficN--; } });
+  // now and then a car drops a bag of cash at the roadside
+  if (!BAG.on && !RACE.active && Math.random() < 0.08) { const x = rand(-22, 34); setTimeout(() => dropBag(x, east ? 7.95 : 12.35), Math.abs(x - a.x) / sp * 1000); }
+  else if (!FB.on && S.level >= 2 && now() > FB.next && S.curb.length < CURB.length && Math.random() < 0.14) fenderBender();
+}
+/* ---- money bags: tap to collect */
+const BAG = { on: null, until: 0 };
+function dropBag(x, z) {
+  if (BAG.on || RACE.active || MG.active) return;
+  const g = new THREE.Group();
+  const sack = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10), new THREE.MeshStandardMaterial({ color: '#c9a15a', roughness: 0.9 })); sack.scale.set(1, 0.85, 1); sack.position.y = 0.26; sack.castShadow = true;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 0.18, 10), sack.material); neck.position.y = 0.55;
+  const tie = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.03, 6, 14), new THREE.MeshStandardMaterial({ color: '#3a7d44' })); tie.rotation.x = Math.PI / 2; tie.position.y = 0.5;
+  g.add(sack, neck, tie); g.position.set(x, 0, z); g.rotation.y = rand(0, 6); world.add(g);
+  const amt = Math.round((25 + S.level * 18) * rand(0.8, 1.4) / 5) * 5;
+  const label = makeLabel('bag', () => collectBag()); label.set('$'); label.pos.set(x, 1.2, z);
+  BAG.on = { g, label, amt, t: 0 }; BAG.until = now() + 45e3;
+  AU.thud();
+}
+function collectBag() {
+  const b = BAG.on; if (!b) return;
+  addCoins(b.amt, screenOf(b.g.position)); floatText(b.g.position.clone().setY(1), `+$${fmt(b.amt)}`, '#ffe27a'); AU.coin && AU.coin();
+  removeBag(); saveSoon();
+}
+function removeBag() { const b = BAG.on; if (!b) return; world.remove(b.g); b.g.traverse((o) => o.geometry && o.geometry.dispose()); b.label.remove(); BAG.on = null; }
+function bagTick(dt) { const b = BAG.on; if (!b) return; b.t += dt; b.g.position.y = Math.abs(Math.sin(b.t * 3)) * 0.06; if (now() > BAG.until || RACE.active) removeBag(); }
+/* ---- fender-benders: a car stops short, the one behind taps it, and the driver pulls in for a repair */
+const FB = { on: null, next: 0 };
+function fenderBender() {
+  const pool = CUSTOMER_MODELS.filter((m) => ASSETS['car:' + m]); if (pool.length < 1) return;
+  const east = Math.random() < 0.5, dir = east ? 1 : -1, z = east ? 8.75 : 11.3;
+  const mk = () => { const m = pick(pool), paint = pick(PAINTS); const c = makeCar(m, { paint }); c.root.rotation.y = dir * Math.PI / 2; world.add(c.root); return { car: c, model: m, paint }; };
+  const lead = mk(), back = mk();
+  lead.x = -dir * 55; back.x = lead.x - dir * 9; lead.v = back.v = 10;
+  lead.car.root.position.set(lead.x, 0, z); back.car.root.position.set(back.x, 0, z);
+  FB.on = { lead, back, z, dir, phase: 'drive', t: 0, stopX: dir * rand(-4, 14) }; FB.next = now() + rand(4, 8) * 60e3; trafficN += 2;
+}
+function fbTick(dt) {
+  const F = FB.on; if (!F) return;
+  const { lead, back, dir } = F; F.t += dt;
+  const move = (c) => { c.x += dir * c.v * dt; c.car.root.position.x = c.x; c.car.spin = (c.car.spin || 0) + c.v * dt / 0.36; spinWheels(c.car); };
+  if (F.phase === 'drive') {
+    if (dir * (F.stopX - lead.x) < 9) lead.v = Math.max(0, lead.v - 14 * dt); // the lead car brakes hard
+    if (lead.v === 0 && !F.honked) { F.honked = true; if (camState.zoom > 0.6) AU.honk(); }
+    move(lead); move(back);
+    if (dir * (lead.x - back.x) < 4.1) { // bump
+      F.phase = 'hit'; F.t = 0; back.v = 0; lead.v = 2.5; AU.thud(); setTimeout(() => AU.thud(), 90);
+      const at = new THREE.Vector3((lead.x + back.x) / 2, 0.8, F.z); sparkle(at); floatText(at.clone().setY(1.6), 'Fender-bender!', '#ffb36b');
+    }
+  } else if (F.phase === 'hit') {
+    lead.v = Math.max(0, lead.v - 8 * dt); move(lead);
+    lead.car.root.rotation.z = Math.sin(F.t * 30) * 0.03 * Math.max(0, 1 - F.t * 2);
+    if (F.t > 2.6) { F.phase = 'go'; F.t = 0; lead.car.root.rotation.z = 0; }
+  } else {
+    lead.v = Math.min(9, lead.v + 6 * dt); back.v = Math.min(9, back.v + 5 * dt); move(lead); move(back);
+    if (Math.abs(back.x) > 56) {
+      disposeCar(lead.car); disposeCar(back.car); trafficN -= 2; FB.on = null;
+      // the car that was hit comes back for a repair, a little shaken and ready to tip
+      if (S.curb.length < CURB.length && !RACE.active) {
+        const free = [0, 1, 2].filter((sp) => !S.curb.some((c) => c.spot === sp)); if (!free.length) return;
+        const avail = JOBS.filter((j) => j.l <= S.level); const job = avail.find((j) => j.id === 'paint') || avail.find((j) => j.id === 'detail') || avail[avail.length - 1];
+        const t = now(); S.curb.push({ key: 'fb' + t + Math.random().toString(36).slice(2, 5), spot: pick(free), job: job.id, bonus: 0.6, crash: 1, expires: t + 600e3, model: lead.model, paint: lead.paint, arrived: t });
+        updateCurb(); toast('The driver who got bumped wants it fixed'); saveSoon();
+      }
+    }
+  }
 }
 function crewWander() {
   const idle = S.crew.filter((id) => !crewBusy(id) && bayOf(id) < 0 && !isDeskCrew(id) && crewChars[id] && crewChars[id].atBay === -1 && crewChars[id].obj.visible && sceneOf(crewChars[id].obj.position) === 'shop');
@@ -5756,6 +5822,7 @@ function frame() {
   Object.values(crewChars).forEach((ch) => { if (ch.label) { ch.label.pos.set(ch.obj.position.x, 1.75, ch.obj.position.z); ch.label.show = ch.obj.visible && camState.zoom > 1.3; } });
   trafficT -= dt;
   if (trafficT <= 0) { trafficT = rand(2.2, 6); spawnTraffic(); }
+  fbTick(dt); bagTick(dt);
   wanderT -= dt;
   if (wanderT <= 0) { wanderT = rand(5, 11); crewWander(); }
   if (slowT > 0.25) {
