@@ -5326,7 +5326,7 @@ const SMASH_J = [ // original junctions. cars: [model, x, z, heading(rad), speed
 ];
 const SMASH_VAL = { sedan: 300, taxi: 320, 'hatchback-sports': 340, 'sedan-sports': 380, van: 450, suv: 420, 'suv-luxury': 520, police: 500, delivery: 600, truck: 700, ambulance: 650, 'garbage-truck': 900, firetruck: 1000, tractor: 400 };
 const smashBig = (m) => /truck|delivery|ambulance/.test(m);
-const smashMax = (j) => j.cars.reduce((a, c) => a + (SMASH_VAL[c[0]] || 400) * 1.5, 0) * 2;
+const smashMax = (j) => smashCars(j, SMASH_J.indexOf(j)).reduce((a, c) => a + (SMASH_VAL[c[0]] || 400) * (SMASH_SEMI(c[0]) ? 1.6 : 1) * 1.5, 0) * 1.1;
 const smashGoal = (j) => { const m = smashMax(j); return { bronze: Math.round(m * 0.14 / 50) * 50, silver: Math.round(m * 0.28 / 50) * 50, gold: Math.round(m * 0.45 / 50) * 50 }; };
 const MEDAL = ['', 'Bronze', 'Silver', 'Gold'], MEDAL_COL = ['', '#c9773a', '#b9c3cf', '#ffc533'];
 function smashRec(id) { S.mg.smash = S.mg.smash && typeof S.mg.smash === 'object' ? S.mg.smash : {}; const r = S.mg.smash[id]; return r && typeof r === 'object' ? { best: Math.max(0, Math.floor(Number(r.best) || 0)), medal: clamp(Math.floor(Number(r.medal) || 0), 0, 3) } : { best: 0, medal: 0 }; }
@@ -5342,7 +5342,7 @@ ACTS.smashPick = () => {
 ACTS.smashGo = (k) => { k = +k; if (!smashOpen(k) || SMASH_J[k].l > S.level) return; if (!useFuel()) return; closeModal(); closeSheet(); startSmash(k); };
 ACTS.smashAgain = () => { delete $('#modal').dataset.lock; closeModal(); mgPay(); if (!useFuel()) { AU.whoosh(); wipe().then(mgClose); return; } startSmash(SMASH.k); };
 ACTS.smashNext = () => { delete $('#modal').dataset.lock; closeModal(); mgPay(); const k = SMASH.k + 1; if (!SMASH_J[k] || !smashOpen(k) || SMASH_J[k].l > S.level || !useFuel()) { AU.whoosh(); wipe().then(mgClose); return; } startSmash(k); };
-const SMASH = { built: false, RAMP_Z: -70, RAMP_LEN: 9, LIP: 2.2, JZ: -104 };
+const SMASH = { built: false, RAMP_Z: -70, RAMP_LEN: 9, LIP: 1.6, JZ: -104, H: 9 }; // the approach is a bridge H metres up; you jump off its end into the junction below
 function buildSmashScene() {
   const ss = new THREE.Scene(); SMASH.scene = ss;
   ss.background = new THREE.Color('#f6c99a'); ss.fog = new THREE.Fog('#f6c99a', 60, 170);
@@ -5353,14 +5353,14 @@ function buildSmashScene() {
   const asphalt = (lanes, along) => canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#4a4e57'; g.fillRect(0, 0, w, h); speckle(g, w, h, 1600, ['#3d4048', '#575b64'], 2); g.fillStyle = '#f4f1e8'; g.fillRect(6, 0, 5, h); g.fillRect(w - 11, 0, 5, h); g.fillStyle = '#f7d046'; g.fillRect(w / 2 - 4, 0, 3, h); g.fillRect(w / 2 + 1, 0, 3, h); g.fillStyle = '#e8e4da'; for (let k = 1; k < lanes; k++) { if (k === lanes / 2) continue; const x = (w * k) / lanes; for (let y = 0; y < h; y += 64) g.fillRect(x - 2, y, 4, 30); } }, [1, along]);
   const mat = (t) => new THREE.MeshStandardMaterial({ map: t, roughness: 0.88 });
   // approach road (along z) and the ramp
-  const app = new THREE.Mesh(new THREE.PlaneGeometry(9, 110), mat(asphalt(2, 12))); app.rotation.x = -Math.PI / 2; app.position.set(0, 0.01, -15); app.receiveShadow = true; ss.add(app);
+  const app = new THREE.Mesh(new THREE.PlaneGeometry(9, 110), mat(asphalt(2, 12))); app.rotation.x = -Math.PI / 2; app.position.set(0, SMASH.H + 0.01, -15); app.receiveShadow = true; ss.add(app);
   const sand = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshStandardMaterial({ map: canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#c9a46e'; g.fillRect(0, 0, w, h); speckle(g, w, h, 900, ['#b8915a', '#d8b884', '#a8824e'], 3); }, [40, 40]), roughness: 1 }));
   sand.rotation.x = -Math.PI / 2; sand.position.set(0, -0.02, -80); sand.receiveShadow = true; ss.add(sand);
   const rampMat = new THREE.MeshStandardMaterial({ color: '#d8dde4', roughness: 0.6, metalness: 0.3 }), stripe = new THREE.MeshStandardMaterial({ color: '#ff5a1f', roughness: 0.6 });
   const slope = Math.atan2(SMASH.LIP, SMASH.RAMP_LEN), rl = Math.hypot(SMASH.LIP, SMASH.RAMP_LEN);
-  const ramp = new THREE.Mesh(new THREE.BoxGeometry(5, 0.3, rl), rampMat); ramp.rotation.x = slope; ramp.position.set(0, SMASH.LIP / 2 - 0.1, SMASH.RAMP_Z - SMASH.RAMP_LEN / 2); ramp.castShadow = ramp.receiveShadow = true; ss.add(ramp);
-  for (const x of [-2.35, 2.35]) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, rl + 0.05), stripe); sp.rotation.x = slope; sp.position.set(x, SMASH.LIP / 2 - 0.05, SMASH.RAMP_Z - SMASH.RAMP_LEN / 2); ss.add(sp); }
-  const leg = new THREE.Mesh(new THREE.BoxGeometry(5, SMASH.LIP, 0.4), rampMat); leg.position.set(0, SMASH.LIP / 2, SMASH.RAMP_Z - SMASH.RAMP_LEN + 0.2); ss.add(leg);
+  const ramp = new THREE.Mesh(new THREE.BoxGeometry(5, 0.3, rl), rampMat); ramp.rotation.x = slope; ramp.position.set(0, SMASH.H + SMASH.LIP / 2 - 0.1, SMASH.RAMP_Z - SMASH.RAMP_LEN / 2); ramp.castShadow = ramp.receiveShadow = true; ss.add(ramp);
+  for (const x of [-2.35, 2.35]) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, rl + 0.05), stripe); sp.rotation.x = slope; sp.position.set(x, SMASH.H + SMASH.LIP / 2 - 0.05, SMASH.RAMP_Z - SMASH.RAMP_LEN / 2); ss.add(sp); }
+  const leg = new THREE.Mesh(new THREE.BoxGeometry(5, SMASH.LIP, 0.4), rampMat); leg.position.set(0, SMASH.H + SMASH.LIP / 2, SMASH.RAMP_Z - SMASH.RAMP_LEN + 0.2); ss.add(leg);
   // junction: a wide cross street and a short stub road beyond the ramp
   SMASH.cross = new THREE.Mesh(new THREE.PlaneGeometry(130, 18), mat(asphalt(4, 1))); SMASH.cross.material.map.repeat.set(1, 1);
   SMASH.cross.material.map.rotation = Math.PI / 2; SMASH.cross.material.map.center.set(0.5, 0.5); SMASH.cross.material.map.repeat.set(1, 8);
@@ -5379,10 +5379,18 @@ function buildSmashScene() {
   }
   const pole = new THREE.MeshStandardMaterial({ color: '#59606b' }), lamp = new THREE.MeshStandardMaterial({ color: '#fff3c4', emissive: '#ffd77a', emissiveIntensity: 1.2 });
   for (const [x, z] of [[-9, -11], [9, -11], [-9, 11], [9, 11]]) { const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 5, 6), pole); p2.position.set(x, 2.5, SMASH.JZ + z); ss.add(p2); const h2 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.2, 0.5), pole); h2.position.set(x, 5, SMASH.JZ + z); ss.add(h2); for (const [yy, cc] of [[5.35, '#ff4a3d'], [5, '#ffcf3d'], [4.65, '#44ff6a']]) { const l2 = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshBasicMaterial({ color: cc })); l2.position.set(x, yy, SMASH.JZ + z + (z < 0 ? 0.26 : -0.26)); ss.add(l2); } }
-  for (let i = 0; i < 8; i++) { const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 4.4, 6), pole); const side = i % 2 ? 1 : -1; p2.position.set(side * 5.6, 2.2, 30 - i * 12); ss.add(p2); const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), lamp); bulb.position.set(side * 5.0, 4.4, 30 - i * 12); ss.add(bulb); }
+  for (let i = 0; i < 8; i++) { const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 4.4, 6), pole); const side = i % 2 ? 1 : -1; p2.position.set(side * 5.6, SMASH.H + 2.2, 30 - i * 12); ss.add(p2); const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), lamp); bulb.position.set(side * 5.0, SMASH.H + 4.4, 30 - i * 12); ss.add(bulb); }
+  // the bridge: a concrete deck under the road, pillars down to the ground, rails on both sides
+  { const conc = new THREE.MeshStandardMaterial({ color: '#b9b4aa', roughness: 0.85 }), railM = new THREE.MeshStandardMaterial({ color: '#8b929c', metalness: 0.5, roughness: 0.4 });
+    const z0 = 40, z1 = SMASH.RAMP_Z - SMASH.RAMP_LEN + 0.2, len = z0 - z1, mid = (z0 + z1) / 2;
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(10, 1.1, len), conc); deck.position.set(0, SMASH.H - 0.55, mid); deck.castShadow = deck.receiveShadow = true; ss.add(deck);
+    for (let z = z0 - 4; z > z1 + 4; z -= 14) for (const x of [-3.5, 3.5]) { const pl = new THREE.Mesh(new THREE.BoxGeometry(1.2, SMASH.H - 1.1, 1.2), conc); pl.position.set(x, (SMASH.H - 1.1) / 2, z); pl.castShadow = true; ss.add(pl); }
+    for (const x of [-4.85, 4.85]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.9, len), railM); r.position.set(x, SMASH.H + 0.45, mid); ss.add(r); }
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.2), new THREE.MeshStandardMaterial({ map: signTex('BRIDGE OUT', '#ffcf3d', '#1f2633', 1024, 256), roughness: 0.6 })); sign.position.set(0, SMASH.H + 3.4, SMASH.RAMP_Z + 14); sign.rotation.y = Math.PI; ss.add(sign);
+    for (const x of [-2.4, 2.4]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.15, 3.4, 0.15), railM); post.position.set(x, SMASH.H + 1.7, SMASH.RAMP_Z + 14); ss.add(post); } }
   // cones at the ramp
   const coneM = new THREE.MeshStandardMaterial({ color: '#ff7a1a', roughness: 0.6 });
-  for (const x of [-3.2, 3.2]) for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.75, 10), coneM); c.position.set(x, 0.37, SMASH.RAMP_Z + 2 + k * 3); c.castShadow = true; ss.add(c); }
+  for (const x of [-3.2, 3.2]) for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.75, 10), coneM); c.position.set(x, SMASH.H + 0.37, SMASH.RAMP_Z + 2 + k * 3); c.castShadow = true; ss.add(c); }
   SMASH.fxGeo = new THREE.SphereGeometry(1, 14, 10);
   SMASH.ringGeo = new THREE.TorusGeometry(1.1, 0.16, 10, 28); SMASH.ringMat = new THREE.MeshStandardMaterial({ color: '#ffc533', metalness: 0.8, roughness: 0.25, emissive: '#a86b00', emissiveIntensity: 0.8 });
   SMASH.cam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 260);
@@ -5402,10 +5410,24 @@ function smashPop(pos, text, col) {
   el.style.left = `${(v.x * 0.5 + 0.5) * innerWidth}px`; el.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight}px`;
   $('#mgBody').appendChild(el); setTimeout(() => el.remove(), 1100);
 }
+// the pile: a tight jam of cars in the middle of the junction, some stacked on top, with semis parked beside it
+const SMASH_SEMI = (m) => /truck|delivery|firetruck/.test(m);
+function smashPile(k) {
+  let seed = 3 + k * 17; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  const pool = ['sedan', 'taxi', 'van', 'suv', 'hatchback-sports', 'police', 'sedan', 'taxi'];
+  const out = [];
+  for (const z of [-2.4, 2.4]) for (const x of [-4.4, -2.2, 0, 2.2, 4.4]) out.push([pool[Math.floor(rnd() * pool.length)], x + (rnd() - 0.5) * 0.3, z, (rnd() - 0.5) * 0.35, 0, 0]);
+  for (const x of [-3.3, -1.1, 1.1, 3.3]) out.push([pool[Math.floor(rnd() * pool.length)], x, (rnd() - 0.5) * 1.2, Math.PI / 2 + (rnd() - 0.5) * 0.6, 0, 1.3]);
+  out.push(['truck', -9, 0.5, 0.05, 0, 0], ['delivery', 9, -0.5, -0.05, 0, 0]);
+  if (k >= 1) out.push(['garbage-truck', 0, -9.5, Math.PI / 2, 0, 0]);
+  if (k >= 2) out.push(['firetruck', 0, 9.5, Math.PI / 2, 0, 0]);
+  return out;
+}
 // extra traffic so every junction is packed: moving lanes on the cross street plus cars parked along the stub road
 const SMASH_POOL = ['sedan', 'taxi', 'van', 'suv', 'hatchback-sports', 'delivery', 'police', 'truck'];
 function smashCars(J, k) {
-  const out = J.cars.slice(); let seed = 7 + k * 31; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  const pile = smashPile(k), inPile = (x, z) => Math.abs(x) < 11 && Math.abs(z) < 11;
+  const out = [...J.cars.filter((c) => !(c[4] === 0 && inPile(c[1], c[2]))), ...pile]; let seed = 7 + k * 31; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
   const free = (x, z) => out.every((c) => Math.hypot(c[1] - x, c[2] - z) > 3.6);
   const lanes = [[-6.5, Math.PI / 2, -1], [-2.5, Math.PI / 2, -1], [2.5, -Math.PI / 2, 1], [6.5, -Math.PI / 2, 1]];
   let n = 0;
@@ -5430,13 +5452,14 @@ async function startSmash(k) {
   };
   const pb = { car: player, x: 0, z: R.z, vx: 0, vz: 0, rot: Math.PI, w: 0, r: 1.5, mass: 2.2, y: 0, vy: 0, player: true, dmg: 0, val: 0, free: true };
   R.player = pb; R.bodies.push(pb); player.root.rotation.y = Math.PI;
-  for (const [m, x, z, hd, sp] of J.cars) {
+  for (const [m, x, z, hd, sp, y0] of J.cars) {
     const car = makeCar(m, { paint: pick(PAINTS) }); ss.add(car.root);
-    const big = smashBig(m);
-    R.bodies.push({ car, model: m, x, z: SMASH.JZ + z, vx: Math.sin(hd) * sp, vz: Math.cos(hd) * sp, rot: hd, w: 0, r: big ? 2.0 : 1.5, mass: big ? 3.2 : 1.6, y: 0, vy: 0, dmg: 0, val: SMASH_VAL[m] || 400, drive: sp > 0, free: false, scored: 0, dead: false, x0: x, z0: SMASH.JZ + z, sp, hd });
+    const semi = SMASH_SEMI(m), big = smashBig(m);
+    if (semi) car.root.scale.setScalar(1.6);
+    R.bodies.push({ car, model: m, x, z: SMASH.JZ + z, vx: Math.sin(hd) * sp, vz: Math.cos(hd) * sp, rot: hd, w: 0, r: semi ? 3.0 : big ? 2.0 : 1.5, mass: semi ? 6 : big ? 3.2 : 1.6, y: y0 || 0, rest: !sp, vy: 0, dmg: 0, val: Math.round((SMASH_VAL[m] || 400) * (semi ? 1.6 : 1)), drive: sp > 0, free: false, scored: 0, dead: false, x0: x, z0: SMASH.JZ + z, sp, hd });
   }
   // cash rings over the junction
-  for (const [x, z] of [[-5, -2], [6, 3]]) { const m = new THREE.Mesh(SMASH.ringGeo, SMASH.ringMat); m.position.set(x, 1.6, SMASH.JZ + z); ss.add(m); R.rings.push({ m, on: true }); }
+  for (const [x, z, y] of [[-3, -3, 5.5], [3, 2, 4.2]]) { const m = new THREE.Mesh(SMASH.ringGeo, SMASH.ringMat); m.position.set(x, y, SMASH.JZ + z); ss.add(m); R.rings.push({ m, on: true }); }
   MG.active = true; MG.kind = 'smash'; MG.quit = false; MG.scene = ss; MG.cam = SMASH.cam;
   const el = mgOverlay("Smash 'em Up"); el.classList.add('smash');
   $('#mgBody').innerHTML = `<div class="smzones"><button class="dz l" aria-label="Steer left">‹</button><button class="dz r" aria-label="Steer right">›</button></div>
@@ -5489,6 +5512,21 @@ async function startSmash(k) {
     for (const b of R.bodies) { if (b === p) continue; const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz) || 0.01; if (d > 10) continue; const f = 1 - d / 10; b.free = true; b.drive = false; b.vx += (dx / d) * 16 * f / b.mass * 1.6; b.vz += (dz / d) * 16 * f / b.mass * 1.6; b.vy = Math.max(b.vy, 7 * f); b.w += rand(-5, 5) * f; smashDamage(b, 70 * f); }
     say('BLAST! Steer your wreck', 1600);
   }
+  function smashLand() {
+    const p = R.player, fall = Math.abs(p.vy), sp = Math.hypot(p.vx, p.vz), c = new THREE.Vector3(p.x, 1.6, p.z);
+    R.phase = 'crash'; R.landT = 0; AU.stopEngine(); R.shake = 0.9; buzz([60, 40, 60]);
+    AU.noise(0.9, 0.5, 350); AU.clank(); setTimeout(() => AU.clank(), 120); AU.tone(55, 0.8, 'sawtooth', 0.12, 0, 0.3);
+    for (let i = 0; i < 5; i++) setTimeout(() => smashFx(c.clone().add(new THREE.Vector3(rand(-2, 2), rand(0, 1.5), rand(-2, 2))), i % 2 ? 'spark' : 'fire'), i * 60);
+    for (const b of R.bodies) {
+      if (b.player) continue; const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz) || 0.01; if (d > 9) continue;
+      const f = 1 - d / 9; b.free = true; b.rest = false; b.drive = false;
+      b.vx += (dx / d) * (6 + sp * 0.35) * f * 2 / b.mass + p.vx * 0.3 * f; b.vz += (dz / d) * (6 + sp * 0.35) * f * 2 / b.mass + p.vz * 0.25 * f;
+      b.vy = Math.max(b.vy, (3 + fall * 0.45) * f * (b.mass > 4 ? 0.4 : 1)); b.w += rand(-4, 4) * f;
+      smashDamage(b, (40 + fall * 4 + sp * 1.5) * f * (b.mass > 4 ? 0.6 : 1));
+    }
+    p.vy = 3.5; p.vx *= 0.35; p.vz *= 0.3; p.w = rand(-3, 3); p.free = true;
+    say('SMASH!', 1200);
+  }
   function smashDamage(b, n) {
     if (b.player || n <= 0) return;
     b.dmg = Math.min(130, b.dmg + n);
@@ -5500,7 +5538,7 @@ async function startSmash(k) {
   function collide() {
     const B = R.bodies;
     for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
-      const a = B[i], b = B[j]; if (a.y > 2.4 || b.y > 2.4) continue; if (!a.free && !b.free && !(a.drive || b.drive)) continue;
+      const a = B[i], b = B[j]; if (Math.abs(a.y - b.y) > 2.0) continue; if (!a.free && !b.free && !(a.drive || b.drive)) continue;
       const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), min = a.r + b.r; if (d >= min || d === 0) continue;
       const nx = dx / d, nz = dz / d, rv = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
       // push apart
@@ -5526,12 +5564,15 @@ async function startSmash(k) {
       AU.setRpm(1500 + R.needle * 6000, 1);
       p.z -= R.v * dt;
       const rampStart = SMASH.RAMP_Z, lipZ = SMASH.RAMP_Z - SMASH.RAMP_LEN;
-      p.y = p.z < rampStart ? clamp((rampStart - p.z) / SMASH.RAMP_LEN, 0, 1) * SMASH.LIP : 0;
+      p.y = SMASH.H + (p.z < rampStart ? clamp((rampStart - p.z) / SMASH.RAMP_LEN, 0, 1) * SMASH.LIP : 0);
       p.car.holder.rotation.x = p.z < rampStart && p.z > lipZ ? -Math.atan2(SMASH.LIP, SMASH.RAMP_LEN) : 0;
       if (p.z <= lipZ) { // launch
         if (R.phase !== 'run' && !R.nitro) { say('Too late for nitro', 1000); }
         R.phase = 'air'; big.hidden = true; bar.hidden = true;
-        p.vz = -R.v; p.vx = 0; p.vy = 7.5 + Math.min(3, R.v * 0.06); p.y = SMASH.LIP; p.car.holder.rotation.x = -0.25;
+        p.vy = 5 + Math.min(2.5, R.v * 0.06); p.y = SMASH.H + SMASH.LIP; p.vx = 0; p.car.holder.rotation.x = -0.25;
+        { // always come down on the pile: faster runs land deeper in it and hit harder
+          const top = 2.3, a = 8.5, T = (p.vy + Math.sqrt(p.vy * p.vy + 4 * a * (p.y - top))) / (2 * a);
+          const aimZ = SMASH.JZ + 3.5 - clamp((R.v - 14) * 0.25, 0, 5.5); p.vz = (aimZ - p.z) / T; }
         AU.whoosh(); say('Steer! Tap left or right', 1300);
         for (const b of R.bodies) if (!b.player) b.go = true;
       }
@@ -5540,7 +5581,8 @@ async function startSmash(k) {
       p.x += p.vx * dt; p.z += p.vz * dt; p.vy -= 17 * dt; p.y += p.vy * dt;
       p.car.holder.rotation.x = clamp(-p.vy * 0.03, -0.35, 0.35); p.rot = Math.PI - p.vx * 0.04;
       AU.setRpm(7200, 0.3);
-      if (p.y <= 0) { p.y = 0; p.vy = 0; p.car.holder.rotation.x = 0; R.phase = 'crash'; R.landT = 0; AU.noise(0.25, 0.3, 500); AU.clank(); R.shake = 0.35; buzz(30); AU.stopEngine(); }
+      if (p.vy < 0 && p.y < 2.9 && R.bodies.some((b) => !b.player && Math.hypot(b.x - p.x, b.z - p.z) < b.r + 1.6)) smashLand();
+      else if (p.y <= 0) { p.y = 0; p.vy = 0; p.car.holder.rotation.x = 0; R.phase = 'crash'; R.landT = 0; AU.noise(0.25, 0.3, 500); AU.clank(); R.shake = 0.35; buzz(30); AU.stopEngine(); }
     }
     if (R.phase === 'crash') {
       R.landT += dt;
@@ -5550,7 +5592,7 @@ async function startSmash(k) {
     }
     smashStep(dt);
     // rings
-    for (const r of R.rings) { if (!r.on) continue; r.m.rotation.y += dt * 3; if (Math.hypot(r.m.position.x - p.x, r.m.position.z - p.z) < 1.9 && p.y < 3.4) { r.on = false; SMASH.scene.remove(r.m); R.mult = Math.min(4, R.mult * 2); AU.bigCoin(); say(`Cash x${R.mult}!`, 1200); smashPop(r.m.position.clone(), `x${R.mult}`, '#ffcf3d'); } }
+    for (const r of R.rings) { if (!r.on) continue; r.m.rotation.y += dt * 3; if (Math.hypot(r.m.position.x - p.x, r.m.position.z - p.z) < 2.2 && Math.abs(p.y - r.m.position.y) < 2.2) { r.on = false; SMASH.scene.remove(r.m); R.mult = Math.min(4, R.mult * 2); AU.bigCoin(); say(`Cash x${R.mult}!`, 1200); smashPop(r.m.position.clone(), `x${R.mult}`, '#ffcf3d'); } }
     $('#mgScore').textContent = fmt(R.total * R.mult); $('#mgInfo').textContent = R.phase === 'crash' || R.phase === 'air' ? `${R.wrecked} wrecked${R.mult > 1 ? ` · cash x${R.mult}` : ''}` : `Gear ${Math.min(3, R.gear + 1)} · ${Math.round(R.v * 3.6)} km/h`;
     // finish when things settle
     if (R.phase === 'crash') {
@@ -5563,7 +5605,7 @@ async function startSmash(k) {
   function smashStep(dt) {
     for (const b of R.bodies) {
       if (b.player && (R.phase === 'shift' || R.phase === 'nitro' || R.phase === 'air' || R.phase === 'run')) { b.car.root.position.set(b.x, b.y, b.z); b.car.root.rotation.y = b.rot; (b.car.spin += R.v * dt / 0.36, spinWheels(b.car)); continue; }
-      if (!b.player && !b.go) { b.car.root.position.set(b.x, 0, b.z); b.car.root.rotation.y = b.rot; continue; }
+      if (!b.player && (!b.go || (b.rest && !b.free))) { b.car.root.position.set(b.x, b.y, b.z); b.car.root.rotation.y = b.rot; continue; }
       if (b.drive) { b.x += b.vx * dt; b.z += b.vz * dt; if (Math.abs(b.x) > 60) { b.x = -Math.sign(b.x) * 58; } (b.car.spin += b.sp * dt / 0.36, spinWheels(b.car)); }
       else {
         b.x += b.vx * dt; b.z += b.vz * dt;
@@ -5584,8 +5626,8 @@ async function startSmash(k) {
     const sh = R.shake > 0 ? R.shake : 0; R.shake = Math.max(0, R.shake - dt);
     let pos, look;
     if (R.phase === 'shift' || R.phase === 'nitro' || R.phase === 'run') { pos = new THREE.Vector3(p.x, 3.2 + p.y, p.z + (portrait ? 8 : 7)); look = new THREE.Vector3(p.x, 1 + p.y, p.z - 12); }
-    else if (R.phase === 'air') { pos = new THREE.Vector3(p.x * 0.6 + 4, p.y + 5.5, p.z + 10); look = new THREE.Vector3(p.x * 0.5, 0, SMASH.JZ); }
-    else { const cx = clamp(p.x * 0.5, -10, 10), cz = clamp(p.z, SMASH.JZ - 6, SMASH.JZ + 10); const a = 0.6 + R.landT * 0.12; pos = new THREE.Vector3(cx + Math.sin(a) * 22, portrait ? 19 : 15, cz + Math.cos(a) * 22); look = new THREE.Vector3(cx, 0, cz); }
+    else if (R.phase === 'air') { pos = new THREE.Vector3(p.x * 0.6 + 5, Math.max(p.y + 4.5, 6), p.z + 11); look = new THREE.Vector3(p.x * 0.5, 0.5, SMASH.JZ); }
+    else { const cx = clamp(p.x * 0.5, -10, 10), cz = clamp(p.z, SMASH.JZ - 8, SMASH.JZ + 8); const a = 0.6 + R.landT * 0.12; pos = new THREE.Vector3(cx + Math.sin(a) * 22, portrait ? 19 : 15, cz + Math.cos(a) * 22); look = new THREE.Vector3(cx, 0, cz); }
     if (!SMASH.camPos || R.phase === 'shift' && R.t < 0.1) SMASH.camPos = pos.clone();
     SMASH.camPos.lerp(pos, Math.min(1, dt * (R.phase === 'crash' ? 2 : 6)));
     c.position.copy(SMASH.camPos); if (sh) c.position.add(new THREE.Vector3(rand(-sh, sh), rand(-sh, sh), rand(-sh, sh)));
