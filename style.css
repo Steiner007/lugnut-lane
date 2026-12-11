@@ -787,3 +787,4 @@ body.raceBusy #nav,body.raceBusy #hud,body.raceBusy #sheet,body.raceBusy #waitBt
 #modal .card .acts:last-child{bottom:-14px;background:none;margin-bottom:-4px}#modal .card.scrolls .acts:last-child{background:linear-gradient(rgba(244,239,227,0),#f4efe3 10px)}
 .menuSw{flex-wrap:nowrap}.menuSw .btn{flex:1 1 0;min-width:0;padding-left:6px;padding-right:6px;font-size:12px;white-space:nowrap}
 body.toasting #hint{opacity:0;pointer-events:none}#hint{transition:opacity .2s}
+@media (max-width:374px){#tabs{gap:4px;padding-left:10px;padding-right:10px}#tabs button{padding:6px 7px;font-size:12px}}
