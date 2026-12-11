@@ -6,6 +6,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
@@ -456,8 +457,55 @@ function setupComposer() {
   GFX.composer = comp; sizeComposer();
 }
 function sizeComposer() { if (GFX.composer) { GFX.composer.setPixelRatio(renderer.getPixelRatio()); GFX.composer.setSize(innerWidth, innerHeight); } }
+/* ---- cel-shaded cartoon look: everything but the cars gets flat light bands, and ink outlines go round the shapes.
+   Cars keep their own paint and shine, with only a thin outline. */
+const TOON_W = 'vec3(0.299, 0.587, 0.114)';
+const TOON_CHUNK = `#include <lights_fragment_end>
+{
+  vec3 tAlb = max(material.diffuseColor, vec3(0.002));
+  float tRef = 0.0;
+  #if NUM_DIR_LIGHTS > 0
+  for (int i = 0; i < NUM_DIR_LIGHTS; i++) tRef = max(tRef, dot(directionalLights[i].color, ${TOON_W}));
+  #endif
+  tRef = max(tRef * RECIPROCAL_PI, 0.02);
+  float tl = dot(reflectedLight.directDiffuse / tAlb, ${TOON_W}) / tRef;
+  float tq = tl > 1.2 ? tl : mix(mix(0.0, 0.55, smoothstep(0.14, 0.18, tl)), 1.0, smoothstep(0.46, 0.5, tl));
+  reflectedLight.directDiffuse *= tq / max(tl, 0.0001);
+  vec3 tI = reflectedLight.indirectDiffuse / tAlb;
+  reflectedLight.indirectDiffuse = tAlb * vec3(dot(tI, vec3(0.3333)));
+  reflectedLight.directSpecular *= 0.15;
+  reflectedLight.indirectSpecular *= 0.15;
+}`;
+function toonInject(sh) { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', TOON_CHUNK); }
+const TOON = { outline: null, cars: new Set() };
+const INK = [0.1, 0.11, 0.15];
+function toonCarMats() { // every material that came with a car model stays as it is
+  for (const k in ASSETS) { if (k.startsWith('car:') && !TOON.cars.has(k) && ASSETS[k] && ASSETS[k].scene) { TOON.cars.add(k); ASSETS[k].scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => (m.userData.isCar = 1)); }); } }
+}
+function toonMat(m, car) {
+  if (!m || m.userData.toonP) return; m.userData.toonP = 1;
+  const lit = m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial;
+  const see = !(m.transparent && m.opacity < 0.95) && m.side !== THREE.BackSide && m.visible !== false && m.depthWrite !== false;
+  if (car || m.userData.isCar) { m.userData.outlineParameters = { visible: lit && see, thickness: 0.003, color: INK }; return; }
+  if (!lit) { m.userData.outlineParameters = { visible: false }; return; }
+  const prev = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { if (prev) prev.call(m, sh, r); toonInject(sh); };
+  const prevKey = m.customProgramCacheKey; m.customProgramCacheKey = () => 'toon' + (prevKey ? prevKey.call(m) : '');
+  if (m.metalness > 0.25) m.metalness = 0.25;
+  m.needsUpdate = true;
+  m.userData.outlineParameters = { visible: see, thickness: 0.005, color: INK };
+}
+function toonWalk(o, car) {
+  if (o.userData.car) car = true;
+  if (o.material) { if (o.isInstancedMesh) [].concat(o.material).forEach((m) => { toonMat(m, car); m.userData.outlineParameters = { visible: false }; }); else if (Array.isArray(o.material)) o.material.forEach((m) => toonMat(m, car)); else toonMat(o.material, car); }
+  const ch = o.children; for (let i = 0; i < ch.length; i++) toonWalk(ch[i], car);
+}
 function draw(sc, ca) {
+  toonCarMats(); toonWalk(sc, false);
   if (GFX.composer) { GFX.rp.scene = sc; GFX.rp.camera = ca; GFX.composer.render(); } else renderer.render(sc, ca);
+  {
+    if (!TOON.outline) TOON.outline = new OutlineEffect(renderer, { defaultThickness: 0.005, defaultColor: INK, defaultAlpha: 1, defaultKeepAlive: true });
+    TOON.outline.renderOutline(sc, ca);
+  }
 }
 function setBloomForNight(n) { GFX.night = n; if (GFX.bloom) { GFX.bloom.enabled = n > 0.08; GFX.bloom.strength = lerp(0.15, 0.6, n); GFX.bloom.threshold = lerp(1.6, 0.86, n); GFX.bloom.radius = lerp(0.35, 0.55, n); } }
 function setGfx(level, why) {
@@ -526,15 +574,15 @@ function canvasTex(w, h, draw, repeat) {
   return t;
 }
 function speckle(g, w, h, n, cols, size = 2) {
+  return; // the cartoon look keeps surfaces clean and flat
   for (let i = 0; i < n; i++) { g.fillStyle = pick(cols); g.globalAlpha = Math.random() * 0.25; g.fillRect(Math.random() * w, Math.random() * h, size, size); }
   g.globalAlpha = 1;
 }
 const TEX = {};
 function makeTextures() {
   TEX.concrete = canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#cfc8bb'; g.fillRect(0, 0, w, h); speckle(g, w, h, 2200, ['#b8b0a2', '#e2dccf', '#a59c8c']);
+    g.fillStyle = '#d9d5cc'; g.fillRect(0, 0, w, h); speckle(g, w, h, 2200, ['#b8b0a2', '#e2dccf', '#a59c8c']);
     g.strokeStyle = 'rgba(90,80,65,.35)'; g.lineWidth = 2; g.strokeRect(0, 0, w, h);
-    for (let i = 0; i < 2; i++) { const x = rand(40, 216), y = rand(40, 216), r = rand(12, 30); const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(60,50,40,.22)'); gr.addColorStop(1, 'rgba(60,50,40,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
   }, [13, 6]);
   TEX.apron = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#bdb8ae'; g.fillRect(0, 0, w, h); speckle(g, w, h, 2400, ['#a39d92', '#d2cdc3']); g.strokeStyle = 'rgba(80,70,60,.3)'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, 0); g.moveTo(0, 0); g.lineTo(0, h); g.stroke(); }, [20, 2]);
   TEX.asphalt = canvasTex(512, 256, (g, w, h) => {
@@ -545,11 +593,11 @@ function makeTextures() {
   TEX.lot = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#545862'; g.fillRect(0, 0, w, h); speckle(g, w, h, 2600, ['#454952', '#666b75'], 2); }, [4, 4]);
   TEX.grass = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#7cc46a'; g.fillRect(0, 0, w, h); speckle(g, w, h, 3000, ['#6ab558', '#8fd27c', '#5aa04a'], 3); }, [30, 30]);
   TEX.brick = canvasTex(512, 256, (g, w, h) => {
-    g.fillStyle = '#e8dccb'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#f3b29f'; g.fillRect(0, 0, w, h);
     const bw = 64, bh = 24;
     for (let y = 0; y < h; y += bh) for (let x = -bw; x < w; x += bw) {
-      const off = (y / bh) % 2 ? bw / 2 : 0; const l = rand(-10, 10);
-      g.fillStyle = `hsl(12,${52 + l}%,${50 + l * 0.6}%)`; g.fillRect(x + off + 2, y + 2, bw - 4, bh - 4);
+      const off = (y / bh) % 2 ? bw / 2 : 0;
+      g.fillStyle = '#ec6a52'; g.fillRect(x + off + 2, y + 2, bw - 4, bh - 4);
     }
     speckle(g, w, h, 1200, ['#7a2d1d', '#f0b8a0'], 2);
   }, [8, 1.5]);
@@ -684,7 +732,7 @@ function paintTexture(model, hex) {
   if (paintTexCache.has(key)) return paintTexCache.get(key);
   const info = paintInfo(model);
   const cv = document.createElement('canvas'); cv.width = info.cv.width; cv.height = info.cv.height;
-  const ctx = cv.getContext('2d'); ctx.drawImage(info.img, 0, 0);
+  const ctx = cv.getContext('2d', { willReadFrequently: true }); ctx.drawImage(info.img, 0, 0);
   const pc = new THREE.Color(hex); const pr = pc.r * 255, pg = pc.g * 255, pb = pc.b * 255;
   const bl = (info.base[0] * 0.3 + info.base[1] * 0.59 + info.base[2] * 0.11) || 1;
   for (const cc of info.cols) {
@@ -959,6 +1007,7 @@ function kBuild(ch, model, scale) { // put a Kenney Mini Character (CC0) model i
   const root = SkeletonUtils.clone(gl.scene); const rs = K_SCALE * scale / 2.25; root.scale.setScalar(rs);
   root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
   ch.obj.add(root); ch.root = root; ch.model = model;
+  ch.bones = {}; ch.posed = false; ch.clipName = ''; ['torso', 'arm-left', 'arm-right', 'head'].forEach((n) => { const b = root.getObjectByName(n); if (b) ch.bones[n] = { o: b, q: b.quaternion.clone() }; });
   ch.mixer = new THREE.AnimationMixer(root); ch.clips = {}; (gl.animations || []).forEach((a) => (ch.clips[a.name] = a));
   const armR = root.getObjectByName('arm-right') || root;
   ch.hand = new THREE.Group(); ch.hand.position.set(-0.02, -0.15, 0.03); ch.hand.scale.setScalar(1 / K_SCALE); armR.add(ch.hand);
@@ -990,15 +1039,62 @@ function freeChar(ch) {
   if (ch.freed) return; ch.freed = true;
   if (ch.kenney) freeKParts(ch); else freeOwned(ch.obj);
 }
+// simple, readable work moves, one per kind of job: nobody hits the car
+const JOB_POSE = { tires: 'wheel', brakes: 'wheel', oil: 'under', exhaust: 'under', wash: 'wipe', fresh: 'wipe', detail: 'wipe', paint: 'spray', turbo: 'hood', rebuild: 'hood', jet: 'hood', hybrid: 'hood', restore: 'hood', biturbo: 'hood', rocket: 'hood' };
+const _pq = new THREE.Quaternion(), _pe = new THREE.Euler(), _pv = new THREE.Vector3();
+function poseKind(ch) { const k = ch.jobKind || 'wheel'; return ch.workUp && (k === 'wheel' || k === 'under') ? 'up' : k; }
+function workBase(ch) { const k = poseKind(ch); return k === 'wheel' || k === 'under' ? 'crouch' : 'idle'; }
+// the mixer only writes a bone when its value changes, so a held pose would keep tilting further each frame: undo last frame's tilt first
+function untilt(ch) { for (const n in ch.bones) { const b = ch.bones[n]; if (b.tilted) { b.o.quaternion.copy(b.pre); b.tilted = false; } } }
+function unpose(ch) { ch.posed = false; for (const n in ch.bones) { ch.bones[n].o.quaternion.copy(ch.bones[n].q); ch.bones[n].tilted = false; } }
+function workPose(ch, dt) {
+  const B = ch.bones; if (!B || !B.torso || !B['arm-right']) return;
+  if (ch.clipName !== workBase(ch)) ch.base(workBase(ch));
+  ch.posed = true; ch.wt = (ch.wt || 0) + dt; const t = ch.wt, k = poseKind(ch), sw = ch.work.swing || 0, pump = ch.work.pump || 0;
+  const arm = (n, x, y, z) => { const b = B[n]; if (b) b.o.quaternion.copy(b.q).multiply(_pq.setFromEuler(_pe.set(x, y, z))); };
+  const tilt = (n, x, y = 0) => { const b = B[n]; if (!b) return; (b.pre || (b.pre = new THREE.Quaternion())).copy(b.o.quaternion); b.tilted = true; b.o.quaternion.multiply(_pq.setFromEuler(_pe.set(x, y, 0))); };
+  const gun = ch.toolLv >= 1, c = Math.sin(t * 7), s2 = Math.cos(t * 7);
+  if (k === 'wheel' || k === 'under') {
+    const low = k === 'under';
+    tilt('torso', low ? 0.5 : 0.22); tilt('head', low ? 0.3 : 0.18);
+    if (pump) arm('arm-right', -0.55 - (0.5 + 0.5 * Math.sin(t * 5)) * 0.45, 0, 0.05);
+    else if (sw && gun) arm('arm-right', (low ? -1.45 : -1.2) + Math.sin(t * 55) * 0.02, 0, 0.04);
+    else if (sw) arm('arm-right', (low ? -1.45 : -1.15) + c * 0.16, 0, s2 * 0.16);
+    else arm('arm-right', low ? -1.4 : -1.3, 0, 0.12);
+    arm('arm-left', low ? -1.3 : -1.0, 0, sw ? -0.15 : -0.12);
+  } else if (k === 'up') { // under a car up on the lift: both hands overhead
+    tilt('head', -0.35);
+    if (sw && gun) arm('arm-right', -2.75 + Math.sin(t * 55) * 0.02, 0, 0.05); else arm('arm-right', -2.7 + (sw ? c * 0.12 : 0), 0, sw ? s2 * 0.12 : 0.05);
+    arm('arm-left', -2.6, 0, -0.1);
+  } else if (k === 'hood') { // leaning in over the engine
+    tilt('torso', 0.55); tilt('head', 0.2);
+    arm('arm-right', -1.45 + (sw && !gun ? c * 0.12 : 0), 0, sw && !gun ? s2 * 0.12 : 0.05); arm('arm-left', -1.35, 0, -0.08);
+  } else if (k === 'wipe') { // slow circles with a cloth
+    tilt('torso', 0.12);
+    arm('arm-right', -1.15 + Math.sin(t * 3.6) * 0.25, 0, Math.cos(t * 3.6) * 0.3); arm('arm-left', -0.25, 0, -0.1);
+  } else { // spray: arm held out, sweeping side to side
+    tilt('torso', 0.08, Math.sin(t * 1.6) * 0.35);
+    arm('arm-right', -1.35, 0, 0.05); arm('arm-left', -0.3, 0, -0.1);
+  }
+  // an impact gun throws a few small sparks while it runs
+  if (gun && sw && (k === 'wheel' || k === 'under' || k === 'up') && ch.tool && Math.random() < dt * 2.5 && ch.obj.parent) { ch.tool.getWorldPosition(_pv); emit(_pv.clone(), 'spark'); }
+}
 function makeKChar(model, scale, look) {
   const want = model, have = ASSETS['chr:' + want] ? want : ASSETS['chr:character-male-a'] ? 'character-male-a' : null; if (!have) return null;
   const obj = new THREE.Group();
   const ch = { obj, kenney: true, mixer: null, clips: {}, hand: null, tool: null, toolLv: -1, cur: '', work: { swing: 0, pump: 0 }, yesT: 0, act: null, look };
   const MAP = { idle: 'idle', walk: 'walk', 'interact-right': 'interact-right', 'emote-yes': 'emote-yes', sit: 'sit' };
-  ch.play = (name) => {
-    const clip = ch.clips[MAP[name] || 'idle'] || ch.clips.idle; if (!clip || ch.cur === clip.name) return;
+  // 'interact-right' is the work state: a calm base pose (standing or crouched) that workPose() moves by hand each frame
+  ch.base = (clipName) => {
+    const clip = ch.clips[clipName] || ch.clips.idle; if (!clip || ch.clipName === clip.name) return;
     const a = ch.mixer.clipAction(clip); a.reset(); a.timeScale = 1; a.setLoop(THREE.LoopRepeat, Infinity); a.enabled = true;
-    if (ch.act) a.crossFadeFrom(ch.act, 0.2, false); a.play(); ch.act = a; ch.cur = clip.name;
+    if (ch.act) a.crossFadeFrom(ch.act, 0.25, false); a.play(); ch.act = a; ch.clipName = clip.name;
+  };
+  ch.play = (name) => {
+    const work = name === 'interact-right';
+    const clip = work ? (ch.clips[workBase(ch)] || ch.clips.idle) : (ch.clips[MAP[name] || 'idle'] || ch.clips.idle); if (!clip) return;
+    const logical = work ? 'interact-right' : clip.name; if (ch.cur === logical) return;
+    ch.base(clip.name); ch.cur = logical;
     if (clip.name === 'emote-yes') ch.yesT = 1.4;
   };
   ch.setTool = (lv) => { if (ch.toolLv === lv || !ch.hand) return; if (ch.tool) { ch.hand.remove(ch.tool); freeOwned(ch.tool); } ch.tool = makeTool(lv); ch.hand.add(ch.tool); ch.toolLv = lv; };
@@ -1051,7 +1147,7 @@ function makeHomeChar(model, scale = 2, color = '#2d6cdf') { // fallback if the 
   return ch;
 }
 function updateMech(ch, dt) {
-  if (ch.kenney) { ch.mixer.update(dt * (ch.cur === 'walk' ? 1.25 : 1)); if (ch.yesT > 0) { ch.yesT -= dt; if (ch.yesT <= 0) ch.play('idle'); } if (ch.gag) gagTick(ch, dt); return; }
+  if (ch.kenney) { if (ch.posed && ch.cur !== 'interact-right') unpose(ch); else if (ch.posed) untilt(ch); ch.mixer.update(dt * (ch.cur === 'walk' ? 1.25 : 1)); if (ch.cur === 'interact-right' && !ch.gag) workPose(ch, dt); if (ch.yesT > 0) { ch.yesT -= dt; if (ch.yesT <= 0) ch.play('idle'); } if (ch.gag) gagTick(ch, dt); return; }
   ch.t += dt; const t = ch.t, L = (a, b, k) => a + (b - a) * Math.min(1, k);
   let bodyY = 0.78, legA = 0, armLA = 0.05, armRA = -0.05, armRX = 0, headY = 0, crouch = 0;
   if (ch.cur === 'walk') { const s = Math.sin(t * 11); legA = s * 0.6; armLA = 0; armRA = 0; armRX = -s * 0.5; bodyY += Math.abs(Math.cos(t * 11)) * 0.04; ch.armL.rotation.x = s * 0.5; }
@@ -1989,8 +2085,8 @@ function bayWork(dt) {
     const ch = job && crewChars[job.crew];
     const car = B.car;
     const moving = car && [...movers].some((m) => m.obj === car.root);
-    const working = job && now() < job.end && car && !moving && ch && ch.atBay === i && (ch.cur === 'work' || !!B.gag || ch.cur === 'yes');
-    if (ch) { ch.workUp = lift; if (ch.toolLv !== lv) ch.setTool(lv); }
+    const working = job && now() < job.end && car && !moving && ch && ch.atBay === i && (ch.cur === 'work' || ch.cur === 'interact-right' || !!B.gag || ch.cur === 'yes');
+    if (ch) { ch.workUp = lift; ch.jobKind = JOB_POSE[job.id] || 'wheel'; if (ch.toolLv !== lv) ch.setTool(lv); }
     if (!car) return;
     if (!car.swapWheel) { let best = null; car.wheels.forEach((w) => { if (!best || w.position.x < best.position.x) best = w; }); car.swapWheel = best; if (best) best.userData.x1 = best.position.x; }
     const w = car.swapWheel;
@@ -2019,7 +2115,8 @@ function bayWork(dt) {
       else if (kind === 'oil') { if (hit(1.5)) AU.tool(lv, 'loosen'); if (hit(3.4)) AU.glug(); if (hit(4.7)) AU.tool(lv, 'tighten'); }
       else { if (hit(1.5)) AU.tool(lv, 'loosen'); if (hit(3.3)) AU.clank(); if (hit(4.7)) AU.tool(lv, 'tighten'); if ((kind === 'exhaust' || kind === 'turbo' || kind === 'rebuild' || kind === 'jet' || kind === 'hybrid' || kind === 'biturbo' || kind === 'rocket') && hit(7.7)) AU.rev(); }
     }
-    if (near && hit(CYCLE - 0.2) && !B.gag && now() > gagNext && Math.random() < 0.16) startGag(B, i, ch, car, lift);
+    (job.helpers || []).forEach((h) => { const hc = crewChars[h]; if (hc && hc !== ch) { hc.jobKind = ch.jobKind; hc.workUp = lift; hc.work.swing = ch.work.swing; hc.work.pump = 0; } });
+    if (!ch.kenney && near && hit(CYCLE - 0.2) && !B.gag && now() > gagNext && Math.random() < 0.16) startGag(B, i, ch, car, lift);
 
   });
 }
