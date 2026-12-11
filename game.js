@@ -5593,8 +5593,8 @@ function wipe() {
 // so a quick double tap can't start two races or leave the race screen half torn down
 let raceBusy = false;
 async function startRace(tier, opts = {}) {
-  if (raceBusy) return false; raceBusy = true;
-  try { await startRace0(tier, opts); return true; } catch (e) { console.warn('race start', e); return false; } finally { raceBusy = false; }
+  if (raceBusy) return false; raceBusy = true; document.body.classList.add('raceBusy');
+  try { await startRace0(tier, opts); return true; } catch (e) { console.warn('race start', e); return false; } finally { raceBusy = false; document.body.classList.remove('raceBusy'); }
 }
 async function startRace0(tier, opts = {}) {
   if (PV) pvCancel(true);
