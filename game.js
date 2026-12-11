@@ -4642,7 +4642,7 @@ function raceView(tab) {
   const nextLock = locked[0];
   return `${top}
     <div class="sec">Races</div>
-    <div class="list">${open.map((t) => rcRow(t, car, away)).join('')}
+    <div class="list">${(open.length > 5 && !rcShowAll ? open.slice(-5) : open).map((t) => rcRow(t, car, away)).join('')}${open.length > 5 ? `<button class="btn ghost wide sm" data-act="rcAll">${rcShowAll ? 'Hide the easier races' : `Show ${open.length - 5} easier race${open.length - 5 > 1 ? 's' : ''}`}</button>` : ''}
     ${nextLock ? `<div class="row lock rcRow">${rcIcon(nextLock.type || 'street')}<span class="mid"><b>${esc(nextLock.name)}</b><small>Opens at level ${nextLock.l}${locked.length > 1 ? ` · ${locked.length - 1} more after that` : ''}</small></span><span class="end"><span class="tag t">Lv ${nextLock.l}</span></span></div>` : ''}</div>
     ${driverRow()}
     ${cashSection(car, away)}
@@ -4665,6 +4665,8 @@ function cashSection(car, away) {
   <div class="rcCashGrid">${open.map((t) => { const type = t.type || 'street'; return `<div class="rcCash" style="--rt:${RACE_TYPES[type].color}"><b>${esc(t.name)}</b><small>${fitShort(car, type)}</small><span class="rcCashFoot"><span class="tag c">${fmt(cashPay(t))}</span><button class="btn sm gold" data-act="cashGo" data-a="${t.id}" ${away ? 'disabled' : ''}>Go</button></span></div>`; }).join('')}</div>`;
 }
 ACTS.cashGo = (id) => { if (raceBusy) return; const t = RACE_TIERS.find((x) => x.id === id); if (!t || t.l > S.level) return; closeSheet(); startRace(t, { cash: true }); };
+let rcShowAll = false;
+ACTS.rcAll = () => { rcShowAll = !rcShowAll; AU.click(); renderSheet(); };
 ACTS.raceSwap = () => { closeSheet(); openCars(S.activeCar); };
 ACTS.refuel = () => { if (!spendGems(1)) return; S.fuel = { n: FUEL_MAX, last: now() }; AU.buy(); renderSheet(); saveSoon(); };
 ACTS.raceGo = (id) => {
