@@ -482,10 +482,13 @@ const INK = [0.1, 0.11, 0.15];
 function toonCarMats() { // every material that came with a car model stays as it is
   for (const k in ASSETS) { if (k.startsWith('car:') && !TOON.cars.has(k) && ASSETS[k] && ASSETS[k].scene) { TOON.cars.add(k); ASSETS[k].scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => (m.userData.isCar = 1)); }); } }
 }
+const toonSee = (m) => !(m.transparent && m.opacity < 0.95) && m.side !== THREE.BackSide && m.visible !== false && m.depthWrite !== false;
 function toonMat(m, car) {
-  if (!m || m.userData.toonP) return; m.userData.toonP = 1;
+  if (!m) return;
+  if (m.userData.toonP) { const op = m.userData.outlineParameters; if (op && m.userData.toonLit) op.visible = toonSee(m); return; } // faded walls and doors lose their ink line
+  m.userData.toonP = 1;
   const lit = m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial;
-  const see = !(m.transparent && m.opacity < 0.95) && m.side !== THREE.BackSide && m.visible !== false && m.depthWrite !== false;
+  const see = toonSee(m); if (lit) m.userData.toonLit = 1;
   if (car || m.userData.isCar) { m.userData.outlineParameters = { visible: lit && see, thickness: 0.003, color: INK }; return; }
   if (!lit) { m.userData.outlineParameters = { visible: false }; return; }
   const prev = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { if (prev) prev.call(m, sh, r); toonInject(sh); };
@@ -496,7 +499,7 @@ function toonMat(m, car) {
 }
 function toonWalk(o, car) {
   if (o.userData.car) car = true;
-  if (o.material) { if (o.isInstancedMesh) [].concat(o.material).forEach((m) => { toonMat(m, car); m.userData.outlineParameters = { visible: false }; }); else if (Array.isArray(o.material)) o.material.forEach((m) => toonMat(m, car)); else toonMat(o.material, car); }
+  if (o.material) { if (o.isInstancedMesh) [].concat(o.material).forEach((m) => { toonMat(m, car); m.userData.toonLit = 0; m.userData.outlineParameters = { visible: false }; }); else if (Array.isArray(o.material)) o.material.forEach((m) => toonMat(m, car)); else toonMat(o.material, car); }
   const ch = o.children; for (let i = 0; i < ch.length; i++) toonWalk(ch[i], car);
 }
 function draw(sc, ca) {
