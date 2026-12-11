@@ -5266,17 +5266,52 @@ function goalState(g) {
   const target = done ? g.tiers[g.tiers.length - 1] : g.tiers[k];
   return { k, done, target, cur: g.v(), ready: !done && g.v() >= target, reward: { c: Math.round(80 * Math.pow(2.2, k) / 10) * 10, g: k >= 2 ? 1 + Math.floor(k / 2) : 0 } };
 }
-function goalsReady() { return GOALS.filter((g) => goalState(g).ready).length; }
+/* ---- daily challenges: three small tasks, new each day, counted from the day's starting stats */
+const DQ_POOL = [
+  { id: 'jobs',  l: 1, n: (L) => Math.min(12, 4 + Math.floor(L / 2)), txt: (n) => `Finish ${n} jobs`, v: () => S.stats.jobs },
+  { id: 'wins',  l: 1, n: (L) => (L < 4 ? 2 : L < 10 ? 3 : 4), txt: (n) => `Win ${n} drag races`, v: () => S.stats.wins },
+  { id: 'races', l: 1, n: (L) => (L < 4 ? 3 : 5), txt: (n) => `Enter ${n} drag races`, v: () => S.stats.races },
+  { id: 'earn',  l: 1, n: (L) => Math.round(300 * Math.pow(L, 1.35) / 50) * 50, txt: (n) => `Earn $${fmt(n)}`, v: () => S.stats.earned },
+  { id: 'trips', l: 2, n: (L) => (L < 8 ? 1 : 2), txt: (n) => `Finish ${n} road trip${n > 1 ? 's' : ''}`, v: () => S.stats.trips },
+  { id: 'shows', l: 3, n: () => 1, txt: () => 'Enter a car show', v: () => S.stats.shows || 0 },
+];
+function dqToday() {
+  const day = todayStr();
+  if (!S.dq || S.dq.day !== day || !Array.isArray(S.dq.list)) {
+    let h = 0; for (const ch of day) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const pool = DQ_POOL.filter((q) => q.l <= S.level), list = [];
+    while (list.length < 3 && pool.length) { h = (h * 1103515245 + 12345) >>> 0; const q = pool.splice((h >>> 8) % pool.length, 1)[0]; list.push({ id: q.id, n: q.n(S.level), base: q.v(), got: false }); }
+    S.dq = { day, list, all: false }; saveSoon();
+  }
+  return S.dq;
+}
+function dqState(x) { const q = DQ_POOL.find((p) => p.id === x.id); const cur = q ? clamp((Number(q.v()) || 0) - (Number(x.base) || 0), 0, x.n) : 0; return { q, cur, ready: !!q && !x.got && cur >= x.n }; }
+const dqCash = () => 100 + 60 * S.level;
+function dqReadyN() { const d = dqToday(); return d.list.filter((x) => dqState(x).ready).length + (!d.all && d.list.length && d.list.every((x) => x.got) ? 1 : 0); }
+function goalsReady() { return GOALS.filter((g) => goalState(g).ready).length + dqReadyN(); }
 function refreshGoalDot() {
   const n = goalsReady(), b = $('#goalBtn'); let d = b.querySelector('.dot');
   if (n) { if (!d) { d = document.createElement('span'); d.className = 'dot'; b.appendChild(d); } d.textContent = n; } else if (d) d.remove();
 }
 function openGoals() {
   setNav('');
-  openSheet('Goals', () => `<p class="note">Hit milestones to earn cash and gems.</p><div class="list">${GOALS.map((g) => [g, goalState(g)]).sort(([, a], [, b]) => (b.ready - a.ready) || (a.done - b.done) || (b.cur / b.target - a.cur / a.target)).map(([g, st]) => { // ready to claim first, finished last
+  openSheet('Goals', () => { const d = dqToday(), allDone = d.list.length && d.list.every((x) => x.got);
+    return `<div class="sec">Today</div><div class="list">${d.list.map((x, i) => { const st = dqState(x); if (!st.q) return ''; return `<div class="row ${st.ready ? 'sel' : ''}"><span class="ic">${ICON.star}</span><span class="mid"><b>${esc(st.q.txt(x.n))}</b><div class="progress"><b style="width:${Math.round(100 * st.cur / x.n)}%"></b></div></span><span class="end">${x.got ? '<span class="tag x">Done</span>' : st.ready ? `<button class="btn sm gold" data-act="claimDq" data-a="${i}">Claim</button>` : `<span class="tag t">${fmt(st.cur)}/${fmt(x.n)}</span>`}<span class="tag c">${fmt(dqCash())}</span></span></div>`; }).join('')}
+    <div class="row ${allDone && !d.all ? 'sel' : ''}"><span class="ic">${ICON.flag}</span><span class="mid"><b>Finish all three</b><small>New challenges every day.</small></span><span class="end">${d.all ? '<span class="tag x">Done</span>' : allDone ? '<button class="btn sm gold" data-act="claimDqAll">Claim</button>' : ''}<span class="tag g">2</span></span></div></div>
+    <div class="sec">Milestones</div><p class="note">Hit milestones to earn cash and gems.</p><div class="list">${GOALS.map((g) => [g, goalState(g)]).sort(([, a], [, b]) => (b.ready - a.ready) || (a.done - b.done) || (b.cur / b.target - a.cur / a.target)).map(([g, st]) => { // ready to claim first, finished last
     return `<div class="row ${st.ready ? 'sel' : ''}"><span class="ic">${ICON.flag}</span><span class="mid"><b>${esc(g.name)}: ${fmt(st.target)}</b><small>${st.done ? 'All tiers complete' : `Tier ${st.k + 1} of ${g.tiers.length}`}</small><div class="progress"><b style="width:${clamp(st.cur / st.target * 100, 0, 100)}%"></b></div></span><span class="end">${st.done ? '<span class="tag x">Done</span>' : st.ready ? `<button class="btn sm gold" data-act="claimGoal" data-a="${g.id}">Claim</button>` : `<span class="tag t">${fmt(Math.min(st.cur, st.target))}/${fmt(st.target)}</span>`}<span class="tag c">${fmt(st.reward.c)}</span>${st.reward.g ? `<span class="tag g">${st.reward.g}</span>` : ''}</span></div>`;
-  }).join('')}</div>`, { tall: true });
+  }).join('')}</div>`; }, { tall: true });
 }
+ACTS.claimDq = (i) => {
+  const d = dqToday(), x = d.list[+i]; if (!x || !dqState(x).ready) return;
+  x.got = true; addCoins(dqCash(), { x: innerWidth / 2, y: innerHeight * 0.35 }); AU.bigCoin(); confetti(18);
+  refreshGoalDot(); renderSheet(); saveSoon();
+};
+ACTS.claimDqAll = () => {
+  const d = dqToday(); if (d.all || !d.list.length || !d.list.every((x) => x.got)) return;
+  d.all = true; S.gems += 2; toast("+2 gems for today's challenges", 'good'); AU.levelUp(); confetti(40);
+  refreshGoalDot(); renderSheet(); saveSoon();
+};
 ACTS.claimGoal = (id) => {
   const g = GOALS.find((x) => x.id === id), st = goalState(g); if (!st.ready) return;
   S.goals[id] = st.k + 1; S.gems += st.reward.g;
