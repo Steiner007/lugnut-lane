@@ -5440,13 +5440,23 @@ function groupUnlocks(list) {
   for (const s of list) { const i = s.indexOf(': '); if (i < 0) { rest.push(s); continue; } const k = s.slice(0, i); if (!m.has(k)) m.set(k, []); m.get(k).push(s.slice(i + 2)); }
   return [...[...m].map(([k, v]) => (v.length > 1 ? `${/^(Decor|Crew)$/.test(k) ? k : k + 's'}: ${v.join(', ')}` : `${k}: ${v[0]}`)), ...rest];
 }
+// keep the level-up card short: the four biggest unlocks, then one line naming the rest
+const UNLOCK_ORDER = ['Car', 'Job', 'Race', 'Trip', 'Bay', 'Upgrade', 'Crew', 'Decor'];
+function shortUnlocks(list) {
+  const rank = (x) => { const i = UNLOCK_ORDER.findIndex((k) => x.startsWith(k)); return i < 0 ? UNLOCK_ORDER.length : i; };
+  const sorted = [...list].sort((a, b) => rank(a) - rank(b));
+  if (sorted.length <= 5) return sorted;
+  const PL = { car: 'cars', job: 'jobs', race: 'races', trip: 'trips', upgrade: 'upgrades', crew: 'crew', decor: 'decor' };
+  const more = [...new Set(sorted.slice(4).map((x) => (/^Bay \d+/.test(x) ? x.replace(/ for sale$/, '') : PL[x.split(/[:\s]/)[0].replace(/s$/, '').toLowerCase()] || x)))];
+  return [...sorted.slice(0, 4), `Also new: ${more.join(', ').replace(/, ([^,]*)$/, ' and $1')}`];
+}
 function levelUpModal(L, first = L) {
   let bonus = 0; const ul = [];
   for (let k = first; k <= L; k++) { bonus += 50 * k; ul.push(...unlocksAt(k)); }
   const gems = 2 * (L - first + 1);
   S.gems += gems; S.coins += bonus; bumpHud(true);
   AU.levelUp(); confetti();
-  modal(`<div class="burst">${L}</div><h3>${L > first ? `Up ${L - first + 1} levels!` : 'Level up!'}</h3><p>+$${fmt(bonus)} and +${gems} gems</p>${ul.length ? `<ul>${groupUnlocks(ul).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="acts"><button class="btn" data-act="closeModal">Sweet!</button></div>`);
+  modal(`<div class="burst">${L}</div><h3>${L > first ? `Up ${L - first + 1} levels!` : 'Level up!'}</h3><p>+$${fmt(bonus)} and +${gems} gems</p>${ul.length ? `<ul>${shortUnlocks(groupUnlocks(ul)).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="acts"><button class="btn" data-act="closeModal">Sweet!</button></div>`);
   Object.values(crewChars).forEach((ch) => { if (ch.atBay === -1 && ch.obj.visible) { ch.play('emote-yes'); setTimeout(() => ch.atBay === -1 && ch.play('idle'), 2000); } });
   updateSlotLabels();
   saveSoon();
