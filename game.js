@@ -4185,9 +4185,10 @@ ACTS.buyGarage = () => {
   if (!spend(nx.c)) return;
   S.garage = garageLv() + 1; saveSoon();
   AU.levelUp(); confetti(40); addXp(Math.max(10, Math.round(nx.c / 120)));
-  rebuildCarsRoom(); syncPodium(); if (camState.scene === 'cars') goScene('cars');
+  rebuildCarsRoom(); syncPodium();
+  // show off the new garage
+  closeSheet(); goScene('cars');
   toast(`${nx.name} built! ${nx.cap} car spots now.`, 'good');
-  renderSheet();
 };
 function openShop(tab = 'upg', slot = null) {
   shopSlot = slot;
