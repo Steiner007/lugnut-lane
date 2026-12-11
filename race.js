@@ -81,7 +81,7 @@ export function aiTarget(r, rng = Math.random) {
 }
 export function aiStep(r, rng = Math.random) {
   if (!r.launched || r.finished || r.shifting > 0 || r.g >= 5) return;
-  if (r.aiTarget == null) r.aiTarget = aiTarget(r, rng);
+  if (r.aiTarget == null) r.aiTarget = Math.max(aiTarget(r, rng), Math.min(6900, r.rpm + 350)); // a fresh roll every gear, never a double shift
   if (r.rpm >= r.aiTarget) { doShift(r, rng); r.aiTarget = null; }
 }
 // AI nitrous: fire after the 2nd shift (and again after the 4th with two shots)

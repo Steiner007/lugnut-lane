@@ -218,10 +218,48 @@ let saveTimer = 0;
 let noSave = false;
 let saveCount = 0;
 const ADMIN = { on: false, taps: [] };
+// a style preview is never saved: write the car as it was before the preview
+function saveJSON() {
+  if (!PV) return JSON.stringify(S);
+  const c = S.cars.find((x) => x.uid === PV.uid); if (!c) return JSON.stringify(S);
+  const now_ = {}; for (const k in PV.orig) now_[k] = c[k];
+  for (const k in PV.orig) { if (PV.orig[k] === undefined) delete c[k]; else c[k] = PV.orig[k]; }
+  const json = JSON.stringify(S);
+  for (const k in now_) { if (now_[k] === undefined) delete c[k]; else c[k] = now_[k]; }
+  return json;
+}
+let PV = null; // { uid, orig, cost, label, xp }
+function pvStart(c, patch, cost, label, xp = 0) {
+  if (PV) pvCancel(true);
+  if (cost && S.coins < cost) { spend(cost); return; } // shows the usual "not enough cash"
+  const orig = {}; for (const k in patch) orig[k] = c[k];
+  for (const k in patch) { if (patch[k] === undefined) delete c[k]; else c[k] = patch[k]; }
+  PV = { uid: c.uid, orig, cost, label, xp };
+  AU.click(); syncLot(); renderSheet(); pvBar();
+}
+function pvBar() {
+  let b = $('#pvBar');
+  if (!PV) { if (b) b.hidden = true; return; }
+  if (!b) { b = document.createElement('div'); b.id = 'pvBar'; $('#app').appendChild(b); }
+  b.innerHTML = `<div class="pvTxt">Preview: <b>${esc(PV.label)}</b>${PV.cost ? ` for $${fmt(PV.cost)}` : ''}</div><button class="btn ghost sm" data-act="pvCancel">Cancel</button><button class="btn sm" data-act="pvBuy">${PV.cost ? 'Buy' : 'Apply'}</button>`;
+  b.hidden = false; bindActions(b);
+}
+function pvCancel(quiet) {
+  if (!PV) return; const c = S.cars.find((x) => x.uid === PV.uid);
+  if (c) for (const k in PV.orig) { if (PV.orig[k] === undefined) delete c[k]; else c[k] = PV.orig[k]; }
+  PV = null; pvBar(); syncLot(); if (!quiet) { AU.click(); if (UI.view) renderSheet(); }
+}
+function pvBuy() {
+  if (!PV) return; const p = PV, c = S.cars.find((x) => x.uid === p.uid);
+  if (!c) { PV = null; pvBar(); return; }
+  if (p.cost && S.coins < p.cost) { pvCancel(); spend(p.cost); return; }
+  PV = null; pvBar(); if (p.cost) spend(p.cost);
+  restyled(c, p.label + '!'); if (p.xp) addXp(p.xp);
+}
 function save() {
   if (noSave || ADMIN.on || !S) return;
   S.lastSeen = now();
-  const json = JSON.stringify(S);
+  const json = saveJSON();
   lsSet(SAVE_KEY, json);
   if (++saveCount % 10 === 1) lsSet(SAVE_KEY + '-backup', json);
   cloudSoon();
@@ -240,7 +278,7 @@ function cloudSoon(delay = 15000) {
 }
 async function cloudPush() {
   if (!CLOUD.ready || !S || noSave || ADMIN.on || CLOUD.busy) return;
-  const json = JSON.stringify(S);
+  const json = saveJSON();
   if (json === CLOUD.last) return;
   CLOUD.busy = true;
   try { await withTimeout(CLOUD.ref.set({ json, v: SAVE_VER, at: now(), level: S.level }), 10000); CLOUD.last = json; }
@@ -2412,6 +2450,7 @@ function tapBay(i) {
 const UI = { sheetW: 0, sheetH: 0, view: null, onRefresh: null, tabs: null };
 const sheet = $('#sheet');
 function openSheet(title, render, { tabs = null, tab = null, tall = false } = {}) {
+  if (NET.visit && title !== 'Friends') { toast('You\'re visiting. Tap Go home to work on your shop.'); return; }
   AU.init();
   UI.view = { title, render, tabs, tab };
   $('#sheetTitle').textContent = title;
@@ -2435,6 +2474,7 @@ function renderSheet() {
   bindActions(body);
 }
 function closeSheet() {
+  if (PV) pvCancel(true);
   sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); UI.view = null; UI.sheetH = 0; updateCamProj();
   camState.focus = null; setNav(sceneTab());
   // go back to the area you were looking at, or the overview of this scene
@@ -3238,9 +3278,9 @@ function checkSpecials() {
   if (!S.notified) S.notified = {};
   for (const d of CARS) if (d.special && d.special !== 'barn' && !ownsCar(d.id) && !S.notified[d.id] && specialReady(d)) { S.notified[d.id] = 1; toast(`${d.name} unlocked! Claim it in My Cars › Dealer`, 'good'); }
 }
-ACTS.selCar = (uid) => { carSel = +uid; AU.click(); renderSheet(); focusCar(); };
-ACTS.carPrev = () => { const k = S.cars.findIndex((c) => c.uid === carSel); carSel = S.cars[(k - 1 + S.cars.length) % S.cars.length].uid; renderSheet(); focusCar(); AU.click(); };
-ACTS.carNext = () => { const k = S.cars.findIndex((c) => c.uid === carSel); carSel = S.cars[(k + 1) % S.cars.length].uid; renderSheet(); focusCar(); AU.click(); };
+ACTS.selCar = (uid) => { pvCancel(true); carSel = +uid; AU.click(); renderSheet(); focusCar(); };
+ACTS.carPrev = () => { pvCancel(true); const k = S.cars.findIndex((c) => c.uid === carSel); carSel = S.cars[(k - 1 + S.cars.length) % S.cars.length].uid; renderSheet(); focusCar(); AU.click(); };
+ACTS.carNext = () => { pvCancel(true); const k = S.cars.findIndex((c) => c.uid === carSel); carSel = S.cars[(k + 1) % S.cars.length].uid; renderSheet(); focusCar(); AU.click(); };
 ACTS.setActive = () => { S.activeCar = carSel; AU.buy(); toast('Race car set!', 'good'); syncLot(); renderSheet(); saveSoon(); };
 ACTS.sellCar = () => {
   const c = S.cars.find((x) => x.uid === carSel), d = carDef(c.id), val = Math.round(d.price * 0.5);
@@ -3255,25 +3295,23 @@ ACTS.sellYes = () => {
 ACTS.finish = (id) => {
   const c = S.cars.find((x) => x.uid === carSel), f = finishDef(id); if ((c.finish || 'gloss') === id) return;
   if (f.l > S.level) { toast(`${f.name} unlocks at level ${f.l}`, 'bad'); AU.error(); return; }
-  if (f.price && !spend(f.price)) return;
-  c.finish = id; AU.buy(); syncLot(); renderSheet(); saveSoon();
-  const e = lotCars.get(c.uid); if (e) { floatText(e.car.root.position.clone().setY(1.6), f.name + '!', '#fff'); sparkle(e.car.root.position); }
+  pvStart(c, { finish: id }, f.price || 0, f.name);
 };
 const curCar = () => S.cars.find((x) => x.uid === carSel);
 function restyled(c, txt) { AU.buy(); syncLot(); renderSheet(); saveSoon(); const e = lotCars.get(c.uid); if (e) { floatText(e.car.root.position.clone().setY(1.6), txt || 'Fresh!', '#fff'); sparkle(e.car.root.position); } }
 ACTS.customPaint = () => {
   const c = curCar(), v = ($('#cpick') || {}).value; if (!/^#[0-9a-f]{6}$/i.test(v || '') || v.toLowerCase() === c.paint.toLowerCase()) return;
-  if (!spend(COSMETIC_COST.custom)) return; c.paint = v.toLowerCase(); restyled(c, 'Custom!');
+  pvStart(c, { paint: v.toLowerCase() }, COSMETIC_COST.custom, 'Custom paint');
 };
+ACTS.pvCancel = () => pvCancel();
+ACTS.pvBuy = () => pvBuy();
 ACTS.part = (kind, id) => {
   const c = curCar(), p = (PARTS[kind] || []).find((x) => x.id === id); if (!p || (c[kind] || 'none') === id) return;
   if (p.l > S.level) { toast(`${p.name} unlocks at level ${p.l}`, 'bad'); AU.error(); return; }
-  if (p.price && !spend(p.price)) return;
-  c[kind] = id === 'none' ? undefined : id; restyled(c, id === 'none' ? 'Removed' : p.name + '!');
-  if (id !== 'none') addXp(Math.max(2, Math.round(p.price / 150)));
+  pvStart(c, { [kind]: id === 'none' ? undefined : id }, p.price || 0, id === 'none' ? 'Remove ' + kind : p.name, id !== 'none' ? Math.max(2, Math.round(p.price / 150)) : 0);
 };
-ACTS.partCol = (key, val) => { const c = curCar(); if ((c[key] || 'body') === val) return; if (!spend(COSMETIC_COST.partCol)) return; c[key] = val === 'body' ? undefined : val; restyled(c); };
-ACTS.stripeCol = (val) => { const c = curCar(); if ((c.stripeCol || '#f5f5f5') === val) return; if (!spend(COSMETIC_COST.stripe)) return; c.stripeCol = val; restyled(c); };
+ACTS.partCol = (key, val) => { const c = curCar(); if ((c[key] || 'body') === val) return; pvStart(c, { [key]: val === 'body' ? undefined : val }, COSMETIC_COST.partCol, 'Part color'); };
+ACTS.stripeCol = (val) => { const c = curCar(); if ((c.stripeCol || '#f5f5f5') === val) return; pvStart(c, { stripeCol: val }, COSMETIC_COST.stripe, 'Stripe color'); };
 ACTS.smoke = (val) => { const c = curCar(); if ((c.smoke || SMOKES[0]) === val) return; if (!spend(COSMETIC_COST.smoke)) return; c.smoke = val === SMOKES[0] ? undefined : val; AU.buy(); renderSheet(); saveSoon(); toast('New tire smoke! Try it at the drag strip.', 'good'); };
 ACTS.plate = () => {
   const c = curCar(), v = (($('#plateIn') || {}).value || '').toUpperCase().replace(/[^A-Z0-9 -]/g, '').trim().slice(0, 7);
@@ -3285,9 +3323,7 @@ ACTS.cos = (kind, val) => {
   const c = S.cars.find((x) => x.uid === carSel);
   const cur = c[kind] || ''; if (cur === (val || '')) return;
   if (kind === 'glow' && !val) { c.glow = null; syncLot(); renderSheet(); saveSoon(); return; }
-  if (!spend(COSMETIC_COST[kind])) return;
-  c[kind] = val || null; AU.buy(); syncLot(); renderSheet(); saveSoon();
-  const e = lotCars.get(c.uid); if (e) floatText(e.car.root.position.clone().setY(1.6), 'Fresh!', '#fff');
+  pvStart(c, { [kind]: val || null }, COSMETIC_COST[kind], { paint: 'New paint', rims: 'New rims', ride: 'New ride height', glow: 'Underglow' }[kind] || 'New look');
 };
 ACTS.upg = (id) => {
   const c = S.cars.find((x) => x.uid === carSel), u = UPGRADES.find((x) => x.id === id);
@@ -3582,7 +3618,7 @@ function styleView() {
 }
 
 /* ------------------------------------------------------------------ UI: trips */
-let tripCtx = { trip: null, car: null, crew: [] };
+let tripCtx = { trip: null, car: null, crew: [], step: 1 };
 function openTrips() {
   setNav('trips');
   openSheet('Road Trips', (tab) => tripsView(tab), { tabs: [['plan', 'Plan a trip'], ['active', `On the road (${S.trips.length})`], ['convoy', `Convoys${cvReady() ? ' ★' : ''}`]], tab: cvReady() ? 'convoy' : S.trips.some((t) => now() >= t.end) ? 'active' : (UI.view && UI.view.title === 'Road Trips' ? UI.view.tab : 'plan') });
@@ -3604,22 +3640,31 @@ function tripsView(tab) {
   const car = S.cars.find((c) => c.uid === tripCtx.car), cd = carDef(car.id), seats = cd.seats - 1;
   tripCtx.crew = tripCtx.crew.filter((id) => !crewBusy(id)).slice(0, seats);
   const r = tripReward({ id: tripCtx.trip }, car, tripCtx.crew);
-  return `<div class="sec">1. Destination</div><div class="list">${TRIPS.map((t) => { const lock = t.l > S.level; return `<button class="row ${lock ? 'lock' : ''} ${tripCtx.trip === t.id ? 'sel' : ''}" data-act="${lock ? '' : 'tripPick'}" data-a="${t.id}"><span class="ic">${ICON.pin}</span><span class="mid"><b>${esc(t.name)}</b><small>${lock ? `Level ${t.l}` : esc(t.blurb)}</small></span><span class="end"><span class="tag t">${fmtT(tripTime(t))}</span><span class="tag c">${fmt(Math.round(t.c * moneyMult()))}+</span></span></button>`; }).join('')}</div>
-  <div class="sec">2. Car</div><div class="seat">${freeCars.map((c) => `<button class="chip ${c.uid === tripCtx.car ? 'on' : ''}" data-act="tripCar" data-a="${c.uid}">${esc(carDef(c.id).name)} <small>${carDef(c.id).seats} seats</small></button>`).join('')}</div>
-  <div class="sec">3. Passengers (${tripCtx.crew.length}/${seats})</div>
-  ${seats === 0 ? '<p class="note">This one is a solo ride. Bigger cars carry more friends and earn more.</p>' : `<div class="seat">${S.crew.map((id) => { const d = crewDef(id), busy = crewBusy(id), on = tripCtx.crew.includes(id); return `<button class="chip ${on ? 'on' : ''} ${busy ? 'off' : ''}" data-act="${busy ? '' : 'tripCrew'}" data-a="${id}"><span class="av" style="background:${d.color}">${esc(d.name[0])}</span>${esc(d.name)}${d.perk === 'trip' ? ` <small>+${Math.round(d.v * 100)}%</small>` : ''}</button>`; }).join('')}</div><p class="note">Each passenger adds 40%. Fill every seat for a 50% full-car bonus. Crew on a trip can't work bays.</p>`}
-  <div class="row" style="margin-top:10px"><span class="mid"><b>Reward</b><small>${r.full ? 'Full-car bonus!' : seats ? `${seats - tripCtx.crew.length} empty seat${seats - tripCtx.crew.length === 1 ? '' : 's'}` : 'Solo'}</small></span><span class="end"><span class="tag c">${fmt(r.c)}</span><span class="tag x">+${r.x} XP</span></span></div>
+  // one step at a time: picking a destination moves on to the car, then the passengers, then the summary
+  const steps = [1, freeCars.length > 1 ? 2 : 0, seats > 0 ? 3 : 0, 4].filter(Boolean);
+  if (!steps.includes(tripCtx.step)) tripCtx.step = steps.find((x) => x > tripCtx.step) || 4;
+  const n = steps.indexOf(tripCtx.step) + 1, head = (t) => `<div class="sec">${n > 1 ? `<button class="btn ghost sm" data-act="tripBack" style="margin-right:8px">Back</button>` : ''}Step ${n} of ${steps.length}: ${t}</div>`;
+  const sum = `<div class="row" style="margin-top:10px"><span class="ic">${ICON.pin}</span><span class="mid"><b>${esc(tripDef(tripCtx.trip).name)}</b><small>${esc(cd.name)} · ${tripCtx.crew.length ? tripCtx.crew.map((id) => esc(crewDef(id).name)).join(', ') : 'solo'}</small></span><span class="end"><span class="tag c">${fmt(r.c)}</span><span class="tag x">+${r.x} XP</span></span></div>`;
+  if (tripCtx.step === 1) return `${head('Destination')}<div class="list">${TRIPS.map((t) => { const lock = t.l > S.level; return `<button class="row ${lock ? 'lock' : ''} ${tripCtx.trip === t.id ? 'sel' : ''}" data-act="${lock ? '' : 'tripPick'}" data-a="${t.id}"><span class="ic">${ICON.pin}</span><span class="mid"><b>${esc(t.name)}</b><small>${lock ? `Level ${t.l}` : esc(t.blurb)}</small></span><span class="end"><span class="tag t">${fmtT(tripTime(t))}</span><span class="tag c">${fmt(Math.round(t.c * moneyMult()))}+</span></span></button>`; }).join('')}</div>`;
+  if (tripCtx.step === 2) return `${head('Car')}<div class="list">${freeCars.map((c) => `<button class="row ${c.uid === tripCtx.car ? 'sel' : ''}" data-act="tripCar" data-a="${c.uid}"><span class="ic">${ICON.car}</span><span class="mid"><b>${esc(carDef(c.id).name)}</b><small>${carDef(c.id).seats} seats</small></span></button>`).join('')}</div>`;
+  if (tripCtx.step === 3) return `${head(`Passengers (${tripCtx.crew.length}/${seats})`)}<div class="seat">${S.crew.map((id) => { const d = crewDef(id), busy = crewBusy(id), on = tripCtx.crew.includes(id); return `<button class="chip ${on ? 'on' : ''} ${busy ? 'off' : ''}" data-act="${busy ? '' : 'tripCrew'}" data-a="${id}"><span class="av" style="background:${d.color}">${esc(d.name[0])}</span>${esc(d.name)}${d.perk === 'trip' ? ` <small>+${Math.round(d.v * 100)}%</small>` : ''}</button>`; }).join('')}</div><p class="note">Each passenger adds 40%. Fill every seat for a 50% full-car bonus. Crew on a trip can't work bays.</p>${sum}<div class="acts" style="margin-top:10px"><button class="btn ghost" data-act="tripFill">Fill seats</button><button class="btn" data-act="tripNext">Next</button></div>`;
+  return `${head('Ready to go')}${sum}<p class="note">${r.full ? 'Full-car bonus!' : seats ? `${seats - tripCtx.crew.length} empty seat${seats - tripCtx.crew.length === 1 ? '' : 's'}` : 'This one is a solo ride. Bigger cars carry more friends and earn more.'}</p>
   <button class="btn wide" style="margin-top:10px" data-act="tripGo">Hit the road · ${fmtT(tripTime(tripDef(tripCtx.trip)))}</button>`;
 }
-ACTS.tripPick = (id) => { tripCtx.trip = id; AU.click(); renderSheet(); };
-ACTS.tripCar = (uid) => { tripCtx.car = +uid; AU.click(); renderSheet(); };
+function tripSteps() { const free = S.cars.filter((c) => !carBusy(c.uid)), car = S.cars.find((c) => c.uid === tripCtx.car); return [1, free.length > 1 ? 2 : 0, car && carDef(car.id).seats > 1 ? 3 : 0, 4].filter(Boolean); }
+function tripAdvance() { const st = tripSteps(); tripCtx.step = st[st.indexOf(tripCtx.step) + 1] || 4; AU.click(); renderSheet(); }
+ACTS.tripBack = () => { const st = tripSteps(); tripCtx.step = st[Math.max(0, st.indexOf(tripCtx.step) - 1)] || 1; AU.click(); renderSheet(); };
+ACTS.tripNext = () => tripAdvance();
+ACTS.tripFill = () => { const car = S.cars.find((c) => c.uid === tripCtx.car), seats = carDef(car.id).seats - 1; for (const id of S.crew) { if (tripCtx.crew.length >= seats) break; if (!crewBusy(id) && !tripCtx.crew.includes(id)) tripCtx.crew.push(id); } AU.click(); renderSheet(); };
+ACTS.tripPick = (id) => { tripCtx.trip = id; tripAdvance(); };
+ACTS.tripCar = (uid) => { tripCtx.car = +uid; tripAdvance(); };
 ACTS.tripCrew = (id) => {
   const car = S.cars.find((c) => c.uid === tripCtx.car), seats = carDef(car.id).seats - 1;
   if (tripCtx.crew.includes(id)) tripCtx.crew = tripCtx.crew.filter((x) => x !== id);
   else if (tripCtx.crew.length < seats) tripCtx.crew.push(id); else { toast('No more seats in this car'); return; }
   AU.click(); renderSheet();
 };
-ACTS.tripGo = () => { startTrip(tripCtx.trip, tripCtx.car, tripCtx.crew); tripCtx.crew = []; UI.view.tab = 'active'; renderSheet(); syncLot(); };
+ACTS.tripGo = () => { startTrip(tripCtx.trip, tripCtx.car, tripCtx.crew); tripCtx.crew = []; tripCtx.step = 1; UI.view.tab = 'active'; renderSheet(); syncLot(); };
 ACTS.collectTrip = (k) => { collectTrip(+k); renderSheet(); };
 
 /* ------------------------------------------------------------------ UI: race select */
@@ -4235,8 +4280,7 @@ function refreshGoalDot() {
 }
 function openGoals() {
   setNav('');
-  openSheet('Goals', () => `<p class="note">Hit milestones to earn cash and gems.</p><div class="list">${GOALS.map((g) => {
-    const st = goalState(g);
+  openSheet('Goals', () => `<p class="note">Hit milestones to earn cash and gems.</p><div class="list">${GOALS.map((g) => [g, goalState(g)]).sort(([, a], [, b]) => (b.ready - a.ready) || (a.done - b.done) || (b.cur / b.target - a.cur / a.target)).map(([g, st]) => { // ready to claim first, finished last
     return `<div class="row ${st.ready ? 'sel' : ''}"><span class="ic">${ICON.flag}</span><span class="mid"><b>${esc(g.name)}: ${fmt(st.target)}</b><small>${st.done ? 'All tiers complete' : `Tier ${st.k + 1} of ${g.tiers.length}`}</small><div class="progress"><b style="width:${clamp(st.cur / st.target * 100, 0, 100)}%"></b></div></span><span class="end">${st.done ? '<span class="tag x">Done</span>' : st.ready ? `<button class="btn sm gold" data-act="claimGoal" data-a="${g.id}">Claim</button>` : `<span class="tag t">${fmt(Math.min(st.cur, st.target))}/${fmt(st.target)}</span>`}<span class="tag c">${fmt(st.reward.c)}</span>${st.reward.g ? `<span class="tag g">${st.reward.g}</span>` : ''}</span></div>`;
   }).join('')}</div>`);
 }
@@ -4261,7 +4305,7 @@ $('#lvl').onclick = () => { if (adminTap()) return; AU.init(); AU.click(); const
 ACTS.myName = () => { closeModal(); if (window.LUGNUT_NET) window.LUGNUT_NET.askName(true); };
 ACTS.backup = () => {
   save();
-  let code = ''; try { code = btoa(unescape(encodeURIComponent(JSON.stringify(S)))); } catch (e) { code = ''; }
+  let code = ''; try { code = btoa(unescape(encodeURIComponent(saveJSON()))); } catch (e) { code = ''; }
   modal(`<h3>Your save</h3><p>Your garage saves in this browser${CLOUD.ready ? ' and online, so updates pick it up' : ''}. This code is an extra backup: copy it somewhere safe, or paste it on another device.</p>
   <textarea id="saveCode" style="width:100%;height:90px;font:12px/1.3 monospace;border:2.5px solid var(--ink);border-radius:12px;padding:8px;user-select:text;-webkit-user-select:text">${esc(code)}</textarea>
   <div class="acts"><button class="btn ghost" data-act="copySave">Copy</button><button class="btn gold" data-act="loadSave">Load pasted code</button><button class="btn" data-act="closeModal">Done</button></div>`);
@@ -4460,6 +4504,7 @@ function syncOverviewBtn() {
 let rotBtn = null;
 const _groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _gp = new THREE.Vector3();
 function tapAt(x, y) {
+  if (NET.visit) { if (UI.view) closeSheet(); return; } // visiting is look-only
   ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, cam);
   const hits = ray.intersectObjects(pickables, false);
@@ -4571,6 +4616,7 @@ function wipe() {
   return new Promise((res) => setTimeout(() => { res(); requestAnimationFrame(() => { el.classList.remove('in'); el.classList.add('out'); setTimeout(() => { el.hidden = true; el.classList.remove('out'); }, 380); }); }, 300));
 }
 async function startRace(tier, opts = {}) {
+  if (PV) pvCancel(true);
   if (!RACE.scene) buildRaceScene();
   const me = S.cars.find((c) => c.uid === S.activeCar); const md = carDef(me.id); const ms = carStats(me);
   const rtype = typeOfTier(tier), myFit = carFit(me, rtype);
@@ -4588,7 +4634,7 @@ async function startRace(tier, opts = {}) {
   await need(['car:' + md.model, 'car:' + oppDef.model]);
   R = {
     tier, phase: 'pre', t: 0, light: -1, me: makeRacer(ms.hp * myFit.mult * dMult, me.tires, me.gear, me.nitro, null, bmOf(me)), op: bl ? makeRacer(ohp * FIT[fitFor(oppDef.model, rtype)].mult, bl.tires, bl.gear, bl.nitro, bl.ai, bl.bm) : makeRacer(ohp, look ? look.tires : 1, look ? look.gear : 1, 0, tier.ai), bl,
-    live: opts.live ? { ...opts.live } : null, cash: !!opts.cash && !opts.bl && !opts.live,
+    live: opts.live ? { ...opts.live } : null, cash: !!opts.cash && !opts.bl && !opts.live, wager: opts.opp && !opts.bl ? wagerOk(opts.wager) : 0,
     oppName: bl ? `#${bl.rank} ${bl.name}` : opts.opp ? opts.opp.name : pick(RIVALS), oppPi: opi, jump: false, greenAt: 0, result: null, msgT: 0,
   };
   R.me.harder = tier.harder || 1; RP.newZone(R.me); RP.newZone(R.op);
@@ -4638,7 +4684,13 @@ $('#rBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); raceTap(
 $('#rNos').addEventListener('pointerdown', (e) => { e.preventDefault(); if (R && R.me.launched && R.me.nitroLeft > 0 && R.me.nitroT <= 0) { R.me.nitroLeft--; R.me.nitroT = 2.2; $('#rNos').hidden = R.me.nitroLeft <= 0; $('#rNos').textContent = 'NOS'; AU.noise(1.2, 0.3, 900); raceGrade('NITROUS!', '#3cc8ff'); } });
 window.addEventListener('keydown', (e) => { if (!RACE.active) return; if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat) raceTap(); } if (e.code === 'KeyN') $('#rNos').dispatchEvent(new Event('pointerdown')); });
 $('#rQuit').onclick = () => { if (R && R.phase !== 'done') { R.phase = 'done'; } endRaceMode(); };
-function aiStep(r) { RP.aiStep(r); RP.aiNos(r); }
+function aiStep(r) {
+  const n = r.shifts.length; RP.aiStep(r); RP.aiNos(r);
+  if (r === (R && R.op) && r.shifts.length > n) { // show the rival's shift so their rolls are visible
+    const g = r.shifts[r.shifts.length - 1], el = $('#rOpName');
+    if (el) { el.dataset.g = g; el.classList.remove('opg'); void el.offsetWidth; el.classList.add('opg'); }
+  }
+}
 function updateRace(dt) {
   if (!R) return;
   R.t += dt;
@@ -4756,6 +4808,7 @@ function finishRace(reason) {
   if (R.live) { if (reason === 'jump') { R.jump = true; liveReport(); } else liveReport(); }
   if (win) { S.stats.wins++; purse = R.cash ? cashPay(t) : t.purse; if (!S.stats.best || me.et < S.stats.best) S.stats.best = me.et; }
   R.reward = R.cash ? { purse, xp: win ? Math.round(t.xp * 0.25) : 0, gems: 0 } : { purse, xp: win ? t.xp : Math.round(t.xp * 0.25), gems: win ? t.gems : 0 };
+  R.reward.bet = R.wager ? (win ? R.wager : -R.wager) : 0;
   setTimeout(() => {
     if (!R) return;
     AU.stopEngine();
@@ -4771,7 +4824,7 @@ function finishRace(reason) {
       modal(`<h3>${reason === 'jump' ? 'Jump start!' : win ? 'Victory!' : 'Beaten'}</h3>
       <p>${reason === 'jump' ? 'You left before the green. Wait for it next time.' : win ? `${esc(R.oppName)} is buying the sodas.` : (gap < 0.6 ? `${esc(R.oppName)} edged you out by ${gap.toFixed(2)}s. Tighter shifts!` : `${esc(R.oppName)} won by ${gap.toFixed(1)}s. An engine or gearbox upgrade will help.`)}</p>
       ${reason === 'jump' ? '' : `<div class="res"><span>Your time</span><span>${me.et.toFixed(3)}s</span><span>Rival time</span><span>${opEt && opEt < 90 ? opEt.toFixed(3) + 's' : '—'}</span><span>Reaction</span><span>${me.react.toFixed(3)}s</span><span>Trap speed</span><span>${Math.round(me.trap * 2.237)} mph</span><span>Elite shifts</span><span>${perfect} / ${me.shifts.length}</span></div>`}
-      ${win ? `<div class="big">+${fmt(purse)}</div>` : ''}
+      ${win ? `<div class="big">+${fmt(purse)}</div>` : ''}${R.wager ? `<p class="note"><b>Bet ${win ? 'won' : 'lost'}: ${win ? '+' : '-'}$${fmt(R.wager)}</b></p>` : ''}
       <div class="acts">${blWin ? `<button class="btn gold" data-act="blCards">Flip a card</button>` : `<button class="btn ghost" data-act="raceLeave">Back to garage</button>${R.live || t.id === 'ghost' ? '' : (R.cash ? `<button class="btn gold" data-act="raceAgain">Cash run again</button>` : `<button class="btn red" data-act="raceAgain">${R.bl ? 'Rematch' : 'Race again'} (fuel ${fuelNow().n})</button>`)}`}</div>`);
 
     }, reason === 'jump' ? 1300 : 3400);
@@ -4814,8 +4867,9 @@ function fireworksTick(dt) {
 function clearFireworks() { while (FW.length) { const f = FW.pop(); if (RACE.scene) RACE.scene.remove(f.pts); f.pts.geometry.dispose(); f.pts.material.dispose(); } }
 function payRace() {
   if (!R || !R.reward || R.paid) return; R.paid = true;
-  const { purse, xp, gems } = R.reward;
+  const { purse, xp, gems, bet } = R.reward;
   if (purse) addCoins(purse, { x: innerWidth / 2, y: innerHeight * 0.45 });
+  if (bet > 0) addCoins(bet, { x: innerWidth / 2, y: innerHeight * 0.5 }); else if (bet < 0) S.coins = Math.max(0, S.coins + bet);
   if (gems) { S.gems += gems; toast(`+${gems} gem`, 'good'); }
   addXp(xp);
   if (S.tut === 2 && S.stats.races > 0) S.tut = 3;
@@ -5783,7 +5837,7 @@ function onPeersChanged(peers) {
     }
     // my challenge was accepted
     const acc = p.presence.acc;
-    if (NET.myChal && acc && acc.id === NET.myChal.id && acc.to === NET.myPeer && !RACE.active) { const id = NET.myChal.id; NET.myChal = null; setPresence({ chal: null }); beginLive(p, id); }
+    if (NET.myChal && acc && acc.id === NET.myChal.id && acc.to === NET.myPeer && !RACE.active) { const id = NET.myChal.id, w = wagerOk(NET.myChal.w); NET.myChal = null; setPresence({ chal: null }); beginLive(p, id, wagerOk(acc.w) === w ? w : 0); }
   }
   if (UI.view && UI.view.title === 'Friends' && UI.view.tab === 'online' && !UI.pressing) renderSheet();
   refreshFriendDot();
@@ -5793,27 +5847,34 @@ function showChallenge(p, id) {
   if (RACE.active || MG.active) return;
   AU.beep(true);
   const pc = p.presence.car && carDef(p.presence.car.id);
-  queueModal(() => modal(`<div class="burst">⚑</div><h3>Race challenge!</h3><p><b class="pname"></b> wants a live drag race${pc ? ` in their ${esc(pc.name)} (PI ${Number(p.presence.car.pi) || '?'})` : ''}.</p><p class="note">No fuel needed. Winner takes the purse.</p><div class="acts"><button class="btn ghost" data-act="closeModal">Not now</button><button class="btn red" data-act="acceptLive" data-a="${esc(p.peer)}" data-b="${esc(id)}">Race!</button></div>`));
+  queueModal(() => modal(`<div class="burst">⚑</div><h3>Race challenge!</h3><p><b class="pname"></b> wants a live drag race${pc ? ` in their ${esc(pc.name)} (PI ${Number(p.presence.car.pi) || '?'})` : ''}.</p>${wagerOk(p.presence.chal && p.presence.chal.w) ? `<p><b>Bet: $${fmt(wagerOk(p.presence.chal.w))}</b> in-game cash, winner takes it.</p>` : ''}<p class="note">No fuel needed. Winner takes the purse.</p><div class="acts"><button class="btn ghost" data-act="closeModal">Not now</button><button class="btn red" data-act="acceptLive" data-a="${esc(p.peer)}" data-b="${esc(id)}">Race!</button></div>`));
   setTimeout(() => { const el = $('#modal .pname'); if (el) el.textContent = peerName(p); }, 30);
 }
 ACTS.challenge = (peer) => {
   const p = onlinePeers().find((x) => x.peer === peer); if (!p) { toast('They just left'); return; }
   if (p.presence.busy) { toast('They are busy right now'); return; }
   if (carBusy(S.activeCar)) { toast('Your race car is on a road trip', 'bad'); return; }
-  NET.myChal = { id: Math.random().toString(36).slice(2, 10), to: peer, t: Date.now() };
+  wagerPick(`Race ${peerName(p)} live`, 'challengeGo', peer);
+};
+ACTS.challengeGo = (peer, w) => {
+  closeModal(); w = wagerOk(w); const p = onlinePeers().find((x) => x.peer === peer); if (!p) { toast('They just left'); return; }
+  if (w > S.coins) { toast('Not enough cash for that bet', 'bad'); return; }
+  NET.myChal = { id: Math.random().toString(36).slice(2, 10), to: peer, t: Date.now(), w };
   setPresence({ chal: NET.myChal }); AU.click(); toast('Challenge sent! Waiting for them to accept…');
   setTimeout(() => { if (NET.myChal && NET.myChal.to === peer) { NET.myChal = null; setPresence({ chal: null }); toast('No answer. Try again later.'); } }, 45e3);
 };
 ACTS.acceptLive = (peer, id) => {
   closeModal(); const p = onlinePeers().find((x) => x.peer === peer); if (!p) { toast('They left before the race'); return; }
   if (carBusy(S.activeCar)) { toast('Your race car is on a road trip', 'bad'); return; }
-  setPresence({ acc: { id, to: peer } }); beginLive(p, id);
+  const w = wagerOk(p.presence.chal && p.presence.chal.id === id ? p.presence.chal.w : 0);
+  if (w > S.coins) { toast(`You need $${fmt(w)} to take that bet`, 'bad'); return; }
+  setPresence({ acc: { id, to: peer, w } }); beginLive(p, id, w);
 };
-async function beginLive(p, id) {
+async function beginLive(p, id, w = 0) {
   closeSheet();
   const pc = p.presence.car && carDef(p.presence.car.id) ? p.presence.car : { id: 'plodder', pi: 200 };
   const tier = { ...LIVE_TIER, purse: 250 + S.level * 25 };
-  await startRace(tier, { opp: { name: peerName(p), look: cleanCar({ id: pc.id }), pi: Number(pc.pi) || 200 }, live: { id, peer: p.peer } });
+  await startRace(tier, { opp: { name: peerName(p), look: cleanCar({ id: pc.id }), pi: Number(pc.pi) || 200 }, live: { id, peer: p.peer }, wager: Math.min(wagerOk(w), S.coins) });
 }
 // remote racer: follow what the other player's page reports
 function liveOpponent(dt) {
@@ -5870,18 +5931,27 @@ function friendsView(tab) {
   return '';
 }
 ACTS.board = (k) => { boardKind = k; AU.click(); renderSheet(); };
-ACTS.ghost = async (uid) => {
+// friend races can carry a side bet in in-game cash; each player's own garage pays or collects, nobody else's save is touched
+const WAGERS = [0, 100, 500, 1000, 5000];
+function wagerPick(title, actGo, a) {
+  const opts = WAGERS.filter((w) => w <= S.coins);
+  modal(`<h3>${esc(title)}</h3><p>Put some cash on it? Winner takes the bet on top of the purse. In-game cash only.</p><div class="opts">${opts.map((w) => `<button class="opt" data-act="${actGo}" data-a="${esc(a)}" data-b="${w}">${w ? '$' + fmt(w) : 'No bet'}</button>`).join('')}</div><div class="acts"><button class="btn ghost" data-act="closeModal">Not now</button></div>`);
+}
+const wagerOk = (w) => { w = Math.max(0, Math.round(+w || 0)); return WAGERS.includes(w) ? w : 0; };
+ACTS.ghost = (uid) => { const p = NET.players.find((x) => x.uid === uid); if (!p) return; if (carBusy(S.activeCar)) { toast('Your race car is on a road trip', 'bad'); return; } wagerPick(`Race ${nameOf(uid)}'s ghost`, 'ghostGo', uid); };
+ACTS.ghostGo = async (uid, w) => {
+  closeModal(); w = wagerOk(w); if (w > S.coins) { toast('Not enough cash for that bet', 'bad'); return; }
   const p = NET.players.find((x) => x.uid === uid); const car = p && cleanCar((p.cars || [])[0]); if (!car) return;
   if (carBusy(S.activeCar)) { toast('Your race car is on a road trip', 'bad'); return; }
   if (!useFuel()) return;
   closeSheet();
-  await startRace({ ...GHOST_TIER, purse: 120 + S.level * 18 }, { opp: { name: nameOf(uid) + "'s ghost", look: car, pi: carStats(car).pi } });
+  await startRace({ ...GHOST_TIER, purse: 120 + S.level * 18 }, { opp: { name: nameOf(uid) + "'s ghost", look: car, pi: carStats(car).pi }, wager: w });
 };
 // ---- visit a friend's garage: their cars and style appear on your lot for a while
 const visitKey = (p) => JSON.stringify([p.cars || [], p.style || null, p.lvl, p.bays, p.jobs || []]);
 function visitBarText(p) {
   const busy = (Array.isArray(p.jobs) ? p.jobs : []).filter(Boolean).length, bays = Number(p.bays) || 1;
-  return `${NET.visit.name}'s garage · Level ${clamp(Number(p.lvl) || 1, 1, MAX_LEVEL)} · ${busy} of ${bays} bay${bays === 1 ? '' : 's'} working`;
+  return `Visiting ${NET.visit.name} (look only) · Level ${clamp(Number(p.lvl) || 1, 1, MAX_LEVEL)} · ${busy} of ${bays} bay${bays === 1 ? '' : 's'} working`;
 }
 function showVisit(p, cars, first) {
   NET.visit.cars.forEach((c) => disposeCar(c)); NET.visit.cars = [];
@@ -5899,7 +5969,7 @@ ACTS.visit = async (uid) => {
   endVisit(true);
   NET.visit = { uid, cars: [], name: nameOf(uid) };
   lotCars.forEach((e) => { e.car.root.visible = false; }); lotLabels.forEach((L) => { L.show = false; });
-  $('#visitBar').hidden = false;
+  $('#visitBar').hidden = false; document.body.classList.add('visiting');
   showVisit(p, cars, true);
   goScene('cars'); AU.open();
 };
@@ -5917,7 +5987,7 @@ async function visitLive(p) {
 }
 function endVisit(quiet) {
   if (!NET.visit) return;
-  NET.visit.cars.forEach((c) => disposeCar(c)); NET.visit = null; $('#visitBar').hidden = true;
+  NET.visit.cars.forEach((c) => disposeCar(c)); NET.visit = null; $('#visitBar').hidden = true; document.body.classList.remove('visiting');
   applyGarageStyle(); syncLot(); if (!quiet) goScene('shop');
 }
 ACTS.endVisit = () => { AU.click(); endVisit(); };
