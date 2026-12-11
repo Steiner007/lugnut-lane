@@ -631,3 +631,5 @@ body.racing #rotBtn{display:none}
 #adminBar button { background: #ffe27a; color: #2a1f4d; border: 0; border-radius: 999px; padding: 6px 12px; font: 800 12px/1 system-ui, sans-serif; }
 .lab.bag{cursor:pointer;width:34px;height:34px;border-radius:50%;background:#4cc276;color:#0e3a20;display:grid;place-items:center;font:400 18px Bungee,sans-serif;box-shadow:0 3px 0 #2e8a50,0 6px 14px rgba(0,0,0,.25);animation:bagbob 1.2s ease-in-out infinite}
 @keyframes bagbob{50%{margin-top:-5px}}
+.lab.think{background:#fff;color:#1f2633;border-radius:14px;padding:5px 10px;font:800 12px/1.2 system-ui,sans-serif;box-shadow:0 3px 10px rgba(0,0,0,.18);white-space:nowrap;pointer-events:none}
+.lab.think::after{content:'';position:absolute;left:50%;bottom:-9px;width:9px;height:9px;border-radius:50%;background:#fff;transform:translateX(-50%)}

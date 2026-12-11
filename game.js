@@ -145,6 +145,7 @@ function sanitize(s) {
   const f = freshState(), num = (v, d) => (Number.isFinite(v) ? v : d);
   s.coins = Math.max(-1e9, num(s.coins, f.coins)); s.gems = Math.max(0, num(s.gems, f.gems));
   s.xp = Math.max(0, num(s.xp, 0)); s.level = clamp(Math.floor(num(s.level, 1)), 1, MAX_LEVEL);
+  s.lounge = s.lounge && typeof s.lounge === 'object' ? { seat: clamp(Math.floor(num(s.lounge.seat, 0)), 0, 3), add: Object.assign({}, s.lounge.add || {}) } : { seat: 0, add: {} };
   s.stats = Object.assign(f.stats, s.stats || {}); s.fuel = Object.assign(f.fuel, s.fuel || {}); s.daily = Object.assign(f.daily, s.daily || {});
   if (!Array.isArray(s.bays) || !s.bays.length) s.bays = f.bays;
   s.bays = s.bays.slice(0, BAY_PRICES.length + 2).map((b) => {
@@ -883,7 +884,7 @@ function makeKChar(model, scale, look) {
   const want = model, have = ASSETS['chr:' + want] ? want : ASSETS['chr:character-male-a'] ? 'character-male-a' : null; if (!have) return null;
   const obj = new THREE.Group();
   const ch = { obj, kenney: true, mixer: null, clips: {}, hand: null, tool: null, toolLv: -1, cur: '', work: { swing: 0, pump: 0 }, yesT: 0, act: null, look };
-  const MAP = { idle: 'idle', walk: 'walk', 'interact-right': 'interact-right', 'emote-yes': 'emote-yes' };
+  const MAP = { idle: 'idle', walk: 'walk', 'interact-right': 'interact-right', 'emote-yes': 'emote-yes', sit: 'sit' };
   ch.play = (name) => {
     const clip = ch.clips[MAP[name] || 'idle'] || ch.clips.idle; if (!clip || ch.cur === clip.name) return;
     const a = ch.mixer.clipAction(clip); a.reset(); a.setLoop(THREE.LoopRepeat, Infinity); a.enabled = true;
@@ -1891,7 +1892,7 @@ function startCurbInBay(key, i, how) { // a waiting customer pulls into bay i an
   const job = jobById(c.job), crew = S.bays[i].crew; if (!crew) return false;
   nextBayFrom = CURB[c.spot] ? CURB[c.spot].clone() : null;
   const ok = startJob(i, job, { crew, bonus: c.bonus, model: c.model, paint: c.paint }); nextBayFrom = null;
-  if (ok) { takeCurb(key); if (how) toast(how.replace('{bay}', `Bay ${i + 1}`).replace('{who}', crewDef(crew).name.replace(/ ".*?"/, '').split(' ')[0]).replace('{job}', job.name), 'good'); else floatText(new THREE.Vector3(BAYS3D[i].x, 3.2, BAY_Z), `Bay ${i + 1}: ${job.name}`, '#ffe08a'); }
+  if (ok) { const from = CURB[c.spot] ? CURB[c.spot].clone() : null; setTimeout(() => guestArrives(i, from), 2600); takeCurb(key); if (how) toast(how.replace('{bay}', `Bay ${i + 1}`).replace('{who}', crewDef(crew).name.replace(/ ".*?"/, '').split(' ')[0]).replace('{job}', job.name), 'good'); else floatText(new THREE.Vector3(BAYS3D[i].x, 3.2, BAY_Z), `Bay ${i + 1}: ${job.name}`, '#ffe08a'); }
   return ok;
 }
 // finished jobs: the car drives itself out and the pay waits at the bay as a stack of cash to tap
@@ -1902,7 +1903,8 @@ function finishJobs(quiet) {
     if (!j.crew && j.diy !== 1 && j.diy !== undefined) return; // still being done by hand
     if (j.diy === 1 && !quiet && t - j.end < 1800) return; // let the finished car sit a moment
     const job = jobById(j.id); if (!job) { b.job = null; return; }
-    const pay = Math.round(jobPay(job, j.crew, j.bonus) * 1.1), xp = jobXp(job, j.crew);
+    const base = Math.round(jobPay(job, j.crew, j.bonus) * 1.1), tip = j.crew ? Math.round(base * loungeTip()) : 0, pay = base + tip, xp = jobXp(job, j.crew);
+    if (!quiet) guestLeaves(i, tip);
     b.cash = b.cash ? { c: b.cash.c + pay, x: b.cash.x + xp, n: b.cash.n + 1 } : { c: pay, x: xp, n: 1 };
     S.stats.jobs++; cvOnJob();
     const crew = j.crew, helpers = j.helpers || [];
@@ -4838,6 +4840,108 @@ ACTS.adminDo = async (k) => {
   AU.buy(); bumpHud(); syncFutureShops(); if (typeof syncBaysSoon === 'function') syncBaysSoon(); adminPanel();
 };
 ACTS.adminExit = () => { ADMIN.on = false; noSave = true; AU.whoosh(); location.reload(); };
+
+/* ------------------------------------------------------------------ customer lounge: drivers wait out front while their car is worked on */
+const LOUNGE_SEATS = [
+  { name: 'Folding chairs', n: 2, tip: 0, price: 0, l: 1, think: ['This chair is hard', 'Is it done yet?'] },
+  { name: 'Padded chairs', n: 3, tip: 0.05, price: 600, l: 2, think: ['Not bad', 'Comfy enough'] },
+  { name: 'Big sofa', n: 4, tip: 0.1, price: 2500, l: 4, think: ['Comfy couch', 'I could nap here'] },
+  { name: 'Leather lounge', n: 4, tip: 0.16, price: 9000, l: 7, think: ['Fancy!', 'Five stars for this shop'] },
+];
+const LOUNGE_ADDS = [
+  { id: 'mags', name: 'Magazine rack', tip: 0.02, price: 250, l: 1, think: 'Reading about cars' },
+  { id: 'coffee', name: 'Coffee cart', tip: 0.04, price: 400, l: 2, think: 'Good coffee' },
+  { id: 'snacks', name: 'Snack machine', tip: 0.04, price: 800, l: 3, think: 'Mm, chips' },
+  { id: 'wifi', name: 'Free Wi-Fi', tip: 0.05, price: 1200, l: 5, think: 'Fast Wi-Fi!' },
+];
+const loungeTip = () => LOUNGE_SEATS[S.lounge.seat].tip + LOUNGE_ADDS.reduce((a, d) => a + (S.lounge.add[d.id] ? d.tip : 0), 0);
+const LZ = SHOP_Z1 + 0.62; // seats sit just outside the lounge window, facing the street
+const seatX = (k) => 9.75 + k * 0.9;
+const LOUNGE = { g: null, label: null, guests: [] };
+function syncLounge() {
+  if (LOUNGE.g) { world.remove(LOUNGE.g); LOUNGE.g.traverse((o) => o.geometry && o.geometry.dispose()); }
+  const g = LOUNGE.g = new THREE.Group(); world.add(g);
+  const tier = S.lounge.seat, legM = mat(tier >= 3 ? '#c9a24a' : '#6b7280', { metalness: 0.5, roughness: 0.4 });
+  const seatC = ['#9aa3ad', '#2fb3a0', '#3b82c4', '#6b3d22'][tier], backC = ['#7d8691', '#249484', '#2f6aa3', '#55301a'][tier];
+  const sm = mat(seatC, { roughness: tier === 3 ? 0.35 : 0.8 }), bm = mat(backC, { roughness: tier === 3 ? 0.35 : 0.8 });
+  const n = LOUNGE_SEATS[tier].n;
+  if (tier <= 1) {
+    for (let k = 0; k < n; k++) {
+      const x = seatX(k);
+      box(0.62, tier ? 0.14 : 0.05, 0.56, sm, x, 0.44, LZ, g, false);
+      box(0.62, 0.55, tier ? 0.12 : 0.05, bm, x, 0.5, LZ - 0.28, g, false);
+      for (const [dx, dz] of [[-0.27, -0.24], [0.27, -0.24], [-0.27, 0.24], [0.27, 0.24]]) box(0.05, 0.44, 0.05, legM, x + dx, 0, LZ + dz, g, false);
+    }
+  } else {
+    const w = n * 0.9 + 0.3, cx = seatX(0) + (n - 1) * 0.45;
+    box(w, 0.22, 0.72, bm, cx, 0.16, LZ, g, false);
+    for (let k = 0; k < n; k++) box(0.84, 0.16, 0.62, sm, seatX(k), 0.38, LZ + 0.03, g, false);
+    box(w, 0.62, 0.2, bm, cx, 0.38, LZ - 0.3, g, false);
+    for (const sx of [-1, 1]) box(0.16, 0.5, 0.72, bm, cx + sx * (w / 2 - 0.08), 0.16, LZ, g, false);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.07, 0.16, 0.07, legM, cx + sx * (w / 2 - 0.1), 0, LZ + sz * 0.3, g, false);
+  }
+  // an awning over the seats
+  const aw = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.08, 1.3), mat(tier >= 2 ? '#e8504a' : '#22b89a')); aw.position.set(seatX(0) + 1.35, 2.75, SHOP_Z1 + 0.62); aw.rotation.x = 0.18; g.add(aw);
+  if (S.lounge.add.mags) { box(0.42, 0.7, 0.3, mat('#7a4b2a'), 9.05, 0, LZ, g, false); ['#e84a3c', '#ffc21a', '#5b8def'].forEach((c, k) => box(0.3, 0.2, 0.03, mat(c), 9.05, 0.32 + k * 0.13, LZ + 0.16, g, false)); }
+  if (S.lounge.add.coffee) { box(0.7, 0.85, 0.5, mat('#3a3f4a'), 15.0, 0, LZ, g, false); const cm = ASSETS['furn:kitchenCoffeeMachine']; if (cm) { const o = cm.scene.clone(true); o.scale.multiplyScalar(1.5); o.position.set(15.0, 0.85, LZ); g.add(o); } }
+  if (S.lounge.add.snacks) { box(0.75, 1.75, 0.6, mat('#d23b3b'), 15.0, 0, LZ + 0.95, g, true); const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.0), new THREE.MeshStandardMaterial({ color: '#bfe6ff', emissive: '#6fb8ff', emissiveIntensity: 0.35, roughness: 0.2 })); gl.position.set(15.0, 1.05, LZ + 1.26); g.add(gl); }
+  if (S.lounge.add.wifi) { const sg = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.36), new THREE.MeshStandardMaterial({ map: signTex('FREE WI-FI', '#1f2633', '#7ef0cf', 512, 200), roughness: 0.6 })); sg.position.set(seatX(0) + 1.35, 2.2, SHOP_Z1 + 0.06); g.add(sg); }
+  if (!LOUNGE.label) { LOUNGE.label = makeLabel('', () => openLounge()); LOUNGE.label.set('<div class="plus">Lounge</div>'); }
+  LOUNGE.label.pos.set(seatX(0) + 1.3, 1.5, LZ + 0.4);
+  // anyone sitting on a seat that no longer exists moves to a free one or leaves
+  LOUNGE.guests.forEach((gu) => { if (gu.seat >= n && gu.state === 'sit') { const fs = freeSeat(); if (fs < 0) guestGo(gu); else { gu.seat = fs; seatGuest(gu); } } });
+}
+const freeSeat = () => { const n = LOUNGE_SEATS[S.lounge.seat].n; for (let k = 0; k < n; k++) if (!LOUNGE.guests.some((g) => g.seat === k && g.state !== 'leave')) return k; return -1; };
+function seatGuest(gu) { const ch = gu.ch; ch.obj.position.set(seatX(gu.seat), S.lounge.seat >= 2 ? 0.1 : 0.12, LZ - 0.05); ch.obj.rotation.y = 0; ch.play('sit'); gu.state = 'sit'; }
+function guestArrives(bay, from, instant) {
+  if (!S.bays[bay] || !S.bays[bay].job || !S.bays[bay].job.crew || LOUNGE.guests.some((g) => g.bay === bay) || RACE.active) return;
+  const seat = freeSeat();
+  const ch = makeChar(pick(CHAR_MODELS), 1.55); world.add(ch.obj);
+  const gu = { ch, bay, seat, state: 'walk', think: rand(4, 9), label: makeLabel('think'), bubbleT: 0 };
+  gu.label.show = false; LOUNGE.guests.push(gu);
+  if (seat < 0) { ch.obj.position.set(DOOR_X, 0, SHOP_Z1 + 1.2); guestGo(gu); return; } // no seat free: they wait somewhere else
+  if (instant) { seatGuest(gu); return; }
+  const p0 = from ? from.clone().setX(from.x - 1.4).setZ(from.z + 1.8) : new THREE.Vector3(18, 0, 5.4);
+  ch.obj.position.copy(p0);
+  walkStraight(ch, new THREE.Vector3(seatX(seat), 0, LZ + 0.75), () => { if (gu.state === 'walk') seatGuest(gu); });
+}
+function guestGo(gu) {
+  gu.state = 'leave'; gu.label.remove(); const ch = gu.ch; ch.obj.position.y = 0; ch.play('walk');
+  walkStraight(ch, new THREE.Vector3(ch.obj.position.x, 0, SHOP_Z1 + 1.7), () => walkStraight(ch, new THREE.Vector3(19.6, 0, 6.2), () => walkStraight(ch, new THREE.Vector3(30, 0, 7.0), () => { world.remove(ch.obj); mechs.delete(ch); LOUNGE.guests = LOUNGE.guests.filter((g) => g !== gu); })));
+}
+function guestLeaves(bay, tip) {
+  const gu = LOUNGE.guests.find((g) => g.bay === bay && g.state !== 'leave'); if (!gu) return;
+  if (tip > 0) floatText(gu.ch.obj.position.clone().setY(1.9), `Tip +$${fmt(tip)}`, '#7ef0cf');
+  gu.ch.play('emote-yes'); setTimeout(() => guestGo(gu), 900);
+}
+function loungeTick(dt) {
+  for (const gu of LOUNGE.guests) {
+    gu.label.pos.set(gu.ch.obj.position.x, 2.05, gu.ch.obj.position.z);
+    if (gu.state !== 'sit') continue;
+    if (!S.bays[gu.bay] || !S.bays[gu.bay].job) { guestGo(gu); continue; }
+    if (gu.bubbleT > 0) { gu.bubbleT -= dt; if (gu.bubbleT <= 0) gu.label.show = false; continue; }
+    gu.think -= dt;
+    if (gu.think <= 0) {
+      const pool = [...LOUNGE_SEATS[S.lounge.seat].think, ...LOUNGE_ADDS.filter((d) => S.lounge.add[d.id]).map((d) => d.think)];
+      gu.label.set(esc(pick(pool))); gu.label.show = camState.zoom > 0.75; gu.bubbleT = 3.2; gu.think = rand(9, 18);
+    }
+  }
+}
+function syncGuests() { S.bays.forEach((b, i) => { if (b.job && b.job.crew && !LOUNGE.guests.some((g) => g.bay === i)) guestArrives(i, null, true); }); }
+function openLounge() {
+  AU.click();
+  openSheet('Customer lounge', () => {
+    const cur = S.lounge.seat, nx = LOUNGE_SEATS[cur + 1];
+    return `<p class="note">Drivers wait out front while your crew works on their car. Comfier seats and nice extras mean bigger tips on every crew job: right now <b>+${Math.round(loungeTip() * 100)}%</b>.</p>
+    <div class="sec">Seating</div>
+    <div class="row sel"><span class="ic">${ICON.wrench}</span><span class="mid"><b>${esc(LOUNGE_SEATS[cur].name)}</b><small>${LOUNGE_SEATS[cur].n} seats · tips +${Math.round(LOUNGE_SEATS[cur].tip * 100)}%</small></span></div>
+    ${nx ? `<div class="row ${nx.l > S.level ? 'lock' : ''}"><span class="ic">${ICON.bolt}</span><span class="mid"><b>Upgrade to ${esc(nx.name)}</b><small>${nx.n} seats · tips +${Math.round(nx.tip * 100)}%</small></span><span class="end">${nx.l > S.level ? `<span class="tag t">Lv ${nx.l}</span>` : `<button class="btn sm gold" data-act="loungeSeat">${fmt(nx.price)}</button>`}</span></div>` : '<p class="note">Top seating. Nice.</p>'}
+    <div class="sec">Extras</div>
+    <div class="list">${LOUNGE_ADDS.map((d) => { const own = S.lounge.add[d.id], lock = d.l > S.level; return `<div class="row ${lock ? 'lock' : ''}"><span class="ic">${ICON.coin}</span><span class="mid"><b>${esc(d.name)}</b><small>Tips +${Math.round(d.tip * 100)}%</small></span><span class="end">${own ? '<span class="tag x">Owned</span>' : lock ? `<span class="tag t">Lv ${d.l}</span>` : `<button class="btn sm gold" data-act="loungeAdd" data-a="${d.id}">${fmt(d.price)}</button>`}</span></div>`; }).join('')}</div>`;
+  });
+}
+ACTS.loungeSeat = () => { const nx = LOUNGE_SEATS[S.lounge.seat + 1]; if (!nx || nx.l > S.level || !spend(nx.price)) return; S.lounge.seat++; AU.buy(); confetti(30); syncLounge(); renderSheet(); saveSoon(); };
+ACTS.loungeAdd = (id) => { const d = LOUNGE_ADDS.find((x) => x.id === id); if (!d || S.lounge.add[id] || d.l > S.level || !spend(d.price)) return; S.lounge.add[id] = 1; AU.buy(); syncLounge(); renderSheet(); saveSoon(); };
 /* ------------------------------------------------------------------ offline + daily */
 function welcomeBack(awayMs) {
   const t = now();
@@ -5822,7 +5926,7 @@ function frame() {
   Object.values(crewChars).forEach((ch) => { if (ch.label) { ch.label.pos.set(ch.obj.position.x, 1.75, ch.obj.position.z); ch.label.show = ch.obj.visible && camState.zoom > 1.3; } });
   trafficT -= dt;
   if (trafficT <= 0) { trafficT = rand(2.2, 6); spawnTraffic(); }
-  fbTick(dt); bagTick(dt);
+  fbTick(dt); bagTick(dt); loungeTick(dt);
   wanderT -= dt;
   if (wanderT <= 0) { wanderT = rand(5, 11); crewWander(); }
   if (slowT > 0.25) {
@@ -5859,7 +5963,7 @@ async function boot() {
   S.bays.forEach((_, i) => syncBay(i, false));
   for (let i = S.bays.length; i < 6; i++) syncBay(i, false);
   spawnCrewChars();
-  syncLot(); syncDecor(); updateCurb(); updateBayLabels(); updateSlotLabels(); syncOrderCar(); syncCashPiles(); syncRecepChar();
+  syncLot(); syncDecor(); updateCurb(); updateBayLabels(); updateSlotLabels(); syncOrderCar(); syncCashPiles(); syncRecepChar(); syncLounge(); syncGuests();
   bumpHud(); refreshNavDots();
   camState.want.copy(HOME()); camState.target.copy(camState.want);
   $('#loading').classList.add('done'); setTimeout(() => $('#loading').remove(), 600);
