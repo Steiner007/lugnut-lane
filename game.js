@@ -33,7 +33,7 @@ function fmtT(sec) {
 const buzz = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { /* */ } };
 const jobById = (id) => JOBS.find((j) => j.id === id);
 const carDef = (id) => CARS.find((c) => c.id === id);
-const crewDef = (id) => (S && S.staff && S.staff[id]) || CREW.find((c) => c.id === id);
+const crewDef = (id) => { if (S && S.staff && S.staff[id]) return S.staff[id]; const c = CREW.find((x) => x.id === id); if (c && S && S.staff && S.crew && S.crew.includes(id)) { S.staff[id] = legacyStaff(c); return S.staff[id]; } return c; };
 const decorDef = (id) => DECOR.find((d) => d.id === id);
 const tripDef = (id) => TRIPS.find((t) => t.id === id);
 const ICON = {
@@ -349,7 +349,9 @@ try { GFX.pref = localStorage.getItem('lugnut-gfx') || 'auto'; } catch (e) { /* 
 GFX.level = GFX.pref === 'low' ? 'low' : 'high';
 function setupComposer() {
   if (GFX.composer) { GFX.composer.dispose(); GFX.composer = null; }
-  if (GFX.level === 'low') return;
+  // the post-effect pass (bloom) made the lighting look muddy next to light mode, so every setting now renders straight,
+  // like light mode. Fancy only adds glossy clear-coat paint.
+  return;
   const caps = renderer.capabilities;
   const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: caps.isWebGL2 ? 4 : 0 });
   const comp = new EffectComposer(renderer, rt);
@@ -383,7 +385,9 @@ const HOME = () => {
   const n = S ? S.bays.length : 2; // phones: keep the owned bays in the middle of the screen
   return new THREE.Vector3(clamp((bayX(0) + bayX(n - 1)) / 2 - 0.4, -7.5, -2.5), 0, -2.4);
 };
-const camState = { target: new THREE.Vector3(-1.5, 0, -3), want: new THREE.Vector3(-1.5, 0, -3), zoom: 1, wantZoom: 1, base: 22, focus: null };
+const camState = { target: new THREE.Vector3(-1.5, 0, -3), want: new THREE.Vector3(-1.5, 0, -3), zoom: 1, wantZoom: 1, base: 22, focus: null, yaw: 0, wantYaw: 0, scene: 'shop' };
+// turning the camera: the view swings around the shop in quarter turns
+function setYaw(y) { camState.yaw = y; const a = Math.PI / 4 + y, r = Math.SQRT2; CAM_DIR.set(Math.sin(a) * r, 1.05, Math.cos(a) * r).normalize(); }
 const ELEV = Math.asin(CAM_DIR.y);
 
 const hemi = new THREE.HemisphereLight('#dff1ff', '#8a7a63', 1.1);
@@ -512,7 +516,7 @@ async function loadAll(onProgress) {
     ...S.cars.map((c) => 'car:' + carDef(c.id).model),
     ...S.decor.map((d) => 'dec:' + d.id),
     ...[...new Set(['character-male-a', ...S.crew.map((id) => { try { return crewDef(id).model; } catch (e) { return ''; } }).filter((m) => CHAR_MODELS.includes(m))])].map((m) => 'chr:' + m),
-    ...['televisionModern', 'desk', 'computerScreen', 'chairDesk', 'bookcaseClosedWide', 'plantSmall1', 'rugRectangle'].map((n) => 'furn:' + n),
+    ...['televisionModern', 'desk', 'computerScreen', 'chairDesk', 'bookcaseClosedWide', 'plantSmall1', 'rugRectangle', 'loungeSofa', 'pottedPlant', 'kitchenCoffeeMachine', 'radio'].map((n) => 'furn:' + n),
   ]);
   let done = 0; const list = [...keys];
   await Promise.all(list.map(async (k) => { await need([k]); done++; onProgress(done / list.length); }));
@@ -650,10 +654,14 @@ function makeCar(model, opts = {}) {
   styleCar(car, opts);
   return car;
 }
+const _offMats = new WeakMap();
+function offsetMat(m) { let o = _offMats.get(m); if (!o) { o = m.clone(); o.polygonOffset = true; o.polygonOffsetFactor = -1; o.polygonOffsetUnits = -2; _offMats.set(m, o); } return o; }
 function styleCar(car, o) {
   const paint = o.paint || '#5b8def';
   const bm = bodyMaterial(car.model, paint, o.finish || 'gloss');
-  car.bodyParts.forEach((p) => p.traverse((m) => { if (m.isMesh) m.material = bm; }));
+  // parts that sit flush against the body (the garbage truck's bin and arm) get a depth nudge so they don't flicker
+  const bmo = /trash|arm/.test(car.bodyParts.map((p) => p.name).join(' ')) ? offsetMat(bm) : bm;
+  car.bodyParts.forEach((p) => { const mm = /^(trash|arm)$/.test(p.name) ? bmo : bm; p.traverse((m) => { if (m.isMesh) m.material = mm; }); });
   const rim = RIMS.find((r) => r.id === (o.rims || 'stock')) || RIMS[0];
   const rm = rimMaterial(car.model, rim.tint);
   car.wheels.forEach((w) => w.traverse((m) => { if (m.isMesh) m.material = rm; }));
@@ -916,8 +924,9 @@ function updateMech(ch, dt) {
 /* ------------------------------------------------------------------ world layout */
 const BAY_Z = -3.1;
 const bayX = (i) => -8.6 + i * 3.05;
-const LOT = [];
-for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) LOT.push(new THREE.Vector3(-12.6 - c * 2.25, 0, -3.4 + r * 4.9));
+const CARS_X = 300, RECEPT_X = -300; // My Cars garage and the reception office sit far from the shop, each its own scene
+const LOT = []; // parking spots inside the My Cars garage
+for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) LOT.push(new THREE.Vector3(CARS_X - 4.2 + c * 2.8, 0, -2.7 + r * 5.0));
 const SLOTS = [];
 for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++) SLOTS.push(new THREE.Vector3(10.4 + c * 3, 0, -4.6 + r * 2.55));
 const CURB = [new THREE.Vector3(18.1, 0, 1.4), new THREE.Vector3(20.7, 0, 1.4), new THREE.Vector3(23.3, 0, 1.4)]; // customer parking, right of the shop
@@ -994,25 +1003,15 @@ function buildWorld() {
     const x = bayX(i);
     [[-1.42, 0], [1.42, 0]].forEach(([dx]) => { const s = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 6.6), yel); s.rotation.x = -Math.PI / 2; s.position.set(x + dx, 0.012, BAY_Z + 1.2); world.add(s); });
   }
-  // back wall with wainscot
-  const wallM = new THREE.MeshStandardMaterial({ map: TEX.brick, roughness: 0.95 }); STYLE3D.wall = wallM;
-  TEX.brick.repeat.set(9, 1.4);
-  const wall = box(26.6, 4.6, 0.4, wallM, 2.5, 0, -6.65); wall.castShadow = false;
-  box(26.6, 1.1, 0.46, mat('#22b89a'), 2.5, 0, -6.62, world, false);
-  box(26.8, 0.35, 0.7, mat('#1f2633'), 2.5, 4.6, -6.6, world, false);
-  // left half wall with pillars (keeps the lot visible)
-  box(0.4, 1.1, 11, wallM, -10.75, 0, -1.0, world, true);
-  box(0.46, 0.25, 11.05, mat('#22b89a'), -10.75, 1.1, -1.0, world, false);
-  box(0.6, 4.6, 0.6, mat('#1f2633'), -10.75, 0, -6.4);
-  box(0.6, 4.6, 0.6, mat('#1f2633'), 15.6, 0, -6.4);
+  buildShopWalls();
   // sign
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.25), new THREE.MeshStandardMaterial({ map: signTex('LUGNUT LANE', '#ff5a36', '#ffffff'), roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0 }));
   sign.material.emissiveMap = sign.material.map; lamps.push({ m: sign.material, on: 0.55 });
-  sign.position.set(-1.0, 5.6, -6.4); world.add(sign);
-  box(9.4, 0.25, 0.3, mat('#1f2633'), -1.0, 4.35, -6.4, world, false);
+  sign.position.set(-1.0, 5.6, -6.4); WALLS3D.back.add(sign);
+  box(9.4, 0.25, 0.3, mat('#1f2633'), -1.0, 4.35, -6.4, WALLS3D.back, false);
   const sign2 = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.15), new THREE.MeshStandardMaterial({ map: signTex('LOUNGE', '#22b89a', '#ffffff', 1024, 256), roughness: 0.6, emissive: '#fff', emissiveIntensity: 0 }));
   sign2.material.emissiveMap = sign2.material.map; lamps.push({ m: sign2.material, on: 0.5 });
-  sign2.position.set(11.8, 3.4, -6.38); world.add(sign2);
+  sign2.position.set(11.8, 3.4, -6.38); WALLS3D.back.add(sign2);
   const sign3 = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.05), new THREE.MeshStandardMaterial({ map: signTex('MY CARS', '#ffc533', '#1f2633', 1024, 256), roughness: 0.6 }));
   sign3.position.set(-16.1, 1.6, -6.0); world.add(sign3);
   [-18, -14.2].forEach((x) => cyl(0.06, 0.06, 1.1, mat('#1f2633'), x, 0, -6.05, 8));
@@ -1020,12 +1019,12 @@ function buildWorld() {
   const pegM = new THREE.MeshStandardMaterial({ map: TEX.peg, roughness: 0.9 });
   for (let i = 0; i < 6; i++) {
     const x = bayX(i);
-    const pb = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.2), pegM); pb.position.set(x, 2.2, -6.43); world.add(pb);
+    const pb = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.2), pegM); pb.position.set(x, 2.2, -6.43); WALLS3D.back.add(pb);
     // tools silhouettes
     for (let k = 0; k < 5; k++) {
       const tm = mat(pick(['#d8312a', '#2d6cdf', '#ffc533', '#30343d', '#22b89a']), { roughness: 0.5, metalness: 0.3 });
-      const hgt = rand(0.35, 0.7); box(0.07, hgt, 0.05, tm, x - 0.75 + k * 0.38, 2.75 - hgt, -6.4, world, false);
-      box(0.18, 0.08, 0.05, mat('#9aa3ad', { metalness: 0.6, roughness: 0.3 }), x - 0.75 + k * 0.38, 2.72, -6.4, world, false);
+      const hgt = rand(0.35, 0.7); box(0.07, hgt, 0.05, tm, x - 0.75 + k * 0.38, 2.75 - hgt, -6.4, WALLS3D.back, false);
+      box(0.18, 0.08, 0.05, mat('#9aa3ad', { metalness: 0.6, roughness: 0.3 }), x - 0.75 + k * 0.38, 2.72, -6.4, WALLS3D.back, false);
     }
   }
   const redM = mat('#d8312a', { roughness: 0.4, metalness: 0.2 });
@@ -1033,23 +1032,13 @@ function buildWorld() {
   // tire stacks
   const tireM = mat('#25272c', { roughness: 0.95 });
   [[-10.0, 3.5], [-9.4, 3.9], [5.8, 3.6]].forEach(([x, z]) => { for (let k = 0; k < randi(2, 4); k++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.16, 8, 16), tireM); t.rotation.x = Math.PI / 2; t.position.set(x, 0.16 + k * 0.3, z); t.castShadow = true; world.add(t); } });
-  // ceiling lamps (emissive bars hanging)
-  for (let i = 0; i < 6; i++) {
-    const lm = new THREE.MeshStandardMaterial({ color: '#fffbe8', emissive: '#fff4c8', emissiveIntensity: 0.2 });
-    lamps.push({ m: lm, on: 1.4, off: 0.2 });
-    const l = box(1.6, 0.1, 0.3, lm, bayX(i), 4.2, -2.6, world, false);
-    cyl(0.015, 0.015, 0.5, mat('#333'), bayX(i), 4.3, -2.6, 4);
-  }
+  // no hanging ceiling lamps: the shop has no roof. Small wall lamps sit on the back wall instead (see syncBaySign)
   // warm shop lights that switch on at night
   [[-5.5, -1.5], [3.5, -1.5], [11.5, -1.0]].forEach(([x, z]) => { const pl = new THREE.PointLight('#ffd9a0', 0, 16, 1.6); pl.position.set(x, 3.8, z); world.add(pl); shopLights.push(pl); });
   // lounge
   place('furn:rugRectangle', 10.0, -0.2, 3.2, 0, 0.01);
   place('furn:bookcaseClosedWide', 13.8, -6.0, 1.8, 0);
   place('furn:plantSmall1', 15.0, -5.9, 2.2);
-  // front desk
-  place('furn:desk', 6.8, 2.0, 1.8, -Math.PI / 2);
-  place('furn:computerScreen', 6.9, 1.4, 1.8, -Math.PI / 2, 0.68);
-  place('furn:chairDesk', 7.6, 1.1, 1.7, -Math.PI / 2);
   // street props: lamps, trees, far buildings
   const poleM = mat('#2b2f38', { metalness: 0.4, roughness: 0.5 });
   for (let x = -40; x <= 40; x += 13) {
@@ -1091,8 +1080,246 @@ function buildWorld() {
   SLOTS.forEach((p, i) => hitbox(2.4, 1.8, 2.2, p, { type: 'slot', i }));
   LOT.forEach((p, i) => hitbox(2.1, 1.6, 3.2, p, { type: 'lot', i }));
   CURB.forEach((p, i) => hitbox(2.3, 1.6, 4.2, p, { type: 'curb', i }));
+  buildTown(); buildCarsRoom(); buildReception();
+  syncWallCut(true);
 }
 
+
+/* ---- shop walls. Every side has a low wall; the part above it hides on the sides that face the camera,
+   so the bays always stay in view (a cutaway, like a dollhouse). Turning the camera swaps which sides are cut. */
+const WALLS3D = { back: null, front: null, left: null, right: null, sides: [] };
+const SHOP_X0 = -10.75, SHOP_X1 = 15.6, SHOP_Z0 = -6.65, SHOP_Z1 = 4.4, WALL_LOW = 1.05, WALL_H = 4.6;
+const DOOR_X = 13.8; // the people door on the front wall, next to the lounge
+function buildShopWalls() {
+  const wallM = new THREE.MeshStandardMaterial({ map: TEX.brick, roughness: 0.95 }); STYLE3D.wall = wallM;
+  TEX.brick.repeat.set(9, 1.4);
+  const trimM = mat('#22b89a'), capM = mat('#1f2633'), cutM = mat('#2b3240', { roughness: 0.7 });
+  const mk = (name, normal) => { const g = new THREE.Group(); world.add(g); const side = { name, normal, upper: g, cut: false }; WALLS3D[name] = g; WALLS3D.sides.push(side); return side; };
+  // a straight wall run from (x0,z0) to (x1,z1), with optional gaps [from,to] along it
+  const run = (side, x0, z0, x1, z1, gaps = [], upperFrom = WALL_LOW) => {
+    const along = x0 === x1 ? 'z' : 'x', a0 = along === 'x' ? x0 : z0, a1 = along === 'x' ? x1 : z1;
+    const pieces = []; let cur = a0; [...gaps].sort((p, q) => p[0] - q[0]).forEach(([g0, g1]) => { if (g0 > cur) pieces.push([cur, g0]); cur = Math.max(cur, g1); }); if (cur < a1) pieces.push([cur, a1]);
+    pieces.forEach(([p0, p1]) => {
+      const len = p1 - p0, mid = (p0 + p1) / 2, X = along === 'x' ? mid : x0, Z = along === 'x' ? z0 : mid;
+      const w = along === 'x' ? len : 0.4, d = along === 'x' ? 0.4 : len;
+      box(w, WALL_LOW, d, wallM, X, 0, Z, world, false);
+      box(along === 'x' ? len : 0.46, 0.5, along === 'x' ? 0.46 : len, trimM, X, 0, Z, world, false);
+      box(along === 'x' ? len + 0.02 : 0.44, 0.06, along === 'x' ? 0.44 : len + 0.02, cutM, X, WALL_LOW, Z, world, false); // dark top edge shows where the wall is cut
+      if (upperFrom < WALL_H) box(w, WALL_H - upperFrom, d, wallM, X, upperFrom, Z, side.upper, false);
+    });
+    // a gap in the low wall is a doorway: frame it
+    gaps.forEach(([g0, g1]) => { [g0, g1].forEach((g) => { const X = along === 'x' ? g : x0, Z = along === 'x' ? z0 : g; box(0.18, 2.6, 0.5, capM, X, 0, Z, world, true); }); if (upperFrom < WALL_H) { const mid = (g0 + g1) / 2, X = along === 'x' ? mid : x0, Z = along === 'x' ? z0 : mid; box(along === 'x' ? g1 - g0 : 0.4, WALL_H - 2.6, along === 'x' ? 0.4 : g1 - g0, wallM, X, 2.6, Z, side.upper, false); } });
+  };
+  const back = mk('back', new THREE.Vector3(0, 0, -1)), left = mk('left', new THREE.Vector3(-1, 0, 0)), right = mk('right', new THREE.Vector3(1, 0, 0)), front = mk('front', new THREE.Vector3(0, 0, 1));
+  run(back, SHOP_X0, SHOP_Z0, SHOP_X1, SHOP_Z0);
+  box(26.8, 0.35, 0.7, capM, 2.5, WALL_H, -6.6, back.upper, false);
+  run(left, SHOP_X0, SHOP_Z0, SHOP_X0, SHOP_Z1, [[1.0, 2.4]]);
+  run(right, SHOP_X1, SHOP_Z0, SHOP_X1, SHOP_Z1);
+  // front: roll-up doors over the bays, then a wall with the people door by the lounge
+  const doorsEnd = bayX(5) + 1.55;
+  run(front, doorsEnd, SHOP_Z1, SHOP_X1, SHOP_Z1, [[DOOR_X - 0.85, DOOR_X + 0.85]]);
+  run(front, SHOP_X0, SHOP_Z1, bayX(0) - 1.5, SHOP_Z1);
+  box(doorsEnd - SHOP_X0, WALL_H - 3.45, 0.4, wallM, (SHOP_X0 + doorsEnd) / 2, 3.45, SHOP_Z1 - 0.15, front.upper, false); // header over the doors
+  box(doorsEnd - SHOP_X0 + 0.2, 0.3, 0.5, trimM, (SHOP_X0 + doorsEnd) / 2, 3.35, SHOP_Z1 - 0.15, front.upper, false);
+  // big front windows into the lounge
+  const glassM = new THREE.MeshStandardMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.2, depthWrite: false });
+  [[9.4, 12.6]].forEach(([w0, w1]) => { const g = new THREE.Mesh(new THREE.BoxGeometry(w1 - w0, 2.3, 0.08), glassM); g.position.set((w0 + w1) / 2, WALL_LOW + 1.25, SHOP_Z1); front.upper.add(g); });
+  // corner posts stand full height on every side so the shop keeps its outline when cut
+  [[SHOP_X0, SHOP_Z0], [SHOP_X1, SHOP_Z0], [SHOP_X0, SHOP_Z1], [SHOP_X1, SHOP_Z1]].forEach(([x, z]) => box(0.6, WALL_LOW + 0.25, 0.6, capM, x, 0, z, world, false));
+  [[SHOP_X0, SHOP_Z0], [SHOP_X1, SHOP_Z0]].forEach(([x, z]) => box(0.6, WALL_H - WALL_LOW, 0.6, capM, x, WALL_LOW, z, back.upper, false));
+  [[SHOP_X0, SHOP_Z1], [SHOP_X1, SHOP_Z1]].forEach(([x, z]) => box(0.6, WALL_H - WALL_LOW, 0.6, capM, x, WALL_LOW, z, front.upper, false));
+  syncWallCut(true);
+}
+// cut the sides that face the camera
+const _camFlat = new THREE.Vector3();
+function syncWallCut(force) {
+  if (!WALLS3D.sides.length) return;
+  _camFlat.set(CAM_DIR.x, 0, CAM_DIR.z).normalize();
+  for (const sd of WALLS3D.sides) {
+    const cut = sd.normal.dot(_camFlat) > 0.2;
+    if (cut === sd.cut && !force) continue;
+    sd.cut = cut; sd.upper.visible = !cut;
+  }
+  BAYS3D.forEach((B) => { if (B.door) B.door.userData.cut = WALLS3D.front && !WALLS3D.front.visible; });
+}
+
+/* ---- rooms for the other scenes: four walls with the same cutaway as the shop */
+function buildRoom(cx, cz, w, d, { wallMat, floorMat, h = 4.2, trim = '#22b89a', doorFront = null } = {}) {
+  const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2;
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(w, d), floorMat); fl.rotation.x = -Math.PI / 2; fl.position.set(cx, 0.02, cz); fl.receiveShadow = true; world.add(fl);
+  // a dark base around the room so it doesn't float in the sky
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(w + 30, d + 30), mat('#2a3140', { roughness: 1 })); base.rotation.x = -Math.PI / 2; base.position.set(cx, -0.02, cz); world.add(base);
+  const trimM = mat(trim), cutM = mat('#2b3240');
+  const sides = [['back', new THREE.Vector3(0, 0, -1), x0, z0, x1, z0], ['front', new THREE.Vector3(0, 0, 1), x0, z1, x1, z1], ['left', new THREE.Vector3(-1, 0, 0), x0, z0, x0, z1], ['right', new THREE.Vector3(1, 0, 0), x1, z0, x1, z1]];
+  const out = {};
+  sides.forEach(([name, n, ax, az, bx, bz]) => {
+    const g = new THREE.Group(); world.add(g); WALLS3D.sides.push({ name, normal: n, upper: g, cut: false }); out[name] = g;
+    const alongX = az === bz, len = alongX ? bx - ax : bz - az, mx = (ax + bx) / 2, mz = (az + bz) / 2;
+    const gaps = name === 'front' && doorFront ? [[doorFront - 1.6, doorFront + 1.6]] : [];
+    const a0 = alongX ? ax : az, a1 = alongX ? bx : bz; let cur = a0; const pieces = [];
+    gaps.forEach(([g0, g1]) => { pieces.push([cur, g0]); cur = g1; }); pieces.push([cur, a1]);
+    pieces.forEach(([p0, p1]) => {
+      const L = p1 - p0, m = (p0 + p1) / 2, X = alongX ? m : mx, Z = alongX ? mz : m, W = alongX ? L : 0.35, D = alongX ? 0.35 : L;
+      box(W, WALL_LOW, D, wallMat, X, 0, Z, world, false);
+      box(alongX ? L : 0.4, 0.45, alongX ? 0.4 : L, trimM, X, 0, Z, world, false);
+      box(alongX ? L : 0.38, 0.06, alongX ? 0.38 : L, cutM, X, WALL_LOW, Z, world, false);
+      box(W, h - WALL_LOW, D, wallMat, X, WALL_LOW, Z, g, false);
+    });
+    void len;
+  });
+  [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].forEach(([x, z]) => box(0.5, WALL_LOW + 0.2, 0.5, mat('#1f2633'), x, 0, z, world, false));
+  return out;
+}
+function buildCarsRoom() {
+  const cx = CARS_X, cz = 0, W = 14, D = 11.6;
+  const floor = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#3b4250'; g.fillRect(0, 0, w, h); speckle(g, w, h, 2600, ['#4a5262', '#2f3541', '#6a7385'], 2); }, [6, 5]), roughness: 0.35, metalness: 0.15 });
+  const wallM = mat('#e9e2d4', { roughness: 0.9 });
+  const R = buildRoom(cx, cz, W, D, { wallMat: wallM, floorMat: floor, trim: '#ffc533', doorFront: cx });
+  // parking bays: white lines and numbers
+  const lineM = new THREE.MeshBasicMaterial({ color: '#f4f1e8' });
+  LOT.forEach((p, i) => {
+    [-1.4, 1.4].forEach((dx) => { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 4.4), lineM); l.rotation.x = -Math.PI / 2; l.position.set(p.x + dx, 0.03, p.z); world.add(l); });
+    const n = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45), new THREE.MeshBasicMaterial({ map: signTex(String(i + 1), '#ffc533', '#1f2633', 256, 128), transparent: true })); n.rotation.x = -Math.PI / 2; n.position.set(p.x, 0.035, p.z + (i < 4 ? -2.0 : 2.0)); world.add(n);
+  });
+  // back wall: sign, tool chests, tire racks, lights
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.5), new THREE.MeshStandardMaterial({ map: signTex('MY CARS', '#ffc533', '#1f2633'), roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.15 }));
+  sign.material.emissiveMap = sign.material.map; sign.position.set(cx, 3.2, -D / 2 + 0.2); R.back.add(sign);
+  const redM = mat('#d8312a', { roughness: 0.4, metalness: 0.2 });
+  [cx - 5.6, cx + 4.6].forEach((x) => { box(1.1, 1.0, 0.6, redM, x + 0.5, 0, -D / 2 + 0.55); box(1.12, 0.06, 0.62, mat('#1f2633'), x + 0.5, 1.0, -D / 2 + 0.55, world, false); });
+  const tireM = mat('#25272c', { roughness: 0.95 });
+  for (let k = 0; k < 4; k++) for (let j = 0; j < 2; j++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.15, 8, 16), tireM); t.position.set(cx - W / 2 + 0.45, 0.5 + j * 0.8, -2.6 + k * 0.42); t.rotation.y = Math.PI / 2; world.add(t); }
+  box(0.1, 1.9, 2.0, mat('#3a3f4a', { metalness: 0.5 }), cx - W / 2 + 0.25, 0, -2.0, world, false);
+  const pl = new THREE.PointLight('#fff1d6', 14, 18, 1.4); pl.position.set(cx, 3.6, 0); world.add(pl);
+  place('furn:pottedPlant', cx + W / 2 - 0.7, -D / 2 + 0.7, 1.8);
+}
+function buildReception() {
+  const cx = RECEPT_X, cz = 0, W = 12, D = 10.4;
+  const floor = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#c9a77c'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 32) { g.fillStyle = 'rgba(80,50,20,.18)'; g.fillRect(0, y, w, 2); for (let x = (y / 32 % 2) * 64; x < w; x += 128) g.fillRect(x, y, 2, 32); } speckle(g, w, h, 900, ['#b58f62', '#d8b98f']); }, [5, 4]), roughness: 0.7 });
+  const wallM = mat('#f2e6cf', { roughness: 0.9 });
+  const R = buildRoom(cx, cz, W, D, { wallMat: wallM, floorMat: floor, trim: '#ff5a36', doorFront: cx + 3.6 });
+  // front desk with a computer
+  const deskM = mat('#ff5a36', { roughness: 0.5 }), topM = mat('#f4f1e8', { roughness: 0.4 });
+  box(4.2, 1.1, 0.8, deskM, cx - 0.6, 0, -1.6); box(4.4, 0.08, 1.0, topM, cx - 0.6, 1.1, -1.6, world, false);
+  place('furn:computerScreen', cx - 0.4, -1.75, 1.8, Math.PI, 1.18);
+  place('furn:chairDesk', cx - 0.6, -2.5, 1.7, Math.PI);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.25), new THREE.MeshStandardMaterial({ map: signTex('RECEPTION', '#ff5a36', '#ffffff'), roughness: 0.6 }));
+  sign.position.set(cx - 0.6, 3.1, -D / 2 + 0.2); R.back.add(sign);
+  // a board of job postings and a clock on the back wall
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.4), new THREE.MeshStandardMaterial({ map: canvasTex(256, 160, (g, w, h) => { g.fillStyle = '#b98a55'; g.fillRect(0, 0, w, h); g.strokeStyle = '#6b4a2a'; g.lineWidth = 10; g.strokeRect(0, 0, w, h); ['#fff7d6', '#ffe0e0', '#dff4ff', '#fff'].forEach((c, k) => { g.fillStyle = c; g.save(); g.translate(30 + k * 52, 40 + (k % 2) * 30); g.rotate((k - 1.5) * 0.08); g.fillRect(0, 0, 44, 56); g.fillStyle = '#9aa3ad'; for (let l = 0; l < 4; l++) g.fillRect(6, 10 + l * 10, 32, 3); g.restore(); }); g.fillStyle = '#1f2633'; g.font = 'bold 22px sans-serif'; g.fillText('NOW HIRING', 56, 150); }), roughness: 0.8 }));
+  board.position.set(cx + 3.6, 2.4, -D / 2 + 0.2); R.back.add(board);
+  // waiting area: sofa, plant, coffee machine, rug
+  place('furn:rugRectangle', cx - 1.0, 1.6, 3.0, 0, 0.03);
+  place('furn:loungeSofa', cx - W / 2 + 1.0, 1.2, 1.9, Math.PI / 2);
+  place('furn:pottedPlant', cx - W / 2 + 0.7, -D / 2 + 0.7, 1.9);
+  place('furn:pottedPlant', cx + W / 2 - 0.7, -D / 2 + 0.7, 1.9);
+  box(1.0, 0.9, 0.6, mat('#3a3f4a'), cx + W / 2 - 0.8, 0, -1.0); place('furn:kitchenCoffeeMachine', cx + W / 2 - 0.8, -1.0, 1.6, -Math.PI / 2, 0.9);
+  const pl = new THREE.PointLight('#ffe6c0', 12, 16, 1.4); pl.position.set(cx, 3.4, 0); world.add(pl);
+}
+/* ---- the town around the shop, kept apart from the work area by sidewalks, curbs and fences */
+const FUTURE = []; // run-down buildings that become your Custom shop and Build shop
+function buildTown() {
+  const sideM = mat('#d8d2c6'), curbM = mat('#e9e4da'), fenceM = mat('#3a4150', { roughness: 0.6, metalness: 0.3 });
+  // sidewalks that wrap the shop's block, so the town sits outside them
+  box(2.2, 0.12, 22, sideM, -12.2, 0, -1.6, world, false); box(0.2, 0.16, 22, curbM, -13.35, 0, -1.6, world, false);
+  box(2.2, 0.12, 22, sideM, 26.2, 0, -1.6, world, false); box(0.2, 0.16, 22, curbM, 25.05, 0, -1.6, world, false);
+  box(40.6, 0.12, 2.2, sideM, 6.5, 0, -8.0, world, false);
+  // back alley fence between the shop and the houses behind it
+  for (let x = -12.6; x <= 25.6; x += 2.4) box(0.1, 1.6, 0.1, fenceM, x, 0, -9.3, world, false);
+  box(38.4, 0.08, 0.06, fenceM, 6.5, 1.45, -9.3, world, false); box(38.4, 0.08, 0.06, fenceM, 6.5, 0.8, -9.3, world, false);
+  box(1.6, 1.3, 1.1, mat('#2f7d4a', { roughness: 0.6 }), 17.5, 0, -7.0); box(1.7, 0.1, 1.2, mat('#25603a'), 17.5, 1.3, -7.0, world, false); // dumpster
+  // houses behind the alley (they hide when the camera turns to look from behind, so they never block the shop)
+  const housesG = new THREE.Group(); world.add(housesG); WALLS3D.sides.push({ name: 'houses', normal: new THREE.Vector3(0, 0, -1), upper: housesG, cut: false });
+  const roofC = ['#8a3b2a', '#4a5568', '#6b4f3a', '#3d5a80'], wallC = ['#f2d8b0', '#cfe3ea', '#f0e1c8', '#e7c9c1', '#d9e7c4', '#efe6d6'];
+  for (let i = 0; i < 9; i++) {
+    const x = -22 + i * 5.6 + rand(-0.4, 0.4), z = rand(-13, -12), w = rand(3.8, 4.6), h = rand(2.4, 3.2);
+    const hm = mat(pick(wallC)), rm = mat(pick(roofC), { roughness: 0.8 });
+    box(w, h, 3.6, hm, x, 0, z, housesG, false);
+    const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 2.7, 1.8, 4, 1), rm); roof.rotation.y = Math.PI / 4; roof.scale.set(w / 3.6, 1, 1); roof.position.set(x, h + 0.9, z); housesG.add(roof);
+    const wm = mat('#cfe8ff', { roughness: 0.2 }); [-1, 1].forEach((k) => box(0.7, 0.7, 0.05, wm, x + k * w * 0.27, h * 0.45, z + 1.82, housesG, false));
+    box(0.8, 1.4, 0.05, mat('#7a4b2a'), x, 0, z + 1.82, housesG, false);
+    box(w + 1.2, 0.5, 0.15, mat('#f4f1e8'), x, 0, z + 2.6, housesG, false); // picket fence
+  }
+  // skyline far behind the houses
+  const skyC = ['#9fb3c8', '#8ea4bb', '#b3c2d3', '#a7b6c9'];
+  // a skyline on every side, far out; the side nearest the camera hides so the towers never block the shop
+  [[new THREE.Vector3(0, 0, -1), (k) => [-70 + k * 9.5, rand(-52, -42)]], [new THREE.Vector3(0, 0, 1), (k) => [-70 + k * 9.5, rand(44, 54)]],
+   [new THREE.Vector3(-1, 0, 0), (k) => [rand(-66, -56), -60 + k * 8]], [new THREE.Vector3(1, 0, 0), (k) => [rand(62, 72), -60 + k * 8]]].forEach(([n, at]) => {
+    const g = n.z < 0 ? housesG : new THREE.Group(); if (g !== housesG) { world.add(g); WALLS3D.sides.push({ name: 'sky', normal: n, upper: g, cut: false }); }
+    for (let k = 0; k < 16; k++) { const [x, z] = at(k), h = rand(10, 26), w = rand(5, 8); box(w, h, 6, mat(pick(skyC), { roughness: 1 }), x + rand(-2, 2), 0, z, g, false); }
+  });
+  // across the street: a row of shops, an original burger place and a little park, behind the far sidewalk
+  const shops = [
+    { x: -30, w: 7, c: '#f08a7e', name: 'BOLT HARDWARE', sc: '#2d6cdf' },
+    { x: -21.5, w: 6, c: '#9ad1d4', name: 'SUDS LAUNDRY', sc: '#22b89a' },
+    { x: 15.5, w: 6.5, c: '#f4e3b1', name: 'PEARL DINER', sc: '#d8312a' },
+    { x: 24, w: 6, c: '#c6a4e0', name: 'GEAR & GIFT', sc: '#7c3aed' },
+  ];
+  shops.forEach((o) => {
+    const z = 18.5, h = 3.2;
+    box(o.w, h, 4, mat(o.c), o.x, 0, z, world, false);
+    box(o.w + 0.2, 0.25, 4.2, mat('#5a5f6b'), o.x, h, z, world, false);
+    const aw = new THREE.Mesh(new THREE.BoxGeometry(o.w - 0.6, 0.12, 1.1), mat(o.sc)); aw.position.set(o.x, 2.2, z - 2.5); aw.rotation.x = -0.35; world.add(aw);
+    box(o.w - 1.6, 1.3, 0.05, mat('#cfe8ff', { roughness: 0.1 }), o.x, 0.5, z - 2.02, world, false);
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(o.w - 1, 0.7), new THREE.MeshStandardMaterial({ map: signTex(o.name, '#f4f1e8', o.sc, 1024, 180), roughness: 0.6 })); sg.position.set(o.x, 2.75, z - 2.03); sg.rotation.y = Math.PI; world.add(sg);
+  });
+  // Bun Voyage: the burger place up the road, with its own tall sign
+  { const x = -6, z = 19;
+    box(9, 3.4, 5, mat('#ffcf4a'), x, 0, z, world, false); box(9.4, 0.6, 5.4, mat('#d8312a'), x, 3.4, z, world, false);
+    box(7, 1.4, 0.05, mat('#cfe8ff', { roughness: 0.1 }), x, 0.6, z - 2.52, world, false);
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.0), new THREE.MeshStandardMaterial({ map: signTex('BUN VOYAGE', '#d8312a', '#ffcf4a', 1024, 180), roughness: 0.6, emissive: '#fff', emissiveIntensity: 0 })); sg.material.emissiveMap = sg.material.map; lamps.push({ m: sg.material, on: 0.7, off: 0.05, street: true }); sg.position.set(x, 3.0, z - 2.75); sg.rotation.y = Math.PI; world.add(sg);
+    cyl(0.18, 0.18, 6.5, mat('#5a5f6b'), x + 6.2, 0, z - 1.5, 10);
+    const bun = new THREE.Group(); bun.position.set(x + 6.2, 7.1, z - 1.5); world.add(bun);
+    [[0, '#d9902f', 1.0, 0.5], [-0.42, '#6b3a1e', 1.05, 0.25], [-0.62, '#f4c430', 1.1, 0.08], [-0.8, '#d9902f', 1.0, 0.3]].forEach(([y, c, r, hh]) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.95, r, hh, 20), mat(c)); m.position.y = y; bun.add(m); });
+    const top = new THREE.Mesh(new THREE.SphereGeometry(1.0, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat('#d9902f')); top.position.y = 0.25; bun.add(top);
+    // drive-thru lane and parked cars stay on its side of the street
+    box(10.5, 0.03, 2.4, mat('#6f747e'), x, 0, z - 3.9, world, false);
+  }
+  // the park: grass, a path, benches, a fountain and trees
+  { const x = 4.5, z = 19.5;
+    const pk = new THREE.Mesh(new THREE.PlaneGeometry(9, 6.5), mat('#7fbf6a', { roughness: 1 })); pk.rotation.x = -Math.PI / 2; pk.position.set(x, 0.01, z); world.add(pk);
+    const path = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 6.5), mat('#e6dcc6')); path.rotation.x = -Math.PI / 2; path.position.set(x, 0.02, z); world.add(path);
+    box(9.2, 0.6, 0.12, fenceM, x, 0, z - 3.3, world, false);
+    cyl(1.0, 1.1, 0.5, mat('#c9ced6'), x, 0, z + 0.4, 18); cyl(0.12, 0.16, 1.0, mat('#c9ced6'), x, 0.5, z + 0.4, 10);
+    const water = new THREE.Mesh(new THREE.CircleGeometry(0.9, 18), mat('#5ab4ff', { roughness: 0.1 })); water.rotation.x = -Math.PI / 2; water.position.set(x, 0.52, z + 0.4); world.add(water);
+    [[-2.2, -1.2], [2.2, -1.2], [-2.2, 1.8], [2.2, 1.8]].forEach(([dx, dz]) => { box(1.4, 0.12, 0.45, mat('#8a5a33'), x + dx, 0.42, z + dz, world, false); box(1.4, 0.4, 0.08, mat('#8a5a33'), x + dx, 0.5, z + dz + 0.22, world, false); box(0.1, 0.42, 0.4, fenceM, x + dx - 0.6, 0, z + dz, world, false); box(0.1, 0.42, 0.4, fenceM, x + dx + 0.6, 0, z + dz, world, false); });
+  }
+  // future shops on each side of the block
+  FUTURE.push(makeFutureShop('custom', -19.5, -1.5, 9, 9, Math.PI / 2));
+  FUTURE.push(makeFutureShop('build', 32, -1.5, 9, 9, -Math.PI / 2));
+  syncFutureShops();
+}
+const FUTURE_INFO = { custom: { name: 'LUGNUT CUSTOMS', level: 5, color: '#7c3aed', what: 'custom work' }, build: { name: 'LUGNUT BUILDS', level: 8, color: '#2d6cdf', what: 'build work' } };
+function makeFutureShop(kind, x, z, w, d, face) {
+  const info = FUTURE_INFO[kind];
+  const old = new THREE.Group(), fresh = new THREE.Group(); old.position.set(x, 0, z); fresh.position.set(x, 0, z); old.rotation.y = face; fresh.rotation.y = face; world.add(old, fresh);
+  // run down: faded walls, boarded windows, a sagging sign and weeds
+  const dirty = new THREE.MeshStandardMaterial({ map: canvasTex(256, 128, (g, w2, h2) => { g.fillStyle = '#a49c8f'; g.fillRect(0, 0, w2, h2); speckle(g, w2, h2, 1800, ['#7d766b', '#bdb5a8', '#6b655c'], 3); g.fillStyle = 'rgba(60,50,40,.25)'; for (let i = 0; i < 6; i++) g.fillRect(rand(0, w2), 0, rand(4, 10), h2 * rand(0.3, 0.9)); }), roughness: 1 });
+  box(w, 4.2, d, dirty, 0, 0, 0, old, false); box(w + 0.3, 0.3, d + 0.3, mat('#5a554d'), 0, 4.2, 0, old, false);
+  const plank = mat('#8a6a45', { roughness: 1 });
+  [-2.2, 2.2].forEach((dx) => { for (let k = 0; k < 3; k++) { const p = box(1.8, 0.22, 0.06, plank, dx, 1.4 + k * 0.4, d / 2 + 0.04, old, false); p.rotation.z = rand(-0.15, 0.15); } });
+  box(3.2, 2.8, 0.06, mat('#6b6459'), 0, 0, d / 2 + 0.03, old, false);
+  const sale = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.0), new THREE.MeshStandardMaterial({ map: signTex(`COMING SOON · LV ${info.level}`, '#ffc533', '#1f2633', 1024, 300), roughness: 0.6 }));
+  sale.position.set(0, 3.3, d / 2 + 0.06); sale.rotation.z = -0.06; old.add(sale);
+  for (let i = 0; i < 10; i++) { const wd = new THREE.Mesh(new THREE.ConeGeometry(0.18, rand(0.3, 0.6), 5), mat('#6a8f45')); wd.position.set(rand(-w / 2, w / 2), 0.2, d / 2 + rand(0.3, 1.6)); old.add(wd); }
+  // opened: fresh paint, a roll-up door, windows and its own sign
+  const paint = mat('#f4f1e8', { roughness: 0.8 }), brand = mat(info.color, { roughness: 0.5 });
+  box(w, 4.2, d, paint, 0, 0, 0, fresh, false); box(w + 0.3, 0.35, d + 0.3, brand, 0, 4.2, 0, fresh, false);
+  box(w + 0.02, 0.9, d + 0.02, brand, 0, 0, 0, fresh, false);
+  const door = makeDoor(); door.position.set(0, 0, d / 2 + 0.05); fresh.add(door);
+  [-3.0, 3.0].forEach((dx) => box(1.6, 1.3, 0.05, mat('#cfe8ff', { roughness: 0.1 }), dx, 1.5, d / 2 + 0.03, fresh, false));
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.2), new THREE.MeshStandardMaterial({ map: signTex(info.name, info.color, '#ffffff'), roughness: 0.6, emissive: '#fff', emissiveIntensity: 0 })); sg.material.emissiveMap = sg.material.map; lamps.push({ m: sg.material, on: 0.55 });
+  sg.position.set(0, 3.6, d / 2 + 0.06); fresh.add(sg);
+  const hb = hitbox(w, 4.2, d, new THREE.Vector3(x, 0, z), { type: 'future', kind });
+  return { kind, old, fresh, hb, x, z };
+}
+function syncFutureShops() {
+  FUTURE.forEach((f) => { const open = S.level >= FUTURE_INFO[f.kind].level; f.old.visible = !open; f.fresh.visible = open; });
+}
+function tapFuture(kind) {
+  const info = FUTURE_INFO[kind]; AU.click();
+  if (S.level < info.level) { modal(`<h3>${kind === 'custom' ? 'Your future Custom shop' : 'Your future Build shop'}</h3><p>This old building becomes ${esc(info.name.replace('LUGNUT', 'Lugnut').replace('CUSTOMS', 'Customs').replace('BUILDS', 'Builds'))} at level ${info.level}. That's when ${info.what} starts coming in.</p><p class="note">You're level ${S.level}.</p><div class="acts"><button class="btn" data-act="closeModal">Got it</button></div>`); return; }
+  modal(`<h3>${kind === 'custom' ? 'Lugnut Customs' : 'Lugnut Builds'}</h3><p>${kind === 'custom' ? 'Custom orders pull into your parking lot. Tap the car to build what the customer wants.' : 'Build convoys ask for whole vehicles. Find them under Trips, Convoys.'}</p><div class="acts"><button class="btn" data-act="closeModal">OK</button></div>`);
+}
 
 /* ---- roll-up bay doors */
 let doorTex = null;
@@ -1100,10 +1327,10 @@ function makeDoor() {
   doorTex ||= canvasTex(128, 128, (c, w, h) => { c.fillStyle = '#c9ced6'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 16) { c.fillStyle = '#aeb4be'; c.fillRect(0, y + 12, w, 3); c.fillStyle = '#e1e5ea'; c.fillRect(0, y, w, 2); } c.fillStyle = '#8e95a1'; c.fillRect(w / 2 - 14, h - 10, 28, 4); });
   const g = new THREE.Group();
   const frame = new THREE.MeshStandardMaterial({ color: '#2b3240', roughness: 0.6, metalness: 0.3 });
-  const panel = new THREE.Mesh(new THREE.BoxGeometry(2.8, 3.1, 0.08), new THREE.MeshStandardMaterial({ map: doorTex, roughness: 0.55, metalness: 0.35 }));
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(2.8, 3.1, 0.08), new THREE.MeshStandardMaterial({ map: doorTex, roughness: 0.55, metalness: 0.35, transparent: true, opacity: 1 }));
   panel.geometry.translate(0, -1.55, 0); panel.position.y = 3.25; panel.castShadow = true; g.add(panel);
-  const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 2.9, 12), frame); roll.rotation.z = Math.PI / 2; roll.position.set(0, 3.35, -0.05); g.add(roll);
-  [-1.48, 1.48].forEach((dx) => { const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.4, 0.14), frame); post.position.set(dx, 1.7, 0); post.castShadow = true; g.add(post); });
+  const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 2.9, 12), frame); roll.rotation.z = Math.PI / 2; roll.position.set(0, 3.35, -0.05); g.add(roll); g.userData.roll = roll; g.userData.posts = [];
+  [-1.48, 1.48].forEach((dx) => { const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.4, 0.14), frame); post.position.set(dx, 1.7, 0); post.castShadow = true; g.add(post); g.userData.posts.push(post); });
   g.userData.panel = panel;
   return g;
 }
@@ -1115,7 +1342,9 @@ function updateDoors(dt) {
       B.doorOpen += Math.sign(B.doorWant - B.doorOpen) * Math.min(Math.abs(B.doorWant - B.doorOpen), dt * 0.9);
       if (B.doorOpen > 0.99 && B.doorWant === 1 && !B.doorSnd) { B.doorSnd = 1; } if (B.doorWant === 0) B.doorSnd = 0;
     }
-    const pnl = B.door.userData.panel; const k = 1 - B.doorOpen; pnl.scale.y = Math.max(0.03, k); pnl.visible = k > 0.03;
+    const ud = B.door.userData, pnl = ud.panel; const k = 1 - B.doorOpen; pnl.scale.y = Math.max(0.03, k); pnl.visible = k > 0.03;
+    // on a cut-away front the door shows as a faint outline so the bay stays in view
+    const cut = !!ud.cut; if (ud.wasCut !== cut) { ud.wasCut = cut; pnl.material.opacity = cut ? 0.18 : 1; pnl.material.depthWrite = !cut; pnl.castShadow = !cut; ud.roll.visible = !cut; ud.posts.forEach((q) => { q.scale.y = cut ? WALL_LOW / 3.4 : 1; q.position.y = cut ? WALL_LOW / 2 : 1.7; }); }
   });
 }
 
@@ -1240,6 +1469,7 @@ function driveAlong(obj, pts, { speed = 6, reverse = false, car = null, onDone =
 }
 function walkTo(ch, to, onDone) {
   const from = ch.obj.position.clone(); const dist = from.distanceTo(to);
+  if (sceneOf(from) !== sceneOf(to)) { for (const o of movers) if (o.obj === ch.obj) movers.delete(o); ch.obj.position.copy(to); ch.play('idle'); onDone && onDone(); return; }
   if (dist < 0.05) { ch.obj.position.copy(to); onDone && onDone(); return; }
   ch.play('walk');
   for (const o of movers) if (o.obj === ch.obj) movers.delete(o);
@@ -1526,7 +1756,7 @@ function rushJob(i) {
 }
 
 /* ------------------------------------------------------------------ crew placement */
-const DESK_SPOT = new THREE.Vector3(7.6, 0, 1.1);
+const DESK_SPOT = new THREE.Vector3(RECEPT_X - 0.6, 0, -2.4); // behind the reception desk
 function crewHomeSpot(id) { const d = crewDef(id); if (d && d.type === 'desk' && S.crew.find((x) => crewDef(x).type === 'desk') === id) return DESK_SPOT; const k = S.crew.indexOf(id); return IDLE_SPOTS[k % IDLE_SPOTS.length]; }
 const helperSpot = (i, k) => (k === 0 ? new THREE.Vector3(BAYS3D[i].x - 1.75, 0, BAY_Z + 0.6) : new THREE.Vector3(BAYS3D[i].x + (k === 1 ? -0.8 : 0.8), 0, BAY_Z + 2.4));
 function sendHelperToBay(id, i, k) {
@@ -1731,13 +1961,13 @@ function startTrip(tripId, carUid, crewIds) {
   const d = tripDef(tripId), car = S.cars.find((c) => c.uid === carUid);
   if (!car || carBusy(carUid)) return;
   S.trips.push({ id: tripId, car: carUid, crew: crewIds.slice(), start: now(), end: now() + tripTime(d) * 1000 });
-  crewIds.forEach((id) => { const ch = crewChars[id]; if (ch) { walkTo(ch, LOT[S.cars.indexOf(car)] || LOT[0], () => { ch.obj.visible = false; }); } });
+  crewIds.forEach((id) => { const ch = crewChars[id]; if (ch) { walkTo(ch, new THREE.Vector3(DOOR_X, 0, SHOP_Z1 + 1.2), () => { ch.obj.visible = false; }); } });
   const e = lotCars.get(carUid);
   if (e) {
     e.car.driving = true;
     const p = e.car.root.position.clone();
     setTimeout(() => {
-      driveAlong(e.car.root, [p, new THREE.Vector3(p.x, 0, 6.4), new THREE.Vector3(p.x + 3, 0, 8.75), new THREE.Vector3(50, 0, 8.75)], { speed: 9, car: e.car, onDone: () => { e.car.driving = false; syncLot(); } });
+      driveAlong(e.car.root, [p, new THREE.Vector3(p.x, 0, p.z < 0 ? -0.2 : 0.4), new THREE.Vector3(CARS_X, 0, 0.6), new THREE.Vector3(CARS_X, 0, 6.6), new THREE.Vector3(CARS_X, 0, 14)], { speed: 6, car: e.car, onDone: () => { e.car.driving = false; syncLot(); } });
     }, 1200);
   }
   if (S.activeCar === carUid) { /* still race car, but unavailable while away */ }
@@ -1750,11 +1980,11 @@ function collectTrip(k) {
   S.trips.splice(k, 1);
   addCoins(r.c, { x: innerWidth / 2, y: innerHeight * 0.45 }); addXp(r.x);
   AU.bigCoin(); toast(`${tripDef(t.id).name} complete!${r.full ? ' Full-car bonus!' : ''}`, 'good');
-  t.crew.forEach((id) => { const ch = crewChars[id]; if (ch) { ch.obj.visible = true; const lp = LOT[Math.max(0, S.cars.findIndex((c) => c.uid === t.car))] || LOT[0]; ch.obj.position.copy(lp); sendCrewHome(id); } });
+  t.crew.forEach((id) => { const ch = crewChars[id]; if (ch) { ch.obj.visible = true; ch.obj.position.set(DOOR_X, 0, SHOP_Z1 + 1.2); sendCrewHome(id); } });
   const e = lotCars.get(t.car);
   if (e) {
     const idx = S.cars.findIndex((c) => c.uid === t.car); const spot = LOT[idx];
-    if (spot) { e.car.root.visible = true; e.car.driving = true; e.car.root.position.set(-46, 0, 11.2); driveAlong(e.car.root, [new THREE.Vector3(-46, 0, 11.2), new THREE.Vector3(spot.x - 4, 0, 11.0), new THREE.Vector3(spot.x, 0, 7.4), new THREE.Vector3(spot.x, 0, spot.z + 2.2), spot.clone()], { speed: 9, reverse: false, car: e.car, onDone: () => { e.car.driving = false; e.car.root.rotation.y = 0; syncLot(); } }); }
+    if (spot) { e.car.root.visible = true; e.car.driving = true; e.car.root.position.set(CARS_X, 0, 14); driveAlong(e.car.root, [new THREE.Vector3(CARS_X, 0, 14), new THREE.Vector3(CARS_X, 0, 6.6), new THREE.Vector3(CARS_X, 0, 0.6), new THREE.Vector3(spot.x, 0, spot.z < 0 ? -0.2 : 0.4), spot.clone()], { speed: 6, reverse: false, car: e.car, onDone: () => { e.car.driving = false; e.car.root.rotation.y = 0; syncLot(); } }); }
   }
   saveSoon(); refreshNavDots(); syncLot();
 }
@@ -1767,13 +1997,13 @@ function updateBayLabels() {
     if (!L) { L = makeLabel('', () => tapBay(i)); L.pos.set(bayX(i), 3.1, BAY_Z + 0.2); bayLabels[i] = L; }
     const B = BAYS3D[i];
     if (i >= S.bays.length) {
-      if (i === S.bays.length) { const p = BAY_PRICES[i]; L.set(`<div class="sign">Bay ${i + 1} · ${S.level >= p.l ? `<span class="tag c">${fmt(p.c)}</span>` : `Level ${p.l}`}</div>`); L.show = true; L.pos.set(B.x, 3.1, BAY_Z + 0.2); }
-      else L.show = false;
+      L.show = false; syncBaySign(i);
       B.liftWant = 0;
       continue;
     }
     const j = S.bays[i].job; L.pos.set(B.x, 3.1, BAY_Z + 0.2);
-    if (!j) { L.set('<div class="plus">+ Start job</div>'); L.show = true; L.pos.set(B.x, 0.2, BAY_Z + 2.8); B.liftWant = 0; continue; }
+    syncBaySign(i);
+    if (!j) { L.show = false; B.liftWant = 0; continue; }
     const job = jobById(j.id);
     if (!j.crew && t < j.end) { L.set(`<div class="timer diy"><span class="ring" style="--p:${(j.diy * 100).toFixed(1)}"></span>You ${Math.floor(j.diy * 100)}%</div>`); L.show = true; B.liftWant = 0; continue; }
     if (t >= j.end) {
@@ -1787,12 +2017,33 @@ function updateBayLabels() {
     }
   }
 }
+/* small bay number signs on the back wall, one behind each bay */
+const baySigns = [];
+function syncBaySign(i) {
+  const B = BAYS3D[i]; if (!B || !WALLS3D.back) return;
+  const owned = i < S.bays.length, next = i === S.bays.length, p = BAY_PRICES[i];
+  const key = owned ? 'o' : next ? (p && S.level >= p.l ? 'b' + p.c : 'l' + (p ? p.l : 0)) : 'x';
+  let sg = baySigns[i];
+  if (!sg) {
+    sg = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.55), new THREE.MeshStandardMaterial({ roughness: 0.6, transparent: true }));
+    sg.position.set(B.x, 2.55, SHOP_Z0 + 0.2); WALLS3D.back.add(sg); baySigns[i] = sg;
+  }
+  if (sg.userData.key === key) return; sg.userData.key = key;
+  const txt = owned ? `BAY ${i + 1}` : next ? (p && S.level >= p.l ? `BAY ${i + 1} · FOR SALE` : `BAY ${i + 1} · LV ${p ? p.l : '?'}`) : `BAY ${i + 1}`;
+  if (sg.material.map) sg.material.map.dispose();
+  sg.material.map = signTex(txt, owned ? '#ffc533' : next ? '#f4f1e8' : '#9aa3ad', '#1f2633', 640, 200); sg.material.opacity = owned || next ? 1 : 0.6; sg.material.needsUpdate = true;
+}
 function tapBay(i) {
   AU.click();
   if (i >= S.bays.length) { if (i === S.bays.length) return buyBayPrompt(i); toast('Buy the bays in order.'); return; }
   const j = S.bays[i].job;
   if (j && now() >= j.end) return collectJob(i);
   if (j && !j.crew) return diyOpen(i);
+  if (!j) { // jobs only come from customers: point at the waiting cars instead of offering free work
+    if (S.curb.length) { zoomArea('curb'); toast('Tap a waiting car to start its job'); }
+    else toast(`No customers right now. The next one pulls up in about ${fmtT(Math.max(20, (S.nextCurb - now()) / 1000))}.`);
+    return;
+  }
   openBay(i);
 }
 
@@ -1824,9 +2075,11 @@ function renderSheet() {
 }
 function closeSheet() {
   sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); UI.view = null; UI.sheetH = 0; updateCamProj();
-  camState.focus = null; setNav('garage');
-  // go back to the area you were looking at, or the overview
-  if (areaNow && AREAS[areaNow]) { const a = AREAS[areaNow](); camState.want.copy(a.p); camState.wantZoom = a.z; } else { camState.wantZoom = 1; camState.want.copy(HOME()); }
+  camState.focus = null; setNav(sceneTab());
+  // go back to the area you were looking at, or the overview of this scene
+  const scn = SCENES[camState.scene];
+  if (camState.scene !== 'shop') { camState.want.copy(scn.home()); camState.wantZoom = typeof scn.zoom === 'function' ? scn.zoom() : scn.zoom; }
+  else if (areaNow && AREAS[areaNow]) { const a = AREAS[areaNow](); camState.want.copy(a.p); camState.wantZoom = a.z; } else { camState.wantZoom = 1; camState.want.copy(HOME()); }
   if (typeof syncOverviewBtn === 'function') syncOverviewBtn();
 }
 sheet.addEventListener('pointerdown', () => { UI.pressing = true; });
@@ -1869,24 +2122,28 @@ function closeModal() { $('#modal').hidden = true; delete $('#modal').dataset.lo
 ACTS.closeModal = () => { AU.click(); closeModal(); };
 $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal' && !$('#modal').dataset.lock) closeModal(); });
 function setNav(tab) { document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab)); }
-document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('click', () => {
+const sceneTab = () => (camState.scene === 'shop' ? 'garage' : camState.scene);
+document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('click', async () => {
   AU.init(); AU.click();
   const t = b.dataset.tab;
-  if (t === 'garage') { const wasOpen = !!UI.view; closeSheet(); setNav('garage');
+  if (t === 'garage') { const wasOpen = !!UI.view; if (camState.scene !== 'shop') { closeSheet(); setNav('garage'); await goScene('shop'); return; }
+    closeSheet(); setNav('garage');
     if (!wasOpen && areaNow === 'garage' && camState.wantZoom > 1.15) overview(); else zoomArea('garage');
     return; }
   setNav(t);
   if (t === 'cars') openCars();
+  if (t === 'reception') openReception();
   if (t === 'race') openRace();
   if (t === 'trips') openTrips();
-  if (t === 'shop') openShop(upgAffordable() ? 'upg' : 'decor');
+  if (t === 'shop') { if (camState.scene !== 'shop') await goScene('shop', { keepCam: true }); openShop(upgAffordable() ? 'upg' : 'decor'); }
 }));
 function refreshNavDots() {
   const t = now();
   const ready = S.trips.filter((x) => t >= x.end).length;
   const dot = (tab, n) => { const b = document.querySelector(`#nav button[data-tab="${tab}"]`); let d = b.querySelector('.dot'); if (n > 0) { if (!d) { d = document.createElement('span'); d.className = 'dot'; b.appendChild(d); } d.textContent = n; } else if (d) d.remove(); };
   dot('trips', ready + cvReady() + (S.cv.seen !== todayStr() && S.level >= 2 ? 1 : 0));
-  dot('shop', upgAffordable() + S.apps.length);
+  dot('shop', upgAffordable());
+  dot('reception', S.apps.length);
 }
 
 /* ------------------------------------------------------------------ UI: bay sheet */
@@ -1945,7 +2202,7 @@ function crewModal() {
   <div class="sec">Lead</div>${free.length ? `<div class="seat">${leads}</div>` : '<p class="note">Everyone is busy right now.</p>'}
   ${c.lead && free.length > 1 ? `<div class="sec">Helpers (up to ${sk.help})</div><div class="seat">${helpers}</div><p class="note">Each helper makes it faster.</p>` : ''}
   ${c.lead ? `<div class="res"><span>Time</span><span>${fmtT(dur)}</span><span>Pay</span><span>${fmt(jobPay(job, c.lead))}</span><span>XP</span><span>+${jobXp(job, c.lead)}</span></div>` : ''}
-  <div class="acts"><button class="btn ghost" data-act="diyStart">Do it yourself</button><button class="btn gold" data-act="jobGo" ${c.lead ? '' : 'disabled'}>Start</button></div>
+  <div class="acts"><button class="btn ghost" data-act="diyStart">Do it yourself</button><button class="btn gold" data-act="jobGo" ${c.lead ? '' : 'disabled'}>Assign</button></div>
   <p class="note">Doing it yourself is quicker. You can hand it to a worker at any point.</p>`);
 }
 ACTS.jobLead = (id) => { if (!jobCtx) return; jobCtx.lead = id; jobCtx.helpers = jobCtx.helpers.filter((h) => h !== id); AU.click(); crewModal(); };
@@ -2136,15 +2393,16 @@ function camFocus(p, zoom = 1.6) { panVel.x = panVel.y = 0; camState.want.copy(p
 
 /* ------------------------------------------------------------------ UI: cars */
 let carSel = null;
-function openCars(uid) {
+async function openCars(uid) {
   if (uid) carSel = uid; if (!S.cars.find((c) => c.uid === carSel)) carSel = S.activeCar;
   setNav('cars');
+  if (camState.scene !== 'cars') await goScene('cars');
   openSheet('My Cars', (tab) => carsView(tab), { tabs: [['garage', 'My cars'], ['style', 'Paint'], ['parts', 'Parts'], ['perf', 'Tune'], ['dealer', 'Dealer']], tab: UI.view && UI.view.title === 'My Cars' ? UI.view.tab : 'garage', tall: false });
   focusCar();
 }
 function focusCar() {
   const e = lotCars.get(carSel);
-  if (e && e.car.root.visible) camFocus(e.car.root.position.clone(), innerWidth / innerHeight < 0.8 ? 2.7 : 2.3); else camFocus(new THREE.Vector3(-16, 0, -1), 1.3);
+  if (e && e.car.root.visible && sceneOf(e.car.root.position) === 'cars') camFocus(e.car.root.position.clone(), innerWidth / innerHeight < 0.8 ? 2.5 : 2.1); else camFocus(SCENES.cars.home(), SCENES.cars.zoom());
 }
 function carCard(c) {
   const d = carDef(c.id), st = carStats(c);
@@ -2393,9 +2651,17 @@ ACTS.buyUpg = (id) => {
 };
 function openShop(tab = 'upg', slot = null) {
   shopSlot = slot;
+  if (tab === 'crew' || tab === 'apps') { openReception(tab); return; }
   setNav('shop');
+  if (camState.scene !== 'shop') goScene('shop', { instant: true });
   if (slot !== null) camFocus(SLOTS[slot].clone(), 1.6); else camFocus(new THREE.Vector3(11.5, 0, -1), 1.15);
-  openSheet('Shop', (t) => shopView(t), { tabs: [['upg', 'Upgrades'], ['move', 'Move up'], ['decor', 'Decor'], ['crew', 'Crew'], ['apps', `Applicants${S.apps.length ? ` (${S.apps.length})` : ''}`], ['bays', 'Bays'], ['style', 'Looks'], ['gems', 'Gems']], tab });
+  openSheet('Store', (t) => shopView(t), { tabs: [['upg', 'Upgrades'], ['move', 'Move up'], ['decor', 'Decor'], ['bays', 'Bays'], ['style', 'Looks'], ['gems', 'Gems']], tab });
+}
+// Reception: applicants come to the front desk here, and you manage your crew
+async function openReception(tab) {
+  setNav('reception');
+  if (camState.scene !== 'reception') await goScene('reception');
+  openSheet('Reception', (t) => (t === 'crew' ? shopView('crew') : shopView('apps')), { tabs: [['apps', `Applicants${S.apps.length ? ` (${S.apps.length})` : ''}`], ['crew', 'Crew']], tab: tab || (S.apps.length ? 'apps' : 'crew') });
 }
 function freeSlot() { for (let i = 0; i < DECOR_SLOTS; i++) if (!S.decor.some((d) => d.slot === i)) return i; return -1; }
 function shopView(tab) {
@@ -2486,23 +2752,24 @@ function appsView() {
   ${S.crew.length >= CREW_MAX ? `<p class="note">Your crew is full (${CREW_MAX}). Let someone go to hire.</p>` : ''}`;
 }
 const appChars = {};
-const appSpot = (k) => new THREE.Vector3(5.7, 0, 1.2 + k * 0.85);
+const appSpot = (k) => new THREE.Vector3(RECEPT_X - 2.2 + k * 1.3, 0, 0.6); // applicants wait in front of the reception desk
+const RECEPT_DOOR = new THREE.Vector3(RECEPT_X + 3.6, 0, 5.2);
 function syncApps(walkIn) {
   S.apps.forEach((a, k) => {
     let ch = appChars[a.id];
-    if (!ch) { ch = makeChar(a.model, 2.25, a.color); world.add(ch.obj); appChars[a.id] = ch; ch.app = true; if (walkIn) { ch.obj.position.set(13.8, 0, 9); } else ch.obj.position.copy(appSpot(k)); }
-    walkTo(ch, appSpot(k), () => { ch.obj.rotation.y = Math.PI / 2; ch.play('idle'); });
+    if (!ch) { ch = makeChar(a.model, 2.25, a.color); world.add(ch.obj); appChars[a.id] = ch; ch.app = true; if (walkIn) { ch.obj.position.copy(RECEPT_DOOR); } else ch.obj.position.copy(appSpot(k)); }
+    walkTo(ch, appSpot(k), () => { ch.obj.rotation.y = Math.PI; ch.play('idle'); });
   });
-  for (const id of Object.keys(appChars)) if (!S.apps.some((a) => a.id === id)) { const ch = appChars[id]; delete appChars[id]; ch.app = 'gone'; walkTo(ch, new THREE.Vector3(13.8, 0, 9.5), () => { world.remove(ch.obj); mechs.delete(ch); }); }
+  for (const id of Object.keys(appChars)) if (!S.apps.some((a) => a.id === id)) { const ch = appChars[id]; delete appChars[id]; ch.app = 'gone'; walkTo(ch, RECEPT_DOOR.clone(), () => { world.remove(ch.obj); mechs.delete(ch); }); }
 }
 function appTick() {
   const t = now(); let changed = false;
   const before = S.apps.length; S.apps = S.apps.filter((a) => a.leaves > t); if (S.apps.length !== before) changed = true;
   if (t >= S.appNext) {
     S.appNext = t + rand(45, 75) * 60e3 / (deskScout() >= 0 ? 1.3 : 1); // about one an hour (was every 5 to 9 minutes)
-    if (S.apps.length < (deskScout() >= 0 ? 3 : 2)) { const a = genApplicant(); S.apps.push(a); changed = true; toast(a.leg ? `A legendary ${STAFF_TYPES[a.type].name.toLowerCase()} just walked in!` : `${a.name.split(' ')[0]} is here for an interview. See Shop, Applicants.`, a.leg ? 'good' : ''); AU.tone(880, 0.1, 'triangle', 0.08); AU.tone(660, 0.14, 'triangle', 0.08, 0.12); }
+    if (S.apps.length < (deskScout() >= 0 ? 3 : 2)) { const a = genApplicant(); S.apps.push(a); changed = true; toast(a.leg ? `A legendary ${STAFF_TYPES[a.type].name.toLowerCase()} just walked in!` : `${a.name.split(' ')[0]} is here for an interview. See Reception.`, a.leg ? 'good' : ''); AU.tone(880, 0.1, 'triangle', 0.08); AU.tone(660, 0.14, 'triangle', 0.08, 0.12); }
   }
-  if (changed) { syncApps(true); saveSoon(); refreshNavDots(); if (UI.view && UI.view.title === 'Shop' && !UI.pressing) renderSheet(); }
+  if (changed) { syncApps(true); saveSoon(); refreshNavDots(); if (UI.view && (UI.view.title === 'Store' || UI.view.title === 'Reception') && !UI.pressing) renderSheet(); }
 }
 function payTick() {
   const t = now(); if (t < S.pay.last + PAY_EVERY) return;
@@ -2611,7 +2878,6 @@ function styleView() {
 let tripCtx = { trip: null, car: null, crew: [] };
 function openTrips() {
   setNav('trips');
-  camFocus(new THREE.Vector3(-14, 0, 2), 1.1);
   openSheet('Road Trips', (tab) => tripsView(tab), { tabs: [['plan', 'Plan a trip'], ['active', `On the road (${S.trips.length})`], ['convoy', `Convoys${cvReady() ? ' ★' : ''}`]], tab: cvReady() ? 'convoy' : S.trips.some((t) => now() >= t.end) ? 'active' : (UI.view && UI.view.title === 'Road Trips' ? UI.view.tab : 'plan') });
   UI.live = true;
 }
@@ -2670,7 +2936,6 @@ function openRace() {
     <div class="row"><span class="ic">${ICON.car}</span><span class="mid"><b>Sunday Car Show</b><small>Judges score style (paint, underglow, rims, ride height) plus performance. Uses 1 fuel.</small></span><span class="end"><span class="tag c">${fmt(showPrize(1))}</span><button class="btn sm gold" data-act="carShow" ${away ? 'disabled' : ''}>Enter</button></span></div>
     <p class="note">Record: ${S.stats.wins} wins in ${S.stats.races} races${S.stats.best ? ` · best ET ${S.stats.best.toFixed(2)}s` : ''}</p>`;
   });
-  camFocus(new THREE.Vector3(-14, 0, -2), 1.3);
 }
 /* ---- cash runs: race again and again for coins. No fuel, no entry fee, a win pays CASH_CUT of the purse */
 const CASH_CUT = 0.6;
@@ -2912,9 +3177,35 @@ async function runMoveScene(name, total, boost) {
 let orderCar = null, orderDraft = null;
 const ORDER_SPOT = new THREE.Vector3(-1.2, 0, 5.4);
 function newOrder() {
+  // a live custom convoy sends some of the customers; the rest are regular custom orders
+  const cv = (S.cv && S.cv.list || []).filter((x) => cvTpl(x.id).kind === 'custom' && cvLive(x) && !cvFull(x));
+  if (cv.length && Math.random() < 0.6) { const x = pick(cv), t = cvTpl(x.id); S.order = { k: t.order, who: t.who, model: ORDERS[t.order].model, cv: x.code, arrived: now() }; saveSoon(); toast(`A car for the ${t.who} convoy just pulled up out front.`, 'good'); syncOrderCar(true); return; }
   const k = randi(0, ORDERS.length - 1), o = ORDERS[k];
-  S.order = { k, who: o.who, model: o.model }; saveSoon();
-  toast(`New custom order from ${o.who}. Tap an empty bay to see it.`, 'good');
+  S.order = { k, who: o.who, model: o.model, arrived: now() }; saveSoon();
+  toast(`${o.who} pulled up with a custom order. Tap their car out front.`, 'good');
+  syncOrderCar(true);
+}
+// the custom order customer's car waits out front until you build it
+let orderWait = null, orderLabel = null;
+async function syncOrderCar(fresh) {
+  const want = !!S.order && !orderCar && !NET.visit;
+  if (!orderLabel) { orderLabel = makeLabel('', () => tapOrderCar()); orderLabel.pos.set(ORDER_SPOT.x, 2.2, ORDER_SPOT.z); }
+  if (!want) { if (orderWait && !S.order) { const c = orderWait; orderWait = null; driveAlong(c.root, [c.root.position.clone(), new THREE.Vector3(ORDER_SPOT.x, 0, 8.75), new THREE.Vector3(48, 0, 8.75)], { speed: 8, car: c, onDone: () => disposeCar(c) }); } else if (orderWait && orderCar) { orderWait.root.visible = false; } orderLabel.show = false; return; }
+  if (orderWait && orderWait.model !== S.order.model) { disposeCar(orderWait); orderWait = null; }
+  if (!orderWait) {
+    try { await need(['car:' + S.order.model]); } catch (e) { return; }
+    if (!S.order || orderWait) return;
+    const car = makeCar(S.order.model, { paint: '#9aa3ad' }); car.model = S.order.model; world.add(car.root); orderWait = car;
+    if (fresh) { car.root.position.set(-46, 0, 11.2); driveAlong(car.root, [new THREE.Vector3(-46, 0, 11.2), new THREE.Vector3(ORDER_SPOT.x - 4, 0, 11.0), new THREE.Vector3(ORDER_SPOT.x, 0, 8.2), ORDER_SPOT.clone()], { speed: 9, car, onDone: () => { car.root.rotation.y = 0.7; } }); }
+    else { car.root.position.copy(ORDER_SPOT); car.root.rotation.y = 0.7; }
+  }
+  orderWait.root.visible = true;
+  orderLabel.set(`<div class="sign sm">${S.order.cv ? 'Convoy order' : 'Custom order'}</div>`); orderLabel.show = true;
+}
+function tapOrderCar() {
+  if (!S.order) return; AU.click();
+  if (S.order.cv) { const x = S.cv.list.find((q) => q.code === S.order.cv); if (!x || !cvLive(x)) { S.order = null; S.orderNext = now() + 60000; syncOrderCar(); return; } ACTS.cvBuild(S.order.cv); return; }
+  ACTS.orderOpen();
 }
 // Service work is open from the start. Custom work (custom orders, custom convoys) and Build work (build convoys) unlock later.
 const KIND_LEVEL = { repair: 2, custom: 5, build: 8 };
@@ -2930,6 +3221,7 @@ const orderPay = (score) => Math.round((450 + S.level * 120) * SHOPS[S.shop].pay
 ACTS.orderOpen = async () => {
   if (!S.order) return; const o = ORDERS[S.order.k];
   await need(['car:' + o.model]);
+  if (orderWait) orderWait.root.visible = false;
   orderDraft = { paint: '#9aa3ad', finish: 'gloss', rims: 'stock', spoiler: 'none', ride: 'stock' };
   if (orderCar) disposeCar(orderCar);
   orderCar = makeCar(o.model, orderDraft); orderCar.root.position.copy(ORDER_SPOT); orderCar.root.rotation.y = 0.7; world.add(orderCar.root);
@@ -2965,7 +3257,7 @@ ACTS.orderDeliver = () => {
   const face = `<svg viewBox="0 0 48 48" width="84" height="84"><circle cx="24" cy="24" r="21" fill="${score >= 60 ? '#ffc533' : score >= 35 ? '#ffd98a' : '#ff8a6a'}" stroke="#1f2633" stroke-width="3"/><circle cx="17" cy="19" r="2.8" fill="#1f2633"/><circle cx="31" cy="19" r="2.8" fill="#1f2633"/><path d="${mouth}" stroke="#1f2633" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
   S.order = null; S.orderNext = now() + 150000; S.stats.orders = (S.stats.orders || 0) + 1;
   closeSheet();
-  const car = orderCar; orderCar = null;
+  const car = orderCar; orderCar = null; if (orderWait) { disposeCar(orderWait); orderWait = null; } syncOrderCar();
   if (car) { world.add(car.root); driveAlong(car.root, [car.root.position.clone(), new THREE.Vector3(-1.2, 0, 8.75), new THREE.Vector3(10, 0, 8.75), new THREE.Vector3(48, 0, 8.75)], { speed: 8, car, onDone: () => disposeCar(car) }); }
   addCoins(pay, { x: innerWidth / 2, y: innerHeight * 0.45 }); addXp(xp); score >= 60 ? AU.levelUp() : AU.coin();
   modal(`<div style="text-align:center">${face}</div><h3>${esc(o.who)}: "${say}"</h3><p>Match ${score}%. They paid ${fmt(pay)}.</p><div class="acts"><button class="btn" data-act="closeModal">Nice</button></div>`);
@@ -3030,8 +3322,8 @@ function cvRow(x) {
   else if (full) act = x.mine > 0 ? `<button class="btn sm gold" data-act="cvClaim" data-a="${x.code}">Collect</button>` : `<span class="tag">Filled by friends</span>`;
   else if (ended) act = `<button class="btn sm ghost" data-act="cvDrop" data-a="${x.code}">Remove</button>`;
   else if (t.kind === 'build') act = `<button class="btn sm" data-act="cvSend" data-a="${x.code}">Send a car</button>`;
-  else if (t.kind === 'custom') act = `<button class="btn sm" data-act="cvBuild" data-a="${x.code}">Build one</button>`;
-  const how = t.kind === 'build' ? `Send: ${[...new Set(t.models)].map((m) => carNameFor(m)).join(', ')}. You get 80% of each car's dealer price back.` : t.kind === 'repair' ? 'Every bay job you finish counts.' : `Build "${ORDERS[t.order].text}" Parts are free.`;
+  else if (t.kind === 'custom') act = S.order && S.order.cv === x.code ? `<button class="btn sm" data-act="cvBuild" data-a="${x.code}">Build it</button>` : `<span class="tag">Cars arrive out front</span>`;
+  const how = t.kind === 'build' ? `Send: ${[...new Set(t.models)].map((m) => carNameFor(m)).join(', ')}. You get 80% of each car's dealer price back.` : t.kind === 'repair' ? 'Every bay job you finish counts.' : `Their cars pull up out front now and then. Build "${ORDERS[t.order].text}" Parts are free.`;
   return `<div class="row ${full && !x.claimed ? 'sel' : ''}"><span class="ic">${ICON.car}</span><span class="mid"><b>${esc(t.who)}</b><small>${total} / ${t.goal} · ${full ? 'Full!' : ended ? 'Time ran out' : `${fmtT(left)} left`} · you sent ${x.mine}</small>
     <div class="progress"><b style="width:${clamp((total / t.goal) * 100, 0, 100)}%"></b></div>
     <small>${esc(how)}</small>${roster ? `<small>Team: ${roster}</small>` : ''}
@@ -3113,7 +3405,9 @@ ACTS.cvSendCar = (a) => {
 };
 ACTS.cvBuild = async (code) => {
   const x = S.cv.list.find((q) => q.code === code); if (!x || !cvLive(x)) return; const t = cvTpl(x.id), o = ORDERS[t.order];
+  if (!S.order || S.order.cv !== code) { toast(`${t.who}'s cars pull up out front on their own. Tap one when it arrives.`); return; }
   await need(['car:' + o.model]);
+  if (orderWait) orderWait.root.visible = false;
   orderCtx = { code, id: t.id, k: t.order };
   orderDraft = { paint: '#9aa3ad', finish: 'gloss', rims: 'stock', spoiler: 'none', ride: 'stock' };
   if (orderCar) disposeCar(orderCar);
@@ -3124,12 +3418,13 @@ ACTS.cvBuild = async (code) => {
 function cvDeliverCustom() {
   const ctx = orderCtx; orderCtx = null; const x = S.cv.list.find((q) => q.code === ctx.code); const t = cvTpl(ctx.id), o = ORDERS[ctx.k];
   const score = orderScore(o, orderDraft), counts = score >= 60 && x && cvLive(x);
+  if (S.order && S.order.cv === ctx.code) { S.order = null; S.orderNext = now() + 90000; }
   closeSheet();
-  const car = orderCar; orderCar = null;
+  const car = orderCar; orderCar = null; if (orderWait) { disposeCar(orderWait); orderWait = null; } syncOrderCar();
   if (car) { world.add(car.root); driveAlong(car.root, [car.root.position.clone(), new THREE.Vector3(-1.2, 0, 8.75), new THREE.Vector3(10, 0, 8.75), new THREE.Vector3(48, 0, 8.75)], { speed: 8, car, onDone: () => disposeCar(car) }); }
   if (counts) { const pay = Math.round(orderPay(score) * 0.4 / 10) * 10; addCoins(pay, { x: innerWidth / 2, y: innerHeight * 0.45 }); addXp(8); AU.coin(); cvAdd(x, 1); }
   else AU.error();
-  modal(`<h3>${counts ? `Counts! ${cvTotal(x)} / ${t.goal}` : 'Not close enough'}</h3><p>Match ${score}%. ${counts ? `${esc(t.who)} took it.` : `It needs 60% or better to count. Their note: "${esc(o.text)}"`}</p><div class="acts">${x && cvLive(x) ? `<button class="btn ghost" data-act="cvBuildAgain" data-a="${ctx.code}">Build another</button>` : ''}<button class="btn" data-act="closeModal">Done</button></div>`);
+  modal(`<h3>${counts ? `Counts! ${cvTotal(x)} / ${t.goal}` : 'Not close enough'}</h3><p>Match ${score}%. ${counts ? `${esc(t.who)} took it.` : `It needs 60% or better to count. Their note: "${esc(o.text)}"`}</p><div class="acts"><button class="btn" data-act="closeModal">Done</button></div>`);
   saveSoon();
 }
 ACTS.cvBuildAgain = (code) => { closeModal(); ACTS.cvBuild(code); };
@@ -3232,7 +3527,7 @@ $('#goalBtn').onclick = () => { AU.init(); AU.click(); openGoals(); };
 $('#menuBtn').onclick = () => {
   AU.init(); AU.click();
   modal(`<h3>Lugnut Lane</h3><p>Level ${S.level} · ${S.stats.jobs} jobs done · ${fmt(S.stats.earned)} coins earned</p>
-  <div class="acts" style="flex-direction:column"><button class="btn ghost wide" data-act="toggleMute">${S.muted ? 'Sound: off' : 'Sound: on'}</button><button class="btn ghost wide" data-act="gfx">Graphics: ${GFX.level === 'low' ? 'Light (faster)' : 'Fancy'}</button><button class="btn ghost wide" data-act="howTo">How to play</button><button class="btn ghost wide" data-act="backup">Back up or move my save</button>${window.LUGNUT_NET ? `<button class="btn ghost wide" data-act="myName">My name for friends</button>` : ''}<button class="btn ghost wide" data-act="credits">Credits</button><button class="btn red wide" data-act="resetAsk">Start over</button><button class="btn wide" data-act="closeModal">Back to the shop</button></div>`);
+  <div class="acts" style="flex-direction:column"><button class="btn ghost wide" data-act="toggleMute">${S.muted ? 'Sound: off' : 'Sound: on'}</button><button class="btn ghost wide" data-act="gfx">Graphics: ${GFX.level === 'low' ? 'Light (faster)' : 'Fancy (glossy paint)'}</button><button class="btn ghost wide" data-act="howTo">How to play</button><button class="btn ghost wide" data-act="backup">Back up or move my save</button>${window.LUGNUT_NET ? `<button class="btn ghost wide" data-act="myName">My name for friends</button>` : ''}<button class="btn ghost wide" data-act="credits">Credits</button><button class="btn red wide" data-act="resetAsk">Start over</button><button class="btn wide" data-act="closeModal">Back to the shop</button></div>`);
 };
 $('#lvl').onclick = () => { AU.init(); AU.click(); const need = xpNeed(S.level); const next = unlocksAt(S.level + 1); modal(`<div class="burst">${S.level}</div><h3>Level ${S.level}</h3><p>${S.level >= MAX_LEVEL ? 'Max level. Legend status.' : `${fmt(need - S.xp)} XP to level ${S.level + 1}`}</p>${next.length ? `<p>Next level unlocks:</p><ul>${next.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="acts"><button class="btn" data-act="closeModal">Got it</button></div>`); };
 
@@ -3334,9 +3629,9 @@ function levelUpModal(L, first = L) {
 /* ------------------------------------------------------------------ hints (light tutorial) */
 function updateHint() {
   const h = $('#hint'); let txt = '';
-  if (RACE.active || UI.view || !$('#modal').hidden) { h.hidden = true; return; }
+  if (RACE.active || UI.view || !$('#modal').hidden || camState.scene !== 'shop') { h.hidden = true; return; }
   const anyJob = S.bays.some((b) => b.job), anyDone = S.bays.some((b) => b.job && now() >= b.job.end);
-  if (S.tut === 0 && !anyJob) txt = 'Tap a bay to start your first job';
+  if (S.tut === 0 && !anyJob) txt = S.curb.length ? 'Tap a waiting customer car to start a job' : 'Customers pull up out front. Tap their car to start';
   else if (S.tut <= 1 && anyDone) txt = 'Job done! Tap the coin to collect';
   else if (S.tut === 2 && S.stats.races === 0 && S.stats.jobs >= 2) txt = 'Try the Race button for quick cash';
   else if (S.tut === 2 && S.decor.length === 0 && S.coins >= 120 && S.stats.jobs >= 4) txt = 'Buy decor in the lounge to earn while away';
@@ -3376,10 +3671,32 @@ canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); 
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); camState.wantZoom = clamp(camState.wantZoom * (e.deltaY > 0 ? 0.9 : 1.1), 0.6, 3); }, { passive: false });
 function panBy(dx, dy) {
   const upp = (cam.top - cam.bottom) / innerHeight; // world units per pixel
-  const right = new THREE.Vector3(1, 0, -1).normalize(), fwd = new THREE.Vector3(-1, 0, -1).normalize();
+  const a = Math.PI / 4 + camState.yaw, right = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)), fwd = new THREE.Vector3(-Math.sin(a), 0, -Math.cos(a));
   camState.want.addScaledVector(right, -dx * upp).addScaledVector(fwd, dy * upp / Math.sin(ELEV));
-  camState.want.x = clamp(camState.want.x, -24, 22); camState.want.z = clamp(camState.want.z, -10, 14);
+  const sc = SCENES[camState.scene] || SCENES.shop;
+  camState.want.x = clamp(camState.want.x, sc.x0, sc.x1); camState.want.z = clamp(camState.want.z, sc.z0, sc.z1);
   camState.target.copy(camState.want);
+}
+/* scenes: the shop lot, the My Cars garage and the reception office are separate places in the same world, far apart.
+   The bottom tabs jump between them (with a quick fade), so nothing in one blocks the view of another. */
+const SCENES = {
+  shop: { x0: -24, x1: 26, z0: -10, z1: 14, home: () => HOME(), zoom: 1 },
+  cars: { x0: CARS_X - 7, x1: CARS_X + 7, z0: -5, z1: 5, home: () => new THREE.Vector3(CARS_X, 0, 0.2), zoom: () => (phoneish() ? 1.0 : 1.05) },
+  reception: { x0: RECEPT_X - 6, x1: RECEPT_X + 6, z0: -5, z1: 5, home: () => new THREE.Vector3(RECEPT_X, 0, 0), zoom: () => (phoneish() ? 1.15 : 1.2) },
+};
+const sceneOf = (p) => (p.x > 150 ? 'cars' : p.x < -150 ? 'reception' : 'shop');
+let fadeEl = null;
+async function goScene(name, { instant = false, keepCam = false } = {}) {
+  const sc = SCENES[name]; if (!sc) return;
+  if (camState.scene === name) { if (!keepCam) { camState.want.copy(sc.home()); camState.wantZoom = typeof sc.zoom === 'function' ? sc.zoom() : sc.zoom; } return; }
+  if (!fadeEl) { fadeEl = document.createElement('div'); fadeEl.id = 'sceneFade'; document.body.appendChild(fadeEl); }
+  if (!instant) { fadeEl.classList.add('on'); await sleep(180); }
+  camState.scene = name; areaNow = null; panVel.x = panVel.y = 0;
+  const p = sc.home(); camState.want.copy(p); camState.target.copy(p);
+  camState.wantZoom = camState.zoom = typeof sc.zoom === 'function' ? sc.zoom() : sc.zoom; updateCamProj();
+  document.body.dataset.scene = name;
+  if (typeof syncOverviewBtn === 'function') syncOverviewBtn(); if (waitBtn) syncWaitBtn();
+  if (!instant) { await sleep(60); fadeEl.classList.remove('on'); }
 }
 /* areas of the lot: tap empty ground in one to zoom to it, tap again or press Overview to zoom back out */
 const phoneish = () => innerWidth / innerHeight < 0.8;
@@ -3392,7 +3709,7 @@ const AREAS = {
   yard: () => ({ p: new THREE.Vector3(-1.2, 0, 5.2), z: phoneish() ? 2.0 : 1.7 }),
 };
 function areaAt(x, z) {
-  if (x < -11) return 'lot';
+  if (x < -11) return null;
   if (x >= 16.3 && z < 8) return 'curb';
   if (x >= 9.4 && z < 4.6) return 'lounge';
   if (x >= 6 && x < 9.4 && z < 4.6) return 'crew';
@@ -3409,8 +3726,11 @@ function overview() { areaNow = null; if (waitBtn) syncWaitBtn(); panVel.x = pan
 let ovBtn = null;
 function syncOverviewBtn() {
   if (!ovBtn) { ovBtn = document.createElement('button'); ovBtn.id = 'ovBtn'; ovBtn.className = 'btn sm'; ovBtn.innerHTML = '&#x2922; Overview'; ovBtn.onclick = (e) => { e.stopPropagation(); AU.click(); if (UI.view) closeSheet(); overview(); }; $('#app').appendChild(ovBtn); }
-  ovBtn.hidden = !(camState.wantZoom > 1.15) || !!UI.view || RACE.active;
+  ovBtn.hidden = !(camState.wantZoom > 1.15) || !!UI.view || RACE.active || camState.scene !== 'shop';
+  if (!rotBtn) { rotBtn = document.createElement('button'); rotBtn.id = 'rotBtn'; rotBtn.className = 'btn sm'; rotBtn.title = 'Turn the camera'; rotBtn.innerHTML = '&#x21bb;'; rotBtn.onclick = (e) => { e.stopPropagation(); AU.click(); camState.wantYaw += Math.PI / 2; }; $('#app').appendChild(rotBtn); }
+  rotBtn.hidden = !!UI.view || RACE.active;
 }
+let rotBtn = null;
 const _groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _gp = new THREE.Vector3();
 function tapAt(x, y) {
   ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
@@ -3428,6 +3748,7 @@ function tapAt(x, y) {
   else if (d.type === 'slot') tapSlot(d.i);
   else if (d.type === 'lot') { const c = S.cars[d.i]; if (c) { AU.click(); openCars(c.uid); } }
   else if (d.type === 'curb') { const c = S.curb.find((k) => k.spot === d.i); if (c) tapCurb(c.key); }
+  else if (d.type === 'future') tapFuture(d.kind);
 }
 
 /* ------------------------------------------------------------------ day / night by local clock */
@@ -4516,7 +4837,7 @@ ACTS.visit = async (uid) => {
   lotCars.forEach((e) => { e.car.root.visible = false; }); lotLabels.forEach((L) => { L.show = false; });
   $('#visitBar').hidden = false;
   showVisit(p, cars, true);
-  camFocus(new THREE.Vector3(-14, 0, -1), 1.15); AU.open();
+  goScene('cars'); AU.open();
 };
 // their shop changed while you're looking at it: show the new cars, style and bays live
 async function visitLive(p) {
@@ -4533,7 +4854,7 @@ async function visitLive(p) {
 function endVisit(quiet) {
   if (!NET.visit) return;
   NET.visit.cars.forEach((c) => disposeCar(c)); NET.visit = null; $('#visitBar').hidden = true;
-  applyGarageStyle(); syncLot(); if (!quiet) { camState.want.copy(HOME()); camState.wantZoom = 1; }
+  applyGarageStyle(); syncLot(); if (!quiet) goScene('shop');
 }
 ACTS.endVisit = () => { AU.click(); endVisit(); };
 ACTS.visitCars = () => {
@@ -4609,6 +4930,7 @@ function frame() {
   if (!pointers.size && (Math.abs(panVel.x) > 5 || Math.abs(panVel.y) > 5)) { panBy(panVel.x * dt, panVel.y * dt); const k = Math.pow(0.04, dt); panVel.x *= k; panVel.y *= k; }
   // camera ease
   camState.target.lerp(camState.want, 1 - Math.pow(0.001, dt));
+  if (Math.abs(camState.yaw - camState.wantYaw) > 0.0005) { setYaw(Math.abs(camState.yaw - camState.wantYaw) < 0.002 ? camState.wantYaw : lerp(camState.yaw, camState.wantYaw, 1 - Math.pow(0.004, dt))); syncWallCut(); }
   if (Math.abs(camState.zoom - camState.wantZoom) > 0.001) { camState.zoom = lerp(camState.zoom, camState.wantZoom, 1 - Math.pow(0.002, dt)); updateCamProj(); }
   cam.position.copy(camState.target).addScaledVector(CAM_DIR, 60);
   cam.lookAt(camState.target);
@@ -4641,7 +4963,7 @@ function frame() {
   if (slowT > 0.25) {
     slowT = 0;
     updateBayLabels(); updateSlotLabels(); updateHint();
-    if (orderCar && !(UI.view && UI.view.title === 'Custom order')) { disposeCar(orderCar); orderCar = null; }
+    if (orderCar && !(UI.view && (UI.view.title === 'Custom order' || / convoy$/.test(UI.view.title)))) { disposeCar(orderCar); orderCar = null; orderCtx = null; syncOrderCar(); }
     liveT++;
     if (liveT % 4 === 0 && UI.view && !UI.pressing && ((UI.view.title.startsWith('Bay') && !UI.view.title.includes('pick')) || (UI.view.title === 'Road Trips' && UI.view.tab === 'active'))) renderSheet();
     if (tick > 1) { tick = 0; updateCurb(); refreshNavDots(); refreshGoalDot(); applyTimeOfDay(); checkSpecials(); appTick(); payTick(); }
@@ -4671,7 +4993,7 @@ async function boot() {
   S.bays.forEach((_, i) => syncBay(i, false));
   for (let i = S.bays.length; i < 6; i++) syncBay(i, false);
   spawnCrewChars();
-  syncLot(); syncDecor(); updateCurb(); updateBayLabels(); updateSlotLabels();
+  syncLot(); syncDecor(); updateCurb(); updateBayLabels(); updateSlotLabels(); syncOrderCar();
   bumpHud(); refreshNavDots();
   camState.want.copy(HOME()); camState.target.copy(camState.want);
   $('#loading').classList.add('done'); setTimeout(() => $('#loading').remove(), 600);
@@ -4685,10 +5007,11 @@ async function boot() {
   }
   if (S.justMoved) { const sh = SHOPS[S.shop]; delete S.justMoved; modal(`<div class="burst">${S.shop + 1}</div><h3>Welcome to ${esc(sh.name)}</h3><p>All ${S.bays.length} bays are open and customers here pay ${Math.round(sh.pay * 100 - 100)}% more. Dex came along with the old tire iron and floor jack, so upgrades start over.</p><div class="acts"><button class="btn" data-act="closeModal">Open the doors</button></div>`); }
   else if (S.stats.jobs === 0 && S.stats.races === 0 && !S.tut && away < 1000) {
-    modal(`<div class="burst">1</div><h3>Welcome to Lugnut Lane</h3><p>Your aunt left you a one-bay garage, a floor jack, a tire iron, a Plodder 4-Door and one very eager mechanic, Dex. Time to make it the best shop in town.</p><ul><li>Start jobs in the bays and collect the coins</li><li>Buy, style and race cars</li><li>Grow the garage while you're away</li></ul><div class="acts"><button class="btn ghost" data-act="howTo">How to play</button><button class="btn" data-act="closeModal">Open the shop</button></div>`);
+    modal(`<div class="burst">1</div><h3>Welcome to Lugnut Lane</h3><p>Your aunt left you a one-bay garage, a floor jack, a tire iron, a Plodder 4-Door and one very eager mechanic, Dex. Time to make it the best shop in town.</p><ul><li>Tap customer cars when they pull up, fix them and collect the cash</li><li>Buy, style and race cars</li><li>Grow the garage while you're away</li></ul><div class="acts"><button class="btn ghost" data-act="howTo">How to play</button><button class="btn" data-act="closeModal">Open the shop</button></div>`);
   }
   save();
   cloudInit();
+  if (/[?&]dbg\b/.test(location.search)) window.LL = { get S() { return S; }, ev: (src) => eval(src) };
 }
 window.addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => {
