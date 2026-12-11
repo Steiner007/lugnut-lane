@@ -701,6 +701,7 @@ function paintTexture(model, hex) {
   return t;
 }
 const bodyMatCache = new Map();
+const nextLockOnly = (list) => { const lk = list.filter((x) => x.l > S.level).sort((x, y) => x.l - y.l)[0]; return list.filter((x) => x.l <= S.level || x === lk); };
 const finishDef = (id) => FINISHES.find((f) => f.id === id) || FINISHES[0];
 // per-model texture: G = roughness, B = metalness, R = paint mask (for clearcoat + pearl shimmer)
 const finishTexCache = new Map();
@@ -3084,12 +3085,6 @@ function openBay(i) {
       <p class="note">Short jobs pay the most per hour. Long jobs are for when you're away.</p>`;
   });
 }
-function upgPitch() {
-  const br = SHOP_TREE[0], t = upgNext(br); if (!t) return '';
-  const can = t.l <= S.level;
-  return `<button class="row upgpitch" data-act="goUpg"><span class="ic">${ICON.bolt}</span><span class="mid"><b>Want faster jobs?</b><small>${upg('speed') ? `Crew is ${upg('speed') * 10}% faster. ` : ''}Next: ${esc(t.name)}, 10% faster${can ? '' : ` (level ${t.l})`}</small></span><span class="end">${can ? `<span class="tag c">${fmt(t.c)}</span>` : `<span class="tag t">Lv ${t.l}</span>`}</span></button>`;
-}
-ACTS.goUpg = () => { AU.click(); openShop('upg'); };
 ACTS.pickCrew = (id) => { bayCtx.crew = id; AU.click(); renderSheet(); };
 // tap a job: choose who leads, who helps, or do it yourself
 let jobCtx = null;
@@ -3668,7 +3663,7 @@ function carsView(tab) {
     return carCard(c) + `
       <div class="sec">Paint <span class="tag c">${cs.paint}</span></div><div class="swatches">${PAINTS.map((p) => `<button class="sw ${c.paint === p ? 'on' : ''}" style="background:${p}" data-act="cos" data-a="paint" data-b="${p}" aria-label="Paint ${p}"></button>`).join('')}</div>
       <div class="custom"><label class="cpick" style="background:${c.paint}"><input type="color" id="cpick" value="${c.paint}" aria-label="Pick any color"></label><span class="mid"><b>Any color you like</b><small>Pick a custom shade</small></span><button class="btn sm" data-act="customPaint"><span class="tag c">${cs.custom}</span></button></div>
-      <div class="sec">Finish</div><div class="opts">${FINISHES.filter((f) => !f.rare || f.id === d.finish || c.finish === f.id).map((f) => { const lock = f.l > S.level; return `<button class="opt ${(c.finish || 'gloss') === f.id ? 'on' : ''} ${lock ? 'lockd' : ''}" data-act="finish" data-a="${f.id}">${f.name}${lock ? ` · Lv ${f.l}` : f.price && (c.finish || 'gloss') !== f.id ? ` · ${fmt(f.price)}` : ''}</button>`; }).join('')}</div>
+      <div class="sec">Finish</div><div class="opts">${nextLockOnly(FINISHES.filter((f) => !f.rare || f.id === d.finish || c.finish === f.id)).map((f) => { const lock = f.l > S.level; return `<button class="opt ${(c.finish || 'gloss') === f.id ? 'on' : ''} ${lock ? 'lockd' : ''}" data-act="finish" data-a="${f.id}">${f.name}${lock ? ` · Lv ${f.l}` : f.price && (c.finish || 'gloss') !== f.id ? ` · ${fmt(f.price)}` : ''}</button>`; }).join('')}</div>
       <div class="sec">Underglow <span class="tag c">${cs.glow}</span></div><div class="swatches"><button class="sw none ${!c.glow ? 'on' : ''}" data-act="cos" data-a="glow" data-b="" aria-label="No underglow"></button>${GLOWS.map((p) => `<button class="sw ${c.glow === p ? 'on' : ''}" style="background:${p}" data-act="cos" data-a="glow" data-b="${p}" aria-label="Underglow ${p}"></button>`).join('')}</div>
       <div class="sec">Ride height <span class="tag c">${cs.ride}</span></div><div class="opts">${RIDES.map((r) => `<button class="opt ${c.ride === r.id ? 'on' : ''}" data-act="cos" data-a="ride" data-b="${r.id}">${r.name}</button>`).join('')}</div>
       <div class="sec">Rims <span class="tag c">${cs.rims}</span></div><div class="opts">${RIMS.map((r) => `<button class="opt ${c.rims === r.id ? 'on' : ''}" data-act="cos" data-a="rims" data-b="${r.id}">${r.name}</button>`).join('')}</div>
@@ -3677,7 +3672,7 @@ function carsView(tab) {
   }
   if (tab === 'parts') {
     const cs = COSMETIC_COST;
-    const opts = (kind) => `<div class="opts">${PARTS[kind].map((p) => { const lock = p.l > S.level, on = (c[kind] || 'none') === p.id; return `<button class="opt ${on ? 'on' : ''} ${lock ? 'lockd' : ''}" data-act="part" data-a="${kind}" data-b="${p.id}">${p.name}${lock ? ` · Lv ${p.l}` : p.price && !on ? ` · ${fmt(p.price)}` : ''}</button>`; }).join('')}</div>`;
+    const opts = (kind) => `<div class="opts">${nextLockOnly(PARTS[kind]).map((p) => { const lock = p.l > S.level, on = (c[kind] || 'none') === p.id; return `<button class="opt ${on ? 'on' : ''} ${lock ? 'lockd' : ''}" data-act="part" data-a="${kind}" data-b="${p.id}">${p.name}${lock ? ` · Lv ${p.l}` : p.price && !on ? ` · ${fmt(p.price)}` : ''}</button>`; }).join('')}</div>`;
     const cols = (key, kind) => (c[kind] && c[kind] !== 'none' ? `<div class="pcols">${PART_COLORS.map((pc) => { const on = (c[key] || 'body') === pc.id; return `<button class="sw ${on ? 'on' : ''}" title="${pc.name}" style="background:${pc.id === 'body' ? c.paint : pc.id}" data-act="partCol" data-a="${key}" data-b="${pc.id}" aria-label="${pc.name}">${pc.id === 'body' ? '<i>B</i>' : ''}</button>`; }).join('')}<small>Color · ${cs.partCol}</small></div>` : '');
     return carCard(c) + `
       <div class="sec">Livery</div>${opts('livery')}${c.livery && c.livery !== 'none' ? `<div class="pcols">${['#f5f5f5', '#1b1d22', '#ffc21a', '#e84a3c', '#1fd1b2', '#5b8def', '#ff5fa2'].map((h) => `<button class="sw ${(c.stripeCol || '#f5f5f5') === h ? 'on' : ''}" style="background:${h}" data-act="stripeCol" data-a="${h}" aria-label="Stripe ${h}"></button>`).join('')}<small>Stripe color · ${cs.stripe}</small></div>` : ''}

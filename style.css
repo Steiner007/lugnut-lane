@@ -230,7 +230,6 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-
 .tree .own .pip{background:var(--mint)}.tree .next .pip{background:var(--gold,#ffc21a);animation:pulse .7s ease-in-out infinite alternate}
 .tree .node .mid{flex:1;display:flex;flex-direction:column;min-width:0}.tree .node small{color:#5b6475;font-weight:700;font-size:12px}
 .tree .later{opacity:.55}
-.upgpitch{margin-top:10px;background:#fff8e0!important;border-style:dashed!important}
 .rar{display:inline-block;font:400 10px/1 Bungee,sans-serif;color:#fff;background:var(--rc);border:1.5px solid var(--ink);border-radius:6px;padding:3px 5px 2px;vertical-align:2px;margin-left:2px}
 .row.rare{border-color:var(--rc);box-shadow:0 3px 0 var(--rc)}.row.rare.unowned{opacity:.85}.row.rare.unowned .sw{filter:grayscale(.6) brightness(.8)}
 .barn{border:2.5px solid var(--ink);border-radius:16px;padding:10px 12px 12px;background:linear-gradient(135deg,#fff6d8,#ffe2c4);box-shadow:0 3px 0 var(--ink);margin-bottom:6px}
