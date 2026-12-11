@@ -3687,7 +3687,7 @@ ACTS.blFlip = (i) => {
   setTimeout(() => blClaim(c, deck.b), 350);
   if (deck.picked >= CARD_RULES.pick) setTimeout(() => {
     btns.forEach((el, k) => { if (!el.classList.contains('open')) { el.classList.add('open', 'dim'); el.innerHTML = cardFace(deck.cards[k], false); } });
-    const a = $('#cardActs'); if (a) a.innerHTML = '<button class="btn" data-act="raceLeave">Back to garage</button>';
+    const a = $('#cardActs'); if (a) { a.innerHTML = '<button class="btn" data-act="raceLeave">Back to garage</button>'; bindActions(a); }
   }, 900);
 };
 function blClaim(c, b) {
