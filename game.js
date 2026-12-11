@@ -3173,7 +3173,7 @@ function diyRound() {
   const job = jobById(j.id), kind = DIY_KIND[job.id] || 'bolts';
   const done = () => {
     const n = diyRounds(job); j.diy = Math.min(1, (Math.floor(j.diy * n + 1e-6) + 1) / n); AU.coin(); buzz(15);
-    if (j.diy >= 0.999) { j.diy = 1; j.end = now(); diyClose(); toast(`${job.name} done by hand! The car heads out and the cash waits by the bay.`, 'good'); AU.levelUp(); saveSoon(); return; }
+    if (j.diy >= 0.999) { j.diy = 1; j.end = now(); diyClose(); toast(`${job.name} done! Your cash waits by the bay.`, 'good'); AU.levelUp(); saveSoon(); return; }
     saveSoon(); setTimeout(() => DIY.i === i && diyRound(), 450);
   };
   if (DIY.round && DIY.round.stop) DIY.round.stop();
