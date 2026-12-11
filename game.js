@@ -4683,12 +4683,13 @@ const blReady = (b) => blTierNo(b) === 1 || S.level >= BL_UNLOCK2.level;
 const blTier = (b) => ({ id: 'bl', type: b.type || 'street', name: BL_NAME, purse: 0, xp: (b.boss ? 120 : 60) * blTierNo(b), fee: 0, gems: (b.boss ? 2 : 0) * blTierNo(b), ai: b.ai, pi: [0, 9999], harder: 1 });
 const blOpen = () => S.level >= BL_UNLOCK.level && S.stats.wins >= BL_UNLOCK.wins;
 const blNext = () => BL_ALL.find((b) => !S.bl.beaten[b.rank]);
+function blBest() { const r = BL_ALL.filter((b) => S.bl.beaten[b.rank]).map((b) => b.rank); return r.length ? Math.min(...r) : null; } // best (lowest) Redline number beaten
 const blPi = (b) => Math.round(carDef(b.car).hp * (1 + 0.12 * b.eng) * (BM_POWER[b.bm] || 1) * 0.9 + 80 + b.tires * 20 + b.gear * 15 + b.nitro * 30);
 let blShowOld = false;
 ACTS.blOld = () => { blShowOld = !blShowOld; AU.click(); renderSheet(); };
 function blRow(b, kind) {
   const d = carDef(b.car), tier = tierOf(b.car);
-  return `<div class="row ${kind === 'next' ? 'sel' : ''}"><span class="ic"><span class="rank">#${b.rank}</span></span><span class="mid"><b>${esc(b.name)}${b.boss ? ' <span class="tag" style="color:var(--red2)">Boss</span>' : ''}</b><small>${typeTag(b.type || 'street')} ${esc(d.name)} · ${tier.t}-tier · PI ${blPi(b)}</small>${kind === 'next' ? `<small>Your car: ${fitTag(S.cars.find((c) => c.uid === S.activeCar) || S.cars[0], b.type || 'street')}</small>` : ''}<small>${kind === 'next' ? `Engine ${b.eng} · Tires ${b.tires} · Gearbox ${b.gear}${b.nitro ? ' · Nitrous' : ''}` : `Beaten ${S.bl.wins[b.rank] || 0}x${S.bl.slip[b.rank] ? ' · slip won' : ''}`}</small></span><span class="end"><button class="btn sm ${kind === 'next' ? 'red' : 'ghost'}" data-act="blGo" data-a="${b.rank}" ${carBusy(S.activeCar) ? 'disabled' : ''}>${kind === 'next' ? 'Race' : 'Rematch'}</button></span></div>`;
+  return `<div class="row ${kind === 'next' ? 'sel' : ''}"><span class="ic"><span class="rank">#${b.rank}</span></span><span class="mid"><b>${esc(b.name)}${b.boss ? ' <span class="tag" style="color:var(--red2)">Boss</span>' : ''}</b><small>${typeTag(b.type || 'street')} ${esc(d.name)} · ${tier.t}-tier · PI ${blPi(b)}</small>${kind === 'next' ? `<small>Your car: ${fitTag(S.cars.find((c) => c.uid === S.activeCar) || S.cars[0], b.type || 'street')}</small>` : ''}<small>${kind === 'next' ? `${b.eng ? `Engine ${b.eng}` : 'Stock engine'} · Tires ${b.tires} · Gearbox ${b.gear}${b.nitro ? ' · Nitrous' : ''}${b.bm ? ` · ${BLACK_MARKET[b.bm].name}` : ''}` : `Beaten ${S.bl.wins[b.rank] || 0}x${S.bl.slip[b.rank] ? ' · slip won' : ''}`}</small></span><span class="end"><button class="btn sm ${kind === 'next' ? 'red' : 'ghost'}" data-act="blGo" data-a="${b.rank}" ${carBusy(S.activeCar) ? 'disabled' : ''}>${kind === 'next' ? 'Race' : 'Rematch'}</button></span></div>`;
 }
 function blSection() {
   if (!blOpen()) {
@@ -5331,6 +5332,8 @@ function unlocksAt(L) {
   RACE_TIERS.filter((t) => t.l === L && L > 1).forEach((t) => out.push(`Race: ${t.name}`));
   BAY_PRICES.forEach((p, i) => { if (p && p.l === L) out.push(`Bay ${i + 1} for sale`); });
   SHOP_TREE.forEach((br) => br.tiers.forEach((t) => { if (t.l === L && t.l > 1) out.push(`Upgrade: ${t.name}`); }));
+  if (L === BL_UNLOCK.level) out.push(`Race: ${BL_NAME} (after ${BL_UNLOCK.wins} wins)`);
+  if (L === BL_UNLOCK2.level) out.push(`Race: ${BL_NAME} Tier 2 (after #91)`);
   return out;
 }
 function sparkle(pos) {
@@ -6389,7 +6392,7 @@ function realFriend(p) {
 function profileDoc() {
   const show = [S.cars.find((c) => c.uid === S.activeCar), ...S.cars.filter((c) => c.uid !== S.activeCar).sort((a, b) => carStats(b).pi - carStats(a).pi)].filter(Boolean).slice(0, 5);
   return { uid: NET.me, v: 1, ep: RESET_EPOCH, nm: (() => { try { return (localStorage.getItem('lugnut-name') || '').slice(0, 20); } catch (e) { return ''; } })(), lvl: S.level, bays: S.bays.length, jobs: S.bays.slice(0, 12).map((b) => (b.job && b.job.id ? String(b.job.id).slice(0, 24) : '')), decor: S.decor.map((d) => d.id).slice(0, 8), style: S.style ? { floor: S.style.floor, wall: S.style.wall } : null, brand: cleanBrand(S.brand), pokes: (S.pokes || []).slice(-10).map((x) => ({ to: x.to, k: x.k, id: x.id, t: x.t })), cars: show.map(lookOf), nCars: S.cars.length,
-    st: { wins: S.stats.wins, races: S.stats.races, best: S.stats.best || null, sw: sprintWins(), shows: S.stats.showWins || 0, rare: S.cars.filter((c) => carDef(c.id).special).length } };
+    st: { wins: S.stats.wins, races: S.stats.races, best: S.stats.best || null, sw: sprintWins(), rl: blBest(), shows: S.stats.showWins || 0, rare: S.cars.filter((c) => carDef(c.id).special).length } };
 }
 // friends see changes to this shop within a few seconds: publish shortly after each save (at most every 8 s)
 let pubTimer = 0, pubLast = 0;
@@ -6501,12 +6504,12 @@ function friendsView(tab) {
     return `<div class="list">${others.sort((a, b) => (b.t || 0) - (a.t || 0)).map((p) => { const car = cleanCar((p.cars || [])[0]); const d = car && carDef(car.id); return `<div class="row frow"><span class="ic"><span class="sw" style="width:30px;height:30px;border-radius:9px;background:${car ? car.paint : '#ccc'}"></span></span><span class="mid"><b>${esc(nameOf(p.uid))}</b><small>${esc(cleanBrand(p.brand).name)} · Level ${clamp(Number(p.lvl) || 1, 1, MAX_LEVEL)} · ${Number(p.nCars) || 0} cars · ${Number(p.bays) || 2} bays</small>${d ? `<small>Race car: ${esc(d.name)} · PI ${carStats(car).pi}</small>` : ''}</span><span class="end fbtns"><button class="btn sm ghost" data-act="visit" data-a="${esc(p.uid)}">Visit</button>${car ? `<button class="btn sm red" data-act="ghost" data-a="${esc(p.uid)}">Race</button>` : ''}<button class="btn sm gold" data-act="giftPick" data-a="${esc(p.uid)}">Gift</button><button class="btn sm ${(S.chatNew || {})[p.uid] ? 'mint' : 'ghost'}" data-act="chatDm" data-a="${esc(p.uid)}">${(S.chatNew || {})[p.uid] ? 'New message' : 'Chat'}</button></span></div>`; }).join('')}</div><p class="note">Ghost races put you against a friend's race car driven by the computer. Uses 1 fuel.</p>`;
   }
   if (tab === 'board') {
-    const kinds = [['lvl', 'Level'], ['best', 'Drag time'], ['sw', 'Sprint wins'], ['rare', 'Rare cars']];
+    const kinds = [['lvl', 'Level'], ['best', 'Drag time'], ['rl', BL_NAME], ['sw', 'Sprint wins'], ['rare', 'Rare cars']];
     const all = NET.players.filter(realFriend); if (NET.me) all.push({ ...profileDoc() });
-    const val = (p) => { const st = p.st || {}; return boardKind === 'lvl' ? Number(p.lvl) || 0 : boardKind === 'best' ? Number(st.best) || null : boardKind === 'sw' ? Number(st.sw) || 0 : Number(st.rare) || 0; };
-    const low = boardKind === 'best';
+    const val = (p) => { const st = p.st || {}; return boardKind === 'lvl' ? Number(p.lvl) || 0 : boardKind === 'best' ? Number(st.best) || null : boardKind === 'sw' ? Number(st.sw) || 0 : boardKind === 'rl' ? Number(st.rl) || null : Number(st.rare) || 0; };
+    const low = boardKind === 'best' || boardKind === 'rl';
     const rows = all.filter((p) => val(p) !== null && val(p) !== 0).sort((a, b) => (low ? val(a) - val(b) : val(b) - val(a))).slice(0, 30);
-    const fmtV = (v) => (boardKind === 'best' ? v.toFixed(2) + 's' : fmt(v));
+    const fmtV = (v) => (boardKind === 'best' ? v.toFixed(2) + 's' : boardKind === 'rl' ? '#' + v : fmt(v));
     return `<div class="opts">${kinds.map(([k, n]) => `<button class="opt ${boardKind === k ? 'on' : ''}" data-act="board" data-a="${k}">${n}</button>`).join('')}</div><div class="list board">${rows.length ? rows.map((p, i) => `<div class="row ${p.uid === NET.me ? 'sel' : ''}"><span class="ic"><b class="rank r${i + 1}">${i + 1}</b></span><span class="mid"><b>${p.uid === NET.me ? 'You' : esc(nameOf(p.uid))}</b></span><span class="end"><span class="tag x">${fmtV(val(p))}</span></span></div>`).join('') : '<div class="empty">No scores yet.</div>'}</div>`;
   }
   if (tab === 'gifts') {
