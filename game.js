@@ -184,6 +184,7 @@ function sanitize(s) {
       used.add(w.model); }); }
   { const used = new Set(); s.bays.forEach((b) => { if (b.crew && (!s.crew.includes(b.crew) || used.has(b.crew))) b.crew = null; if (b.crew) used.add(b.crew); }); }
   s.autoSort = s.autoSort !== false;
+  s.driveThru = s.driveThru !== false;
   s.recep = { model: s.recep && CHAR_MODELS.includes(s.recep.model) ? s.recep.model : undefined, lv: clamp(Math.floor(num(s.recep && s.recep.lv, 0)), 0, 3) };
   for (const id of s.crew) if (!s.staff[id]) s.staff[id] = legacyStaff(CREW.find((c) => c.id === id));
   for (const k of Object.keys(s.staff)) if (!s.crew.includes(k)) delete s.staff[k];
@@ -1118,8 +1119,13 @@ function buildWorld() {
   for (let k = 0; k <= 3; k++) { const s = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 4.4), lineM); s.rotation.x = -Math.PI / 2; s.position.set(16.8 + k * 2.6, 0.026, 1.4); world.add(s); }
   box(8.4, 0.16, 0.25, zoneCurb, 20.7, 0, -2.5, world, false); box(0.25, 0.16, 7.2, zoneCurb, 24.9, 0, 1.1, world, false); box(0.25, 0.16, 7.2, zoneCurb, 16.5, 0, 1.1, world, false);
   cyl(0.06, 0.06, 2.2, fenceM, 16.5, 0, -2.4, 8);
-  const psign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.8), new THREE.MeshStandardMaterial({ map: signTex('PARKING', '#2d6cdf', '#ffffff', 1024, 320), roughness: 0.6 }));
+  const psign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.8), new THREE.MeshStandardMaterial({ map: signTex('DRIVE-THRU', '#ff7a1a', '#ffffff', 1024, 320), roughness: 0.6 }));
   psign.position.set(16.5, 2.4, -2.36); world.add(psign);
+  // painted lane arrows: waiting cars roll from here into the next free bay
+  const arrowT = canvasTex(256, 128, (g2, w, h) => { g2.fillStyle = 'rgba(244,241,232,.92)'; g2.beginPath(); g2.moveTo(8, h / 2); g2.lineTo(70, 10); g2.lineTo(70, 40); g2.lineTo(248, 40); g2.lineTo(248, 88); g2.lineTo(70, 88); g2.lineTo(70, 118); g2.closePath(); g2.fill(); });
+  const arrowM = new THREE.MeshBasicMaterial({ map: arrowT, transparent: true, depthWrite: false });
+  [17.6, 21.8].forEach((x) => { const a = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.1), arrowM); a.rotation.x = -Math.PI / 2; a.position.set(x, 0.03, 5.9); world.add(a); });
+  const bayWord = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), new THREE.MeshBasicMaterial({ map: signTex('TO BAYS', 'rgba(0,0,0,0)', '#f4f1e8', 1024, 256), transparent: true, depthWrite: false })); bayWord.rotation.x = -Math.PI / 2; bayWord.position.set(23.6, 0.03, 5.9); world.add(bayWord);
   // shop edge: a yellow and black safety strip along the front of the bays
   const hz = new THREE.Mesh(new THREE.PlaneGeometry(26.2, 0.35), new THREE.MeshStandardMaterial({ map: canvasTex(256, 32, (c, w, h) => { c.fillStyle = '#1f2633'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffc533'; for (let x = -h; x < w + h; x += 32) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + 16, 0); c.lineTo(x + 32, 0); c.lineTo(x + 16, h); c.fill(); } }, [26, 1]), roughness: 0.8 }));
   hz.rotation.x = -Math.PI / 2; hz.position.set(2.5, 0.024, 4.38); world.add(hz);
@@ -2166,6 +2172,7 @@ function syncAllBtn() {
 }
 // what runs every half second: finish jobs, keep the bays sorted, repeat jobs, and the front desk
 const RECEP = [null, { c: 1200, l: 3, wait: 150, wage: 40 }, { c: 4000, l: 6, wait: 90, wage: 80 }, { c: 12000, l: 10, wait: 45, wage: 140 }];
+const DRIVE_WAIT = 9000;
 function autoTick() {
   finishJobs();
   autoAssign();
@@ -2174,6 +2181,14 @@ function autoTick() {
     const c = S.curb.filter((x) => x.job === b.repeat).sort((p, q) => p.arrived - q.arrived)[0];
     if (c && canLead(b.crew, jobById(c.job))) startCurbInBay(c.key, i);
   });
+  // drive-through: once a car has lined up for a moment, it rolls into any free bay whose worker can do the job
+  if (S.driveThru !== false) {
+    const t = now();
+    for (const c of [...S.curb].sort((p, q) => p.arrived - q.arrived)) {
+      if (t - c.arrived < DRIVE_WAIT) continue;
+      const i = bestBayFor(jobById(c.job)); if (i >= 0) { startCurbInBay(c.key, i); break; }
+    }
+  }
   if (S.recep.lv > 0) {
     const wait = RECEP[S.recep.lv].wait * 1000, t = now();
     for (const c of [...S.curb].sort((p, q) => p.arrived - q.arrived)) {
@@ -2190,6 +2205,7 @@ function openBayInfo(i) {
     const jobs = JOBS.filter((j) => j.l <= S.level);
     return `<div class="sec">Worker for this bay</div><div class="seat">${chips}<button class="chip ${!b.crew ? 'on' : ''}" data-act="bayCrew" data-a="" data-b="${i}">Nobody</button></div>
     <div class="row"><span class="mid"><b>Auto-assign</b><small>Best worker in Bay 1, next best in Bay 2 and so on. It re-sorts when you hire or train someone.</small></span><span class="end"><button class="btn sm ${S.autoSort ? 'gold' : 'ghost'}" data-act="autoSort">${S.autoSort ? 'On' : 'Off'}</button></span></div>
+    <div class="row"><span class="mid"><b>Drive-through</b><small>Waiting cars roll into a free bay by themselves and its worker starts right away. Turn it off to pick each car yourself.</small></span><span class="end"><button class="btn sm ${S.driveThru !== false ? 'gold' : 'ghost'}" data-act="driveThru">${S.driveThru !== false ? 'On' : 'Off'}</button></span></div>
     <div class="sec">Keep doing</div><div class="seat"><button class="chip ${!b.repeat ? 'on' : ''}" data-act="bayRepeat" data-a="" data-b="${i}">Any job</button>${jobs.map((j) => `<button class="chip ${b.repeat === j.id ? 'on' : ''}" data-act="bayRepeat" data-a="${j.id}" data-b="${i}">${esc(j.name)}</button>`).join('')}</div>
     <p class="note">Pick a job and this bay pulls in the next customer who wants it by itself. With "Any job" it waits for you${S.recep.lv ? ' or the front desk' : ''}.</p>
     ${b.job ? '' : S.curb.length ? `<button class="btn wide" data-act="goCurb">See waiting customers (${S.curb.length})</button>` : `<p class="note">Nobody is waiting. The next customer pulls up in about ${fmtT(Math.max(20, (S.nextCurb - now()) / 1000))}.</p>`}`;
@@ -2198,6 +2214,7 @@ function openBayInfo(i) {
 ACTS_LATE.push(() => {
   ACTS.bayCrew = (id, i) => { assignBay(+i, id || null); AU.click(); renderSheet(); if (id) toast(`${crewDef(id).name.replace(/ ".*?"/, '').split(' ')[0]} works Bay ${+i + 1} now. Auto-assign is off.`); };
   ACTS.bayRepeat = (id, i) => { const b = S.bays[+i]; if (!b) return; b.repeat = id && b.repeat !== id ? id : null; AU.click(); renderSheet(); saveSoon(); if (b.repeat) toast(`Bay ${+i + 1} keeps doing ${jobById(b.repeat).name}.`, 'good'); };
+  ACTS.driveThru = () => { S.driveThru = S.driveThru === false; AU.click(); renderSheet(); saveSoon(); toast(S.driveThru ? 'Drive-through on: cars roll into free bays by themselves' : 'Drive-through off: tap each car to start it'); };
   ACTS.autoSort = () => { S.autoSort = !S.autoSort; if (S.autoSort) autoAssign(true); AU.click(); renderSheet(); saveSoon(); };
   ACTS.goCurb = () => { closeSheet(); zoomArea('curb'); };
   ACTS.recepUp = () => {
@@ -4969,7 +4986,7 @@ function updateHint() {
   const h = $('#hint'); let txt = '';
   if (RACE.active || UI.view || !$('#modal').hidden || camState.scene !== 'shop') { h.hidden = true; return; }
   const anyJob = S.bays.some((b) => b.job), anyDone = S.bays.some((b) => b.job && now() >= b.job.end);
-  if (S.tut === 0 && !anyJob) txt = S.curb.length ? 'Tap a waiting customer car to start a job' : 'Customers pull up out front. Tap their car to start';
+  if (S.tut === 0 && !anyJob) txt = S.curb.length ? (S.driveThru !== false ? 'Customers roll into a free bay by themselves. Tap one to send it now' : 'Tap a waiting customer car to start a job') : 'Customers pull up at the drive-through. Tap their car to start';
   else if (S.stats.jobs <= 3 && S.bays.some((b) => b.cash)) txt = 'Job done! Tap the cash by the bay';
   else if (S.tut <= 1 && anyDone) txt = 'Done! The car leaves by itself';
   else if (S.tut === 2 && S.stats.races === 0 && S.stats.jobs >= 2) txt = 'Try the Race button for quick cash';
