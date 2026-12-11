@@ -4656,7 +4656,7 @@ function raceView(tab) {
   if (tab === 'bl') return top + blSection();
   if (tab === 'friends') return top + friendRaceSection();
   if (tab === 'games') return `${top}<div class="sec">Mini games</div><div class="list">
-    <div class="row rcRow"><span class="rcType" style="--rt:var(--red)">${ICON.flag}</span><span class="mid"><b>Tap Sprint</b><small>Tap fast to go fast. Beat two rivals down a 260 m strip. Uses 1 fuel.</small></span><span class="end"><button class="btn sm gold" data-act="sprintPick" ${away ? 'disabled' : ''}>Play</button></span></div>
+    <div class="row rcRow"><span class="rcType" style="--rt:var(--red)">${ICON.flag}</span><span class="mid"><b>Tap Sprint</b><small>Tap fast to beat two rivals. Uses 1 fuel.</small></span><span class="end"><button class="btn sm gold" data-act="sprintPick" ${away ? 'disabled' : ''}>Play</button></span></div>
     <div class="row rcRow"><span class="rcType" style="--rt:#a35bd6">${ICON.star}</span><span class="mid"><b>Sunday Car Show</b><small>Judges score your car's looks and speed. Uses 1 fuel.</small></span><span class="end"><span class="rcPrize"><span class="tag c">${fmt(showPrize(1))}</span></span><button class="btn sm gold" data-act="carShow" ${away ? 'disabled' : ''}>Enter</button></span></div>
     </div>${cashSection(car, away)}`;
   const open = RACE_TIERS.filter((t) => t.l <= S.level), locked = RACE_TIERS.filter((t) => t.l > S.level);
@@ -4714,7 +4714,7 @@ let blShowOld = false;
 ACTS.blOld = () => { blShowOld = !blShowOld; AU.click(); renderSheet(); };
 function blRow(b, kind) {
   const d = carDef(b.car), tier = tierOf(b.car);
-  return `<div class="row ${kind === 'next' ? 'sel' : ''}"><span class="ic"><span class="rank">#${b.rank}</span></span><span class="mid"><b>${esc(b.name)}${b.boss ? ' <span class="tag" style="color:var(--red2)">Boss</span>' : ''}</b><small>${typeTag(b.type || 'street')} ${esc(d.name)} · ${tier.t}-tier · PI ${blPi(b)}</small>${kind === 'next' ? `<small>Your car: ${fitTag(S.cars.find((c) => c.uid === S.activeCar) || S.cars[0], b.type || 'street')}</small>` : ''}<small>${kind === 'next' ? `${b.eng ? `Engine ${b.eng}` : 'Stock engine'} · Tires ${b.tires} · Gearbox ${b.gear}${b.nitro ? ' · Nitrous' : ''}${b.bm ? ` · ${BLACK_MARKET[b.bm].name}` : ''}` : `Beaten${(S.bl.wins[b.rank] || 0) > 1 ? ` ${S.bl.wins[b.rank]}x` : ''}${S.bl.slip[b.rank] ? ' · slip won' : ''}`}</small></span><span class="end"><button class="btn sm ${kind === 'next' ? 'red' : 'ghost'}" data-act="blGo" data-a="${b.rank}" ${carBusy(S.activeCar) ? 'disabled' : ''}>${kind === 'next' ? 'Race' : 'Rematch'}</button></span></div>`;
+  return `<div class="row ${kind === 'next' ? 'sel' : ''}"><span class="ic"><span class="rank">#${b.rank}</span></span><span class="mid"><b>${esc(b.name)}${b.boss ? ' <span class="tag" style="color:var(--red2)">Boss</span>' : ''}</b><small>${typeTag(b.type || 'street')} ${esc(d.name)} · ${tier.t}-tier · PI ${blPi(b)}</small>${kind === 'next' ? `<small>${fitTag(S.cars.find((c) => c.uid === S.activeCar) || S.cars[0], b.type || 'street')}</small>` : ''}${kind === 'next' ? '' : `<small>Beaten${(S.bl.wins[b.rank] || 0) > 1 ? ` ${S.bl.wins[b.rank]}x` : ''}${S.bl.slip[b.rank] ? ' · slip won' : ''}</small>`}</span><span class="end"><button class="btn sm ${kind === 'next' ? 'red' : 'ghost'}" data-act="blGo" data-a="${b.rank}" ${carBusy(S.activeCar) ? 'disabled' : ''}>${kind === 'next' ? 'Race' : 'Rematch'}</button></span></div>`;
 }
 function blSection() {
   if (!blOpen()) {
