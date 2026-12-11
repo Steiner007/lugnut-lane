@@ -783,3 +783,4 @@ body.raceBusy #nav,body.raceBusy #hud,body.raceBusy #sheet,body.raceBusy #waitBt
 /* long pop-ups keep their buttons in reach on short screens */
 #modal .card .acts:last-child{position:sticky;bottom:-18px;background:var(--paper);padding:8px 0 6px;margin-bottom:-6px}
 .menuSw{flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:4px}.menuSw .btn{flex:1 1 auto}#gemPill{cursor:pointer}
+.mid .tag.sk{align-self:flex-start;width:auto}

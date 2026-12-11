@@ -3070,8 +3070,7 @@ function openBay(i) {
       return `<div class="row"><span class="ic">${ICON.wrench}</span><span class="mid"><b>${esc(job.name)}</b><small>${c ? `${esc(c.name)} is on it` : 'You did this one by hand'}${(j.helpers || []).length ? ` with ${j.helpers.map((h) => esc(crewDef(h).name)).join(' and ')}` : ''}${j.bonus ? ' · +30% tip' : ''}</small><div class="progress"><b style="width:${clamp(((now() - j.start) / (j.end - j.start)) * 100, 0, 100)}%"></b></div></span><span class="end"><span class="tag t">${rem > 0 ? fmtT(rem) + ' left' : 'Done!'}</span><span class="tag c">${fmt(jobPay(job, j.crew, j.bonus))}</span></span></div>
       <div class="row"><span class="mid"><b>Keep doing ${esc(job.name)}</b><small>When this car leaves, the bay pulls in the next customer who wants the same job.</small></span><span class="end"><button class="btn sm ${S.bays[i].repeat === job.id ? 'gold' : 'ghost'}" data-act="bayRepeat" data-a="${job.id}" data-b="${i}">${S.bays[i].repeat === job.id ? 'On' : 'Off'}</button></span></div>
       ${c && rem > 15 ? helperRow(i) : ''}
-      <p class="note">When it's done the car drives out by itself and the cash waits by the bay.</p>
-      ${rem > 0 ? `<button class="btn gold wide" data-act="rush" data-a="${i}">Rush now for <span class="tag g">${cost}</span></button>` : ''}${rem > 0 ? upgPitch() : ''}`;
+      ${rem > 0 ? `<button class="btn gold wide" data-act="rush" data-a="${i}">Rush now for <span class="tag g">${cost}</span></button>` : ''}`;
     });
     UI.live = true;
     return;
@@ -3081,8 +3080,7 @@ function openBay(i) {
   openSheet(`Bay ${i + 1}: pick a job`, () => {
     const free = freeCrew().length;
     return `${orderRow()}
-      <p class="note">${free ? `${free} of your crew ${free === 1 ? 'is' : 'are'} free.` : 'All your crew are busy, but you can do a job yourself.'} Harder jobs need a skilled lead.</p>
-      ${upgPitch()}<div class="sec">Jobs</div><div class="list">${JOBS.filter((j) => j.l <= S.level + 2).map((j) => jobRow(j, pickLead(j))).join('')}</div>
+      ${free ? '' : '<p class="note">All your crew are busy, but you can do a job yourself.</p>'}<div class="sec">Jobs</div><div class="list">${JOBS.filter((j) => j.l <= S.level + 2).map((j) => jobRow(j, pickLead(j))).join('')}</div>
       <p class="note">Short jobs pay the most per hour. Long jobs are for when you're away.</p>`;
   });
 }
