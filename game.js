@@ -15,7 +15,8 @@ import * as RP from './race.js';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
-const now = () => Date.now();
+let TW = 0; // a time offset only the test bots use (always 0 in play)
+const now = () => Date.now() + TW;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(rand(a, b + 1));
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -3370,7 +3371,7 @@ ACTS.buyCarYes = async (id) => {
 
 // one car is 25% off each day, picked from cars you can buy at your level
 function dailyDeal() {
-  const d = new Date(); const seed = d.getFullYear() * 400 + d.getMonth() * 32 + d.getDate();
+  const d = new Date(now()); const seed = d.getFullYear() * 400 + d.getMonth() * 32 + d.getDate();
   const pool = CARS.filter((c) => c.price > 0 && c.l <= S.level); if (!pool.length) return null;
   return pool[seed % pool.length].id;
 }
@@ -3393,7 +3394,17 @@ function upgView() {
       const end = own ? '<span class="tag x">Owned</span>' : next ? (lock ? `<span class="tag t">Lv ${t.l}</span>` : `<button class="btn sm" data-act="buyUpg" data-a="${br.id}"><span class="tag c">${fmt(t.c)}</span></button>`) : `<span class="tag t">${lock ? `Lv ${t.l}` : fmt(t.c)}</span>`;
       return `<div class="node ${own ? 'own' : next ? 'next' : 'later'}"><i class="pip"></i><span class="mid"><b>${esc(t.name)}</b><small>${esc(desc)}</small></span><span class="end">${end}</span></div>`;
     }).join('')}</div>`;
-  }).join('')}`;
+  }).join('')}${comfortTree()}`;
+}
+// customer comfort: the old waiting-area steps, bought here one at a time. Each step means bigger tips on crew jobs.
+function comfortTree() {
+  const nx = waitNext(), n = WAIT_PATH.filter(waitOwn).length;
+  return `<div class="tree"><div class="treeHead"><span class="ic">${ICON.star}</span><span class="mid"><b>Customer comfort</b><small>Tips on crew jobs +${Math.round(loungeTip() * 100)}%</small></span><span class="tag x">${n}/${WAIT_PATH.length}</span></div>${WAIT_PATH.map((st, k) => {
+    const d = waitDef(st), own = waitOwn(st), next = k === nx, lock = d.l > S.level;
+    const what = st.k === 'seat' ? `Tips +${Math.round(d.tip * 100)}% in all from seating` : `Tips +${Math.round(d.tip * 100)}%`;
+    const end = own ? '<span class="tag x">Owned</span>' : next ? (lock ? `<span class="tag t">Lv ${d.l}</span>` : `<button class="btn sm" data-act="waitBuy" data-a="${k}"><span class="tag c">${fmt(d.price)}</span></button>`) : `<span class="tag t">${lock ? `Lv ${d.l}` : fmt(d.price)}</span>`;
+    return `<div class="node ${own ? 'own' : next ? 'next' : 'later'}"><i class="pip"></i><span class="mid"><b>${esc(d.name)}</b><small>${what}</small></span><span class="end">${end}</span></div>`;
+  }).join('')}</div>`;
 }
 ACTS.buyUpg = (id) => {
   const br = SHOP_TREE.find((b) => b.id === id), t = br && upgNext(br); if (!t) return;
@@ -4667,14 +4678,16 @@ async function startRace(tier, opts = {}) {
   // rivals are matched near your car's PI, inside the tier's band
   let opi = Math.round(clamp(ms.pi + (S.stats.races < 3 ? rand(-100, -45) : rand(-70, 35)), tier.pi[0], tier.pi[1])); // first races are gentle
   let oppDef = CARS.filter((x) => !x.special && fitFor(x.model, rtype) !== 'poor').sort((a, b) => Math.abs(carStats({ id: a.id, eng: 0, tires: 0, gear: 0, nitro: 0 }).pi - opi) - Math.abs(carStats({ id: b.id, eng: 0, tires: 0, gear: 0, nitro: 0 }).pi - opi))[randi(0, 2)];
-  let ohp = Math.max(80, (opi - 80 - 35) / 0.9);
+  // rivals carry about the same parts as you, so a matched PI means a matched race (not a stock car with a huge engine)
+  const otires = me.tires || 0, ogear = me.gear || 0, onitro = me.nitro ? 1 : 0;
+  let ohp = Math.max(80, (opi - 80 - otires * 20 - ogear * 15 - onitro * 30) / 0.9);
   const look = opts.opp && opts.opp.look;
   if (look) { oppDef = carDef(look.id); const os = carStats(look); ohp = os.hp; opi = opts.opp.pi || os.pi; }
   const bl = opts.bl || null;
   if (bl) { oppDef = carDef(bl.car); ohp = carDef(bl.car).hp * (1 + 0.12 * bl.eng) * (BM_POWER[bl.bm] || 1); opi = Math.round(ohp * 0.9 + 80 + bl.tires * 20 + bl.gear * 15 + bl.nitro * 30); }
   await need(['car:' + md.model, 'car:' + oppDef.model]);
   R = {
-    tier, phase: 'pre', t: 0, light: -1, me: makeRacer(ms.hp * myFit.mult * dMult, me.tires, me.gear, me.nitro, null, bmOf(me)), op: bl ? makeRacer(ohp * FIT[fitFor(oppDef.model, rtype)].mult, bl.tires, bl.gear, bl.nitro, bl.ai, bl.bm) : makeRacer(ohp, look ? look.tires : 1, look ? look.gear : 1, 0, tier.ai), bl,
+    tier, phase: 'pre', t: 0, light: -1, me: makeRacer(ms.hp * myFit.mult * dMult, me.tires, me.gear, me.nitro, null, bmOf(me)), op: bl ? makeRacer(ohp * FIT[fitFor(oppDef.model, rtype)].mult, bl.tires, bl.gear, bl.nitro, bl.ai, bl.bm) : makeRacer(ohp, look ? look.tires : otires, look ? look.gear : ogear, look ? look.nitro || 0 : onitro, tier.ai), bl,
     live: opts.live ? { ...opts.live } : null, cash: !!opts.cash && !opts.bl && !opts.live, wager: opts.opp && !opts.bl ? wagerOk(opts.wager) : 0,
     oppName: bl ? `#${bl.rank} ${bl.name}` : opts.opp ? opts.opp.name : pick(RIVALS), oppPi: opi, jump: false, greenAt: 0, result: null, msgT: 0,
   };
@@ -5001,42 +5014,14 @@ const loungeTip = () => LOUNGE_SEATS[S.lounge.seat].tip + LOUNGE_ADDS.reduce((a,
 const LZ = SHOP_Z1 + 0.62; // seats sit just outside the lounge window, facing the street
 const seatX = (k) => 9.75 + k * 0.9;
 const LOUNGE = { g: null, label: null, guests: [] };
-function syncLounge() {
-  if (LOUNGE.g) { world.remove(LOUNGE.g); LOUNGE.g.traverse((o) => o.geometry && o.geometry.dispose()); }
-  const g = LOUNGE.g = new THREE.Group(); world.add(g);
-  const tier = S.lounge.seat, legM = mat(tier >= 3 ? '#c9a24a' : '#6b7280', { metalness: 0.5, roughness: 0.4 });
-  const seatC = ['#9aa3ad', '#2fb3a0', '#3b82c4', '#6b3d22'][tier], backC = ['#7d8691', '#249484', '#2f6aa3', '#55301a'][tier];
-  const sm = mat(seatC, { roughness: tier === 3 ? 0.35 : 0.8 }), bm = mat(backC, { roughness: tier === 3 ? 0.35 : 0.8 });
-  const n = LOUNGE_SEATS[tier].n;
-  if (tier <= 1) {
-    for (let k = 0; k < n; k++) {
-      const x = seatX(k);
-      box(0.62, tier ? 0.14 : 0.05, 0.56, sm, x, 0.44, LZ, g, false);
-      box(0.62, 0.55, tier ? 0.12 : 0.05, bm, x, 0.5, LZ - 0.28, g, false);
-      for (const [dx, dz] of [[-0.27, -0.24], [0.27, -0.24], [-0.27, 0.24], [0.27, 0.24]]) box(0.05, 0.44, 0.05, legM, x + dx, 0, LZ + dz, g, false);
-    }
-  } else {
-    const w = n * 0.9 + 0.3, cx = seatX(0) + (n - 1) * 0.45;
-    box(w, 0.22, 0.72, bm, cx, 0.16, LZ, g, false);
-    for (let k = 0; k < n; k++) box(0.84, 0.16, 0.62, sm, seatX(k), 0.38, LZ + 0.03, g, false);
-    box(w, 0.62, 0.2, bm, cx, 0.38, LZ - 0.3, g, false);
-    for (const sx of [-1, 1]) box(0.16, 0.5, 0.72, bm, cx + sx * (w / 2 - 0.08), 0.16, LZ, g, false);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.07, 0.16, 0.07, legM, cx + sx * (w / 2 - 0.1), 0, LZ + sz * 0.3, g, false);
-  }
-  // an awning over the seats
-  const aw = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.08, 1.3), mat(tier >= 2 ? '#e8504a' : '#22b89a')); aw.position.set(seatX(0) + 1.35, 2.75, SHOP_Z1 + 0.62); aw.rotation.x = 0.18; g.add(aw);
-  if (S.lounge.add.mags) { box(0.42, 0.7, 0.3, mat('#7a4b2a'), 9.05, 0, LZ, g, false); ['#e84a3c', '#ffc21a', '#5b8def'].forEach((c, k) => box(0.3, 0.2, 0.03, mat(c), 9.05, 0.32 + k * 0.13, LZ + 0.16, g, false)); }
-  if (S.lounge.add.coffee) { box(0.7, 0.85, 0.5, mat('#3a3f4a'), 15.0, 0, LZ, g, false); const cm = ASSETS['furn:kitchenCoffeeMachine']; if (cm) { const o = cm.scene.clone(true); o.scale.multiplyScalar(1.5); o.position.set(15.0, 0.85, LZ); g.add(o); } }
-  if (S.lounge.add.snacks) { box(0.75, 1.75, 0.6, mat('#d23b3b'), 15.0, 0, LZ + 0.95, g, true); const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.0), new THREE.MeshStandardMaterial({ color: '#bfe6ff', emissive: '#6fb8ff', emissiveIntensity: 0.35, roughness: 0.2 })); gl.position.set(15.0, 1.05, LZ + 1.26); g.add(gl); }
-  if (S.lounge.add.wifi) { const sg = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.36), new THREE.MeshStandardMaterial({ map: signTex('FREE WI-FI', '#1f2633', '#7ef0cf', 512, 200), roughness: 0.6 })); sg.position.set(seatX(0) + 1.35, 2.2, SHOP_Z1 + 0.06); g.add(sg); }
-  if (!LOUNGE.label) { LOUNGE.label = makeLabel('', () => openLounge()); LOUNGE.label.set('<div class="plus">Waiting area</div>'); }
-  LOUNGE.label.pos.set(seatX(0) + 1.3, 1.5, LZ + 0.4);
-  // anyone sitting on a seat that no longer exists moves to a free one or leaves
-  LOUNGE.guests.forEach((gu) => { if (gu.seat >= n && gu.state === 'sit') { const fs = freeSeat(); if (fs < 0) guestGo(gu); else { gu.seat = fs; seatGuest(gu); } } });
+function syncLounge() { // the outdoor waiting area was removed; comfort upgrades now live in Store, Upgrades
+  if (LOUNGE.g) { world.remove(LOUNGE.g); LOUNGE.g.traverse((o) => o.geometry && o.geometry.dispose()); LOUNGE.g = null; }
+  if (LOUNGE.label) { LOUNGE.label.remove(); LOUNGE.label = null; }
 }
 const freeSeat = () => { const n = LOUNGE_SEATS[S.lounge.seat].n; for (let k = 0; k < n; k++) if (!LOUNGE.guests.some((g) => g.seat === k && g.state !== 'leave')) return k; return -1; };
 function seatGuest(gu) { const ch = gu.ch; ch.obj.position.set(seatX(gu.seat), S.lounge.seat >= 2 ? 0.1 : 0.12, LZ - 0.05); ch.obj.rotation.y = 0; ch.play('sit'); gu.state = 'sit'; }
 function guestArrives(bay, from, instant) {
+  return; // drivers no longer wait out front
   if (!S.bays[bay] || !S.bays[bay].job || !S.bays[bay].job.crew || LOUNGE.guests.some((g) => g.bay === bay) || RACE.active) return;
   const seat = freeSeat();
   const ch = makeChar(pick(CHAR_MODELS), 1.55); world.add(ch.obj);
@@ -5070,26 +5055,14 @@ function loungeTick(dt) {
     }
   }
 }
-function syncGuests() { S.bays.forEach((b, i) => { if (b.job && b.job.crew && !LOUNGE.guests.some((g) => g.bay === i)) guestArrives(i, null, true); }); }
-function openLounge() {
-  AU.click();
-  openSheet('Waiting area', () => {
-    const nx = waitNext();
-    return `<p class="note">Drivers wait out front while your crew works on their car. Fix the waiting area up one step at a time: every step means bigger tips on crew jobs. Right now <b>+${Math.round(loungeTip() * 100)}%</b>.</p>
-    <div class="tree"><div class="node own"><i class="pip"></i><span class="mid"><b>${esc(LOUNGE_SEATS[0].name)}</b><small>Where everyone starts</small></span><span class="end"><span class="tag x">Out front</span></span></div>${WAIT_PATH.map((st, k) => {
-      const d = waitDef(st), own = waitOwn(st), next = k === nx, lock = d.l > S.level;
-      const what = st.k === 'seat' ? `Swap to ${d.n} seats · tips +${Math.round(d.tip * 100)}% in all` : `Tips +${Math.round(d.tip * 100)}%`;
-      const end = own ? '<span class="tag x">Out front</span>' : next ? (lock ? `<span class="tag t">Lv ${d.l}</span>` : `<button class="btn sm gold" data-act="waitBuy" data-a="${k}">${fmt(d.price)}</button>`) : `<span class="tag t">${lock ? `Lv ${d.l}` : fmt(d.price)}</span>`;
-      return `<div class="node ${own ? 'own' : next ? 'next' : 'later'}"><i class="pip"></i><span class="mid"><b>${esc(d.name)}</b><small>${what}</small></span><span class="end">${end}</span></div>`;
-    }).join('')}</div>${nx < 0 ? '<p class="note">The waiting area is done. Customers love it.</p>' : ''}`;
-  });
-}
+function syncGuests() { return; S.bays.forEach((b, i) => { if (b.job && b.job.crew && !LOUNGE.guests.some((g) => g.bay === i)) guestArrives(i, null, true); }); }
+function openLounge() { openShop('upg'); }
 ACTS.waitBuy = (k) => {
   k = +k; if (k !== waitNext()) return; const st = WAIT_PATH[k], d = waitDef(st);
   if (d.l > S.level) { toast(`Unlocks at level ${d.l}`, 'bad'); AU.error(); return; }
   if (!spend(d.price)) return;
   if (st.k === 'seat') { S.lounge.seat = Math.max(S.lounge.seat, st.n); confetti(30); } else S.lounge.add[st.id] = 1;
-  AU.buy(); toast(`${d.name} added out front!`, 'good'); syncLounge(); renderSheet(); saveSoon();
+  AU.buy(); toast(`${d.name} added! Tips on crew jobs are now +${Math.round(loungeTip() * 100)}%`, 'good'); renderSheet(); saveSoon();
 };
 /* ------------------------------------------------------------------ offline + daily */
 function welcomeBack(awayMs) {
@@ -5106,10 +5079,10 @@ function welcomeBack(awayMs) {
   if (S.curb.length) lines.push(`${S.curb.length} customer${S.curb.length > 1 ? 's' : ''} at the curb`);
   return lines;
 }
-function todayStr(d = new Date()) { return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function todayStr(d = new Date(now())) { return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 function checkDaily(lines) {
   const today = todayStr(); if (S.daily.last === today) return false;
-  const y = new Date(); y.setDate(y.getDate() - 1);
+  const y = new Date(now()); y.setDate(y.getDate() - 1);
   const streak = S.daily.last === todayStr(y) ? Math.min(7, S.daily.streak + 1) : 1;
   S.daily = { last: today, streak };
   const coins = 80 * streak + 20 * S.level; const gems = streak === 7 ? 3 : streak >= 4 ? 1 : 0;
