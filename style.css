@@ -784,5 +784,5 @@ body.raceBusy #nav,body.raceBusy #hud,body.raceBusy #sheet,body.raceBusy #waitBt
 .menuSw{flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:4px}.menuSw .btn{flex:1 1 auto}#gemPill{cursor:pointer}
 .mid .tag.sk{align-self:flex-start;width:auto}
 /* sticky pop-up buttons blend into the cream card instead of a white band */
-#modal .card .acts:last-child{bottom:-14px;background:linear-gradient(rgba(244,239,227,0),#f4efe3 10px);margin-bottom:-4px}
+#modal .card .acts:last-child{bottom:-14px;background:none;margin-bottom:-4px}#modal .card.scrolls .acts:last-child{background:linear-gradient(rgba(244,239,227,0),#f4efe3 10px)}
 .menuSw{flex-wrap:nowrap}.menuSw .btn{flex:1 1 0;min-width:0;padding-left:6px;padding-right:6px;font-size:12px;white-space:nowrap}

@@ -2995,6 +2995,7 @@ function modal(html, { onBind } = {}) {
   const m = $('#modal'); $('#modalCard').innerHTML = html; m.hidden = false;
   bindActions($('#modalCard'));
   onBind && onBind($('#modalCard'));
+  const card = $('#modalCard'); requestAnimationFrame(() => card.classList.toggle('scrolls', card.scrollHeight > card.clientHeight + 2)); card.onscroll = () => card.classList.add('scrolls');
 }
 const modalQueue = [];
 function queueModal(fn) { if ($('#modal').hidden) fn(); else modalQueue.push(fn); }
@@ -6973,7 +6974,7 @@ async function boot() {
   }
   if (S.justMoved) { const sh = SHOPS[S.shop]; delete S.justMoved; modal(`<div class="burst">${S.shop + 1}</div><h3>Welcome to ${esc(sh.name)}</h3><p>All ${S.bays.length} bays are open and customers here pay ${Math.round(sh.pay * 100 - 100)}% more. Dex came along with the old tire iron and floor jack, so upgrades start over.</p><div class="acts"><button class="btn" data-act="closeModal">Open the doors</button></div>`); }
   else if (S.stats.jobs === 0 && S.stats.races === 0 && !S.tut && away < 1000) {
-    modal(`<div class="burst">1</div><h3>Welcome to Lugnut Lane</h3><p>Your aunt left you a one-bay garage, a floor jack, a tire iron, a Plodder 4-Door and one very eager mechanic, Dex. Time to make it the best shop in town.</p><ul><li>Tap customer cars when they pull up, fix them and collect the cash</li><li>Buy, style and race cars</li><li>Grow the garage while you're away</li></ul><div class="acts"><button class="btn ghost" data-act="howTo">How to play</button><button class="btn" data-act="closeModal">Open the shop</button></div>`);
+    modal(`<div class="burst">1</div><h3>Welcome to Lugnut Lane</h3><p>Your aunt left you a one-bay garage, a floor jack, a tire iron, a Plodder 4-Door and one very eager mechanic, Dex. Time to make it the best shop in town.</p><div class="acts"><button class="btn ghost" data-act="howTo">How to play</button><button class="btn" data-act="closeModal">Open the shop</button></div>`);
   }
   save();
   cloudInit();
