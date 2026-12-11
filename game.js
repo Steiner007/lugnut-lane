@@ -204,8 +204,9 @@ function sanitize(s) {
 let saveTimer = 0;
 let noSave = false;
 let saveCount = 0;
+const ADMIN = { on: false, taps: [] };
 function save() {
-  if (noSave || !S) return;
+  if (noSave || ADMIN.on || !S) return;
   S.lastSeen = now();
   const json = JSON.stringify(S);
   lsSet(SAVE_KEY, json);
@@ -225,7 +226,7 @@ function cloudSoon(delay = 15000) {
   CLOUD.timer = setTimeout(() => { CLOUD.timer = 0; cloudPush(); }, delay);
 }
 async function cloudPush() {
-  if (!CLOUD.ready || !S || noSave || CLOUD.busy) return;
+  if (!CLOUD.ready || !S || noSave || ADMIN.on || CLOUD.busy) return;
   const json = JSON.stringify(S);
   if (json === CLOUD.last) return;
   CLOUD.busy = true;
@@ -4209,7 +4210,7 @@ $('#menuBtn').onclick = () => {
   modal(`<h3>Lugnut Lane</h3><p>Level ${S.level} · ${S.stats.jobs} jobs done · $${fmt(S.stats.earned)} earned</p>
   <div class="acts" style="flex-direction:column"><button class="btn ghost wide" data-act="toggleMute">${S.muted ? 'Sound: off' : 'Sound: on'}</button><button class="btn ghost wide" data-act="gfx">Graphics: ${GFX.level === 'low' ? 'Light (faster)' : 'Fancy (glossy paint)'}</button><button class="btn ghost wide" data-act="howTo">How to play</button><button class="btn ghost wide" data-act="backup">Back up or move my save</button>${window.LUGNUT_NET ? `<button class="btn ghost wide" data-act="myName">My name for friends</button>` : ''}<button class="btn ghost wide" data-act="credits">Credits</button><button class="btn red wide" data-act="resetAsk">Start over</button><button class="btn wide" data-act="closeModal">Back to the shop</button></div>`);
 };
-$('#lvl').onclick = () => { AU.init(); AU.click(); const need = xpNeed(S.level); const next = unlocksAt(S.level + 1); modal(`<div class="burst">${S.level}</div><h3>Level ${S.level}</h3><p>${S.level >= MAX_LEVEL ? 'Max level. Legend status.' : `${fmt(need - S.xp)} XP to level ${S.level + 1}`}</p>${next.length ? `<p>Next level unlocks:</p><ul>${next.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="acts"><button class="btn" data-act="closeModal">Got it</button></div>`); };
+$('#lvl').onclick = () => { if (adminTap()) return; AU.init(); AU.click(); const need = xpNeed(S.level); const next = unlocksAt(S.level + 1); modal(`<div class="burst">${S.level}</div><h3>Level ${S.level}</h3><p>${S.level >= MAX_LEVEL ? 'Max level. Legend status.' : `${fmt(need - S.xp)} XP to level ${S.level + 1}`}</p>${next.length ? `<p>Next level unlocks:</p><ul>${next.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="acts"><button class="btn" data-act="closeModal">Got it</button></div>`); };
 
 ACTS.myName = () => { closeModal(); if (window.LUGNUT_NET) window.LUGNUT_NET.askName(true); };
 ACTS.backup = () => {
@@ -4787,6 +4788,56 @@ async function endRaceMode() {
   setNav('garage'); R = null;
 }
 
+
+/* ------------------------------------------------------------------ admin mode (local test sandbox)
+   Tap the level badge 5 times quickly, then enter the code. Nothing is saved, synced or shown to friends
+   while it's on, and leaving it reloads the real save exactly as it was. */
+const ADMIN_CODE = '2580';
+function adminTap() {
+  const t = Date.now(); ADMIN.taps = ADMIN.taps.filter((x) => t - x < 2500); ADMIN.taps.push(t);
+  if (ADMIN.taps.length < 5) return false;
+  ADMIN.taps = [];
+  if (ADMIN.on) { adminPanel(); return true; }
+  modal(`<h3>Test mode</h3><p>Enter the code.</p><input id="admCode" class="inp" inputmode="numeric" autocomplete="off" maxlength="8" style="width:100%;font-size:22px;text-align:center;letter-spacing:6px"><div class="acts"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn gold" data-act="adminGo">Open</button></div>`);
+  setTimeout(() => { const i = $('#admCode'); if (i) { i.focus(); i.onkeydown = (e) => { if (e.key === 'Enter') ACTS.adminGo(); }; } }, 50);
+  return true;
+}
+ACTS.adminGo = () => {
+  const i = $('#admCode'); if (!i) return;
+  if (i.value.trim() !== ADMIN_CODE) { AU.error(); i.value = ''; toast('Wrong code', 'bad'); return; }
+  clearTimeout(saveTimer); save(); // flush the real save first; from here on nothing is written
+  ADMIN.on = true;
+  if (NET.roomReady) NET.room.presence({ g: 'off' }).catch(() => {});
+  document.body.classList.add('admin');
+  let b = $('#adminBar'); if (!b) { b = document.createElement('div'); b.id = 'adminBar'; document.body.appendChild(b); }
+  b.innerHTML = `<b>TEST MODE</b> · nothing is saved <button data-act="adminPanel">Tools</button><button data-act="adminExit">Exit</button>`; bindActions(b);
+  closeModal(); AU.levelUp(); adminPanel();
+};
+function adminPanel() {
+  modal(`<h3>Test mode tools</h3><p class="note">Changes here are thrown away when you exit. Your real save is untouched.</p>
+  <div class="list">
+  <button class="row" data-act="adminDo" data-a="cash"><span class="mid"><b>+ $1,000,000</b></span></button>
+  <button class="row" data-act="adminDo" data-a="gems"><span class="mid"><b>+ 1,000 gems</b></span></button>
+  <button class="row" data-act="adminDo" data-a="lvl"><span class="mid"><b>+1 level</b><small>Now level ${S.level}</small></span></button>
+  <button class="row" data-act="adminDo" data-a="max"><span class="mid"><b>Max level</b><small>Unlocks every shop, race and part</small></span></button>
+  <button class="row" data-act="adminDo" data-a="fuel"><span class="mid"><b>Fill race fuel</b></span></button>
+  <button class="row" data-act="adminDo" data-a="jobs"><span class="mid"><b>Finish every job and trip now</b></span></button>
+  <button class="row" data-act="adminDo" data-a="cars"><span class="mid"><b>Add 5 random cars</b></span></button>
+  </div><div class="acts"><button class="btn ghost" data-act="closeModal">Close</button><button class="btn red" data-act="adminExit">Exit test mode</button></div>`);
+}
+ACTS.adminPanel = () => adminPanel();
+ACTS.adminDo = async (k) => {
+  if (!ADMIN.on) return;
+  if (k === 'cash') S.coins += 1e6;
+  else if (k === 'gems') S.gems += 1000;
+  else if (k === 'lvl' && S.level < MAX_LEVEL) { S.level++; S.xp = 0; }
+  else if (k === 'max') { S.level = MAX_LEVEL; S.xp = 0; }
+  else if (k === 'fuel') S.fuel = { n: FUEL_MAX, last: now() };
+  else if (k === 'jobs') { const t = now(); for (const b of S.bays) if (b.job) { b.job.start = t - 1; b.job.end = t; } for (const tr of S.trips || []) if (tr && tr.end) tr.end = t; }
+  else if (k === 'cars') { closeModal(); const ids = CARS.map((c) => c.id).filter((id) => !ownsCar(id)); for (let n = 0; n < 5 && ids.length && S.cars.length < MAX_CARS; n++) { const id = ids.splice(Math.floor(Math.random() * ids.length), 1)[0]; const d = carDef(id); await need(['car:' + d.model]); S.cars.push({ uid: S.nextUid++, id, paint: d.paint, finish: d.finish || 'gloss', glow: null, ride: 'stock', rims: 'stock', eng: 0, tires: 0, gear: 0, nitro: 0 }); } syncLot(); toast('Added cars'); return; }
+  AU.buy(); bumpHud(); syncFutureShops(); if (typeof syncBaysSoon === 'function') syncBaysSoon(); adminPanel();
+};
+ACTS.adminExit = () => { ADMIN.on = false; noSave = true; AU.whoosh(); location.reload(); };
 /* ------------------------------------------------------------------ offline + daily */
 function welcomeBack(awayMs) {
   const t = now();
@@ -5442,12 +5493,12 @@ function publishSoon() {
   pubTimer = setTimeout(() => { pubTimer = 0; pubLast = Date.now(); publishProfile(); }, Math.max(1500, pubLast + 8000 - Date.now()));
 }
 async function publishProfile() {
-  if (!NET.ready || !myName()) return;
+  if (!NET.ready || !myName() || ADMIN.on) return;
   const d = profileDoc(), key = JSON.stringify(d); if (key === NET.lastPub) return;
   try { await NET.db.doc('players/' + NET.me).set({ ...d, t: Date.now() }); NET.lastPub = key; NET.canWrite = true; } catch (e) { NET.canWrite = false; }
 }
 function setPresence(extra = {}) {
-  if (!NET.roomReady) return;
+  if (!NET.roomReady || ADMIN.on) return;
   const c = S.cars.find((x) => x.uid === S.activeCar) || S.cars[0];
   NET.room.presence({ g: 'lugnut', uid: NET.me || null, lvl: S.level, car: c ? { id: c.id, pi: carStats(c).pi } : null, busy: !!(RACE.active || MG.active), ...extra }).catch(() => {});
 }
