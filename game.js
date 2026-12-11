@@ -2308,7 +2308,7 @@ function updateSlotLabels() {
   for (let i = 0; i < DECOR_SLOTS; i++) {
     const L = slotLabels[i]; if (!L) continue;
     const d = S.decor.find((x) => x.slot === i);
-    if (!d) { const nx = i === freeSlot() && DECOR[i].l <= S.level; L.set(nx ? `<div class="plus">+ ${esc(DECOR[i].name)}</div>` : ''); L.show = !!L.html; L.pos.y = 0.9; continue; }
+    if (!d) { L.set(''); L.show = false; continue; } // no buy bubbles in the shop: lounge pieces are bought in Store › Decor
     const st = decorStored(d);
     L.pos.y = 2.3;
     if (st.n > 0) { L.set(`<div class="bubble sm">${ICON.coin}</div>`); L.show = true; }
@@ -3425,7 +3425,7 @@ function upgView() {
       const end = own ? '<span class="tag x">Owned</span>' : next ? (lock ? `<span class="tag t">Lv ${t.l}</span>` : `<button class="btn sm" data-act="buyUpg" data-a="${br.id}"><span class="tag c">${fmt(t.c)}</span></button>`) : `<span class="tag t">${lock ? `Lv ${t.l}` : fmt(t.c)}</span>`;
       return `<div class="node ${own ? 'own' : next ? 'next' : 'later'}"><i class="pip"></i><span class="mid"><b>${esc(t.name)}</b><small>${esc(desc)}</small></span><span class="end">${end}</span></div>`;
     }).join('')}</div>`;
-  }).join('')}${comfortTree()}`;
+  }).join('')}${comfortTree()}<div class="sec">Front desk</div>${deskView()}`;
 }
 // customer comfort: the old waiting-area steps, bought here one at a time. Each step means bigger tips on crew jobs.
 function comfortTree() {
@@ -3462,11 +3462,25 @@ function openShop(tab = 'upg', slot = null) {
   openSheet('Store', (t) => shopView(t), { tabs: [['upg', 'Upgrades'], ['move', 'Move up'], ['decor', 'Decor'], ['bays', 'Bays'], ['style', 'Looks'], ['gems', 'Gems']], tab });
 }
 // Reception: applicants come to the front desk here, and you manage your crew
-async function openReception(tab) {
+async function openReception(tab) { // a small Hire pop-up with three people to pick from; the crew list opens from it
   setNav('reception');
   if (camState.scene !== 'reception') await goScene('reception');
-  openSheet('Reception', (t) => (t === 'crew' ? shopView('crew') : t === 'desk' ? deskView() : shopView('apps')), { tabs: [['apps', `Applicants${S.apps.length ? ` (${S.apps.length})` : ''}`], ['crew', 'Crew'], ['desk', 'Front desk']], tab: tab || (S.apps.length ? 'apps' : 'crew') });
+  if (tab === 'crew') { openSheet('Crew', () => crewView()); return; }
+  if (!S.apps.length) fillApps(); hireModal();
 }
+const HIRE_N = 3;
+function fillApps() { // keep three people at the desk; a new one walks in for each spot that opened up when the next round comes
+  let added = false;
+  while (S.apps.length < HIRE_N) { S.apps.push(genApplicant()); added = true; }
+  if (added) { syncApps(true); saveSoon(); refreshNavDots(); }
+}
+function hireModal() {
+  const full = S.crew.length >= CREW_MAX;
+  modal(`<h3>Hire</h3><p class="note">${full ? `Your crew is full (${CREW_MAX}). Let someone go to hire.` : S.apps.length ? `New faces in ${fmtT(Math.max(60, (S.appNext - now()) / 1000))}.` : `Nobody right now. New faces in ${fmtT(Math.max(60, (S.appNext - now()) / 1000))}.`}</p>
+  <div class="hirelist">${S.apps.slice(0, HIRE_N).map((a) => `<div class="hirecard ${a.leg ? 'legend' : ''}"><span class="av" style="background:${a.color}">${esc(a.name[0])}</span><span class="mid"><b>${a.leg ? '★ ' : ''}${esc(a.name)}</b><small>${STAFF_TYPES[a.type].name} · $${fmt(a.wage)}/day</small>${statLine(a, true)}</span><button class="btn sm gold" data-act="hireApp" data-a="${a.id}" ${full ? 'disabled' : ''}>Hire <span class="tag c">${fmt(fee(a))}</span></button></div>`).join('')}</div>
+  <div class="acts"><button class="btn ghost" data-act="myCrew">My crew (${S.crew.length})</button><button class="btn" data-act="closeModal">Done</button></div>`);
+}
+ACTS.myCrew = () => { AU.click(); closeModal(); openSheet('Crew', () => crewView()); };
 function freeSlot() { return S.decor.length < DECOR.length ? S.decor.length : -1; } // the next lounge piece in the set order
 function shopView(tab) {
   if (tab === 'upg') return upgView();
@@ -3574,9 +3588,9 @@ function appTick() {
   const before = S.apps.length; S.apps = S.apps.filter((a) => a.leaves > t); if (S.apps.length !== before) changed = true;
   if (t >= S.appNext) {
     S.appNext = t + rand(45, 75) * 60e3 / (deskScout() >= 0 ? 1.3 : 1); // about one an hour (was every 5 to 9 minutes)
-    if (S.apps.length < (deskScout() >= 0 ? 3 : 2)) { const a = genApplicant(); S.apps.push(a); changed = true; toast(a.leg ? `A legendary ${STAFF_TYPES[a.type].name.toLowerCase()} just walked in!` : `${a.name.split(' ')[0]} is here for an interview. See Reception.`, a.leg ? 'good' : ''); AU.tone(880, 0.1, 'triangle', 0.08); AU.tone(660, 0.14, 'triangle', 0.08, 0.12); }
+    if (S.apps.length < HIRE_N) { let a = null; while (S.apps.length < HIRE_N) { a = genApplicant(); S.apps.push(a); } changed = true; toast(a.leg ? `A legendary ${STAFF_TYPES[a.type].name.toLowerCase()} just walked in!` : 'New people are at the front desk looking for work.', a.leg ? 'good' : ''); AU.tone(880, 0.1, 'triangle', 0.08); AU.tone(660, 0.14, 'triangle', 0.08, 0.12); }
   }
-  if (changed) { syncApps(true); saveSoon(); refreshNavDots(); if (UI.view && (UI.view.title === 'Store' || UI.view.title === 'Reception') && !UI.pressing) renderSheet(); }
+  if (changed) { syncApps(true); saveSoon(); refreshNavDots(); if (UI.view && UI.view.title === 'Store' && !UI.pressing) renderSheet(); }
 }
 function payTick() {
   const t = now(); if (t < S.pay.last + PAY_EVERY) return;
@@ -3597,7 +3611,7 @@ ACTS.hireApp = async (id) => {
   S.staff[a.id] = finishStaff(a); S.crew.push(a.id);
   const ach = appChars[a.id]; let from = null; if (ach) { from = ach.obj.position.clone(); delete appChars[a.id]; world.remove(ach.obj); mechs.delete(ach); }
   spawnCrewChars(); const ch = crewChars[a.id]; if (ch && from) { ch.obj.position.copy(from); walkTo(ch, crewHomeSpot(a.id), () => { ch.play('idle'); arriveHome(ch, a.id, true); }); }
-  AU.levelUp(); if (a.leg) confetti(); toast(`${a.name} joined the crew!`, 'good'); autoAssign(); syncApps(); renderSheet(); refreshNavDots(); saveSoon();
+  AU.levelUp(); if (a.leg) confetti(); toast(`${a.name} joined the crew!`, 'good'); autoAssign(); syncApps(); if (!$('#modal').hidden && $('#modalCard .hirelist')) closeModal(); else renderSheet(); refreshNavDots(); saveSoon();
 };
 ACTS.passApp = (id) => { S.apps = S.apps.filter((x) => x.id !== id); AU.click(); syncApps(); renderSheet(); refreshNavDots(); saveSoon(); };
 ACTS.fireAsk = (id) => { const d = crewDef(id); if (!d) return; modal(`<h3>Let ${esc(d.name)} go?</h3><p>They leave today and you stop paying their ${fmt(d.wage)} a day. You don't get the signing fee back.</p><div class="acts"><button class="btn ghost" data-act="closeModal">Keep them</button><button class="btn red" data-act="fireYes" data-a="${id}">Let go</button></div>`); };
