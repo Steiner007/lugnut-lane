@@ -1460,18 +1460,18 @@ function dressPiece(key) {
     plate(tex, 3.4, 1.06, 6.8, WALL_H + 1.35, -6.45, backG, 1.4);
     anchor.set(6.8, WALL_H + 1.3, -6.4);
   } else if (key === 'parts') {
-    // a lit glass case of shiny premium parts by the lounge
-    const x = 9.6, z = -5.7, glass = new THREE.MeshStandardMaterial({ color: '#cfefff', transparent: true, opacity: 0.25, roughness: 0.05, metalness: 0.1, depthWrite: false });
-    B(1.6, 0.85, 0.7, ink, x, 0, z, g, true);
-    const gl = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.75, 0.6), glass); gl.position.set(x, 1.25, z); g.add(gl);
-    const lit = glowMat('#ffffff', 1.6, 0.8); B(1.5, 0.04, 0.6, lit, x, 1.6, z, g);
+    // a lit glass display of shiny premium parts, mounted on the back wall above the coffee corner
+    const x = 9.7, y = 2.05, z = -6.1, P = backG, glass = new THREE.MeshStandardMaterial({ color: '#cfefff', transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.1, depthWrite: false });
+    B(1.9, 0.1, 0.55, ink, x, y, z, P); B(1.9, 0.1, 0.55, ink, x, y + 0.9, z, P);
+    const gl = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.8, 0.5), glass); gl.position.set(x, y + 0.5, z); P.add(gl);
+    const lit = glowMat('#ffffff', 1.6, 0.8); B(1.8, 0.03, 0.45, lit, x, y + 0.86, z, P);
     const chrome = mat('#dfe5ec', { metalness: 0.95, roughness: 0.12 });
-    const t = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.05, 8, 20), chrome); t.position.set(x - 0.45, 1.12, z); g.add(t);
-    const t2 = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.32, 12), mat('#ff5a36', { metalness: 0.6, roughness: 0.3 })); t2.position.set(x, 1.05, z); g.add(t2);
-    const t3 = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.06, 6, 16), mat('#e8b93a', { metalness: 0.9, roughness: 0.2 })); t3.position.set(x + 0.45, 1.1, z); t3.rotation.y = 0.6; g.add(t3);
+    const t = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.06, 8, 20), chrome); t.position.set(x - 0.55, y + 0.38, z); P.add(t);
+    const t2 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.36, 12), mat('#ff5a36', { metalness: 0.6, roughness: 0.3 })); t2.position.set(x, y + 0.29, z); P.add(t2);
+    const t3 = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.07, 6, 16), mat('#e8b93a', { metalness: 0.9, roughness: 0.2 })); t3.position.set(x + 0.55, y + 0.35, z); P.add(t3);
     DRESS.anim.push((dt, T) => { t.rotation.y = T * 0.9; t3.rotation.y = 0.6 + T * 0.7; });
-    plate(signTex('PREMIUM PARTS', '#e8b93a', '#1f2633', 1024, 200), 2.2, 0.43, x, 3.5, -6.42, backG);
-    anchor.set(x, 1.2, z);
+    plate(signTex('PREMIUM PARTS', '#e8b93a', '#1f2633', 1024, 200), 2.0, 0.39, x, 3.35, -6.42, backG);
+    anchor.set(x, 2.4, z);
   } else if (key === 'fleet') {
     // flag poles on the roof: you have fleet clients now
     const cols = ['#2d6cdf', '#ff5a36', '#ffc533'];
@@ -1527,13 +1527,13 @@ function dressPiece(key) {
   } else if (key === 'lights') {
     // string lights zig-zag over the lounge
     const bulbG = new THREE.SphereGeometry(0.08, 8, 6), cols = ['#ffd27a', '#ff9ad5', '#9ae8ff', '#c6ff8a'];
-    const runs = [[9.6, -6.1, 15.3, -2.6], [15.3, -2.6, 9.6, 0.9], [9.6, 0.9, 15.3, 3.9]];
+    const runs = [[9.45, -4.6, 15.4, -1.0], [15.4, -1.0, 9.45, 2.4], [9.45, 2.4, 15.4, 3.9]];
     runs.forEach(([ax, az, bx, bz], r) => {
       const pts = []; const n = 10;
       for (let k = 0; k <= n; k++) { const t = k / n, p = new THREE.Vector3(lerp(ax, bx, t), 3.9 - Math.sin(t * Math.PI) * 0.45, lerp(az, bz, t)); pts.push(p); if (k > 0 && k < n) { const m = new THREE.MeshStandardMaterial({ color: cols[(k + r) % 4], emissive: cols[(k + r) % 4], emissiveIntensity: 1, roughness: 0.3 }); const b = new THREE.Mesh(bulbG, m); b.position.copy(p).y -= 0.1; g.add(b); DRESS.bulbs.push({ m, ph: k * 1.3 + r }); } }
       g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#2b3240' })));
     });
-    [[9.6, -6.1], [15.3, -2.6], [9.6, 0.9], [15.3, 3.9]].forEach(([x, z]) => C(0.035, 0.035, 3.95, ink, x, 0, z, 6));
+    [[9.45, -4.6], [15.4, -1.0], [9.45, 2.4], [15.4, 3.9]].forEach(([x, z]) => C(0.035, 0.035, 3.95, ink, x, 0, z, 6));
     anchor.set(12.4, 3.6, -1);
   } else if (key === 'express') {
     // a rooftop billboard for express road trips
@@ -1552,7 +1552,7 @@ function dressPiece(key) {
     // a little robot arm behind every bay you own
     const armM = mat('#ff8a2b', { roughness: 0.4, metalness: 0.3 }), jointM = mat('#30343d', { roughness: 0.5, metalness: 0.5 });
     for (let i = 0; i < S.bays.length; i++) {
-      const bx = bayX(i) - 1.05, bz = -5.75, root = new THREE.Group(); root.position.set(bx, 0, bz); g.add(root);
+      const bx = bayX(i) + (i === 0 ? 1.05 : -1.05), bz = -5.75, root = new THREE.Group(); root.position.set(bx, 0, bz); g.add(root);
       C(0.26, 0.32, 0.22, jointM, 0, 0, 0, 14, root);
       const yaw = new THREE.Group(); yaw.position.y = 0.22; root.add(yaw);
       const sh = new THREE.Group(); sh.position.y = 0.2; yaw.add(sh); B(0.16, 0.9, 0.16, armM, 0, 0, 0, sh);
@@ -1560,7 +1560,7 @@ function dressPiece(key) {
       const tip = glowMat('#4ff3ff', 2.4, 1.2); const tm = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), tip); tm.position.y = 0.72; el.add(tm);
       DRESS.robots.push({ yaw, sh, el, i, ph: i * 1.1 });
     }
-    anchor.set(bayX(0) - 1.05, 1, -5.75);
+    anchor.set(bayX(0) + 1.05, 1, -5.75);
   }
   g.userData.key = key; backG.userData.key = key;
   return { g, backG, anchor };
