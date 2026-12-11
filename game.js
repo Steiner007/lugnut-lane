@@ -5603,6 +5603,7 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   const p = pointers.get(e.pointerId); if (!p || RACE.active) return;
   const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+  if (PINCH.on || (gesture && gesture.pinchDone)) return; // two fingers zoom; the finger left over after a pinch doesn't drag the view
   if (pointers.size === 2 && gesture && gesture.pinch) {
     const [a, b] = [...pointers.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
     camState.wantZoom = clamp(gesture.z0 * d / gesture.pinch, 0.6, 3); camState.zoom = camState.wantZoom; updateCamProj(); return;
@@ -5613,11 +5614,28 @@ canvas.addEventListener('pointermove', (e) => {
 });
 function endPointer(e) {
   const p = pointers.get(e.pointerId); pointers.delete(e.pointerId);
+  if (gesture && gesture.pinch) gesture.pinchDone = true;
   if (!p || RACE.active) return;
   if (gesture && !gesture.moved && pointers.size === 0 && performance.now() - gesture.t < 600) tapAt(e.clientX, e.clientY);
   if (pointers.size === 0) { if (gesture && gesture.lt && performance.now() - gesture.lt > 80) panVel.x = panVel.y = 0; gesture = null; }
 }
 canvas.addEventListener('pointerup', endPointer);
+// Pinch with two fingers anywhere over the game, even when a finger lands on a name tag or timer bubble
+// (those take the pointer for themselves, so the canvas alone would only ever see one finger and drag).
+const PINCH = { on: false, d0: 0, z0: 1 };
+const pinchSpot = (e) => !RACE.active && !MG.active && !workOn() && camState.scene && ![...e.touches].some((t) => t.target && t.target.closest && t.target.closest('#sheet, #modal, #nav, #diy, #mg, #hud, input'));
+const touchGap = (e) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+window.addEventListener('touchstart', (e) => {
+  if (e.touches.length !== 2 || !pinchSpot(e)) return;
+  PINCH.on = true; PINCH.d0 = Math.max(20, touchGap(e)); PINCH.z0 = camState.wantZoom; panVel.x = panVel.y = 0;
+  if (gesture) { gesture.moved = true; gesture.pinchDone = true; } else gesture = { moved: true, pinchDone: true, t: performance.now() };
+}, { passive: true });
+window.addEventListener('touchmove', (e) => {
+  if (!PINCH.on || e.touches.length < 2) return;
+  camState.wantZoom = clamp(PINCH.z0 * touchGap(e) / PINCH.d0, 0.6, 3); camState.zoom = camState.wantZoom; updateCamProj();
+}, { passive: true });
+const pinchEnd = (e) => { if (PINCH.on && e.touches.length < 2) PINCH.on = false; if (!e.touches.length && !pointers.size && gesture && gesture.pinchDone) gesture = null; };
+window.addEventListener('touchend', pinchEnd, { passive: true }); window.addEventListener('touchcancel', pinchEnd, { passive: true });
 canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); gesture = null; });
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); camState.wantZoom = clamp(camState.wantZoom * (e.deltaY > 0 ? 0.9 : 1.1), 0.6, 3); }, { passive: false });
 function panBy(dx, dy) {
