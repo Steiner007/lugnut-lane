@@ -1570,7 +1570,13 @@ function rebuildShopDress(popNew) {
   const list = dressList(), keys = list.join(',') + '|' + (list.includes('robots') ? S.bays.length : '');
   if (keys === DRESS.keys) return;
   const had = new Set(DRESS.keys.split('|')[0].split(',').filter(Boolean));
-  if (DRESS.g) { [DRESS.g, DRESS.back].forEach((G) => { G.parent && G.parent.remove(G); G.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }); }
+  if (DRESS.g) {
+    const mats = new Set();
+    [DRESS.g, DRESS.back].forEach((G) => { G.parent && G.parent.remove(G); G.traverse((o) => { if (o.geometry) o.geometry.dispose(); [].concat(o.material || []).forEach((m) => mats.add(m)); }); });
+    // free the old materials and their sign textures, and stop the night-glow list from growing
+    mats.forEach((m) => { if (m.map) m.map.dispose(); m.dispose(); });
+    for (let k = lamps.length - 1; k >= 0; k--) if (mats.has(lamps[k].m)) lamps.splice(k, 1);
+  }
   DRESS.anim = []; DRESS.beams = []; DRESS.flags = []; DRESS.bulbs = []; DRESS.robots = [];
   DRESS.g = new THREE.Group(); DRESS.back = new THREE.Group(); world.add(DRESS.g); WALLS3D.back.add(DRESS.back); DRESS.keys = keys;
   let fresh = null;
