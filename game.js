@@ -3147,7 +3147,7 @@ function handChips(i) {
 }
 function diyBayView(i) {
   const j = S.bays[i].job, job = jobById(j.id), pct = Math.floor(j.diy * 100);
-  return `<div class="row sel"><span class="ic">${ICON.wrench}</span><span class="mid"><b>${esc(job.name)}: you're doing this one</b><small>${pct}% done · pays ${fmt(jobPay(job, null, j.bonus))}</small><div class="progress"><b style="width:${pct}%"></b></div></span></div>
+  return `<div class="row sel"><span class="ic">${ICON.wrench}</span><span class="mid"><b>${esc(job.name)}: you're doing this one</b><small>${pct}% done · pays $${fmt(jobPay(job, null, j.bonus))}</small><div class="progress"><b style="width:${pct}%"></b></div></span></div>
   <div class="acts"><button class="btn gold" data-act="diyPlay" data-a="${i}">Keep going</button></div>
   <div class="sec">Hand it to a worker</div>${handChips(i)}`;
 }
@@ -3676,7 +3676,7 @@ function carsView(tab) {
   const d = carDef(c.id);
   if (tab === 'garage') {
     return `<div class="list">${S.cars.map((x) => { const xd = carDef(x.id), st = carStats(x); return `<button class="row ${x.uid === carSel ? 'sel' : ''}" data-act="selCar" data-a="${x.uid}"><span class="ic"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span></span><span class="mid"><b>${esc(xd.name)} ${rarTag(xd)}</b><small>PI ${st.pi} · ${xd.seats} seat${xd.seats === 1 ? '' : 's'}${carBusy(x.uid) ? ' · on a trip' : ''}${x.finish && x.finish !== 'gloss' ? ` · ${finishDef(x.finish).name}` : ''}</small></span><span class="end">${x.uid === S.activeCar ? '<span class="tag x">Race car</span>' : ''}<span class="sw" style="width:22px;height:22px;border-radius:7px;background:${x.paint}"></span></span></button>`; }).join('')}</div>
-      <div class="acts" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">${c.uid !== S.activeCar ? `<button class="btn" data-act="setActive">Use for racing</button>` : ''}${garageLv() >= 2 && (S.fav || S.activeCar) !== c.uid ? `<button class="btn ghost" data-act="favCar" data-a="${c.uid}">Put on podium</button>` : ''}<button class="btn ghost" data-act="carPhoto">Photo</button>${S.cars.length > 1 && !carBusy(c.uid) ? `<button class="btn ghost" data-act="sellCar">Sell for ${fmt(Math.round(d.price * 0.5))}</button>` : ''}</div>
+      <div class="acts" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">${c.uid !== S.activeCar ? `<button class="btn" data-act="setActive">Use for racing</button>` : ''}${garageLv() >= 2 && (S.fav || S.activeCar) !== c.uid ? `<button class="btn ghost" data-act="favCar" data-a="${c.uid}">Put on podium</button>` : ''}<button class="btn ghost" data-act="carPhoto">Photo</button>${S.cars.length > 1 && !carBusy(c.uid) ? `<button class="btn ghost" data-act="sellCar">Sell for $${fmt(Math.round(d.price * 0.5))}</button>` : ''}</div>
       ${S.cars.length > LOT.length ? `<p class="note">Your lot shows ${LOT.length} cars. The rest wait in storage.</p>` : ''}`;
   }
   if (tab === 'style') {
@@ -3906,7 +3906,7 @@ function rareCarsView() {
 }
 async function grantCar(id, how) {
   const d = carDef(id);
-  if (S.cars.length >= maxCars()) { const v = Math.round(d.price * 0.5); addCoins(v, { x: innerWidth / 2, y: innerHeight / 2 }); toast(`Lot is full (${maxCars()} cars). Sold the ${d.name} for ${fmt(v)}.`, 'bad'); return; }
+  if (S.cars.length >= maxCars()) { const v = Math.round(d.price * 0.5); addCoins(v, { x: innerWidth / 2, y: innerHeight / 2 }); toast(`Lot is full (${maxCars()} cars). Sold the ${d.name} for $${fmt(v)}.`, 'bad'); return; }
   await need(['car:' + d.model]);
   const c = { uid: S.nextUid++, id, paint: d.paint, finish: d.finish || 'gloss', glow: d.rarity === 'legendary' ? '#ffcf3d' : null, ride: 'stock', rims: d.rarity === 'common' ? 'stock' : 'chrome', eng: 0, tires: 0, gear: 0, nitro: 0 };
   S.cars.push(c); carSel = c.uid; syncLot(); saveSoon();
@@ -4084,7 +4084,7 @@ function barnFinish() {
   const B = BARNX.run; if (!B || B.done) return; B.done = true;
   if (B.found) {
     const d = B.found;
-    if (S.cars.length >= maxCars()) { const v = Math.round(d.price * 0.5); addCoins(v, { x: innerWidth / 2, y: innerHeight / 2 }); toast(`Lot is full (${maxCars()} cars). Sold the ${d.name} for ${fmt(v)}.`, 'bad'); }
+    if (S.cars.length >= maxCars()) { const v = Math.round(d.price * 0.5); addCoins(v, { x: innerWidth / 2, y: innerHeight / 2 }); toast(`Lot is full (${maxCars()} cars). Sold the ${d.name} for $${fmt(v)}.`, 'bad'); }
     else { const c = { uid: S.nextUid++, id: d.id, paint: d.paint, finish: d.finish || 'gloss', glow: d.rarity === 'legendary' ? '#ffcf3d' : null, ride: 'stock', rims: 'chrome', eng: 0, tires: 0, gear: 0, nitro: 0 }; S.cars.push(c); carSel = c.uid; syncLot(); toast(`${d.name} is parked in your garage`, 'good'); }
   } else if (B.pay) { S.gems += B.pay.gems; addCoins(B.pay.coins, { x: innerWidth / 2, y: innerHeight * 0.4 }); }
   else { const coins = Math.round(B.cost * 1.1); addCoins(coins, { x: innerWidth / 2, y: innerHeight * 0.4 }); }
@@ -4340,7 +4340,7 @@ function staffModal(tab = 'hire') {
   } else {
     if (!S.crew.includes(staffPick)) staffPick = S.crew[0];
     const d = crewDef(staffPick), busy = crewBusy(staffPick), cd = d && d.raceCd > now(), total = wagesTotal();
-    body = `<p class="note">${total ? `Wages ${fmt(total)} a day · next payday in ${fmtT(Math.max(0, (S.pay.last + PAY_EVERY - now()) / 1000))}` : 'No wages yet'}</p>
+    body = `<p class="note">${total ? `Wages $${fmt(total)} a day · next payday in ${fmtT(Math.max(0, (S.pay.last + PAY_EVERY - now()) / 1000))}` : 'No wages yet'}</p>
     <select id="staffSel" class="staffSel" aria-label="Pick a crew member">${S.crew.map((id) => { const x = crewDef(id); return `<option value="${esc(id)}" ${id === staffPick ? 'selected' : ''}>${x.leg ? '★ ' : ''}${esc(x.name)} · ${STAFF_TYPES[x.type].name}</option>`; }).join('')}</select>
     ${d ? `<div class="idcard" style="--ic:${STAFF_TYPES[d.type].color || d.color}"><div class="idtop"><span>${esc(cleanBrand(S.brand).name)}</span><span>STAFF ID</span></div>
       <div class="idmain"><img class="idpic" src="${portraitOf(d)}" alt="" style="background:${d.color}"><div class="idinfo"><b>${d.leg ? '★ ' : ''}${esc(d.name)}</b><small>${STAFF_TYPES[d.type].name}</small><small>${d.free ? 'Works for a share' : `$${fmt(d.wage)} a day`}</small><span class="tag x">${busy === 'bay' ? 'Working' : busy === 'trip' ? 'On a trip' : cd ? 'Resting' : 'On break'}</span></div></div>
@@ -4467,7 +4467,7 @@ function payTick() {
   const total = wagesTotal() * n; S.pay.last = capped ? t : S.pay.last + n * PAY_EVERY;
   if (total > 0) { // wages never push you into the red: when cash is short the crew lets the rest slide
     const paid = Math.min(total, Math.max(0, S.coins)); S.coins -= paid; bumpHud();
-    toast(paid < total ? `Payday: you paid ${fmt(paid)} of ${fmt(total)} in wages. The crew let the rest slide this time.` : `Payday: ${fmt(total)} in wages${n > 1 ? ` for ${n} shop days` : ''}`, paid < total ? 'bad' : '');
+    toast(paid < total ? `Payday: you paid $${fmt(paid)} of $${fmt(total)} in wages. The crew let the rest slide this time.` : `Payday: ${fmt(total)} in wages${n > 1 ? ` for ${n} shop days` : ''}`, paid < total ? 'bad' : '');
   }
   saveSoon();
 }
@@ -4483,7 +4483,7 @@ ACTS.hireApp = async (id) => {
   AU.levelUp(); if (a.leg) confetti(); toast(`${a.name} joined the crew!`, 'good'); autoAssign(); syncApps(); if (!$('#modal').hidden && $('#modalCard .staffwin')) { staffPick = a.id; staffModal('crew'); } else if (!$('#modal').hidden && $('#modalCard .hirelist')) closeModal(); else renderSheet(); refreshNavDots(); saveSoon();
 };
 ACTS.passApp = (id) => { S.apps = S.apps.filter((x) => x.id !== id); AU.click(); syncApps(); renderSheet(); refreshNavDots(); saveSoon(); };
-ACTS.fireAsk = (id) => { const d = crewDef(id); if (!d) return; modal(`<h3>Let ${esc(d.name)} go?</h3><p>They leave today and you stop paying their ${fmt(d.wage)} a day. You don't get the signing fee back.</p><div class="acts"><button class="btn ghost" data-act="closeModal">Keep them</button><button class="btn red" data-act="fireYes" data-a="${id}">Let go</button></div>`); };
+ACTS.fireAsk = (id) => { const d = crewDef(id); if (!d) return; modal(`<h3>Let ${esc(d.name)} go?</h3><p>They leave today and you stop paying their $${fmt(d.wage)} a day. You don't get the signing fee back.</p><div class="acts"><button class="btn ghost" data-act="closeModal">Keep them</button><button class="btn red" data-act="fireYes" data-a="${id}">Let go</button></div>`); };
 ACTS.fireYes = (id) => {
   if (!S.crew.includes(id) || S.crew.length < 2 || crewBusy(id)) { closeModal(); return; }
   const d = crewDef(id); S.crew = S.crew.filter((x) => x !== id); S.bays.forEach((b) => { if (b.crew === id) b.crew = null; }); delete S.staff[id]; autoAssign(); if (S.driver === id) S.driver = 'you';
@@ -4772,12 +4772,12 @@ function blClaim(c, b) {
   const at = { x: innerWidth / 2, y: innerHeight / 2 };
   if (c.k === 'cash') { addCoins(c.v, at); AU.bigCoin(); }
   else if (c.k === 'part') {
-    if (S.bm.owned.includes(c.id)) { const v = Math.round(b.cash * 0.8); addCoins(v, at); toast(`You already have the ${c.t}. Sold the spare for ${fmt(v)}.`, 'good'); }
+    if (S.bm.owned.includes(c.id)) { const v = Math.round(b.cash * 0.8); addCoins(v, at); toast(`You already have the ${c.t}. Sold the spare for $${fmt(v)}.`, 'good'); }
     else { S.bm.owned.push(c.id); toast(`${c.t} added. Fit it in My Cars > Tune.`, 'good'); AU.levelUp(); }
   } else if (c.k === 'slip') {
     S.bl.slip[b.rank] = true;
     const d = carDef(b.car);
-    if (S.cars.length >= maxCars()) { const v = Math.round(d.price * 0.8); addCoins(v, at); toast(`Your lot is full, so you sold their ${d.name} for ${fmt(v)}.`, 'bad'); }
+    if (S.cars.length >= maxCars()) { const v = Math.round(d.price * 0.8); addCoins(v, at); toast(`Your lot is full, so you sold their ${d.name} for $${fmt(v)}.`, 'bad'); }
     else { S.cars.push({ uid: S.nextUid++, id: b.car, paint: b.paint, finish: 'gloss', glow: b.boss ? '#ff3df2' : null, ride: 'lowered', rims: 'black', eng: b.eng, tires: b.tires, gear: b.gear, nitro: b.nitro, slip: b.rank }); need(['car:' + d.model]).then(() => syncLot()); toast(`Their ${d.name} is yours!`, 'good'); AU.levelUp(); confetti(50); }
   }
   saveSoon();
@@ -4898,7 +4898,7 @@ async function runDeal(cars) {
         <div class="dacts">${state === 'offer' ? `<button class="btn gold" data-d="take">Take ${fmt(V)}</button><button class="btn red" data-d="play">Play higher or lower</button>`
           : state === 'guess' ? `<button class="btn mint dbig" data-d="hi">Higher<small>${o.up}%</small></button><button class="btn red dbig" data-d="lo">Lower<small>${o.down}%</small></button>${round > 0 ? `<button class="btn gold wide" data-d="take">Cash out ${fmt(V + bonus)}</button>` : ''}`
           : `<button class="btn gold wide" data-d="take">Collect ${fmt(V + bonus)}</button>`}</div>
-        ${state === 'offer' ? `<p class="dnote">Next number is 1 to 12. Each right guess adds a bonus and you can cash out after any win. Five right doubles the offer. One wrong guess loses the bonus, but you keep ${fmt(V)}.</p>` : ''}</div>`;
+        ${state === 'offer' ? `<p class="dnote">Next number is 1 to 12. Each right guess adds a bonus and you can cash out after any win. Five right doubles the offer. One wrong guess loses the bonus, but you keep $${fmt(V)}.</p>` : ''}</div>`;
       el.querySelectorAll('[data-d]').forEach((b) => b.addEventListener('click', () => act(b.dataset.d)));
     };
     const finish = () => { el.innerHTML = `<div class="auc deal"><h2>Sold!</h2><div class="dbigtot">${fmt(V + bonus)}</div><p class="dsub">goes into your new shop's register</p></div>`; AU.gavel(); AU.bigCoin(); setTimeout(() => done(V + bonus), 1500); };
@@ -4922,7 +4922,7 @@ async function runDeal(cars) {
         if (round >= 5) { state = 'max'; AU.levelUp(); confetti(); busy = false; draw(`Five in a row! Big Lou pays double.`); return; }
         state = 'guess'; busy = false; draw(`Right! +${fmt(steps[round - 1])}. Cash out, or go for +${fmt(steps[round])}?`);
       } else {
-        bonus = 0; state = 'bust'; AU.error(); busy = false; draw(`It was ${next}. Bonus lost, but you keep ${fmt(V)}.`);
+        bonus = 0; state = 'bust'; AU.error(); busy = false; draw(`It was ${next}. Bonus lost, but you keep $${fmt(V)}.`);
       }
     }
     draw();
@@ -5030,7 +5030,7 @@ ACTS.orderDeliver = () => {
   const car = orderCar; orderCar = null; if (orderWait) { disposeCar(orderWait); orderWait = null; } syncOrderCar();
   if (car) { world.add(car.root); leaveCustoms(car); }
   addCoins(pay, { x: innerWidth / 2, y: innerHeight * 0.45 }); addXp(xp); score >= 60 ? AU.levelUp() : AU.coin();
-  modal(`<div style="text-align:center">${face}</div><h3>${esc(o.who)}: "${say}"</h3><p>Match ${score}%. They paid ${fmt(pay)}.</p><div class="acts"><button class="btn" data-act="closeModal">Nice</button></div>`);
+  modal(`<div style="text-align:center">${face}</div><h3>${esc(o.who)}: "${say}"</h3><p>Match ${score}%. They paid $${fmt(pay)}.</p><div class="acts"><button class="btn" data-act="closeModal">Nice</button></div>`);
   saveSoon();
 };
 /* ------------------------------------------------------------------ convoys (team goals)
