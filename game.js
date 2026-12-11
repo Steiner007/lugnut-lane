@@ -1887,8 +1887,13 @@ function syncBay(i, animate) {
         const from = nextBayFrom; nextBayFrom = null; B.incoming = car;
         car.root.position.copy(from); car.root.rotation.y = Math.PI;
         const sx = from.x + 2; // back out, swinging the nose round to face the shop
-        driveAlong(car.root, [from.clone(), new THREE.Vector3(from.x, 0, 3.8), new THREE.Vector3(from.x + 0.3, 0, 5.4), new THREE.Vector3(from.x + 1, 0, 6.2), new THREE.Vector3(sx, 0, 6.45)], { speed: 3.2, reverse: true, car, onDone: () => {
-          driveAlong(car.root, [new THREE.Vector3(sx, 0, 6.45), new THREE.Vector3(from.x - 1, 0, 6.55), new THREE.Vector3(B.x + 2.4, 0, 6.6), new THREE.Vector3(B.x, 0, 4.6), new THREE.Vector3(B.x, 0, 2), end], { speed: 6, car, onDone: () => { if (B.incoming === car) B.incoming = null; } });
+        const leg1 = [from.clone(), new THREE.Vector3(from.x, 0, 3.8), new THREE.Vector3(from.x + 0.3, 0, 5.4), new THREE.Vector3(from.x + 1, 0, 6.2), new THREE.Vector3(sx, 0, 6.45)];
+        const leg2 = [new THREE.Vector3(sx, 0, 6.45), new THREE.Vector3(from.x - 1, 0, 6.55), new THREE.Vector3(B.x + 2.4, 0, 6.6), new THREE.Vector3(B.x, 0, 4.6), new THREE.Vector3(B.x, 0, 2), end];
+        const plen = (pts) => pts.reduce((a, p, k) => a + (k ? p.distanceTo(pts[k - 1]) : 0), 0);
+        // the job clock waits for the car: it starts once the car is parked in the bay
+        if (now() - job.start < 1500) job.end += Math.round((plen(leg1) / 4 + plen(leg2) / 10) * 1000);
+        driveAlong(car.root, leg1, { speed: 4, reverse: true, car, onDone: () => {
+          driveAlong(car.root, leg2, { speed: 10, car, onDone: () => { if (B.incoming === car) B.incoming = null; } });
         } });
       } else if (animate) {
         B.incoming = car;
@@ -2333,12 +2338,13 @@ function updateCurb() {
   let guard = 0;
   while (t >= S.nextCurb && guard++ < 20) {
     if (S.curb.length < CURB.length) {
-      const free = [0, 1, 2].filter((s) => !S.curb.some((c) => c.spot === s));
+      const free = [0, 1, 2].filter(curbOpen);
+      if (!free.length) break; // a car is still pulling out: this customer arrives a moment later
       const avail = JOBS.filter((j) => j.l <= S.level);
       const weights = avail.map((j, k) => (avail.length < 2 ? 1 : 0.5 + k / (avail.length - 1))); // newer jobs show up more, so new unlocks get used
       let r = Math.random() * weights.reduce((a, b) => a + b, 0), job = avail[0];
       for (let k = 0; k < avail.length; k++) { r -= weights[k]; if (r <= 0) { job = avail[k]; break; } }
-      if (free.length) S.curb.push({ key: S.nextCurb + '' + Math.random().toString(36).slice(2, 6), spot: pick(free), job: job.id, bonus: 0.3, expires: Math.max(S.nextCurb + 600e3, t + 120e3), model: pick(CUSTOMER_MODELS), paint: pick(PAINTS), arrived: S.nextCurb });
+      if (free.length) S.curb.push({ key: S.nextCurb + '' + Math.random().toString(36).slice(2, 6), spot: pick(free), job: job.id, bonus: 0.3, expires: Math.max(S.nextCurb + 600e3, t + 120e3), model: pick(CUSTOMER_MODELS), paint: pick(PAINTS), arrived: t - S.nextCurb < 30000 ? t : S.nextCurb });
     }
     S.nextCurb += rand(55, 120) * (perk(2) ? 500 : 1000);
   }
@@ -2385,8 +2391,11 @@ function tapCurb(key) {
   <p class="note">${bi >= 0 ? 'Tap outside to leave them waiting.' : esc(whyNoBay(job))}</p>`);
 }
 function curbFreeBay() { const free = S.bays.findIndex((b) => !b.job); if (free < 0) { toast('No free bay. Collect or buy another bay.', 'bad'); AU.error(); } return free; }
+const CURB_HOLD = {}; // a spot stays empty for a few seconds while its car pulls out, so the next customer doesn't park on top of it
+const curbOpen = (s) => !S.curb.some((c) => c.spot === s) && !((CURB_HOLD[s] || 0) > now());
 function takeCurb(key) { // the customer pulls into a bay: remove them from the curb and hand back their details
   const c = S.curb.find((x) => x.key === key); if (!c) return null;
+  CURB_HOLD[c.spot] = now() + 7000;
   const e = curbCars.get(key); if (e) { e.taken = true; disposeCar(e.car); }
   S.curb = S.curb.filter((x) => x.key !== key); updateCurb();
   if (S.tut === 0) S.tut = 1;
@@ -5221,7 +5230,7 @@ function fbTick(dt) {
       disposeCar(lead.car); disposeCar(back.car); trafficN -= 2; FB.on = null;
       // the car that was hit comes back for a repair, a little shaken and ready to tip
       if (S.curb.length < CURB.length && !RACE.active) {
-        const free = [0, 1, 2].filter((sp) => !S.curb.some((c) => c.spot === sp)); if (!free.length) return;
+        const free = [0, 1, 2].filter(curbOpen); if (!free.length) return;
         const avail = JOBS.filter((j) => j.l <= S.level); const job = avail.find((j) => j.id === 'paint') || avail.find((j) => j.id === 'detail') || avail[avail.length - 1];
         const t = now(); S.curb.push({ key: 'fb' + t + Math.random().toString(36).slice(2, 5), spot: pick(free), job: job.id, bonus: 0.6, crash: 1, expires: t + 600e3, model: lead.model, paint: lead.paint, arrived: t });
         updateCurb(); toast('The driver who got bumped wants it fixed'); saveSoon();
