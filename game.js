@@ -2525,6 +2525,7 @@ function renderSheet() {
 }
 function closeSheet() {
   if (PV) pvCancel(true);
+  if (typeof workLeave === 'function') workLeave();
   if (CHAT.room) chatStop();
   sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); UI.view = null; UI.sheetH = 0; updateCamProj();
   camState.focus = null; setNav(sceneTab());
@@ -3196,7 +3197,7 @@ async function openCars(uid) {
   setNav('cars');
   if (camState.scene !== 'cars') await goScene('cars');
   openSheet('My Cars', (tab) => carsView(tab), { tabs: [['garage', 'My cars'], ['style', 'Paint'], ['parts', 'Parts'], ['perf', 'Tune'], ['dealer', 'Dealer']], tab: UI.view && UI.view.title === 'My Cars' ? UI.view.tab : 'garage', tall: false });
-  focusCar();
+  focusCar(); if (uid) workEnter();
 }
 function focusCar() {
   const e = lotCars.get(carSel);
@@ -3260,6 +3261,149 @@ function carsView(tab) {
   }
   return '';
 }
+/* ------------------------------------------------------------------ the work bay: tap a car in My Cars and it rolls onto a turntable
+   in its own little garage. Only that car is in view, and the camera moves to whatever part you're looking at or previewing. */
+const WORK = { on: false, scene: null, cam: null, car: null, uid: null, key: '', focus: 'full', spin: 0.6, auto: true, pos: null, look: null, dealer: null, ring: null, puffs: [], puffT: 0, drag: null, t: 0 };
+const workOn = () => WORK.on && UI.view && UI.view.title === 'My Cars' && !RACE.active && !MG.active;
+function workBuild() {
+  if (WORK.scene) return;
+  const sc = new THREE.Scene(); sc.background = new THREE.Color('#1c2029'); sc.fog = new THREE.Fog('#1c2029', 18, 40);
+  sc.add(new THREE.HemisphereLight('#dfe8ff', '#2a2f3a', 1.1));
+  const key = new THREE.DirectionalLight('#ffffff', 2.2); key.position.set(-6, 10, 6); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
+  Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 30 }); sc.add(key);
+  const rimA = new THREE.PointLight('#3fd6c0', 18, 14); rimA.position.set(5, 3, -4); sc.add(rimA);
+  const rimB = new THREE.PointLight('#ff7a45', 14, 14); rimB.position.set(-5, 2.5, -5); sc.add(rimB);
+  // floor, a round turntable with a glowing edge, and a curved wall behind
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(26, 48), new THREE.MeshStandardMaterial({ color: '#2b303b', roughness: 0.85 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
+  const plate = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.7, 0.16, 64), new THREE.MeshStandardMaterial({ color: '#3a414f', roughness: 0.45, metalness: 0.4 })); plate.position.y = 0.08; plate.receiveShadow = true; sc.add(plate);
+  const edge = new THREE.Mesh(new THREE.TorusGeometry(3.66, 0.05, 8, 96), new THREE.MeshBasicMaterial({ color: '#3fe0c8' })); edge.rotation.x = Math.PI / 2; edge.position.y = 0.16; sc.add(edge);
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(13, 13, 9, 48, 1, true, Math.PI * 0.55, Math.PI * 0.9), new THREE.MeshStandardMaterial({ color: '#242934', roughness: 0.9, side: THREE.BackSide })); wall.position.y = 4.5; sc.add(wall);
+  for (let k = 0; k < 2; k++) { const strip = new THREE.Mesh(new THREE.CylinderGeometry(12.9, 12.9, 0.12, 48, 1, true, Math.PI * 0.55, Math.PI * 0.9), new THREE.MeshBasicMaterial({ color: k ? '#ff7a45' : '#3fe0c8', side: THREE.BackSide })); strip.position.y = 1.4 + k * 2.2; sc.add(strip); }
+  // a tool chest and a tire stack so it reads as a garage
+  const chest = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, 0.7), new THREE.MeshStandardMaterial({ color: '#d8312a', roughness: 0.5 })); chest.position.set(-5.6, 0.6, -6.4); chest.castShadow = true; sc.add(chest);
+  for (let k = 0; k < 4; k++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.2, 10, 20), new THREE.MeshStandardMaterial({ color: '#16181d', roughness: 0.9 })); t.rotation.x = Math.PI / 2; t.position.set(5.8, 0.2 + k * 0.38, -6.0); sc.add(t); }
+  // a soft pulsing ring that marks the part being previewed
+  WORK.ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.38, 40), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0, depthTest: false, side: THREE.DoubleSide })); WORK.ring.renderOrder = 5; sc.add(WORK.ring);
+  for (let k = 0; k < 24; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.glow, color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })); sp.visible = false; sc.add(sp); WORK.puffs.push({ sp, life: 0, v: new THREE.Vector3() }); }
+  WORK.scene = sc;
+  WORK.cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 80);
+}
+function workCarLook() { // the car on the turntable: one of yours, or a dealer car you're looking at
+  if (WORK.dealer) { const d = carDef(WORK.dealer); return { id: d.id, paint: d.paint, finish: d.finish || 'gloss', glow: null, ride: 'stock', rims: 'stock', eng: 0, tires: 0, gear: 0, nitro: 0 }; }
+  return S.cars.find((x) => x.uid === carSel) || S.cars[0];
+}
+async function workEnter(dealerId) {
+  if (WORK.entering) return; WORK.entering = true;
+  try { await workEnter_(dealerId); } finally { WORK.entering = false; }
+}
+async function workEnter_(dealerId) {
+  workBuild(); WORK.dealer = dealerId || null;
+  const c = workCarLook(); if (!c) return;
+  await need(['car:' + carDef(c.id).model]);
+  if (!UI.view || UI.view.title !== 'My Cars') return;
+  WORK.on = true; document.body.classList.add('working');
+  if (!WORK.pos) { WORK.pos = new THREE.Vector3(-7, 3.4, 7); WORK.look = new THREE.Vector3(0, 0.6, 0); }
+  workSyncCar(true); workFocusTab(); dealerBar();
+}
+function workLeave() {
+  if (!WORK.on) return;
+  WORK.on = false; WORK.dealer = null; document.body.classList.remove('working'); dealerBar();
+  if (WORK.car) { WORK.scene.remove(WORK.car.root); disposeCar(WORK.car); WORK.car = null; WORK.key = ''; }
+}
+function workSyncCar(force) {
+  const c = workCarLook(); if (!c) return;
+  const d = carDef(c.id), key = (WORK.dealer ? 'D' : c.uid) + '|' + lotKey(c);
+  if (!force && key === WORK.key) return;
+  const sameModel = WORK.car && WORK.car.model === d.model && WORK.uid === (WORK.dealer || c.uid);
+  if (sameModel) styleCar(WORK.car, c);
+  else {
+    if (WORK.car) { WORK.scene.remove(WORK.car.root); disposeCar(WORK.car); }
+    if (!ASSETS['car:' + d.model]) { need(['car:' + d.model]).then(() => workSyncCar(true)); return; }
+    WORK.car = makeCar(d.model, c); WORK.car.root.position.y = 0.16; WORK.scene.add(WORK.car.root); WORK.uid = WORK.dealer || c.uid;
+    WORK.car.root.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+    if (!force) { WORK.car.root.scale.setScalar(0.85); WORK.pop = 0; }
+  }
+  WORK.key = key;
+}
+// where the camera sits for each part, in the car's own frame (front is +z, the near side is -x)
+function workShot(f) {
+  const car = WORK.car; if (!car) return null;
+  const bb = new THREE.Box3().setFromObject(car.holder), sz = bb.getSize(new THREE.Vector3());
+  const k = Math.max(0.9, sz.z / 3.2), L = sz.z / 2, H = sz.y, tall = innerWidth / innerHeight < 0.8, far = tall ? 1.6 : 1.15;
+  const wheel = (front) => { const ws = car.wheels.map((w) => w.getWorldPosition(new THREE.Vector3())).map((p) => car.root.worldToLocal(p)); const pick = ws.filter((p) => (front ? p.z > 0 : p.z < 0)).sort((a, b) => a.x - b.x)[0]; return pick || new THREE.Vector3(-sz.x / 2, 0.4, front ? L * 0.6 : -L * 0.6); };
+  const S_ = {
+    full: [new THREE.Vector3(0, H * 0.45, 0), new THREE.Vector3(-5.2 * k * far, 2.3 * k, 4.6 * k * far)],
+    side: [new THREE.Vector3(0, H * 0.45, 0), new THREE.Vector3(-6.4 * k * far, 1.5 * k, 0.4 * k)],
+    low: [new THREE.Vector3(0, 0.2, 0), new THREE.Vector3(-5.4 * k * far, 0.55 * k, 2.6 * k)],
+    wheel: (() => { const w = wheel(true); return [w.clone(), w.clone().add(new THREE.Vector3(-2.3 * k * far, 0.5 * k, 1.5 * k))]; })(),
+    wheelRear: (() => { const w = wheel(false); return [w.clone().add(new THREE.Vector3(0, 0.2, -0.6)), w.clone().add(new THREE.Vector3(-2.6 * k * far, 0.7 * k, -2.4 * k))]; })(),
+    engine: [new THREE.Vector3(0, H * 0.7, L * 0.5), new THREE.Vector3(-2.4 * k * far, H + 2.6 * k, L + 3.2 * k * far)],
+    front: [new THREE.Vector3(0, H * 0.4, L * 0.6), new THREE.Vector3(-1.8 * k * far, 0.9 * k, L + 3.4 * k * far)],
+    rear: [new THREE.Vector3(0, H * 0.4, -L * 0.6), new THREE.Vector3(-1.6 * k * far, 0.9 * k, -L - 3.4 * k * far)],
+    spoiler: [new THREE.Vector3(0, H * 0.85, -L * 0.8), new THREE.Vector3(-2.4 * k * far, H + 1.6 * k, -L - 2.8 * k * far)],
+    roof: [new THREE.Vector3(0, H, 0), new THREE.Vector3(-2.6 * k * far, H + 3.4 * k, 1.6 * k)],
+    under: [new THREE.Vector3(0, 0.35, 0), new THREE.Vector3(-4.6 * k * far, 0.45 * k, -0.6 * k)],
+  };
+  return S_[f] || S_.full;
+}
+const WORK_TAB = { garage: 'full', style: 'full', parts: 'side', perf: 'engine', dealer: 'full' };
+function workFocusTab() { const t = UI.view && UI.view.tab; WORK.focus = WORK_TAB[t] || 'full'; WORK.auto = WORK.focus === 'full'; WORK.tab = t; }
+function workFocus(f) { WORK.focus = f; WORK.auto = f === 'full'; if (!WORK.auto) WORK.spin = 0; }
+const _wv = new THREE.Vector3(), _wl = new THREE.Vector3();
+function workTick(dt) {
+  if (UI.view && UI.view.tab !== WORK.tab) workFocusTab();
+  workSyncCar(false);
+  const car = WORK.car; WORK.t += dt;
+  if (car) {
+    if (WORK.pop !== undefined && WORK.pop < 1) { WORK.pop = Math.min(1, WORK.pop + dt * 4); car.root.scale.setScalar(0.85 + 0.15 * Math.sin(WORK.pop * Math.PI / 2)); }
+    if (WORK.auto && !WORK.drag) WORK.spin += dt * 0.35;
+    car.root.rotation.y = lerpAngle(car.root.rotation.y, WORK.spin, 1 - Math.pow(0.02, dt));
+    const shot = workShot(WORK.focus);
+    if (shot) {
+      const [look, eye] = shot, q = car.root.quaternion;
+      _wl.copy(look).applyQuaternion(q).add(car.root.position); _wv.copy(eye).applyQuaternion(q).add(car.root.position);
+      if (WORK.focus === 'full') { _wv.copy(eye).add(car.root.position); _wl.copy(look).add(car.root.position); } // the car turns, the camera stays
+      // pull back when the sheet leaves only a small window for the car
+      const vis = !SIDE.matches && UI.sheetH ? Math.max(120, sheet.getBoundingClientRect().top - (PV || WORK.dealer ? 170 : 70)) : innerHeight * 0.8;
+      _wv.sub(_wl).multiplyScalar(clamp(innerHeight * 0.48 / vis, 1, 1.9)).add(_wl);
+      const kk = 1 - Math.pow(0.015, dt); WORK.pos.lerp(_wv, kk); WORK.look.lerp(_wl, kk);
+    }
+    // mark the part being previewed with a soft pulsing ring
+    const r = WORK.ring, show = PV && PV.uid === carSel && WORK.focus !== 'full' && WORK.focus !== 'side' && WORK.focus !== 'low';
+    r.material.opacity = lerp(r.material.opacity, show ? 0.55 + Math.sin(WORK.t * 5) * 0.25 : 0, 0.15);
+    if (show) { r.position.copy(WORK.look); r.lookAt(WORK.pos); r.scale.setScalar(1 + Math.sin(WORK.t * 5) * 0.08); }
+    // tire smoke preview: puffs from the rear wheels in the new color
+    const smoke = PV && PV.orig && 'smoke' in PV.orig ? (curCar() || {}).smoke || SMOKES[0] : null;
+    WORK.puffT -= dt;
+    if (smoke && WORK.puffT <= 0) { WORK.puffT = 0.07; const p = WORK.puffs.find((x) => x.life <= 0); if (p) { const w = car.wheels.map((x) => x.getWorldPosition(new THREE.Vector3())).sort((a, b) => a.z - b.z)[0] || car.root.position; p.life = 1; p.sp.visible = true; p.sp.material.color.set(smoke); p.sp.position.copy(w).add(new THREE.Vector3(rand(-0.2, 0.2), 0.1, rand(-0.2, 0.2))); p.sp.scale.setScalar(0.6); p.v.set(rand(-0.4, 0.4), rand(0.5, 0.9), rand(-0.9, -0.3)); } }
+    WORK.puffs.forEach((p) => { if (p.life <= 0) return; p.life -= dt * 0.8; p.sp.position.addScaledVector(p.v, dt); p.sp.scale.multiplyScalar(1 + dt * 1.6); p.sp.material.opacity = Math.max(0, p.life * 0.7); if (p.life <= 0) p.sp.visible = false; });
+  }
+  const cm = WORK.cam, a = innerWidth / innerHeight; if (cm.aspect !== a) { cm.aspect = a; }
+  const sh = UI.sheetH || 0; // keep the car in the part of the screen the sheet doesn't cover
+  if (sh > 0 && !SIDE.matches) { const top = (PV || WORK.dealer ? 170 : 70), bot = sheet.getBoundingClientRect().top - 8; cm.setViewOffset(innerWidth, innerHeight, 0, Math.round(innerHeight / 2 - (top + Math.max(top + 80, bot)) / 2), innerWidth, innerHeight); }
+  else if (sh > 0 && SIDE.matches) cm.setViewOffset(innerWidth, innerHeight, -Math.round((UI.sheetW + 10) / 2), 0, innerWidth, innerHeight);
+  else cm.clearViewOffset();
+  cm.fov = a < 0.8 ? 52 : 40; cm.updateProjectionMatrix();
+  cm.position.copy(WORK.pos); cm.lookAt(WORK.look);
+}
+// drag on the screen to turn the car
+canvas.addEventListener('pointerdown', (e) => { if (!workOn()) return; e.stopImmediatePropagation(); canvas.setPointerCapture(e.pointerId); if (WORK.focus !== 'full') { WORK.spin = WORK.car ? WORK.car.root.rotation.y : 0; WORK.focus = 'full'; } WORK.drag = { x: e.clientX, s: WORK.spin }; WORK.auto = false; }, { capture: true });
+canvas.addEventListener('pointermove', (e) => { if (!workOn() || !WORK.drag) return; e.stopImmediatePropagation(); WORK.spin = WORK.drag.s + (e.clientX - WORK.drag.x) * 0.012; }, { capture: true });
+const workUp = (e) => { if (!WORK.drag) return; e.stopImmediatePropagation(); WORK.drag = null; };
+canvas.addEventListener('pointerup', workUp, { capture: true }); canvas.addEventListener('pointercancel', workUp, { capture: true });
+canvas.addEventListener('wheel', (e) => { if (workOn()) e.stopImmediatePropagation(); }, { capture: true });
+// dealer cars: look at one on the turntable first, then buy it or put it back
+function dealerBar() {
+  let b = $('#dvBar');
+  if (!WORK.on || !WORK.dealer) { if (b) b.hidden = true; return; }
+  if (!b) { b = document.createElement('div'); b.id = 'dvBar'; b.className = 'pvBarLike'; $('#app').appendChild(b); }
+  const d = carDef(WORK.dealer);
+  b.innerHTML = `<div class="pvTxt">Looking at: <b>${esc(d.name)}</b> for $${fmt(carPrice(d))}</div><button class="btn ghost sm" data-act="dealerBack">Put back</button><button class="btn sm" data-act="dealerBuy">Buy</button>`;
+  b.hidden = false; bindActions(b);
+}
+ACTS.dealerBack = () => { AU.click(); WORK.dealer = null; dealerBar(); workSyncCar(true); };
+ACTS.dealerBuy = async () => { const id = WORK.dealer; if (!id) return; WORK.dealer = null; dealerBar(); await ACTS.buyCarYes(id); workSyncCar(true); };
+
 /* ---- rare cars: barn finds + event prizes */
 function specialReady(d) {
   const st = S.stats, mg = S.mg || {};
@@ -3329,7 +3473,7 @@ function checkSpecials() {
   if (!S.notified) S.notified = {};
   for (const d of CARS) if (d.special && d.special !== 'barn' && !ownsCar(d.id) && !S.notified[d.id] && specialReady(d)) { S.notified[d.id] = 1; toast(`${d.name} unlocked! Claim it in My Cars › Dealer`, 'good'); }
 }
-ACTS.selCar = (uid) => { pvCancel(true); carSel = +uid; AU.click(); renderSheet(); focusCar(); };
+ACTS.selCar = (uid) => { pvCancel(true); carSel = +uid; AU.click(); renderSheet(); focusCar(); WORK.dealer = null; dealerBar(); workEnter(); workFocus('full'); };
 ACTS.carPrev = () => { pvCancel(true); const k = S.cars.findIndex((c) => c.uid === carSel); carSel = S.cars[(k - 1 + S.cars.length) % S.cars.length].uid; renderSheet(); focusCar(); AU.click(); };
 ACTS.carNext = () => { pvCancel(true); const k = S.cars.findIndex((c) => c.uid === carSel); carSel = S.cars[(k + 1) % S.cars.length].uid; renderSheet(); focusCar(); AU.click(); };
 ACTS.setActive = () => { S.activeCar = carSel; AU.buy(); toast('Race car set!', 'good'); syncLot(); renderSheet(); saveSoon(); };
@@ -3349,12 +3493,17 @@ ACTS.finish = (id) => {
   pvStart(c, { finish: id }, f.price || 0, f.name);
 };
 const curCar = () => S.cars.find((x) => x.uid === carSel);
-function restyled(c, txt) { AU.buy(); syncLot(); renderSheet(); saveSoon(); const e = lotCars.get(c.uid); if (e) { floatText(e.car.root.position.clone().setY(1.6), txt || 'Fresh!', '#fff'); sparkle(e.car.root.position); } }
+function restyled(c, txt) { if (WORK.on && WORK.car) WORK.pop = 0; AU.buy(); syncLot(); renderSheet(); saveSoon(); const e = lotCars.get(c.uid); if (e) { floatText(e.car.root.position.clone().setY(1.6), txt || 'Fresh!', '#fff'); sparkle(e.car.root.position); } }
 ACTS.customPaint = () => {
   const c = curCar(), v = ($('#cpick') || {}).value; if (!/^#[0-9a-f]{6}$/i.test(v || '') || v.toLowerCase() === c.paint.toLowerCase()) return;
   pvStart(c, { paint: v.toLowerCase() }, COSMETIC_COST.custom, 'Custom paint');
 };
 ACTS.pvCancel = () => pvCancel();
+function workWrapActs() { // move the work-bay camera to the part each button changes
+  const F = { part: (k) => ({ spoiler: 'spoiler', roof: 'roof', bumper: 'front', exhaust: 'rear', livery: 'side' })[k], partCol: (k) => ({ spoilerCol: 'spoiler', roofCol: 'roof', bumperCol: 'front' })[k], stripeCol: () => 'side', smoke: () => 'wheelRear', plate: () => 'rear', plateOff: () => 'rear',
+    cos: (k) => ({ paint: 'full', rims: 'wheel', ride: 'wheel', glow: 'under' })[k], finish: () => 'full', customPaint: () => 'full', upg: (k) => ({ eng: 'engine', tires: 'wheel', gear: 'under', nitro: 'rear' })[k] };
+  for (const k in F) { const f = ACTS[k]; if (!f) continue; ACTS[k] = (...a) => { const r = f(...a); if (WORK.on) { const t = F[k](...a); if (t) workFocus(t); } return r; }; }
+}
 ACTS.pvBuy = () => pvBuy();
 ACTS.part = (kind, id) => {
   const c = curCar(), p = (PARTS[kind] || []).find((x) => x.id === id); if (!p || (c[kind] || 'none') === id) return;
@@ -3363,11 +3512,11 @@ ACTS.part = (kind, id) => {
 };
 ACTS.partCol = (key, val) => { const c = curCar(); if ((c[key] || 'body') === val) return; pvStart(c, { [key]: val === 'body' ? undefined : val }, COSMETIC_COST.partCol, 'Part color'); };
 ACTS.stripeCol = (val) => { const c = curCar(); if ((c.stripeCol || '#f5f5f5') === val) return; pvStart(c, { stripeCol: val }, COSMETIC_COST.stripe, 'Stripe color'); };
-ACTS.smoke = (val) => { const c = curCar(); if ((c.smoke || SMOKES[0]) === val) return; if (!spend(COSMETIC_COST.smoke)) return; c.smoke = val === SMOKES[0] ? undefined : val; AU.buy(); renderSheet(); saveSoon(); toast('New tire smoke! Try it at the drag strip.', 'good'); };
+ACTS.smoke = (val) => { const c = curCar(); if ((c.smoke || SMOKES[0]) === val) return; pvStart(c, { smoke: val === SMOKES[0] ? undefined : val }, COSMETIC_COST.smoke, 'Tire smoke'); };
 ACTS.plate = () => {
   const c = curCar(), v = (($('#plateIn') || {}).value || '').toUpperCase().replace(/[^A-Z0-9 -]/g, '').trim().slice(0, 7);
   if (!v) { toast('Type up to 7 letters or numbers'); return; } if (v === c.plate) return;
-  if (!spend(COSMETIC_COST.plate)) return; c.plate = v; restyled(c, v);
+  pvStart(c, { plate: v }, COSMETIC_COST.plate, 'Plate ' + v);
 };
 ACTS.plateOff = () => { const c = curCar(); c.plate = undefined; restyled(c, 'Removed'); };
 ACTS.cos = (kind, val) => {
@@ -3378,12 +3527,13 @@ ACTS.cos = (kind, val) => {
 };
 ACTS.upg = (id) => {
   const c = S.cars.find((x) => x.uid === carSel), u = UPGRADES.find((x) => x.id === id);
-  if (c[id] >= u.max) return; const cost = upgradeCost(c, u);
-  if (!spend(cost)) return;
-  c[id]++; AU.buy(); toast(`${u.name} installed!`, 'good'); addXp(Math.round(cost / 60)); renderSheet(); syncLot(); saveSoon();
+  if (c[id] >= u.max) return; const cost = upgradeCost(c, u), pi0 = carStats(c).pi;
+  pvStart(c, { [id]: c[id] + 1 }, cost, `${u.name} ${c[id] + 1}/${u.max}`, Math.round(cost / 60));
+  if (PV) { PV.label += ` · PI ${pi0}→${carStats(c).pi}`; pvBar(); }
 };
 ACTS.buyCar = (id) => {
-  const d = carDef(id); if (d.l > S.level) return;
+  const d = carDef(id); if (!d || d.l > S.level) return;
+  if (UI.view && UI.view.title === 'My Cars') { pvCancel(true); AU.click(); workEnter(id).then(() => { WORK.dealer = id; workFocus('full'); WORK.auto = true; dealerBar(); workSyncCar(true); }); return; }
   modal(`<h3>${esc(d.name)}</h3><p>${esc(d.blurb)}</p><div class="big">${fmt(carPrice(d))}</div><div class="acts"><button class="btn ghost" data-act="closeModal">Not now</button><button class="btn" data-act="buyCarYes" data-a="${id}">Buy it</button></div>`);
 };
 ACTS.buyCarYes = async (id) => {
@@ -6318,7 +6468,8 @@ function frame() {
   updateLabels();
   // shadows only need refreshing every few frames (and every frame while cars drive)
   shadowF++; if (movers.size > 0 || FB.on || shadowF % 2 === 0) renderer.shadowMap.needsUpdate = true; // every frame while cars drive, so their shadows never stutter
-  draw(scene, cam);
+  if (!WORK.on && !WORK.entering && UI.view && UI.view.title === 'My Cars' && /^(style|parts|perf)$/.test(UI.view.tab)) workEnter();
+  if (workOn()) { workTick(dt); draw(WORK.scene, WORK.cam); } else { if (WORK.on && !(UI.view && UI.view.title === 'My Cars')) workLeave(); draw(scene, cam); }
   fpsWatch(dt);
 }
 
@@ -6368,4 +6519,5 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('pagehide', save);
 setInterval(save, 10000);
+workWrapActs();
 boot().catch((e) => { console.error(e); $('#loadTxt').textContent = 'Something went wrong loading the shop. Try reloading.'; });

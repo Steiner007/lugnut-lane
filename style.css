@@ -670,3 +670,8 @@ body.racing #allBtn,body.visiting #allBtn{display:none!important}
 .hirecard .st.q{display:none}
 .hirecard{padding:7px 9px}
 .hirecard b{font-size:15px;line-height:1.15}
+/* car work bay */
+body.working #labels,body.working #hint,body.working #waitBtn,body.working #allBtn,body.working #overviewBtn{display:none!important}
+#dvBar{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--st) + 112px);z-index:30;display:flex;align-items:center;gap:8px;background:#fff;border:3px solid #1f2633;border-radius:16px;padding:8px 10px;box-shadow:0 4px 0 #1f2633;max-width:calc(100vw - 24px)}
+#dvBar[hidden]{display:none}
+#dvBar .pvTxt{font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
