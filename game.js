@@ -5281,7 +5281,7 @@ $('#goalBtn').onclick = () => { AU.init(); AU.click(); openGoals(); };
 $('#menuBtn').onclick = () => {
   AU.init(); AU.click();
   modal(`<h3>Lugnut Lane</h3><p>Level ${S.level} · ${S.stats.jobs} jobs done · $${fmt(S.stats.earned)} earned</p>
-  <div class="acts" style="flex-direction:column"><button class="btn ghost wide" data-act="toggleMute">${S.muted ? 'Sound: off' : 'Sound: on'}</button><button class="btn ghost wide" data-act="gfx">Graphics: ${GFX.level === 'low' ? 'Light (faster)' : 'Fancy (glossy paint)'}</button><button class="btn ghost wide" data-act="howTo">How to play</button><button class="btn ghost wide" data-act="backup">Back up or move my save</button>${window.LUGNUT_NET ? `<button class="btn ghost wide" data-act="myName">My name for friends</button>` : ''}<button class="btn ghost wide" data-act="credits">Credits</button><button class="btn red wide" data-act="resetAsk">Start over</button><button class="btn wide" data-act="closeModal">Back to the shop</button></div>`);
+  <div class="acts" style="flex-direction:column"><button class="btn ghost wide" data-act="toggleMute">${S.muted ? 'Sound: off' : 'Sound: on'}</button><button class="btn ghost wide" data-act="gfx">Graphics: ${GFX.level === 'low' ? 'Light (faster)' : 'Fancy (glossy paint)'}</button>${SNOW.season ? `<button class="btn ghost wide" data-act="snow">Snow: ${SNOW.pref}</button>` : ''}<button class="btn ghost wide" data-act="howTo">How to play</button><button class="btn ghost wide" data-act="backup">Back up or move my save</button>${window.LUGNUT_NET ? `<button class="btn ghost wide" data-act="myName">My name for friends</button>` : ''}<button class="btn ghost wide" data-act="credits">Credits</button><button class="btn red wide" data-act="resetAsk">Start over</button><button class="btn wide" data-act="closeModal">Back to the shop</button></div>`);
 };
 $('#lvl').onclick = () => { if (adminTap()) return; AU.init(); AU.click(); const need = xpNeed(S.level); const next = unlocksAt(S.level + 1); modal(`<div class="burst">${S.level}</div><h3>Level ${S.level}</h3><p>${S.level >= MAX_LEVEL ? 'Max level. Legend status.' : `${fmt(need - S.xp)} XP to level ${S.level + 1}`}</p>${next.length ? `<p>Next level unlocks:</p><ul>${next.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="acts"><button class="btn" data-act="closeModal">Got it</button></div>`); };
 
@@ -6787,9 +6787,36 @@ function fpsWatch(dt) {
 /* ------------------------------------------------------------------ main loop */
 const clock = new THREE.Clock();
 let tick = 0, slowT = 0, liveT = 0, shadowF = 0, trafficT = 3, wanderT = 6;
+/* ------------------------------------------------------------------ winter snow: Dec 1 to Jan 6, a light overlay over the shop, off in the menu */
+const SNOW = { cv: null, cx: null, flakes: [], w: 0, h: 0, shown: false, pref: 'on', season: false };
+try { SNOW.pref = localStorage.getItem('lugnut-snow') === 'off' ? 'off' : 'on'; } catch (e) { /* */ }
+{ const d = new Date(), m = d.getMonth(); SNOW.season = m === 11 || (m === 0 && d.getDate() <= 6); }
+function snowTick(dt) {
+  const want = SNOW.season && SNOW.pref === 'on' && !RACE.active && !MG.active;
+  if (!want) { if (SNOW.shown) { SNOW.cv.style.display = 'none'; SNOW.shown = false; } return; }
+  if (!SNOW.cv) {
+    SNOW.cv = document.createElement('canvas'); SNOW.cv.id = 'snow'; SNOW.cx = SNOW.cv.getContext('2d');
+    $('#c').after(SNOW.cv);
+  }
+  const k = Math.min(devicePixelRatio || 1, 2), w = Math.round(innerWidth * k), h = Math.round(innerHeight * k);
+  if (w !== SNOW.w || h !== SNOW.h) { SNOW.w = SNOW.cv.width = w; SNOW.h = SNOW.cv.height = h; SNOW.flakes = []; }
+  if (!SNOW.shown) { SNOW.cv.style.display = ''; SNOW.shown = true; }
+  const n = GFX.level === 'low' ? 30 : 60;
+  while (SNOW.flakes.length < n) SNOW.flakes.push({ x: Math.random() * w, y: Math.random() * h, r: (1.6 + Math.random() * 2.4) * k, vy: (18 + Math.random() * 26) * k, ph: Math.random() * 6.3, sw: (6 + Math.random() * 10) * k });
+  SNOW.flakes.length = n;
+  const c = SNOW.cx, t = performance.now() / 1000; c.clearRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath();
+  for (const f of SNOW.flakes) {
+    f.y += f.vy * dt; if (f.y > h + 6) { f.y = -6; f.x = Math.random() * w; }
+    const x = f.x + Math.sin(t * 0.8 + f.ph) * f.sw;
+    c.moveTo(x + f.r, f.y); c.arc(x, f.y, f.r, 0, 6.283);
+  }
+  c.fill();
+}
+ACTS.snow = () => { SNOW.pref = SNOW.pref === 'on' ? 'off' : 'on'; try { localStorage.setItem('lugnut-snow', SNOW.pref); } catch (e) { /* */ } AU.click(); $('#menuBtn').click(); };
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.05);
+  snowTick(dt);
   tick += dt; slowT += dt;
   if (MG.active && (MG.kind === 'sprint' || MG.kind === 'barn') && MG.update) { MG.update(dt); draw(MG.scene, MG.cam); return; }
   if (RACE.active && R) {
