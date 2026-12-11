@@ -1415,6 +1415,7 @@ function podiumTick(dt) { if (PODIUM.disc && camState.scene === 'cars') PODIUM.d
 function garageTree() {
   const lv = garageLv();
   return `<div class="tree"><div class="treeHead"><span class="ic">${ICON.car}</span><span class="mid"><b>My Cars garage</b><small>${esc(GARAGE[lv].name)} · ${S.cars.length}/${maxCars()} cars</small></span><span class="tag x">${lv + 1}/${GARAGE.length}</span></div>${GARAGE.map((g, k) => {
+    if (k <= lv || k > lv + 2) return '';
     const own = k <= lv, next = k === lv + 1, lock = g.l > S.level;
     const end = own ? '<span class="tag x">Owned</span>' : next ? (lock ? `<span class="tag t">Lv ${g.l}</span>` : `<button class="btn sm" data-act="buyGarage"><span class="tag c">${fmt(g.c)}</span></button>`) : `<span class="tag t">${lock ? `Lv ${g.l}` : fmt(g.c)}</span>`;
     return `<div class="node ${own ? 'own' : next ? 'next' : 'later'}"><i class="pip"></i><span class="mid"><b>${esc(g.name)}</b><small>${esc(g.desc)}</small></span><span class="end">${end}</span></div>`;
@@ -4179,7 +4180,8 @@ function upgView() {
   return `${bay}${SHOP_TREE.map((br) => {
     const n = upg(br.id);
     return `<div class="tree"><div class="treeHead"><span class="ic">${ICON[br.icon] || ICON.star}</span><span class="mid"><b>${esc(br.name)}</b><small>${esc(upgSummary(br))}</small></span><span class="tag x">${n}/${br.tiers.length}</span></div>${br.tiers.map((t, k) => {
-      const own = k < n, next = k === n, lock = t.l > S.level, look = (UPG_LOOK[br.id] || [])[k], desc = (t.desc || br.each) + (look ? ` Adds ${look}.` : '');
+      if (k < n || k > n + 1) return ''; // owned tiers sum up in the header; only the next two show
+      const own = k < n, next = k === n, lock = t.l > S.level, look = (UPG_LOOK[br.id] || [])[k], desc = (t.desc || br.each).replace(/([^.!])$/, '$1.') + (look ? ` Adds ${look}.` : '');
       const end = own ? '<span class="tag x">Owned</span>' : next ? (lock ? `<span class="tag t">Lv ${t.l}</span>` : `<button class="btn sm" data-act="buyUpg" data-a="${br.id}"><span class="tag c">${fmt(t.c)}</span></button>`) : `<span class="tag t">${lock ? `Lv ${t.l}` : fmt(t.c)}</span>`;
       return `<div class="node ${own ? 'own' : next ? 'next' : 'later'}"><i class="pip"></i><span class="mid"><b>${esc(t.name)}</b><small>${esc(desc)}</small></span><span class="end">${end}</span></div>`;
     }).join('')}</div>`;
@@ -4189,6 +4191,7 @@ function upgView() {
 function comfortTree() {
   const nx = waitNext(), n = WAIT_PATH.filter(waitOwn).length;
   return `<div class="tree"><div class="treeHead"><span class="ic">${ICON.star}</span><span class="mid"><b>Customer comfort</b><small>Tips on crew jobs +${Math.round(loungeTip() * 100)}%</small></span><span class="tag x">${n}/${WAIT_PATH.length}</span></div>${WAIT_PATH.map((st, k) => {
+    if (waitOwn(st) || nx < 0 || k < nx || k > nx + 1) return '';
     const d = waitDef(st), own = waitOwn(st), next = k === nx, lock = d.l > S.level;
     const what = st.k === 'seat' ? `Tips +${Math.round(d.tip * 100)}% in all from seating` : `Tips +${Math.round(d.tip * 100)}%`;
     const end = own ? '<span class="tag x">Owned</span>' : next ? (lock ? `<span class="tag t">Lv ${d.l}</span>` : `<button class="btn sm" data-act="waitBuy" data-a="${k}"><span class="tag c">${fmt(d.price)}</span></button>`) : `<span class="tag t">${lock ? `Lv ${d.l}` : fmt(d.price)}</span>`;
