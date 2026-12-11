@@ -124,24 +124,31 @@ export const SHOP_TREE = [
     { name: 'Express Routes', c: 35000, l: 11, desc: 'Road trips finish 25% faster' } ] },
 ];
 
-// Passive income decor. rate = coins per interval (seconds). cap = intervals stored.
+// The lounge inside the shop fills up one piece at a time, in this order: a plant, then a table, then a chair,
+// and so on. Each piece has its own spot (x, z, facing ry) and earns cash on its own.
+// rate = coins per interval (seconds). cap = intervals stored (0 = about 8 hours).
 export const DECOR = [
-  { id: 'plant',   name: 'Potted Fern',        file: 'furn/pottedPlant',          s: 2.6, price: 120,   l: 1,  rate: 2,   every: 300,  cap: 0 },
-  { id: 'vending', name: 'Soda Machine',       file: 'arcade/vending-machine',    s: 2.0, price: 400,   l: 1,  rate: 6,   every: 600,  cap: 0 },
-  { id: 'coffee',  name: 'Coffee Bar',         file: 'furn/kitchenCoffeeMachine', s: 2.2, price: 300,   l: 2,  rate: 4,   every: 300,  cap: 0, base: true },
-  { id: 'radio',   name: 'Shop Radio',         file: 'furn/radio',                s: 2.4, price: 700,   l: 2,  rate: 8,   every: 600,  cap: 0, base: true },
-  { id: 'arcade',  name: 'Arcade Cabinet',     file: 'arcade/arcade-machine',     s: 2.0, price: 1200,  l: 3,  rate: 15,  every: 900,  cap: 0 },
-  { id: 'hockey',  name: 'Air Hockey Table',   file: 'arcade/air-hockey',         s: 1.8, price: 2500,  l: 5,  rate: 26,  every: 1200, cap: 0 },
-  { id: 'lounge',  name: 'Waiting Lounge',     file: 'furn/loungeSofa',           s: 1.7, price: 3000,  l: 6,  rate: 30,  every: 1800, cap: 0 },
-  { id: 'pinball', name: 'Pinball Machine',    file: 'arcade/pinball',            s: 2.0, price: 4000,  l: 7,  rate: 45,  every: 1800, cap: 0 },
-  { id: 'claw',    name: 'Claw Machine',       file: 'arcade/claw-machine',       s: 2.0, price: 6500,  l: 9,  rate: 90,  every: 3600, cap: 0 },
-  { id: 'hoops',   name: 'Hoops Game',         file: 'arcade/basketball-game',    s: 1.8, price: 8000,  l: 10, rate: 120, every: 3600, cap: 0 },
-  { id: 'dance',   name: 'Dance Machine',      file: 'arcade/dance-machine',      s: 1.8, price: 10000, l: 12, rate: 160, every: 3600, cap: 0 },
-  { id: 'wheel',   name: 'Prize Wheel',        file: 'arcade/prize-wheel',        s: 2.0, price: 16000, l: 14, rate: 260, every: 3600, cap: 0 },
+  { id: 'plant',   name: 'Potted Fern',      file: 'furn/pottedPlant',          s: 2.6, price: 120,   l: 1,  rate: 2,   every: 300,  cap: 0, x: 15.0, z: -5.9, ry: 0 },
+  { id: 'table',   name: 'Side Table',       file: 'furn/desk',                 s: 1.8, price: 250,   l: 1,  rate: 4,   every: 400,  cap: 0, x: 12.4, z: -2.2, ry: 0 },
+  { id: 'chair',   name: 'Waiting Chair',    file: 'furn/chairDesk',            s: 1.9, price: 350,   l: 2,  rate: 5,   every: 400,  cap: 0, x: 12.4, z: -1.0, ry: 0 },
+  { id: 'rug',     name: 'Lounge Rug',       file: 'furn/rugRectangle',         s: 2.4, price: 500,   l: 2,  rate: 6,   every: 450,  cap: 0, x: 12.4, z: -1.6, ry: 0, floor: true },
+  { id: 'coffee',  name: 'Coffee Bar',       file: 'furn/kitchenCoffeeMachine', s: 2.2, price: 800,   l: 3,  rate: 8,   every: 450,  cap: 0, x: 10.2, z: -5.9, ry: 0, base: true },
+  { id: 'radio',   name: 'Shop Radio',       file: 'furn/radio',                s: 2.4, price: 1100,  l: 3,  rate: 10,  every: 500,  cap: 0, x: 11.4, z: -5.9, ry: 0, base: true },
+  { id: 'books',   name: 'Magazine Shelf',   file: 'furn/bookcaseClosedWide',   s: 1.7, price: 1600,  l: 4,  rate: 13,  every: 600,  cap: 0, x: 9.9,  z: -3.3, ry: Math.PI / 2 },
+  { id: 'lounge',  name: 'Comfy Sofa',       file: 'furn/loungeSofa',           s: 1.7, price: 2500,  l: 5,  rate: 25,  every: 900,  cap: 0, x: 12.0, z: 1.6,  ry: -Math.PI / 2 },
+  { id: 'tv',      name: 'Big TV',           file: 'furn/televisionModern',     s: 1.9, price: 3500,  l: 6,  rate: 32,  every: 900,  cap: 0, x: 14.9, z: 1.5,  ry: -Math.PI / 2, stand: true },
+  { id: 'vending', name: 'Soda Machine',     file: 'arcade/vending-machine',    s: 2.0, price: 5000,  l: 7,  rate: 60,  every: 1200, cap: 0, x: 13.6, z: -5.9, ry: 0 },
+  { id: 'arcade',  name: 'Arcade Cabinet',   file: 'arcade/arcade-machine',     s: 2.0, price: 7000,  l: 8,  rate: 80,  every: 1200, cap: 0, x: 9.9,  z: -0.9, ry: Math.PI / 2 },
+  { id: 'hockey',  name: 'Air Hockey Table', file: 'arcade/air-hockey',         s: 1.8, price: 10000, l: 10, rate: 150, every: 1800, cap: 0, x: 13.0, z: 3.5,  ry: 0 },
+  { id: 'pinball', name: 'Pinball Machine',  file: 'arcade/pinball',            s: 2.0, price: 14000, l: 11, rate: 200, every: 1800, cap: 0, x: 9.9,  z: 3.4,  ry: Math.PI / 2 },
+  { id: 'claw',    name: 'Claw Machine',     file: 'arcade/claw-machine',       s: 2.0, price: 20000, l: 12, rate: 380, every: 2700, cap: 0, x: 9.9,  z: 1.4,  ry: Math.PI / 2 },
+  { id: 'wheel',   name: 'Prize Wheel',      file: 'arcade/prize-wheel',        s: 2.0, price: 30000, l: 14, rate: 550, every: 3600, cap: 0, x: 15.0, z: -3.6, ry: 0 },
 ];
+// what the old free-placement decor cost, so older saves keep the value they put in
+export const OLD_DECOR_PRICE = { plant: 120, vending: 400, coffee: 300, radio: 700, arcade: 1200, hockey: 2500, lounge: 3000, pinball: 4000, claw: 6500, hoops: 8000, dance: 10000, wheel: 16000 };
 
 export const BAY_PRICES = [0, { c: 400, l: 2 }, { c: 1500, l: 3 }, { c: 6000, l: 6 }, { c: 18000, l: 9 }, { c: 45000, l: 13 }];
-export const DECOR_SLOTS = 8;
+export const DECOR_SLOTS = DECOR.length;
 
 // AI crew: perk types coin / speed / xp / trip
 export const CREW = [

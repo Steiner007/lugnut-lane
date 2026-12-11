@@ -9,7 +9,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
-  BL_NAME, BL_TIER1, BL_UNLOCK, BLACK_MARKET, CARD_RULES, TIERS, MAX_CARS, SHOPS, PERKS, ORDERS,
+  BL_NAME, BL_TIER1, BL_UNLOCK, BLACK_MARKET, CARD_RULES, TIERS, MAX_CARS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
 } from './data.js';
 import * as RP from './race.js';
 
@@ -113,7 +113,7 @@ function freshState() {
     cv: { list: [], done: [], seen: '' }, bl: { beaten: {}, wins: {}, slip: {} }, bm: { owned: [], fit: {} }, shop: 0, perks: [], order: null, orderNext: now() + 45000, moves: 0,
     cars: [{ uid: 1, id: 'plodder', paint: '#5b8def', glow: null, ride: 'stock', rims: 'stock', eng: 0, tires: 0, gear: 0, nitro: 0 }],
     nextUid: 2, activeCar: 1,
-    decor: [], trips: [], curb: [], nextCurb: now() + 25000,
+    decor: [], decorV: 2, trips: [], curb: [], nextCurb: now() + 25000,
     stats: { races: 0, wins: 0, jobs: 0, earned: 0, trips: 0, best: null },
     daily: { last: todayStr(), streak: 1 },
     muted: false, tut: 0, lastSeen: now(), fuel: { n: 5, last: now() }, mg: {}, upg: {},
@@ -178,7 +178,19 @@ function sanitize(s) {
   for (const c of s.cars) for (const k of ['eng', 'tires', 'gear', 'nitro']) c[k] = clamp(Math.floor(num(c[k], 0)), 0, 5);
   s.nextUid = Math.max(num(s.nextUid, 2), ...s.cars.map((c) => (c.uid || 0) + 1));
   if (!s.cars.some((c) => c.uid === s.activeCar)) s.activeCar = s.cars[0].uid;
-  s.decor = Array.isArray(s.decor) ? s.decor.filter((d) => d && decorDef(d.id)) : [];
+  if (s.decorV !== 2) {
+    // the lounge used to be free placement with repeats; it's now one piece at a time in a set order.
+    // Older saves get as far along the new order as their old decor was worth, and any change back as cash.
+    const old = Array.isArray(s.decor) ? s.decor : [];
+    let val = old.reduce((t, d) => t + ((d && OLD_DECOR_PRICE[d.id]) || 0), 0); const out = [];
+    for (const d of DECOR) { if (val < d.price) break; val -= d.price; out.push({ slot: out.length, id: d.id, last: now() }); }
+    if (old.length && val > 0) s.coins = num(s.coins, 0) + val;
+    s.decor = out; s.decorV = 2;
+  } else {
+    const have = Array.isArray(s.decor) ? s.decor : []; const out = [];
+    for (let i = 0; i < DECOR.length; i++) { const d = have.find((x) => x && x.id === DECOR[i].id); if (!d) break; out.push({ slot: i, id: d.id, last: num(d.last, now()) }); }
+    s.decor = out;
+  }
   s.trips = Array.isArray(s.trips) ? s.trips.filter((t) => t && tripDef(t.id || t) && s.cars.some((c) => c.uid === t.car)) : [];
   s.curb = Array.isArray(s.curb) ? s.curb : [];
   s.mg = s.mg && typeof s.mg === 'object' ? s.mg : {};
@@ -971,7 +983,7 @@ const CARS_X = 300, RECEPT_X = -300; // My Cars garage and the reception office 
 const LOT = []; // parking spots inside the My Cars garage
 for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) LOT.push(new THREE.Vector3(CARS_X - 4.2 + c * 2.8, 0, -2.7 + r * 5.0));
 const SLOTS = [];
-for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++) SLOTS.push(new THREE.Vector3(10.4 + c * 3, 0, -4.6 + r * 2.55));
+DECOR.forEach((d) => SLOTS.push(new THREE.Vector3(d.x, 0, d.z))); // each lounge piece has its own spot
 const CURB = [new THREE.Vector3(18.1, 0, 1.4), new THREE.Vector3(20.7, 0, 1.4), new THREE.Vector3(23.3, 0, 1.4)]; // customer parking, right of the shop
 const IDLE_SPOTS = [[7.4, -5.0], [6.6, -3.4], [8.3, -2.6], [6.9, -1.4], [8.4, -0.4], [6.4, 0.2], [8.6, 1.4], [7.6, 3.4], [6.2, 3.8], [8.8, 3.9]].map(([x, z]) => new THREE.Vector3(x, 0, z));
 
@@ -1072,9 +1084,7 @@ function buildWorld() {
   // warm shop lights that switch on at night
   [[-5.5, -1.5], [3.5, -1.5], [11.5, -1.0]].forEach(([x, z]) => { const pl = new THREE.PointLight('#ffd9a0', 0, 16, 1.6); pl.position.set(x, 3.8, z); world.add(pl); shopLights.push(pl); });
   // lounge
-  place('furn:rugRectangle', 10.0, -0.2, 3.2, 0, 0.01);
-  place('furn:bookcaseClosedWide', 13.8, -6.0, 1.8, 0);
-  place('furn:plantSmall1', 15.0, -5.9, 2.2);
+  // the lounge starts empty: its pieces come one at a time from the Store's Decor tab
   box(1.0, 0.9, 0.55, mat('#3a3f4a'), 8.6, 0, -5.95); place('furn:kitchenCoffeeMachine', 8.6, -5.95, 1.6, 0, 0.9); // the crew's coffee corner
   // street props: lamps, trees, far buildings
   const poleM = mat('#2b2f38', { metalness: 0.4, roughness: 0.5 });
@@ -1114,7 +1124,7 @@ function buildWorld() {
     BAYS3D.push({ x, group: g, arms, locked, lift: 0, liftWant: 0, car: null, carKey: '', hb, jack, cyc: 0, door, doorOpen: 0, doorWant: 0 });
   }
   // decor slot hitboxes
-  SLOTS.forEach((p, i) => hitbox(2.4, 1.8, 2.2, p, { type: 'slot', i }));
+  SLOTS.forEach((p, i) => hitbox(1.4, 1.8, 1.4, p, { type: 'slot', i }));
   LOT.forEach((p, i) => hitbox(2.1, 1.6, 3.2, p, { type: 'lot', i }));
   CURB.forEach((p, i) => hitbox(2.3, 1.6, 4.2, p, { type: 'curb', i }));
   buildTown(); buildCarsRoom(); buildReception();
@@ -2178,8 +2188,9 @@ function syncDecor() {
         const bb = new THREE.Box3().setFromObject(o); const c = bb.getCenter(new THREE.Vector3());
         o.position.x -= c.x; o.position.z -= c.z;
         if (def.base) { box(0.9, 0.9, 0.7, mat('#7a4b2a'), 0, 0, 0, g); o.position.y = 0.9; }
-        if (d.id === 'lounge') { const tv = ASSETS['furn:televisionModern']; if (tv) { const t = tv.scene.clone(true); t.scale.multiplyScalar(1.7); t.position.set(0, 0, -1.0); t.rotation.y = 0; g.add(t); box(1.2, 0.5, 0.4, mat('#1f2633'), 0, 0, -1.05, g); t.position.y = 0.5; } }
-        o.rotation.y = 0; g.add(o);
+        if (def.stand) { box(1.3, 0.55, 0.45, mat('#1f2633'), 0, 0, 0, g); o.position.y = 0.55; }
+        if (def.floor) { o.position.y = 0.03; o.traverse((m) => { if (m.isMesh) m.castShadow = false; }); }
+        g.add(o); g.rotation.y = def.ry || 0;
       }
       // pop-in animation
       g.scale.setScalar(0.01); g.userData.pop = 0;
@@ -2193,7 +2204,7 @@ function updateSlotLabels() {
   for (let i = 0; i < DECOR_SLOTS; i++) {
     const L = slotLabels[i]; if (!L) continue;
     const d = S.decor.find((x) => x.slot === i);
-    if (!d) { L.set(i === freeSlot() ? '<div class="plus">+ Decor</div>' : ''); L.show = !!L.html; L.pos.y = 0.9; continue; }
+    if (!d) { const nx = i === freeSlot() && DECOR[i].l <= S.level; L.set(nx ? `<div class="plus">+ ${esc(DECOR[i].name)}</div>` : ''); L.show = !!L.html; L.pos.y = 0.9; continue; }
     const st = decorStored(d);
     L.pos.y = 2.3;
     if (st.n > 0) { L.set(`<div class="bubble sm">${ICON.coin}</div>`); L.show = true; }
@@ -3338,16 +3349,17 @@ async function openReception(tab) {
   if (camState.scene !== 'reception') await goScene('reception');
   openSheet('Reception', (t) => (t === 'crew' ? shopView('crew') : t === 'desk' ? deskView() : shopView('apps')), { tabs: [['apps', `Applicants${S.apps.length ? ` (${S.apps.length})` : ''}`], ['crew', 'Crew'], ['desk', 'Front desk']], tab: tab || (S.apps.length ? 'apps' : 'crew') });
 }
-function freeSlot() { for (let i = 0; i < DECOR_SLOTS; i++) if (!S.decor.some((d) => d.slot === i)) return i; return -1; }
+function freeSlot() { return S.decor.length < DECOR.length ? S.decor.length : -1; } // the next lounge piece in the set order
 function shopView(tab) {
   if (tab === 'upg') return upgView();
   if (tab === 'move') return moveView();
   if (tab === 'decor') {
-    const fs = shopSlot !== null && !S.decor.some((d) => d.slot === shopSlot) ? shopSlot : freeSlot();
-    return `<p class="note">Decor earns cash on its own, even while you're away. Tap the cash bubbles in the lounge to collect. ${fs < 0 ? '<b>All 8 spots are full. Sell something to make room.</b>' : ''}</p><div class="list">${DECOR.map((d) => {
-      const lock = d.l > S.level;
-      return `<div class="row ${lock ? 'lock' : ''}"><span class="ic">${ICON.coin}</span><span class="mid"><b>${esc(d.name)}</b><small>${lock ? `Level ${d.l}` : `$${d.rate} every ${fmtT(d.every)}`}</small></span><span class="end">${lock ? `<span class="tag t">Lv ${d.l}</span>` : `<button class="btn sm" data-act="buyDecor" data-a="${d.id}" ${fs < 0 ? 'disabled' : ''}><span class="tag c">${fmt(d.price)}</span></button>`}</span></div>`;
-    }).join('')}</div>`;
+    const nx = freeSlot();
+    return `<p class="note">Fix up the lounge one piece at a time. Each piece earns cash on its own, even while you're away. Tap the cash bubbles in the lounge to collect.</p><div class="tree">${DECOR.map((d, k) => {
+      const own = k < S.decor.length, next = k === nx, lock = d.l > S.level;
+      const end = own ? '<span class="tag x">In the lounge</span>' : next ? (lock ? `<span class="tag t">Lv ${d.l}</span>` : `<button class="btn sm gold" data-act="buyDecor" data-a="${d.id}">${fmt(d.price)}</button>`) : `<span class="tag t">${lock ? `Lv ${d.l}` : fmt(d.price)}</span>`;
+      return `<div class="node ${own ? 'own' : next ? 'next' : 'later'}"><i class="pip"></i><span class="mid"><b>${esc(d.name)}</b><small>$${d.rate} every ${fmtT(d.every)}</small></span><span class="end">${end}</span></div>`;
+    }).join('')}</div>${nx < 0 ? '<p class="note">The lounge is complete. Nice work.</p>' : ''}`;
   }
   if (tab === 'crew') return crewView();
   if (tab === 'apps') return appsView();
@@ -3369,12 +3381,11 @@ const gemCoinRate = () => 100 + S.level * 60;
 ACTS.gemSwap = () => { if (!spendGems(1)) return; addCoins(gemCoinRate(), { x: innerWidth / 2, y: innerHeight * 0.5 }); AU.coin(); renderSheet(); };
 ACTS.buyBayShop = (i) => { buyBayPrompt(+i); };
 ACTS.buyDecor = async (id) => {
-  const d = decorDef(id); if (d.l > S.level) return;
-  const slot = shopSlot !== null && !S.decor.some((x) => x.slot === shopSlot) ? shopSlot : freeSlot();
-  if (slot < 0) { toast('Lounge is full', 'bad'); return; }
+  const slot = freeSlot(), d = DECOR[slot]; if (slot < 0 || !d || d.id !== id) return;
+  if (d.l > S.level) { toast(`Unlocks at level ${d.l}`, 'bad'); AU.error(); return; }
   if (S.coins < d.price) { spend(d.price); return; }
-  await need(['dec:' + id]); if (S.decor.some((x) => x.slot === slot) || !spend(d.price)) return;
-  S.decor.push({ slot, id, last: now() }); AU.buy(); syncDecor(); toast(`${d.name} placed!`, 'good'); addXp(Math.max(2, Math.round(d.price / 80)));
+  await need(['dec:' + id]); if (freeSlot() !== slot || !spend(d.price)) return;
+  S.decor.push({ slot, id, last: now() }); AU.buy(); syncDecor(); toast(`${d.name} added to the lounge!`, 'good'); addXp(Math.max(2, Math.round(d.price / 80)));
   shopSlot = null; camFocus(SLOTS[slot].clone(), 1.6); renderSheet(); saveSoon();
 };
 /* ---- hiring: applicants walk in to the front desk */
@@ -3493,13 +3504,8 @@ ACTS.hire = async (id) => {
 function openDecorInfo(slot) {
   const d = S.decor.find((x) => x.slot === slot); const def = decorDef(d.id); const st = decorStored(d);
   camFocus(SLOTS[slot].clone(), 1.7);
-  modal(`<h3>${esc(def.name)}</h3><p>Earns $${def.rate} every ${fmtT(def.every)} and holds up to ${fmt(capOf(def) * def.rate)} (about ${perk(4) ? 12 : 8} hours).</p><p>${st.full ? 'Full! Collect it.' : `More cash in ${fmtT(st.next)}`}</p><div class="acts"><button class="btn ghost" data-act="sellDecor" data-a="${slot}">Sell for ${fmt(Math.round(def.price * 0.4))}</button><button class="btn" data-act="closeModal">OK</button></div>`);
+  modal(`<h3>${esc(def.name)}</h3><p>Earns $${def.rate} every ${fmtT(def.every)} and holds up to ${fmt(capOf(def) * def.rate)} (about ${perk(4) ? 12 : 8} hours).</p><p>${st.full ? 'Full! Collect it.' : `More cash in ${fmtT(st.next)}`}</p><div class="acts"><button class="btn" data-act="closeModal">OK</button></div>`);
 }
-ACTS.sellDecor = (slot) => {
-  slot = +slot; const k = S.decor.findIndex((x) => x.slot === slot); if (k < 0) return;
-  const def = decorDef(S.decor[k].id); collectDecor(slot);
-  S.decor.splice(k, 1); addCoins(Math.round(def.price * 0.4), { x: innerWidth / 2, y: innerHeight / 2 }); syncDecor(); closeModal(); saveSoon();
-};
 
 
 /* ------------------------------------------------------------------ garage styles (floor + walls) */
@@ -4863,6 +4869,11 @@ const LOUNGE_ADDS = [
   { id: 'snacks', name: 'Snack machine', tip: 0.04, price: 800, l: 3, think: 'Mm, chips' },
   { id: 'wifi', name: 'Free Wi-Fi', tip: 0.05, price: 1200, l: 5, think: 'Fast Wi-Fi!' },
 ];
+// the waiting area out front also grows one step at a time, in this order
+const WAIT_PATH = [{ k: 'add', id: 'mags' }, { k: 'seat', n: 1 }, { k: 'add', id: 'coffee' }, { k: 'add', id: 'snacks' }, { k: 'seat', n: 2 }, { k: 'add', id: 'wifi' }, { k: 'seat', n: 3 }];
+const waitDef = (st) => (st.k === 'seat' ? LOUNGE_SEATS[st.n] : LOUNGE_ADDS.find((d) => d.id === st.id));
+const waitOwn = (st) => (st.k === 'seat' ? S.lounge.seat >= st.n : !!S.lounge.add[st.id]);
+const waitNext = () => WAIT_PATH.findIndex((st) => !waitOwn(st));
 const loungeTip = () => LOUNGE_SEATS[S.lounge.seat].tip + LOUNGE_ADDS.reduce((a, d) => a + (S.lounge.add[d.id] ? d.tip : 0), 0);
 const LZ = SHOP_Z1 + 0.62; // seats sit just outside the lounge window, facing the street
 const seatX = (k) => 9.75 + k * 0.9;
@@ -4895,7 +4906,7 @@ function syncLounge() {
   if (S.lounge.add.coffee) { box(0.7, 0.85, 0.5, mat('#3a3f4a'), 15.0, 0, LZ, g, false); const cm = ASSETS['furn:kitchenCoffeeMachine']; if (cm) { const o = cm.scene.clone(true); o.scale.multiplyScalar(1.5); o.position.set(15.0, 0.85, LZ); g.add(o); } }
   if (S.lounge.add.snacks) { box(0.75, 1.75, 0.6, mat('#d23b3b'), 15.0, 0, LZ + 0.95, g, true); const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.0), new THREE.MeshStandardMaterial({ color: '#bfe6ff', emissive: '#6fb8ff', emissiveIntensity: 0.35, roughness: 0.2 })); gl.position.set(15.0, 1.05, LZ + 1.26); g.add(gl); }
   if (S.lounge.add.wifi) { const sg = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.36), new THREE.MeshStandardMaterial({ map: signTex('FREE WI-FI', '#1f2633', '#7ef0cf', 512, 200), roughness: 0.6 })); sg.position.set(seatX(0) + 1.35, 2.2, SHOP_Z1 + 0.06); g.add(sg); }
-  if (!LOUNGE.label) { LOUNGE.label = makeLabel('', () => openLounge()); LOUNGE.label.set('<div class="plus">Lounge</div>'); }
+  if (!LOUNGE.label) { LOUNGE.label = makeLabel('', () => openLounge()); LOUNGE.label.set('<div class="plus">Waiting area</div>'); }
   LOUNGE.label.pos.set(seatX(0) + 1.3, 1.5, LZ + 0.4);
   // anyone sitting on a seat that no longer exists moves to a free one or leaves
   LOUNGE.guests.forEach((gu) => { if (gu.seat >= n && gu.state === 'sit') { const fs = freeSeat(); if (fs < 0) guestGo(gu); else { gu.seat = fs; seatGuest(gu); } } });
@@ -4939,18 +4950,24 @@ function loungeTick(dt) {
 function syncGuests() { S.bays.forEach((b, i) => { if (b.job && b.job.crew && !LOUNGE.guests.some((g) => g.bay === i)) guestArrives(i, null, true); }); }
 function openLounge() {
   AU.click();
-  openSheet('Customer lounge', () => {
-    const cur = S.lounge.seat, nx = LOUNGE_SEATS[cur + 1];
-    return `<p class="note">Drivers wait out front while your crew works on their car. Comfier seats and nice extras mean bigger tips on every crew job: right now <b>+${Math.round(loungeTip() * 100)}%</b>.</p>
-    <div class="sec">Seating</div>
-    <div class="row sel"><span class="ic">${ICON.wrench}</span><span class="mid"><b>${esc(LOUNGE_SEATS[cur].name)}</b><small>${LOUNGE_SEATS[cur].n} seats · tips +${Math.round(LOUNGE_SEATS[cur].tip * 100)}%</small></span></div>
-    ${nx ? `<div class="row ${nx.l > S.level ? 'lock' : ''}"><span class="ic">${ICON.bolt}</span><span class="mid"><b>Upgrade to ${esc(nx.name)}</b><small>${nx.n} seats · tips +${Math.round(nx.tip * 100)}%</small></span><span class="end">${nx.l > S.level ? `<span class="tag t">Lv ${nx.l}</span>` : `<button class="btn sm gold" data-act="loungeSeat">${fmt(nx.price)}</button>`}</span></div>` : '<p class="note">Top seating. Nice.</p>'}
-    <div class="sec">Extras</div>
-    <div class="list">${LOUNGE_ADDS.map((d) => { const own = S.lounge.add[d.id], lock = d.l > S.level; return `<div class="row ${lock ? 'lock' : ''}"><span class="ic">${ICON.coin}</span><span class="mid"><b>${esc(d.name)}</b><small>Tips +${Math.round(d.tip * 100)}%</small></span><span class="end">${own ? '<span class="tag x">Owned</span>' : lock ? `<span class="tag t">Lv ${d.l}</span>` : `<button class="btn sm gold" data-act="loungeAdd" data-a="${d.id}">${fmt(d.price)}</button>`}</span></div>`; }).join('')}</div>`;
+  openSheet('Waiting area', () => {
+    const nx = waitNext();
+    return `<p class="note">Drivers wait out front while your crew works on their car. Fix the waiting area up one step at a time: every step means bigger tips on crew jobs. Right now <b>+${Math.round(loungeTip() * 100)}%</b>.</p>
+    <div class="tree"><div class="node own"><i class="pip"></i><span class="mid"><b>${esc(LOUNGE_SEATS[0].name)}</b><small>Where everyone starts</small></span><span class="end"><span class="tag x">Out front</span></span></div>${WAIT_PATH.map((st, k) => {
+      const d = waitDef(st), own = waitOwn(st), next = k === nx, lock = d.l > S.level;
+      const what = st.k === 'seat' ? `Swap to ${d.n} seats · tips +${Math.round(d.tip * 100)}% in all` : `Tips +${Math.round(d.tip * 100)}%`;
+      const end = own ? '<span class="tag x">Out front</span>' : next ? (lock ? `<span class="tag t">Lv ${d.l}</span>` : `<button class="btn sm gold" data-act="waitBuy" data-a="${k}">${fmt(d.price)}</button>`) : `<span class="tag t">${lock ? `Lv ${d.l}` : fmt(d.price)}</span>`;
+      return `<div class="node ${own ? 'own' : next ? 'next' : 'later'}"><i class="pip"></i><span class="mid"><b>${esc(d.name)}</b><small>${what}</small></span><span class="end">${end}</span></div>`;
+    }).join('')}</div>${nx < 0 ? '<p class="note">The waiting area is done. Customers love it.</p>' : ''}`;
   });
 }
-ACTS.loungeSeat = () => { const nx = LOUNGE_SEATS[S.lounge.seat + 1]; if (!nx || nx.l > S.level || !spend(nx.price)) return; S.lounge.seat++; AU.buy(); confetti(30); syncLounge(); renderSheet(); saveSoon(); };
-ACTS.loungeAdd = (id) => { const d = LOUNGE_ADDS.find((x) => x.id === id); if (!d || S.lounge.add[id] || d.l > S.level || !spend(d.price)) return; S.lounge.add[id] = 1; AU.buy(); syncLounge(); renderSheet(); saveSoon(); };
+ACTS.waitBuy = (k) => {
+  k = +k; if (k !== waitNext()) return; const st = WAIT_PATH[k], d = waitDef(st);
+  if (d.l > S.level) { toast(`Unlocks at level ${d.l}`, 'bad'); AU.error(); return; }
+  if (!spend(d.price)) return;
+  if (st.k === 'seat') { S.lounge.seat = Math.max(S.lounge.seat, st.n); confetti(30); } else S.lounge.add[st.id] = 1;
+  AU.buy(); toast(`${d.name} added out front!`, 'good'); syncLounge(); renderSheet(); saveSoon();
+};
 /* ------------------------------------------------------------------ offline + daily */
 function welcomeBack(awayMs) {
   const t = now();
