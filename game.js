@@ -1877,7 +1877,7 @@ function syncBay(i, animate) {
   B.group.visible = owned && hasLift(); B.jack.visible = owned && !hasLift();
   const key = job ? job.start + job.model + job.paint : '';
   if (B.carKey !== key) {
-    if (B.car) { const old = B.car; B.car = null; if (animate && B.leaving !== old) { leaveBay(i, old); } else disposeCar(old); }
+    if (B.car) { const old = B.car; B.car = null; if (B.incoming === old) B.incoming = null; if (animate && B.leaving !== old) { leaveBay(i, old); } else disposeCar(old); }
     B.carKey = key;
     if (job) {
       const car = makeCar(job.model, { paint: job.paint, rims: job.rims });
