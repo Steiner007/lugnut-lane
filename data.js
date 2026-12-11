@@ -256,6 +256,20 @@ export const BL_TIER3 = [
   { rank: 71, type: 'street',  name: 'Silas Crane',   car: 'vector',      eng: 4, tires: 3, gear: 3, nitro: 1, ai: AB3, cash: 15000, bm: 'hyper',      paint: '#8b5cf6', boss: true, line: 'Tier three is mine. It has been for years.' },
 ];
 export const BL_UNLOCK3 = { level: 13 }; // what opens #80 (after #81 is beaten)
+const A7 = [0.115, 0.156, 0.93, 0.36], A8 = [0.11, 0.15, 0.94, 0.39], AB4 = [0.105, 0.145, 0.95, 0.42];
+export const BL_TIER4 = [
+  { rank: 70, type: 'street',  name: 'Nadia Voss',    car: 'thunder',     eng: 5, tires: 3, gear: 3, nitro: 1, ai: A7, cash: 11000, bm: 'stage3',     paint: '#2b2f3a', line: 'Tier four. Nobody here is lost.' },
+  { rank: 69, type: 'offroad', name: 'Bo Tran',       car: 'titan',       eng: 4, tires: 3, gear: 3, nitro: 1, ai: A7, cash: 11600, bm: 'blower',     paint: '#ff8a2b', line: 'I go over things. Including you.' },
+  { rank: 68, type: 'drift',   name: 'Kenji Ito',     car: 'vector',      eng: 4, tires: 3, gear: 3, nitro: 1, ai: A7, cash: 12200, bm: 'ghost',      paint: '#5b8def', line: 'Smoke is just a way of saying hello.' },
+  { rank: 67, type: 'street',  name: 'Marlo Pike',    car: 'thunder',     eng: 5, tires: 3, gear: 3, nitro: 1, ai: A7, cash: 12800, bm: 'turbo',      paint: '#c0392b', line: 'Two doors, zero manners.' },
+  { rank: 66, type: 'offroad', name: 'Wren Ashby',    car: 'titan',       eng: 4, tires: 3, gear: 3, nitro: 1, ai: A8, cash: 13500, bm: 'blower',      paint: '#3fae49', line: 'Mud is a feeling.' },
+  { rank: 65, type: 'drift',   name: 'Lucia Ortiz',   car: 'vector',      eng: 5, tires: 3, gear: 3, nitro: 1, ai: A8, cash: 14200, bm: 'staticbox',  paint: '#ff5fa2', line: 'Sideways is the fast way.' },
+  { rank: 64, type: 'street',  name: 'Dmitri Vale',   car: 'apex',        eng: 3, tires: 3, gear: 3, nitro: 1, ai: A8, cash: 15000, bm: 'block',      paint: '#e8e8e8', line: 'I bought this car to beat people like you.' },
+  { rank: 63, type: 'offroad', name: 'Hazel Quinn',   car: 'titan',       eng: 5, tires: 3, gear: 3, nitro: 1, ai: A8, cash: 15800, bm: 'stage3',     paint: '#7a4b2a', line: 'Grandpa built the frame. I built the rest.' },
+  { rank: 62, type: 'street',  name: 'Rook',          car: 'apex',        eng: 4, tires: 3, gear: 3, nitro: 1, ai: A8, cash: 16800, bm: 'hyper',      paint: '#1b1d22', line: 'Vivian sent me. That is all you need to know.' },
+  { rank: 61, type: 'street',  name: 'Vivian Steele', car: 'apex',        eng: 4, tires: 3, gear: 3, nitro: 1, ai: AB4, cash: 24000, bm: 'quad',      paint: '#d8312a', boss: true, line: 'Everyone above me is a rumor.' },
+];
+export const BL_UNLOCK4 = { level: 20 }; // what opens #70 (after #71 is beaten)
 // Black market parts: only from Redline 100 card flips. One fitted per car.
 export const BLACK_MARKET = {
   feather:    { name: 'Featherweight Hood', desc: '+5% power' },
@@ -271,6 +285,7 @@ export const BLACK_MARKET = {
   stage3:     { name: 'Stage 3 Cams', desc: '+12% power' },
   blower:     { name: 'Roots Blower', desc: '+14% power' },
   hyper:      { name: 'Hypercharger', desc: '+16% power' },
+  quad:       { name: 'Quad Turbo Kit', desc: '+18% power' },
 };
 // Card flip after a Redline win. Easy to change: how many cards you may flip, pink slip odds, guaranteed slip by this many wins against one racer.
 export const CARD_RULES = { pick: 1, slipOdds: 1 / 3, pityWins: 3 };

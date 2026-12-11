@@ -9,7 +9,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
-  BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
+  BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
 } from './data.js';
 import * as RP from './race.js';
 
@@ -2126,7 +2126,7 @@ function bestFreeCrew(perkPref) {
   if (perkPref) { const p = f.find((id) => crewDef(id).perk === perkPref); if (p) return p; }
   return f[0];
 }
-const BM_POWER = { feather: 1.05, ram: 1.06, block: 1.08, turbo: 1.1, stage3: 1.12, blower: 1.14, hyper: 1.16 };
+const BM_POWER = { feather: 1.05, ram: 1.06, block: 1.08, turbo: 1.1, stage3: 1.12, blower: 1.14, hyper: 1.16, quad: 1.18 };
 function bmOf(c) { return (c && c.uid && S && S.bm && S.bm.fit[c.uid]) || null; }
 const tierOf = (id) => TIERS.find((t) => carDef(id).hp < t.max);
 function carStats(c) {
@@ -4684,10 +4684,10 @@ ACTS.raceGo = (id) => {
 
 
 /* ------------------------------------------------------------------ Redline 100 (ranked racers + card flip) */
-const BL_ALL = [...BL_TIER1, ...BL_TIER2, ...BL_TIER3];
-const BL_TIERS = [null, BL_TIER1, BL_TIER2, BL_TIER3];
-const BL_LOCKS = [null, null, { ...BL_UNLOCK2, text: 'Ten faster racers, #90 to #81, with new black market parts. The Duchess waits at #81.' }, { ...BL_UNLOCK3, text: 'The fastest racers in town, #80 to #71, with the strongest black market parts. Silas Crane waits at #71.' }];
-const blTierNo = (b) => (b.rank > 90 ? 1 : b.rank > 80 ? 2 : 3);
+const BL_ALL = [...BL_TIER1, ...BL_TIER2, ...BL_TIER3, ...BL_TIER4];
+const BL_TIERS = [null, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4];
+const BL_LOCKS = [null, null, { ...BL_UNLOCK2, text: 'Ten faster racers, #90 to #81, with new black market parts. The Duchess waits at #81.' }, { ...BL_UNLOCK3, text: 'Ten tougher racers, #80 to #71, with stronger black market parts. Silas Crane waits at #71.' }, { ...BL_UNLOCK4, text: 'The fastest racers in town, #70 to #61, in brand new supercars. Vivian Steele waits at #61 with a Quad Turbo Kit.' }];
+const blTierNo = (b) => (b.rank > 90 ? 1 : b.rank > 80 ? 2 : b.rank > 70 ? 3 : 4);
 const blReady = (b) => blTierNo(b) === 1 || S.level >= BL_LOCKS[blTierNo(b)].level;
 const blTier = (b) => ({ id: 'bl', type: b.type || 'street', name: BL_NAME, purse: 0, xp: (b.boss ? 120 : 60) * blTierNo(b), fee: 0, gems: (b.boss ? 2 : 0) * blTierNo(b), ai: b.ai, pi: [0, 9999], harder: 1 });
 const blOpen = () => S.level >= BL_UNLOCK.level && S.stats.wins >= BL_UNLOCK.wins;
@@ -4707,7 +4707,7 @@ function blSection() {
     return `<div class="rcLock"><span class="rcLockTop">${ICON.flag}<b>The ${BL_NAME}</b></span><p>The 100 toughest street racers in town. Reach level ${BL_UNLOCK.level} and win ${BL_UNLOCK.wins} races to get a shot at #100.</p>${bar('Level', lv, BL_UNLOCK.level)}${bar('Wins', w, BL_UNLOCK.wins)}</div>`;
   }
   const nx = blNext(), tn = nx ? blTierNo(nx) : BL_TIERS.length - 1, here = BL_ALL.filter((b) => blTierNo(b) === tn), beaten = here.filter((b) => S.bl.beaten[b.rank]);
-  const lastTn = BL_TIERS.length - 1, tierNotes = ['', 'These racers are much better than street rivals.', 'Tier 2 racers drive faster cars and rarely miss a shift. Bigger cash, double XP and two new black market parts.', 'Tier 3 racers drive the fastest cars in town and almost never miss a shift. Triple XP and two new black market parts.'];
+  const lastTn = BL_TIERS.length - 1, tierNotes = ['', 'These racers are much better than street rivals.', 'Tier 2 racers drive faster cars and rarely miss a shift. Bigger cash, double XP and two new black market parts.', 'Tier 3 racers drive the fastest cars in town and almost never miss a shift. Triple XP and two new black market parts.', 'Tier 4 racers bring supercars and the best drivers in town. Four times the XP, and the boss drops the Quad Turbo Kit.'];
   const old = BL_ALL.filter((b) => blTierNo(b) < tn && S.bl.beaten[b.rank]);
   const tDone = tn > 1 ? `<div class="row"><span class="ic">${ICON.star}</span><span class="mid"><b>${tn > 2 ? `Tiers 1 to ${tn - 1}` : 'Tier 1'} cleared</b><small>Rematch them any time for cash and cards.</small></span><span class="end"><button class="btn sm ghost" data-act="blOld">${blShowOld ? 'Hide' : 'Show'}</button></span></div>${blShowOld ? old.slice().reverse().map((b) => blRow(b, 'old')).join('') : ''}` : '';
   const lk = nx ? BL_LOCKS[tn] : null;
@@ -5258,7 +5258,7 @@ const GOALS = [
   { id: 'crew',  name: 'Hire crew',          tiers: [3, 5, 8, 10],              v: () => S.crew.length },
   { id: 'shows', name: 'Enter car shows',    tiers: [1, 5, 20],                 v: () => S.stats.shows || 0 },
   { id: 'level', name: 'Reach level',        tiers: [3, 5, 10, 15, 20, 30],     v: () => S.level },
-  { id: 'redline', name: 'Beat Redline 100 racers', tiers: [1, 5, 10, 15, 20, 30], v: () => BL_ALL.filter((b) => S.bl.beaten[b.rank]).length },
+  { id: 'redline', name: 'Beat Redline 100 racers', tiers: [1, 5, 10, 15, 20, 30, 40], v: () => BL_ALL.filter((b) => S.bl.beaten[b.rank]).length },
   { id: 'convoy', name: 'Finish convoys',    tiers: [1, 3, 10, 25],             v: () => S.cv.done.length },
   { id: 'earned', name: 'Earn cash',         tiers: [5000, 25000, 100000, 500000, 2000000], v: () => S.stats.earned },
 ];
@@ -5387,6 +5387,7 @@ function unlocksAt(L) {
   if (L === BL_UNLOCK.level) out.push(`Race: ${BL_NAME} (after ${BL_UNLOCK.wins} wins)`);
   if (L === BL_UNLOCK2.level) out.push(`Race: ${BL_NAME} Tier 2 (after #91)`);
   if (L === BL_UNLOCK3.level) out.push(`Race: ${BL_NAME} Tier 3 (after #81)`);
+  if (L === BL_UNLOCK4.level) out.push(`Race: ${BL_NAME} Tier 4 (after #71)`);
   return out;
 }
 function sparkle(pos) {
