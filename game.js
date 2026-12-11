@@ -33,6 +33,8 @@ function fmtT(sec) {
 }
 const buzz = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { /* */ } };
 const jobById = (id) => JOBS.find((j) => j.id === id);
+// holiday race, Dec 1 to Jan 6 only
+if (winterSeason() && !RACE_TIERS.some((t) => t.id === 'frost')) RACE_TIERS.splice(RACE_TIERS.findIndex((t) => t.l > 2), 0, { id: 'frost', type: 'street', name: 'Frosty Night Run', l: 2, pi: [150, 420], purse: 350, xp: 30, fee: 0, gems: 0, ai: [0.2, 0.42, 0.42], season: true });
 const carDef = (id) => CARS.find((c) => c.id === id);
 const crewDef = (id) => { if (S && S.staff && S.staff[id]) return S.staff[id]; const c = CREW.find((x) => x.id === id); if (c && S && S.staff && S.crew && S.crew.includes(id)) { S.staff[id] = legacyStaff(c); return S.staff[id]; } return c; };
 const decorDef = (id) => DECOR.find((d) => d.id === id);
@@ -4626,7 +4628,7 @@ function raceCarRows(car, st, d, away) {
 const rcIcon = (type) => `<span class="rcType" style="--rt:${RACE_TYPES[type].color}">${RACE_TYPES[type].name.charAt(0)}</span>`;
 function rcRow(t, car, away) {
   const type = t.type || 'street';
-  return `<div class="row rcRow">${rcIcon(type)}<span class="mid"><b>${esc(t.name)}</b><small><span class="rcTy" style="--rt:${RACE_TYPES[type].color}">${RACE_TYPES[type].name}</span> · ${fitShort(car, type)}</small><small>Rivals PI ${t.pi[0]}–${t.pi[1]} · ${t.fee ? `$${fmt(t.fee)} entry` : 'free'}</small></span><span class="end"><span class="rcPrize"><span class="tag c">${fmt(t.purse)}</span>${t.gems ? `<span class="tag g">${t.gems}</span>` : ''}</span><button class="btn sm red" data-act="raceGo" data-a="${t.id}" ${away ? 'disabled' : ''}>Race</button></span></div>`;
+  return `<div class="row rcRow">${rcIcon(type)}<span class="mid"><b>${esc(t.name)}</b><small><span class="rcTy" style="--rt:${RACE_TYPES[type].color}">${RACE_TYPES[type].name}</span> · ${fitShort(car, type)}</small><small>Rivals PI ${t.pi[0]}–${t.pi[1]} · ${t.fee ? `$${fmt(t.fee)} entry` : 'free'}</small>${t.season ? `<small>Holiday race: +1 gem for your first win each day${S.frostDay === todayStr() ? ' (got today’s)' : ''}</small>` : ''}</span><span class="end"><span class="rcPrize"><span class="tag c">${fmt(t.purse)}</span>${t.gems ? `<span class="tag g">${t.gems}</span>` : ''}</span><button class="btn sm red" data-act="raceGo" data-a="${t.id}" ${away ? 'disabled' : ''}>Race</button></span></div>`;
 }
 function raceView(tab) {
   const car = S.cars.find((c) => c.uid === S.activeCar) || S.cars[0];
@@ -5817,7 +5819,8 @@ function finishRace(reason) {
   if (win && t.id === 'live') S.stats.liveWins = (S.stats.liveWins || 0) + 1;
   if (R.live) { if (reason === 'jump') { R.jump = true; liveReport(); } else liveReport(); }
   if (win) { S.stats.wins++; purse = R.cash ? cashPay(t) : t.purse; if (!S.stats.best || me.et < S.stats.best) S.stats.best = me.et; }
-  R.reward = R.cash ? { purse, xp: win ? Math.round(t.xp * 0.25) : 0, gems: 0 } : { purse, xp: win ? t.xp : Math.round(t.xp * 0.25), gems: win ? t.gems : 0 };
+  let frostGem = 0; if (win && t.id === 'frost' && !R.cash && S.frostDay !== todayStr()) { S.frostDay = todayStr(); frostGem = 1; } // holiday race: one gem a day
+  R.reward = R.cash ? { purse, xp: win ? Math.round(t.xp * 0.25) : 0, gems: 0 } : { purse, xp: win ? t.xp : Math.round(t.xp * 0.25), gems: win ? t.gems + frostGem : 0 };
   R.reward.bet = R.wager ? (win ? R.wager : -R.wager) : 0;
   setTimeout(() => {
     if (!R) return;
@@ -6823,7 +6826,7 @@ const SNOW = { cv: null, cx: null, flakes: [], w: 0, h: 0, shown: false, pref: '
 try { const v = localStorage.getItem('lugnut-snow'); SNOW.pref = v === 'off' || (!v && matchMedia('(prefers-reduced-motion:reduce)').matches) ? 'off' : 'on'; } catch (e) { /* */ }
 SNOW.season = winterSeason();
 function snowTick(dt) {
-  const want = SNOW.season && SNOW.pref === 'on' && !RACE.active && !MG.active;
+  const want = SNOW.season && SNOW.pref === 'on' && (!RACE.active || (R && R.tier && R.tier.id === 'frost')) && !MG.active;
   if (!want) { if (SNOW.shown) { SNOW.cv.style.display = 'none'; SNOW.shown = false; } return; }
   if (!SNOW.cv) {
     SNOW.cv = document.createElement('canvas'); SNOW.cv.id = 'snow'; SNOW.cx = SNOW.cv.getContext('2d');
