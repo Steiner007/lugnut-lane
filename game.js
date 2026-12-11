@@ -5277,7 +5277,7 @@ const DQ_POOL = [
 ];
 function dqToday() {
   const day = todayStr();
-  if (!S.dq || S.dq.day !== day || !Array.isArray(S.dq.list)) {
+  if (!S.dq || S.dq.day !== day || !Array.isArray(S.dq.list) || !S.dq.list.every((x) => x && typeof x.id === 'string' && x.n > 0)) {
     let h = 0; for (const ch of day) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     const pool = DQ_POOL.filter((q) => q.l <= S.level), list = [];
     while (list.length < 3 && pool.length) { h = (h * 1103515245 + 12345) >>> 0; const q = pool.splice((h >>> 8) % pool.length, 1)[0]; list.push({ id: q.id, n: q.n(S.level), base: q.v(), got: false }); }
