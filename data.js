@@ -15,6 +15,7 @@ export const JOBS = [
   { id: 'jet',     name: 'Jet Engine Retrofit',t: 21600, c: 3600, x: 400, l: 16, blurb: 'Questionable. Lucrative.' },
   { id: 'hybrid',  name: 'Hybrid Swap',        t: 28800, c: 4600, x: 520, l: 19, blurb: 'Quiet power, loud invoice' },
   { id: 'restore', name: 'Full Restoration',   t: 43200, c: 7200, x: 780, l: 23, blurb: 'Barn find to showroom' },
+  { id: 'biturbo', name: 'Twin Turbo Swap',    t: 54000, c: 9000, x: 960, l: 26, blurb: 'Two snails, one very happy engine' },
   { id: 'rocket',  name: 'Rocket Boost Kit',   t: 64800, c: 11000, x: 1150, l: 28, blurb: 'Strictly for parade use' },
 ];
 
@@ -183,6 +184,8 @@ export const TRIPS = [
   { id: 'xc',    name: 'Cross-Country',  t: 14400, c: 1960, x: 245, l: 10, blurb: 'Coast to coast, one tank at a time' },
   { id: 'desert', name: 'Desert Rally',  t: 28800, c: 3900, x: 480, l: 15, blurb: 'Dunes, dust and one very brave cactus' },
   { id: 'aurora', name: 'Northern Lights', t: 43200, c: 6000, x: 720, l: 21, blurb: 'A long drive north to see the sky glow' },
+  { id: 'coast',  name: 'Coastline Grand Tour', t: 57600, c: 8200, x: 950, l: 25, blurb: 'Every lighthouse, every cliff road' },
+  { id: 'world',  name: 'Around the World', t: 86400, c: 15000, x: 1600, l: 30, blurb: 'Ferries, borders and a lot of postcards' },
 ];
 
 export const RACE_TIERS = [

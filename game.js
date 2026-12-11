@@ -1999,7 +1999,7 @@ function bayWork(dt) {
       if (kind === 'wash' || kind === 'fresh' || kind === 'detail') { if (hit(1.5)) AU.water(); if (hit(4.7)) AU.water(0.6); }
       else if (kind === 'paint') { if (hit(1.5)) AU.spray(1.2); if (hit(4.7)) AU.spray(0.9); }
       else if (kind === 'oil') { if (hit(1.5)) AU.tool(lv, 'loosen'); if (hit(3.4)) AU.glug(); if (hit(4.7)) AU.tool(lv, 'tighten'); }
-      else { if (hit(1.5)) AU.tool(lv, 'loosen'); if (hit(3.3)) AU.clank(); if (hit(4.7)) AU.tool(lv, 'tighten'); if ((kind === 'exhaust' || kind === 'turbo' || kind === 'rebuild' || kind === 'jet' || kind === 'hybrid' || kind === 'rocket') && hit(7.7)) AU.rev(); }
+      else { if (hit(1.5)) AU.tool(lv, 'loosen'); if (hit(3.3)) AU.clank(); if (hit(4.7)) AU.tool(lv, 'tighten'); if ((kind === 'exhaust' || kind === 'turbo' || kind === 'rebuild' || kind === 'jet' || kind === 'hybrid' || kind === 'biturbo' || kind === 'rocket') && hit(7.7)) AU.rev(); }
     }
     if (near && hit(CYCLE - 0.2) && !B.gag && now() > gagNext && Math.random() < 0.16) startGag(B, i, ch, car, lift);
 
@@ -3108,7 +3108,7 @@ function crewModal() {
 ACTS.jobLead = (id) => { if (!jobCtx) return; jobCtx.lead = id; jobCtx.helpers = jobCtx.helpers.filter((h) => h !== id); AU.click(); crewModal(); };
 ACTS.jobHelp = (id) => { if (!jobCtx) return; const k = jobCtx.helpers.indexOf(id); if (k >= 0) jobCtx.helpers.splice(k, 1); else { if (jobCtx.helpers.length >= jobSkill(jobById(jobCtx.id)).help) { toast(`Only ${jobSkill(jobById(jobCtx.id)).help} helper${jobSkill(jobById(jobCtx.id)).help === 1 ? '' : 's'} fit on this job`); return; } jobCtx.helpers.push(id); } AU.click(); crewModal(); };
 /* ---- do it yourself: short tap games that move the job along */
-const DIY_KIND = { tires: 'nuts', oil: 'pour', fresh: 'scrub', wash: 'scrub', detail: 'scrub', paint: 'spray', brakes: 'bolts', exhaust: 'bolts', turbo: 'torque', rebuild: 'torque', jet: 'torque', hybrid: 'torque', restore: 'spray', rocket: 'torque' };
+const DIY_KIND = { tires: 'nuts', oil: 'pour', fresh: 'scrub', wash: 'scrub', detail: 'scrub', paint: 'spray', brakes: 'bolts', exhaust: 'bolts', turbo: 'torque', rebuild: 'torque', jet: 'torque', hybrid: 'torque', restore: 'spray', biturbo: 'torque', rocket: 'torque' };
 const diyRounds = (job) => (job.id === 'tires' ? 4 : ['scrub', 'spray', 'pour'].includes(DIY_KIND[job.id]) ? 1 : clamp(Math.round(Math.sqrt(job.t) / 2.5), 1, DIY_KIND[job.id] === 'bolts' ? 4 : DIY_KIND[job.id] === 'torque' ? 3 : 6));
 const diyStep = (job) => 1 / diyRounds(job);
 const DIY = { el: null, i: -1, round: null };
