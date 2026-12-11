@@ -3967,7 +3967,10 @@ async function startBarnScene(found, rarity, cost) {
   AU.whoosh(); await wipe();
   if (!BARNX.built) buildBarnScene();
   const sc = BARNX.scene;
-  (BARNX.temp || []).forEach((o) => sc.remove(o)); BARNX.temp = [];
+  (BARNX.temp || []).forEach((o) => { // last find's crate, bales and car: free what they own
+    sc.remove(o); if (o.userData.car) { disposeCar(o.userData.car); return; }
+    o.traverse((m) => { if (!m.isMesh) return; m.geometry.dispose(); if (m.material === BARNX.hayM) return; if (m.material.map && m.material.map !== TEX.glow) m.material.map.dispose(); m.material.dispose(); });
+  }); BARNX.temp = [];
   const add = (o) => { sc.add(o); BARNX.temp.push(o); return o; };
   const col = RARITY[rarity].col;
   // the crate (glows in the rarity color) sits behind a wall of hay
