@@ -3654,7 +3654,7 @@ function carsView(tab) {
   const d = carDef(c.id);
   if (tab === 'garage') {
     return `<div class="list">${S.cars.map((x) => { const xd = carDef(x.id), st = carStats(x); return `<button class="row ${x.uid === carSel ? 'sel' : ''}" data-act="selCar" data-a="${x.uid}"><span class="ic"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span></span><span class="mid"><b>${esc(xd.name)} ${rarTag(xd)}</b><small>PI ${st.pi} · ${xd.seats} seats${carBusy(x.uid) ? ' · on a trip' : ''}${x.finish && x.finish !== 'gloss' ? ` · ${finishDef(x.finish).name}` : ''}</small></span><span class="end">${x.uid === S.activeCar ? '<span class="tag x">Race car</span>' : ''}<span class="sw" style="width:22px;height:22px;border-radius:7px;background:${x.paint}"></span></span></button>`; }).join('')}</div>
-      <div class="acts" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">${c.uid !== S.activeCar ? `<button class="btn" data-act="setActive">Use for racing</button>` : ''}${garageLv() >= 2 && (S.fav || S.activeCar) !== c.uid ? `<button class="btn ghost" data-act="favCar" data-a="${c.uid}">Put on podium</button>` : ''}${S.cars.length > 1 && !carBusy(c.uid) ? `<button class="btn ghost" data-act="sellCar">Sell for ${fmt(Math.round(d.price * 0.5))}</button>` : ''}</div>
+      <div class="acts" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">${c.uid !== S.activeCar ? `<button class="btn" data-act="setActive">Use for racing</button>` : ''}${garageLv() >= 2 && (S.fav || S.activeCar) !== c.uid ? `<button class="btn ghost" data-act="favCar" data-a="${c.uid}">Put on podium</button>` : ''}<button class="btn ghost" data-act="carPhoto">Photo</button>${S.cars.length > 1 && !carBusy(c.uid) ? `<button class="btn ghost" data-act="sellCar">Sell for ${fmt(Math.round(d.price * 0.5))}</button>` : ''}</div>
       ${S.cars.length > LOT.length ? `<p class="note">Your lot shows ${LOT.length} cars. The rest wait in storage.</p>` : ''}`;
   }
   if (tab === 'style') {
@@ -4229,6 +4229,53 @@ async function openReception(tab) { // Staff: a small centered window with Hire 
   if (!S.apps.length) fillApps();
   staffModal(tab === 'crew' ? 'crew' : S.crew.length >= CREW_MAX || !S.apps.length ? 'crew' : 'hire');
 }
+// a photo card of one of your cars, to save or send to a friend
+let photoR = null, photoUrl = '', photoName = '';
+function carPhoto(c) {
+  const d = carDef(c.id), st = carStats(c), W = 720, H = 960, CH = 600;
+  if (!photoR) { photoR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); photoR.setPixelRatio(1); photoR.setSize(W, CH, false); photoR.outputColorSpace = THREE.SRGBColorSpace; photoR.toneMapping = THREE.ACESFilmicToneMapping; }
+  const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#ffffff', '#4a5368', 2.1));
+  const key = new THREE.DirectionalLight('#fff4e0', 2.6); key.position.set(4, 7, 6); sc.add(key);
+  const rimL = new THREE.DirectionalLight('#9fd8ff', 1.4); rimL.position.set(-6, 3, -5); sc.add(rimL);
+  const car = makeCar(d.model, c); sc.add(car.root); if (car.shadow) car.shadow.material.opacity = 0.7;
+  car.root.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(car.root), size = bb.getSize(new THREE.Vector3()), ctr = bb.getCenter(new THREE.Vector3());
+  const cam = new THREE.PerspectiveCamera(28, W / CH, 0.1, 200), rad = size.length() * 0.5, dist = rad / Math.sin(18 * Math.PI / 180);
+  const dir = new THREE.Vector3(0.78, 0.34, 0.62).normalize();
+  cam.position.copy(ctr).addScaledVector(dir, dist); cam.lookAt(ctr.x, ctr.y - size.y * 0.08, ctr.z);
+  photoR.render(sc, cam);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#20345c'); bg.addColorStop(0.62, '#14223d'); bg.addColorStop(1, '#0c1424'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const glow = g.createRadialGradient(W / 2, 400, 20, W / 2, 400, 360); glow.addColorStop(0, 'rgba(31,209,178,.35)'); glow.addColorStop(1, 'rgba(31,209,178,0)'); g.fillStyle = glow; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(W / 2, 500, 290, 44, 0, 0, Math.PI * 2); g.fill();
+  g.drawImage(photoR.domElement, 0, 90);
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  g.fillStyle = '#ffc533'; g.font = '400 30px Bungee, sans-serif'; g.fillText(cleanBrand(S.brand).name.toUpperCase().slice(0, 28), W / 2, 66);
+  g.fillStyle = '#ffffff'; g.font = '400 52px Bungee, sans-serif';
+  let nm = d.name; while (g.measureText(nm).width > W - 60 && nm.length > 4) nm = nm.slice(0, -2) + '…';
+  g.fillText(nm, W / 2, 740);
+  // class badge, PI and power on one line
+  const line = `PI ${st.pi}  ·  ${Math.round(st.hp)} HP`; g.font = '400 34px Bungee, sans-serif'; const lw = g.measureText(line).width, bx = W / 2 - (lw + 70) / 2;
+  g.fillStyle = st.cls.col; g.strokeStyle = '#0c1424'; g.lineWidth = 4; g.beginPath(); g.roundRect(bx, 774, 56, 52, 12); g.fill(); g.stroke();
+  g.fillStyle = '#fff'; g.font = '400 32px Bungee, sans-serif'; g.fillText(st.cls.c, bx + 28, 812);
+  g.fillStyle = '#e8edf6'; g.font = '400 34px Bungee, sans-serif'; g.textAlign = 'left'; g.fillText(line, bx + 70, 813); g.textAlign = 'center';
+  if (c.plate) { g.fillStyle = '#f4f1e8'; g.strokeStyle = '#0c1424'; g.lineWidth = 4; g.beginPath(); g.roundRect(W / 2 - 110, 846, 220, 54, 10); g.fill(); g.stroke(); g.fillStyle = '#1f2633'; g.font = '400 30px Bungee, sans-serif'; g.fillText(String(c.plate).slice(0, 7), W / 2, 884); }
+  if (cleanBrand(S.brand).name.toUpperCase() !== 'LUGNUT LANE') { g.fillStyle = 'rgba(255,255,255,.55)'; g.font = '400 22px Bungee, sans-serif'; g.fillText('LUGNUT LANE', W / 2, H - 22); }
+  photoName = d.name.replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'my-car';
+  return cv.toDataURL('image/png');
+}
+ACTS.carPhoto = () => {
+  const c = S.cars.find((x) => x.uid === carSel) || S.cars[0]; if (!c) return; AU.click();
+  try { photoUrl = carPhoto(c); } catch (e) { console.warn('photo', e); toast('Could not take the photo on this device', 'bad'); return; }
+  const canShare = !!(navigator.share && navigator.canShare);
+  modal(`<h3>Car photo</h3><img class="carphoto" src="${photoUrl}" alt="Photo of your car"><div class="acts"><button class="btn ghost" data-act="photoSave">Save</button>${canShare ? '<button class="btn ghost" data-act="photoShare">Share</button>' : ''}<button class="btn" data-act="closeModal">Done</button></div>`);
+};
+ACTS.photoSave = () => { if (!photoUrl) return; const a = document.createElement('a'); a.href = photoUrl; a.download = `${photoName}.png`; document.body.appendChild(a); a.click(); a.remove(); toast('Photo saved'); };
+ACTS.photoShare = async () => {
+  if (!photoUrl) return;
+  try { const blob = await (await fetch(photoUrl)).blob(), file = new File([blob], `${photoName}.png`, { type: 'image/png' }); if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'My car in Lugnut Lane' }); else ACTS.photoSave(); }
+  catch (e) { if (e && e.name !== 'AbortError') ACTS.photoSave(); }
+};
 // a staff ID photo: the worker's own 3D character, drawn once into a small picture
 const PORTRAIT = new Map(); let portraitR = null;
 function portraitOf(w) {
