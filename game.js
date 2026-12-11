@@ -2332,11 +2332,11 @@ function collectJob(i) {
   const late = (now() - j.end) / 1000;
   const onTime = late <= onTimeWindow(job.t);
   let pay = jobPay(job, j.crew, j.bonus); if (onTime) pay = Math.round(pay * 1.1);
-  const xp = jobXp(job, j.crew);
+  const xp = Math.round(jobXp(job, j.crew) * (onTime ? 1.25 : 1)); // picking up on time also pays extra XP, so shop play levels as fast as racing
   const at = new THREE.Vector3(BAYS3D[i].x, 2.2, BAY_Z);
   addCoins(pay, at);
   setTimeout(() => addXp(xp, new THREE.Vector3(BAYS3D[i].x, 3.2, BAY_Z)), 160);
-  if (onTime) setTimeout(() => toast('On-time bonus! +10%', 'good'), 100);
+  if (onTime) setTimeout(() => toast('On-time bonus! +10% cash, +25% XP', 'good'), 100);
   AU.coin(); buzz(10);
   S.stats.jobs++; cvOnJob();
   const crew = j.crew, helpers = j.helpers || [];
