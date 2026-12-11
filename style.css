@@ -73,7 +73,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-
 .row .mid small{color:var(--mute);font-weight:700;font-size:13px}
 .row .end{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:2px;white-space:nowrap;font-weight:900}
 .tag{display:inline-flex;align-items:center;gap:3px;font-weight:900;font-size:13px;white-space:nowrap}
-.tag.c::before{content:"";width:13px;height:13px;border-radius:50%;background:var(--gold);border:2px solid #c98a00}
+.tag.c::before{content:"";width:17px;height:10px;border-radius:2px;background:#4cc276 radial-gradient(circle,#a8e6bd 0 2.5px,transparent 3px);border:1.5px solid #1d5e35}
 .tag.x{color:var(--mint2)}
 .tag.g::before{content:"";width:11px;height:11px;background:var(--sky);transform:rotate(45deg);border:2px solid #137fb0;border-radius:2px}
 .tag.t{color:var(--mute)}
@@ -140,7 +140,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-
 .plus{background:var(--paper);border:2.5px dashed var(--ink);border-radius:12px;padding:4px 10px;font-weight:900;font-size:12px;opacity:.85}
 .name{background:rgba(31,38,51,.8);color:#fff;border-radius:8px;padding:1px 7px;font-size:11px;font-weight:800;pointer-events:none}
 .fly{position:absolute;left:0;top:0;pointer-events:none;font:400 18px Bungee,sans-serif;color:#fff;-webkit-text-stroke:1.2px var(--ink);text-shadow:0 2px 0 var(--ink);z-index:7;white-space:nowrap}
-.coinfly{position:absolute;width:22px;height:22px;border-radius:50%;background:var(--gold);border:2.5px solid #8a5d00;z-index:9;pointer-events:none;left:0;top:0}
+.coinfly{position:absolute;width:28px;height:15px;border-radius:3px;background:#4cc276 radial-gradient(circle at 50% 50%,#a8e6bd 0 4px,transparent 4.5px);border:2px solid #1d5e35;z-index:9;pointer-events:none;left:0;top:0}
 
 /* modal */
 #modal{position:absolute;inset:0;background:rgba(20,26,36,.55);display:grid;place-items:center;z-index:20;padding:20px;animation:fade .2s}
@@ -579,3 +579,8 @@ body.racing #rotBtn{display:none}
 #rotBtn[hidden]{display:none}
 #sceneFade{position:fixed;inset:0;background:#141a24;opacity:0;pointer-events:none;transition:opacity .18s;z-index:40}
 #sceneFade.on{opacity:1}
+
+/* cash waiting beside a bay after the car drove out */
+.bubble.cash{width:auto;height:auto;border-radius:14px;background:#4cc276;padding:4px 10px 4px 6px;display:flex;align-items:center;gap:4px;font:400 15px Bungee,sans-serif;color:#0e3a20}
+.bubble.cash svg{width:26px;height:26px}
+.lab.cashtag{cursor:pointer}

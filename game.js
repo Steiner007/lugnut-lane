@@ -37,7 +37,7 @@ const crewDef = (id) => { if (S && S.staff && S.staff[id]) return S.staff[id]; c
 const decorDef = (id) => DECOR.find((d) => d.id === id);
 const tripDef = (id) => TRIPS.find((t) => t.id === id);
 const ICON = {
-  coin: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#ffc533" stroke="#8a5d00" stroke-width="2"/><path d="M12 7v10M9.6 9.6c0-1 1-1.7 2.4-1.7s2.4.7 2.4 1.7-1 1.4-2.4 1.7-2.4.7-2.4 1.8 1 1.7 2.4 1.7 2.4-.6 2.4-1.7" fill="none" stroke="#8a5d00" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  coin: '<svg viewBox="0 0 24 24"><rect x="2.5" y="7.5" width="19" height="11" rx="1.6" fill="#2f9e57" stroke="#1d5e35" stroke-width="1.6" transform="rotate(-8 12 13)"/><rect x="2.5" y="5.5" width="19" height="11" rx="1.6" fill="#4cc276" stroke="#1d5e35" stroke-width="1.6"/><circle cx="12" cy="11" r="3.2" fill="#a8e6bd" stroke="#1d5e35" stroke-width="1.2"/><path d="M12 9.2v3.6" stroke="#1d5e35" stroke-width="1.3" stroke-linecap="round"/></svg>',
   wrench: '<svg viewBox="0 0 24 24"><path d="M14.7 3.3a5 5 0 0 0-5.9 6.6L3 15.7 5.3 18l5.8-5.8a5 5 0 0 0 6.6-5.9l-3 3-2.3-.7-.7-2.3z" fill="#1f2633"/></svg>',
   car: '<svg viewBox="0 0 24 24"><path d="M3 15l2-5c.4-1 1.2-2 2.6-2h8.8c1.4 0 2.2 1 2.6 2l2 5v4h-3v-2H6v2H3z" fill="#1f2633"/><circle cx="7.5" cy="14.5" r="1.4" fill="#fff"/><circle cx="16.5" cy="14.5" r="1.4" fill="#fff"/></svg>',
   flag: '<svg viewBox="0 0 24 24"><path d="M5 21V4h14l-3 4 3 4H5" fill="#1f2633"/></svg>',
@@ -120,6 +120,7 @@ function freshState() {
   };
 }
 let S;
+const ACTS_LATE = []; // action handlers defined above the ACTS table, attached once it exists
 function load() {
   // try the main slot, then the rolling backup; a save that can't be read is kept aside, never thrown away
   // 'lugnut-lane-v1' is the slot the first Lugnut Lane build used: read it (never write it) so that save carries over too
@@ -137,7 +138,7 @@ function load() {
     } catch (e) { /* fall through */ }
     if (key !== 'lugnut-lane-v1') lsSet(key + '-bad', raw);
   }
-  S = freshState(); bootFresh = true;
+  S = sanitize(freshState()); bootFresh = true;
 }
 // repair saves from older versions or hand edits so nothing downstream can crash
 function sanitize(s) {
@@ -146,11 +147,20 @@ function sanitize(s) {
   s.xp = Math.max(0, num(s.xp, 0)); s.level = clamp(Math.floor(num(s.level, 1)), 1, MAX_LEVEL);
   s.stats = Object.assign(f.stats, s.stats || {}); s.fuel = Object.assign(f.fuel, s.fuel || {}); s.daily = Object.assign(f.daily, s.daily || {});
   if (!Array.isArray(s.bays) || !s.bays.length) s.bays = f.bays;
-  s.bays = s.bays.slice(0, BAY_PRICES.length + 2).map((b) => (b && b.job && jobById(b.job.id) && Number.isFinite(b.job.end) ? b : { job: null }));
+  s.bays = s.bays.slice(0, BAY_PRICES.length + 2).map((b) => {
+    const o = { job: b && b.job && jobById(b.job.id) && Number.isFinite(b.job.end) ? b.job : null, crew: b && typeof b.crew === 'string' ? b.crew : null, repeat: b && typeof b.repeat === 'string' && jobById(b.repeat) ? b.repeat : null, cash: null };
+    if (b && b.cash && Number.isFinite(b.cash.c) && b.cash.c > 0) o.cash = { c: Math.round(b.cash.c), x: Math.max(0, Math.round(num(b.cash.x, 0))), n: Math.max(1, Math.round(num(b.cash.n, 1))) };
+    return o;
+  });
   s.staff = s.staff && typeof s.staff === 'object' ? s.staff : {};
   for (const k of Object.keys(s.staff)) { const w = cleanStaff(s.staff[k]); if (w && w.id === k) s.staff[k] = w; else delete s.staff[k]; }
   s.crew = Array.isArray(s.crew) ? [...new Set(s.crew.filter((id) => s.staff[id] || CREW.some((c) => c.id === id)))] : f.crew;
   if (!s.crew.length) s.crew = ['dex'];
+  // the same person hired twice (same name and stats under two ids): keep the first one
+  { const seen = new Set(); s.crew = s.crew.filter((id) => { const w = s.staff[id]; if (!w) return true; const k = w.name + '|' + STAT_KEYS.map((q) => w.st[q]).join(','); if (seen.has(k)) { delete s.staff[id]; return false; } seen.add(k); return true; }); }
+  { const used = new Set(); s.bays.forEach((b) => { if (b.crew && (!s.crew.includes(b.crew) || used.has(b.crew))) b.crew = null; if (b.crew) used.add(b.crew); }); }
+  s.autoSort = s.autoSort !== false;
+  s.recep = { lv: clamp(Math.floor(num(s.recep && s.recep.lv, 0)), 0, 3) };
   for (const id of s.crew) if (!s.staff[id]) s.staff[id] = legacyStaff(CREW.find((c) => c.id === id));
   for (const k of Object.keys(s.staff)) if (!s.crew.includes(k)) delete s.staff[k];
   s.apps = Array.isArray(s.apps) ? s.apps.map(cleanStaff).filter((a) => a && Number.isFinite(a.leaves)).slice(0, 6) : [];
@@ -217,7 +227,7 @@ async function cloudPush() {
   catch (e) { /* try again on the next save */ }
   CLOUD.busy = false;
 }
-function saveSummary(d) { return `level ${d.level}, ${fmt(d.coins)} coins, ${(d.cars || []).length} car${(d.cars || []).length === 1 ? '' : 's'}`; }
+function saveSummary(d) { return `level ${d.level}, $${fmt(d.coins)}, ${(d.cars || []).length} car${(d.cars || []).length === 1 ? '' : 's'}`; }
 async function cloudInit() {
   try {
     const c = window.claude;
@@ -1563,7 +1573,7 @@ function addCoins(n, at) {
   else bumpHud();
 }
 function spend(n) {
-  if (S.coins < n) { toast(`Need ${fmt(n - S.coins)} more coins`, 'bad'); AU.error(); return false; }
+  if (S.coins < n) { toast(`Need $${fmt(n - S.coins)} more`, 'bad'); AU.error(); return false; }
   S.coins -= n; bumpHud(); return true;
 }
 function spendGems(n) {
@@ -1747,6 +1757,155 @@ function collectJob(i) {
   if (S.tut === 1) S.tut = 2;
   saveSoon(); refreshNavDots();
 }
+
+/* ---- every bay has its own worker. Bay 1 is the best bay and takes the first customer; later cars go to bays 2, 3... */
+const workerScore = (id) => { const d = crewDef(id); if (!d || !d.st) return 0; return d.st.wrench + d.st.style * 0.7 + d.st.speed * 0.6 + (d.leg ? 25 : 0); };
+const bayCrewPool = () => S.crew.filter((id) => { const d = crewDef(id); return d && d.type !== 'desk'; });
+const bayOf = (id) => (S && S.bays ? S.bays.findIndex((b) => b.crew === id) : -1);
+function autoAssign(force) {
+  if (!S.autoSort && !force) return false;
+  const ws = bayCrewPool().sort((a, b) => workerScore(b) - workerScore(a));
+  let changed = false;
+  S.bays.forEach((b, i) => { const w = ws[i] || null; if (b.crew !== w) { b.crew = w; changed = true; } });
+  if (changed && GFX.booted) { bayCrewPool().forEach((id) => { if (!crewBusy(id)) sendCrewHome(id); }); }
+  if (changed) saveSoon();
+  return changed;
+}
+function assignBay(i, id) { // put a worker in a bay by hand, swapping with whoever had it
+  const b = S.bays[i]; if (!b) return;
+  const other = id ? S.bays.find((x) => x.crew === id) : null;
+  if (other && other !== b) other.crew = b.crew;
+  b.crew = id || null; S.autoSort = false;
+  bayCrewPool().forEach((w) => { if (!crewBusy(w)) sendCrewHome(w); });
+  saveSoon();
+}
+// the best free bay for a job: the lowest numbered bay whose worker is free and able to lead it
+function bestBayFor(job) {
+  for (let i = 0; i < S.bays.length; i++) { const b = S.bays[i]; if (!b.job && b.crew && !crewBusy(b.crew) && canLead(b.crew, job)) return i; }
+  return -1;
+}
+function whyNoBay(job) {
+  if (!S.bays.some((b) => !b.job)) return 'Every bay is busy right now.';
+  const free = S.bays.map((b, i) => (b.job ? -1 : i)).filter((i) => i >= 0);
+  if (free.every((i) => !S.bays[i].crew)) return 'No worker is set to a free bay. Tap the bay to pick one.';
+  if (free.every((i) => !S.bays[i].crew || crewBusy(S.bays[i].crew))) return 'The free bays\' workers are busy.';
+  return `The free bay's worker can't lead this yet. It needs ${gradeOf(jobSkill(job).need)} ${STAT_NAMES[jobSkill(job).stat]}.`;
+}
+function startCurbInBay(key, i, how) { // a waiting customer pulls into bay i and its worker takes the job
+  const c = S.curb.find((x) => x.key === key); if (!c || !S.bays[i] || S.bays[i].job) return false;
+  const job = jobById(c.job), crew = S.bays[i].crew; if (!crew) return false;
+  nextBayFrom = CURB[c.spot] ? CURB[c.spot].clone() : null;
+  const ok = startJob(i, job, { crew, bonus: c.bonus, model: c.model, paint: c.paint }); nextBayFrom = null;
+  if (ok) { takeCurb(key); if (how) toast(how.replace('{bay}', `Bay ${i + 1}`).replace('{who}', crewDef(crew).name.replace(/ ".*?"/, '').split(' ')[0]).replace('{job}', job.name), 'good'); else floatText(new THREE.Vector3(BAYS3D[i].x, 3.2, BAY_Z), `Bay ${i + 1}: ${job.name}`, '#ffe08a'); }
+  return ok;
+}
+// finished jobs: the car drives itself out and the pay waits at the bay as a stack of cash to tap
+function finishJobs(quiet) {
+  const t = now(); let any = false;
+  S.bays.forEach((b, i) => {
+    const j = b.job; if (!j || t < j.end) return;
+    if (!j.crew && j.diy !== 1 && j.diy !== undefined) return; // still being done by hand
+    if (j.diy === 1 && !quiet && t - j.end < 1800) return; // let the finished car sit a moment
+    const job = jobById(j.id); if (!job) { b.job = null; return; }
+    const pay = Math.round(jobPay(job, j.crew, j.bonus) * 1.1), xp = jobXp(job, j.crew);
+    b.cash = b.cash ? { c: b.cash.c + pay, x: b.cash.x + xp, n: b.cash.n + 1 } : { c: pay, x: xp, n: 1 };
+    S.stats.jobs++; cvOnJob();
+    const crew = j.crew, helpers = j.helpers || [];
+    b.job = null; any = true;
+    if (BAYS3D[i] && !quiet) syncBay(i, true);
+    if (!quiet) { if (crew) sendCrewHome(crew); helpers.forEach(sendCrewHome); AU.tone(1175, 0.12, 'triangle', 0.08); AU.tone(1568, 0.16, 'triangle', 0.06, 0.1); }
+    if (S.tut === 1) S.tut = 2;
+  });
+  if (any) { saveSoon(); if (!quiet) { refreshNavDots(); syncCashPiles(); } }
+  return any;
+}
+function collectCash(i) {
+  const b = S.bays[i]; if (!b || !b.cash) return;
+  const { c, x } = b.cash; b.cash = null;
+  const at = new THREE.Vector3(BAYS3D[i].x - 1.5, 1.1, BAY_Z + 2.6);
+  addCoins(c, at); setTimeout(() => addXp(x, new THREE.Vector3(BAYS3D[i].x - 1.5, 2.1, BAY_Z + 2.6)), 160);
+  AU.coin(); buzz(10); syncCashPiles(); saveSoon(); refreshNavDots();
+}
+// a stack of green bills on the floor beside each bay, and a small tag with the amount
+const cashPiles = [];
+let billMat = null;
+function syncCashPiles() {
+  if (!billMat) billMat = new THREE.MeshStandardMaterial({ map: canvasTex(128, 64, (g, w, h) => { g.fillStyle = '#4cc276'; g.fillRect(0, 0, w, h); g.strokeStyle = '#1d5e35'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6); g.fillStyle = '#a8e6bd'; g.beginPath(); g.arc(w / 2, h / 2, 16, 0, 7); g.fill(); g.fillStyle = '#1d5e35'; g.font = 'bold 22px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('$', w / 2, h / 2 + 1); g.fillStyle = '#e9b949'; g.fillRect(w / 2 - 5, 0, 10, h); }), roughness: 0.8 });
+  for (let i = 0; i < 6; i++) {
+    const B = BAYS3D[i]; if (!B) continue; const b = S.bays[i];
+    let P = cashPiles[i];
+    if (!P) { const g = new THREE.Group(); g.position.set(B.x - 1.5, 0, BAY_Z + 2.6); world.add(g); const L = makeLabel('cashtag', () => collectCash(i)); L.pos.set(B.x - 1.5, 1.05, BAY_Z + 2.6); P = cashPiles[i] = { g, L, n: -1, c: -1 }; }
+    const n = b && b.cash ? Math.min(6, b.cash.n) : 0;
+    if (P.n !== n) {
+      while (P.g.children.length) P.g.remove(P.g.children[0]);
+      for (let k = 0; k < n; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.09, 0.3), billMat); m.position.set(rand(-0.04, 0.04) + (k % 2) * 0.05, 0.05 + k * 0.095, rand(-0.03, 0.03)); m.rotation.y = rand(-0.25, 0.25); m.castShadow = true; P.g.add(m); }
+      P.n = n;
+    }
+    const c = b && b.cash ? b.cash.c : 0;
+    if (P.c !== c) { P.c = c; P.L.set(c ? `<div class="bubble cash">${ICON.coin}<b>$${fmt(c)}</b></div>` : ''); }
+    P.L.show = !!c && camState.scene === 'shop';
+  }
+}
+// what runs every half second: finish jobs, keep the bays sorted, repeat jobs, and the front desk
+const RECEP = [null, { c: 1200, l: 3, wait: 150, wage: 40 }, { c: 4000, l: 6, wait: 90, wage: 80 }, { c: 12000, l: 10, wait: 45, wage: 140 }];
+function autoTick() {
+  finishJobs();
+  autoAssign();
+  S.bays.forEach((b, i) => {
+    if (!b.repeat || b.job || !b.crew || crewBusy(b.crew)) return;
+    const c = S.curb.filter((x) => x.job === b.repeat).sort((p, q) => p.arrived - q.arrived)[0];
+    if (c && canLead(b.crew, jobById(c.job))) startCurbInBay(c.key, i);
+  });
+  if (S.recep.lv > 0) {
+    const wait = RECEP[S.recep.lv].wait * 1000, t = now();
+    for (const c of [...S.curb].sort((p, q) => p.arrived - q.arrived)) {
+      if (t - c.arrived < wait) continue;
+      const i = bestBayFor(jobById(c.job)); if (i >= 0) { startCurbInBay(c.key, i); break; }
+    }
+  }
+}
+function openBayInfo(i) {
+  camFocus(new THREE.Vector3(BAYS3D[i].x, 0, BAY_Z + 0.6), 1.5);
+  openSheet(`Bay ${i + 1}`, () => {
+    const b = S.bays[i]; if (!b) return '';
+    const chips = bayCrewPool().map((id) => { const d = crewDef(id), at = bayOf(id); return `<button class="chip ${b.crew === id ? 'on' : ''}" data-act="bayCrew" data-a="${id}" data-b="${i}"><span class="av" style="background:${d.color}">${esc(d.name[0])}</span>${esc(d.name.replace(/ ".*?"/, '').split(' ')[0])} <small>${at >= 0 && at !== i ? `in Bay ${at + 1}` : `${gradeOf(statOf(id, 'wrench'))} wrench`}</small></button>`; }).join('');
+    const jobs = JOBS.filter((j) => j.l <= S.level);
+    return `<div class="sec">Worker for this bay</div><div class="seat">${chips}<button class="chip ${!b.crew ? 'on' : ''}" data-act="bayCrew" data-a="" data-b="${i}">Nobody</button></div>
+    <div class="row"><span class="mid"><b>Auto-assign</b><small>Best worker in Bay 1, next best in Bay 2 and so on. It re-sorts when you hire or train someone.</small></span><span class="end"><button class="btn sm ${S.autoSort ? 'gold' : 'ghost'}" data-act="autoSort">${S.autoSort ? 'On' : 'Off'}</button></span></div>
+    <div class="sec">Keep doing</div><div class="seat"><button class="chip ${!b.repeat ? 'on' : ''}" data-act="bayRepeat" data-a="" data-b="${i}">Any job</button>${jobs.map((j) => `<button class="chip ${b.repeat === j.id ? 'on' : ''}" data-act="bayRepeat" data-a="${j.id}" data-b="${i}">${esc(j.name)}</button>`).join('')}</div>
+    <p class="note">Pick a job and this bay pulls in the next customer who wants it by itself. With "Any job" it waits for you${S.recep.lv ? ' or the front desk' : ''}.</p>
+    ${b.job ? '' : S.curb.length ? `<button class="btn wide" data-act="goCurb">See waiting customers (${S.curb.length})</button>` : `<p class="note">Nobody is waiting. The next customer pulls up in about ${fmtT(Math.max(20, (S.nextCurb - now()) / 1000))}.</p>`}`;
+  });
+}
+ACTS_LATE.push(() => {
+  ACTS.bayCrew = (id, i) => { assignBay(+i, id || null); AU.click(); renderSheet(); if (id) toast(`${crewDef(id).name.replace(/ ".*?"/, '').split(' ')[0]} works Bay ${+i + 1} now. Auto-assign is off.`); };
+  ACTS.bayRepeat = (id, i) => { const b = S.bays[+i]; if (!b) return; b.repeat = id && b.repeat !== id ? id : null; AU.click(); renderSheet(); saveSoon(); if (b.repeat) toast(`Bay ${+i + 1} keeps doing ${jobById(b.repeat).name}.`, 'good'); };
+  ACTS.autoSort = () => { S.autoSort = !S.autoSort; if (S.autoSort) autoAssign(true); AU.click(); renderSheet(); saveSoon(); };
+  ACTS.goCurb = () => { closeSheet(); zoomArea('curb'); };
+  ACTS.recepUp = () => {
+    const nx = RECEP[S.recep.lv + 1]; if (!nx) return;
+    if (S.level < nx.l) { toast(`Needs level ${nx.l}`, 'bad'); return; }
+    if (!spend(nx.c)) return;
+    S.recep.lv++; AU.levelUp(); syncRecepChar(true); toast(S.recep.lv === 1 ? 'Rosa is running the front desk!' : `Front desk upgraded. Customers wait about ${fmtT(RECEP[S.recep.lv].wait)} now.`, 'good'); renderSheet(); saveSoon();
+  };
+});
+// the receptionist sits at the front desk in Reception
+let recepChar = null;
+function syncRecepChar(walkIn) {
+  if (!S.recep.lv) { if (recepChar) { world.remove(recepChar.obj); mechs.delete(recepChar); recepChar = null; } return; }
+  if (recepChar) return;
+  recepChar = makeChar('character-female-d', 2.25, '#ff5a36'); world.add(recepChar.obj);
+  const spot = DESK_SPOT.clone().add(new THREE.Vector3(1.5, 0, 0)); // beside the hiring desk seat
+  recepChar.obj.position.copy(walkIn ? RECEPT_DOOR : spot);
+  const sit = () => { recepChar.obj.position.copy(spot); recepChar.obj.rotation.y = 0; recepChar.play('idle'); };
+  if (walkIn) walkTo(recepChar, spot.clone(), sit); else sit();
+}
+function deskView() {
+  const lv = S.recep.lv, cur = RECEP[lv], nx = RECEP[lv + 1];
+  return `<div class="row ${lv ? 'sel' : ''}"><span class="ic">${ICON.person}</span><span class="mid"><b>${lv ? `Rosa, front desk · level ${lv}` : 'Front desk: nobody yet'}</b><small>${lv ? `When a customer has waited about ${fmtT(cur.wait)}, Rosa sends them to the best free bay whose worker can do the job. Tapping the car yourself is still faster. Wage $${fmt(cur.wage)} a day.` : 'Hire a receptionist and customers who wait a couple of minutes get sent to a free bay for you.'}</small></span></div>
+  ${nx ? `<button class="btn wide gold" data-act="recepUp" ${S.level < nx.l ? 'disabled' : ''}>${lv ? `Train Rosa: wait ${fmtT(nx.wait)}` : 'Hire Rosa'} <span class="tag c">${fmt(nx.c)}</span>${S.level < nx.l ? ` <span class="tag t">Lv ${nx.l}</span>` : ''}</button><p class="note">${lv ? 'Training cuts how long customers wait before Rosa steps in.' : `Wage $${fmt(nx.wage)} a day.`}</p>` : '<p class="note">Rosa is fully trained.</p>'}`;
+}
+
 function rushJob(i) {
   const j = S.bays[i].job; if (!j) return;
   const rem = (j.end - now()) / 1000; if (rem <= 0) return;
@@ -1757,7 +1916,7 @@ function rushJob(i) {
 
 /* ------------------------------------------------------------------ crew placement */
 const DESK_SPOT = new THREE.Vector3(RECEPT_X - 0.6, 0, -2.4); // behind the reception desk
-function crewHomeSpot(id) { const d = crewDef(id); if (d && d.type === 'desk' && S.crew.find((x) => crewDef(x).type === 'desk') === id) return DESK_SPOT; const k = S.crew.indexOf(id); return IDLE_SPOTS[k % IDLE_SPOTS.length]; }
+function crewHomeSpot(id) { const bi = bayOf(id); if (bi >= 0 && BAYS3D[bi]) return new THREE.Vector3(BAYS3D[bi].x + 1.6, 0, BAY_Z + 2.3); const d = crewDef(id); if (d && d.type === 'desk' && S.crew.find((x) => crewDef(x).type === 'desk') === id) return DESK_SPOT; const k = S.crew.indexOf(id); return IDLE_SPOTS[k % IDLE_SPOTS.length]; }
 const helperSpot = (i, k) => (k === 0 ? new THREE.Vector3(BAYS3D[i].x - 1.75, 0, BAY_Z + 0.6) : new THREE.Vector3(BAYS3D[i].x + (k === 1 ? -0.8 : 0.8), 0, BAY_Z + 2.4));
 function sendHelperToBay(id, i, k) {
   const ch = crewChars[id]; if (!ch) return; ch.atBay = i; ch.obj.visible = true; ch.helper = true;
@@ -1870,7 +2029,7 @@ function updateSlotLabels() {
 function collectDecor(slot) {
   const d = S.decor.find((x) => x.slot === slot); if (!d) return;
   const def = decorDef(d.id); const st = decorStored(d);
-  if (st.n <= 0) { toast(`${def.name}: next coins in ${fmtT(st.next)}`); return; }
+  if (st.n <= 0) { toast(`${def.name}: more cash in ${fmtT(st.next)}`); return; }
   d.last = st.full ? now() : d.last + st.n * def.every * 1000;
   addCoins(st.coins, new THREE.Vector3(SLOTS[slot].x, 1.8, SLOTS[slot].z)); AU.coin(); saveSoon();
 }
@@ -1932,12 +2091,13 @@ function driveOff(car) {
 }
 function tapCurb(key) {
   const c = S.curb.find((x) => x.key === key); if (!c) return;
-  const job = jobById(c.job), lead = pickLead(job), left = Math.max(0, (c.expires - now()) / 1000);
+  const job = jobById(c.job), bi = bestBayFor(job), lead = bi >= 0 ? S.bays[bi].crew : pickLead(job), left = Math.max(0, (c.expires - now()) / 1000);
+  const who = bi >= 0 ? crewDef(lead).name.replace(/ ".*?"/, '').split(' ')[0] : '';
   AU.click();
   modal(`<h3>${esc(job.name)}</h3><p>This customer wants a ${esc(job.name.toLowerCase())}. ${esc(job.blurb || '')}</p>
-  <div class="res"><span>Pay</span><span>${lead ? fmt(Math.round(jobPay(job, lead) * (1 + c.bonus))) : `${fmt(job.c)}+`}</span><span>Tip</span><span>+30%</span><span>Waits</span><span>${fmtT(left)}</span></div>
-  <div class="acts"><button class="btn ghost" data-act="curbDiy" data-a="${esc(key)}">Do it yourself</button><button class="btn gold" data-act="curbCrew" data-a="${esc(key)}">Assign worker</button></div>
-  <p class="note">Tap outside to leave them waiting.</p>`);
+  <div class="res"><span>Pay</span><span>$${lead ? fmt(Math.round(jobPay(job, lead) * (1 + c.bonus))) : `${fmt(job.c)}+`}</span><span>Tip</span><span>+30%</span><span>Waits</span><span>${fmtT(left)}</span></div>
+  <div class="acts"><button class="btn ghost" data-act="curbDiy" data-a="${esc(key)}">Do it yourself</button><button class="btn gold" data-act="curbCrew" data-a="${esc(key)}" ${bi < 0 ? 'disabled' : ''}>${bi >= 0 ? `Send to Bay ${bi + 1} · ${esc(who)}` : 'No bay ready'}</button></div>
+  <p class="note">${bi >= 0 ? 'Tap outside to leave them waiting.' : esc(whyNoBay(job))}</p>`);
 }
 function curbFreeBay() { const free = S.bays.findIndex((b) => !b.job); if (free < 0) { toast('No free bay. Collect or buy another bay.', 'bad'); AU.error(); } return free; }
 function takeCurb(key) { // the customer pulls into a bay: remove them from the curb and hand back their details
@@ -2007,9 +2167,7 @@ function updateBayLabels() {
     const job = jobById(j.id);
     if (!j.crew && t < j.end) { L.set(`<div class="timer diy"><span class="ring" style="--p:${(j.diy * 100).toFixed(1)}"></span>You ${Math.floor(j.diy * 100)}%</div>`); L.show = true; B.liftWant = 0; continue; }
     if (t >= j.end) {
-      if (B.doneKey !== j.start) { B.doneKey = j.start; if (t - j.end < 3000) { AU.tone(1175, 0.12, 'triangle', 0.1); AU.tone(1568, 0.18, 'triangle', 0.08, 0.1); } }
-      const hot = (t - j.end) / 1000 <= onTimeWindow(job.t);
-      L.set(`<div class="bubble ${hot ? 'hot' : ''}">${ICON.coin}</div>`); L.show = true; B.liftWant = 0;
+      L.set('<div class="timer">Done!</div>'); L.show = true; B.liftWant = 0; // the car drives out by itself in a moment
     } else {
       const p = ((t - j.start) / (j.end - j.start)) * 100;
       L.set(`<div class="timer"><span class="ring" style="--p:${p.toFixed(1)}"></span>${fmtT((j.end - t) / 1000)}</div>`); L.show = true;
@@ -2036,14 +2194,11 @@ function syncBaySign(i) {
 function tapBay(i) {
   AU.click();
   if (i >= S.bays.length) { if (i === S.bays.length) return buyBayPrompt(i); toast('Buy the bays in order.'); return; }
+  if (S.bays[i].cash) return collectCash(i);
   const j = S.bays[i].job;
-  if (j && now() >= j.end) return collectJob(i);
+  if (j && now() >= j.end && (j.crew || j.diy === 1)) { finishJobs(); return; }
   if (j && !j.crew) return diyOpen(i);
-  if (!j) { // jobs only come from customers: point at the waiting cars instead of offering free work
-    if (S.curb.length) { zoomArea('curb'); toast('Tap a waiting car to start its job'); }
-    else toast(`No customers right now. The next one pulls up in about ${fmtT(Math.max(20, (S.nextCurb - now()) / 1000))}.`);
-    return;
-  }
+  if (!j) return openBayInfo(i); // the bay's worker, auto-assign and repeat job; jobs still only come from customers
   openBay(i);
 }
 
@@ -2087,10 +2242,13 @@ window.addEventListener('pointerup', () => setTimeout(() => { UI.pressing = fals
 $('#sheetClose').onclick = () => { AU.click(); closeSheet(); };
 // tiny action dispatcher: data-act="name" data-a="arg"
 const ACTS = {};
+ACTS_LATE.forEach((f) => f());
 // waiting customer card: its two buttons (defined here because ACTS must exist first)
 ACTS.curbDiy = (key) => {
   const c = S.curb.find((x) => x.key === key); if (!c) { closeModal(); return; }
-  const free = curbFreeBay(); if (free < 0) return;
+  if (curbFreeBay() < 0) return;
+  const frees = S.bays.map((b, k) => (b.job ? -1 : k)).filter((k) => k >= 0);
+  const free = frees.find((k) => !S.bays[k].crew) ?? frees.find((k) => crewBusy(S.bays[k].crew)) ?? frees[frees.length - 1];
   const job = jobById(c.job);
   nextBayFrom = CURB[c.spot].clone();
   if (startJob(free, job, { diy: true, bonus: c.bonus, model: c.model, paint: c.paint })) { takeCurb(key); closeModal(); closeSheet(); diyOpen(free); }
@@ -2098,9 +2256,9 @@ ACTS.curbDiy = (key) => {
 };
 ACTS.curbCrew = (key) => {
   const c = S.curb.find((x) => x.key === key); if (!c) { closeModal(); return; }
-  const free = curbFreeBay(); if (free < 0) return;
-  const job = jobById(c.job);
-  jobCtx = { i: free, id: job.id, lead: pickLead(job), helpers: [], curb: key }; crewModal();
+  const i = bestBayFor(jobById(c.job));
+  if (i < 0) { toast(whyNoBay(jobById(c.job)), 'bad'); AU.error(); return; }
+  if (startCurbInBay(key, i)) { closeModal(); closeSheet(); }
 };
 
 // Newer save found: the choices on that card (defined here because ACTS must exist first)
@@ -2166,8 +2324,9 @@ function openBay(i) {
       const job = jobById(jj.id), c = crewDef(jj.crew), rem = (jj.end - now()) / 1000, j = jj;
       const cost = Math.max(1, Math.ceil(rem / (perk(3) ? 1500 : 900)));
       return `<div class="row"><span class="ic">${ICON.wrench}</span><span class="mid"><b>${esc(job.name)}</b><small>${esc(c.name)} is on it${(j.helpers || []).length ? ` with ${j.helpers.map((h) => esc(crewDef(h).name)).join(' and ')}` : ''}${j.bonus ? ' · +30% tip' : ''}</small><div class="progress"><b style="width:${clamp(((now() - j.start) / (j.end - j.start)) * 100, 0, 100)}%"></b></div></span><span class="end"><span class="tag t">${rem > 0 ? fmtT(rem) + ' left' : 'Done!'}</span><span class="tag c">${fmt(jobPay(job, j.crew, j.bonus))}</span></span></div>
-      <p class="note">Collect within ${fmtT(onTimeWindow(job.t))} of finishing for a 10% on-time bonus.</p>
-      ${rem > 0 ? `<button class="btn gold wide" data-act="rush" data-a="${i}">Rush now for <span class="tag g">${cost}</span></button>` : `<button class="btn wide" data-act="collect" data-a="${i}">Collect</button>`}${rem > 0 ? upgPitch() : ''}`;
+      <div class="row"><span class="mid"><b>Keep doing ${esc(job.name)}</b><small>When this car leaves, the bay pulls in the next customer who wants the same job.</small></span><span class="end"><button class="btn sm ${S.bays[i].repeat === job.id ? 'gold' : 'ghost'}" data-act="bayRepeat" data-a="${job.id}" data-b="${i}">${S.bays[i].repeat === job.id ? 'On' : 'Off'}</button></span></div>
+      <p class="note">When it's done the car drives out by itself and the cash waits by the bay.</p>
+      ${rem > 0 ? `<button class="btn gold wide" data-act="rush" data-a="${i}">Rush now for <span class="tag g">${cost}</span></button>` : ''}${rem > 0 ? upgPitch() : ''}`;
     });
     UI.live = true;
     return;
@@ -2537,7 +2696,7 @@ ACTS.carNext = () => { const k = S.cars.findIndex((c) => c.uid === carSel); carS
 ACTS.setActive = () => { S.activeCar = carSel; AU.buy(); toast('Race car set!', 'good'); syncLot(); renderSheet(); saveSoon(); };
 ACTS.sellCar = () => {
   const c = S.cars.find((x) => x.uid === carSel), d = carDef(c.id), val = Math.round(d.price * 0.5);
-  modal(`<h3>Sell ${esc(d.name)}?</h3><p>You'll get ${fmt(val)} coins. Upgrades and style are not refunded.</p><div class="acts"><button class="btn ghost" data-act="closeModal">Keep it</button><button class="btn red" data-act="sellYes">Sell</button></div>`);
+  modal(`<h3>Sell ${esc(d.name)}?</h3><p>You'll get $${fmt(val)}. Upgrades and style are not refunded.</p><div class="acts"><button class="btn ghost" data-act="closeModal">Keep it</button><button class="btn red" data-act="sellYes">Sell</button></div>`);
 };
 ACTS.sellYes = () => {
   const k = S.cars.findIndex((x) => x.uid === carSel); if (k < 0 || S.cars.length < 2) return;
@@ -2620,11 +2779,11 @@ function upgAffordable() { return SHOP_TREE.filter((br) => { const t = upgNext(b
 function upgSummary(br) {
   const n = upg(br.id);
   if (br.id === 'speed') return n ? `Jobs ${n * 10}% faster` : 'Make every job faster';
-  if (br.id === 'money') return n ? `+${n * 8}% coins from jobs and trips` : 'Earn more from every job';
+  if (br.id === 'money') return n ? `+${n * 8}% cash from jobs and trips` : 'Earn more from every job';
   return n ? `${n} of ${br.tiers.length} perks` : 'Handy perks for the shop';
 }
 function upgView() {
-  return `<p class="note">Spend coins on the garage itself. Upgrades last forever, and speed upgrades also cut the time left on jobs already running.</p>${SHOP_TREE.map((br) => {
+  return `<p class="note">Spend cash on the garage itself. Upgrades last forever, and speed upgrades also cut the time left on jobs already running.</p>${SHOP_TREE.map((br) => {
     const n = upg(br.id);
     return `<div class="tree"><div class="treeHead"><span class="ic">${ICON[br.icon] || ICON.star}</span><span class="mid"><b>${esc(br.name)}</b><small>${esc(upgSummary(br))}</small></span><span class="tag x">${n}/${br.tiers.length}</span></div>${br.tiers.map((t, k) => {
       const own = k < n, next = k === n, lock = t.l > S.level, desc = t.desc || br.each;
@@ -2661,7 +2820,7 @@ function openShop(tab = 'upg', slot = null) {
 async function openReception(tab) {
   setNav('reception');
   if (camState.scene !== 'reception') await goScene('reception');
-  openSheet('Reception', (t) => (t === 'crew' ? shopView('crew') : shopView('apps')), { tabs: [['apps', `Applicants${S.apps.length ? ` (${S.apps.length})` : ''}`], ['crew', 'Crew']], tab: tab || (S.apps.length ? 'apps' : 'crew') });
+  openSheet('Reception', (t) => (t === 'crew' ? shopView('crew') : t === 'desk' ? deskView() : shopView('apps')), { tabs: [['apps', `Applicants${S.apps.length ? ` (${S.apps.length})` : ''}`], ['crew', 'Crew'], ['desk', 'Front desk']], tab: tab || (S.apps.length ? 'apps' : 'crew') });
 }
 function freeSlot() { for (let i = 0; i < DECOR_SLOTS; i++) if (!S.decor.some((d) => d.slot === i)) return i; return -1; }
 function shopView(tab) {
@@ -2669,9 +2828,9 @@ function shopView(tab) {
   if (tab === 'move') return moveView();
   if (tab === 'decor') {
     const fs = shopSlot !== null && !S.decor.some((d) => d.slot === shopSlot) ? shopSlot : freeSlot();
-    return `<p class="note">Decor earns coins on its own, even while you're away. Tap the coin bubbles in the lounge to collect. ${fs < 0 ? '<b>All 8 spots are full. Sell something to make room.</b>' : ''}</p><div class="list">${DECOR.map((d) => {
+    return `<p class="note">Decor earns cash on its own, even while you're away. Tap the cash bubbles in the lounge to collect. ${fs < 0 ? '<b>All 8 spots are full. Sell something to make room.</b>' : ''}</p><div class="list">${DECOR.map((d) => {
       const lock = d.l > S.level;
-      return `<div class="row ${lock ? 'lock' : ''}"><span class="ic">${ICON.coin}</span><span class="mid"><b>${esc(d.name)}</b><small>${lock ? `Level ${d.l}` : `${d.rate} coins every ${fmtT(d.every)}`}</small></span><span class="end">${lock ? `<span class="tag t">Lv ${d.l}</span>` : `<button class="btn sm" data-act="buyDecor" data-a="${d.id}" ${fs < 0 ? 'disabled' : ''}><span class="tag c">${fmt(d.price)}</span></button>`}</span></div>`;
+      return `<div class="row ${lock ? 'lock' : ''}"><span class="ic">${ICON.coin}</span><span class="mid"><b>${esc(d.name)}</b><small>${lock ? `Level ${d.l}` : `$${d.rate} every ${fmtT(d.every)}`}</small></span><span class="end">${lock ? `<span class="tag t">Lv ${d.l}</span>` : `<button class="btn sm" data-act="buyDecor" data-a="${d.id}" ${fs < 0 ? 'disabled' : ''}><span class="tag c">${fmt(d.price)}</span></button>`}</span></div>`;
     }).join('')}</div>`;
   }
   if (tab === 'crew') return crewView();
@@ -2686,7 +2845,7 @@ function shopView(tab) {
   if (tab === 'gems') {
     return `<p class="note">Gems rush jobs. There's nothing to buy with real money here: you earn gems by leveling up (+2 each level), daily streaks, and Legends Night races.</p>
     <div class="row"><span class="ic">${ICON.bolt}</span><span class="mid"><b>You have ${S.gems} gems</b><small>1 gem rushes up to 15 minutes of a job</small></span></div>
-    <div class="sec">Swap</div><div class="row"><span class="ic">${ICON.coin}</span><span class="mid"><b>Trade 1 gem for coins</b><small>${fmt(gemCoinRate())} coins at your level</small></span><span class="end"><button class="btn sm gold" data-act="gemSwap" ${S.gems < 1 ? 'disabled' : ''}>Swap</button></span></div>`;
+    <div class="sec">Swap</div><div class="row"><span class="ic">${ICON.coin}</span><span class="mid"><b>Trade 1 gem for cash</b><small>$${fmt(gemCoinRate())} at your level</small></span><span class="end"><button class="btn sm gold" data-act="gemSwap" ${S.gems < 1 ? 'disabled' : ''}>Swap</button></span></div>`;
   }
   return '';
 }
@@ -2705,7 +2864,7 @@ ACTS.buyDecor = async (id) => {
 /* ---- hiring: applicants walk in to the front desk */
 const CREW_MAX = 12, PAY_EVERY = 3600e3, PAY_CAP = 4, RACE_REST = 10 * 60e3;
 const deskScout = () => Math.max(-1, ...S.crew.map((id) => crewDef(id)).filter((d) => d && d.type === 'desk').map((d) => d.st.scout));
-const wagesTotal = () => S.crew.reduce((a, id) => a + (crewDef(id).wage || 0), 0);
+const wagesTotal = () => S.crew.reduce((a, id) => a + (crewDef(id).wage || 0), 0) + (S.recep && S.recep.lv ? RECEP[S.recep.lv].wage : 0);
 function staffName() {
   const used = new Set([...S.crew.map((id) => crewDef(id).name), ...S.apps.map((a) => a.name)]);
   for (let k = 0; k < 30; k++) { const n = `${pick(FIRST_NAMES)} ${pick(LAST_NAMES)}`; if (!used.has(n)) return n; }
@@ -2778,20 +2937,22 @@ function payTick() {
   if (total > 0) { S.coins -= total; bumpHud(); toast(`Payday: ${fmt(total)} in wages${n > 1 ? ` for ${n} shop days` : ''}${S.coins < 0 ? '. You are in the red!' : ''}`, S.coins < 0 ? 'bad' : ''); }
   saveSoon();
 }
+let hiring = false;
 ACTS.hireApp = async (id) => {
-  const a = S.apps.find((x) => x.id === id); if (!a || S.crew.length >= CREW_MAX) return;
+  const a = S.apps.find((x) => x.id === id); if (hiring || !a || S.crew.length >= CREW_MAX || S.crew.includes(a.id)) return;
   if (!spend(fee(a))) return;
+  hiring = true; setTimeout(() => { hiring = false; }, 600);
   S.apps = S.apps.filter((x) => x !== a); delete a.leaves; delete a.arrived;
   S.staff[a.id] = finishStaff(a); S.crew.push(a.id);
   const ach = appChars[a.id]; let from = null; if (ach) { from = ach.obj.position.clone(); delete appChars[a.id]; world.remove(ach.obj); mechs.delete(ach); }
   spawnCrewChars(); const ch = crewChars[a.id]; if (ch && from) { ch.obj.position.copy(from); walkTo(ch, crewHomeSpot(a.id), () => { ch.obj.rotation.y = crewHomeSpot(a.id) === DESK_SPOT ? -Math.PI / 2 : rand(-2.4, -0.8); ch.play('emote-yes'); }); }
-  AU.levelUp(); if (a.leg) confetti(); toast(`${a.name} joined the crew!`, 'good'); syncApps(); renderSheet(); refreshNavDots(); saveSoon();
+  AU.levelUp(); if (a.leg) confetti(); toast(`${a.name} joined the crew!`, 'good'); autoAssign(); syncApps(); renderSheet(); refreshNavDots(); saveSoon();
 };
 ACTS.passApp = (id) => { S.apps = S.apps.filter((x) => x.id !== id); AU.click(); syncApps(); renderSheet(); refreshNavDots(); saveSoon(); };
 ACTS.fireAsk = (id) => { const d = crewDef(id); if (!d) return; modal(`<h3>Let ${esc(d.name)} go?</h3><p>They leave today and you stop paying their ${fmt(d.wage)} a day. You don't get the signing fee back.</p><div class="acts"><button class="btn ghost" data-act="closeModal">Keep them</button><button class="btn red" data-act="fireYes" data-a="${id}">Let go</button></div>`); };
 ACTS.fireYes = (id) => {
   if (!S.crew.includes(id) || S.crew.length < 2 || crewBusy(id)) { closeModal(); return; }
-  const d = crewDef(id); S.crew = S.crew.filter((x) => x !== id); delete S.staff[id]; if (S.driver === id) S.driver = 'you';
+  const d = crewDef(id); S.crew = S.crew.filter((x) => x !== id); S.bays.forEach((b) => { if (b.crew === id) b.crew = null; }); delete S.staff[id]; autoAssign(); if (S.driver === id) S.driver = 'you';
   const ch = crewChars[id]; if (ch) { delete crewChars[id]; if (ch.label) ch.label.remove && ch.label.remove(); ch.play('walk'); walkTo(ch, new THREE.Vector3(13.8, 0, 9.5), () => { world.remove(ch.obj); mechs.delete(ch); }); }
   closeModal(); AU.click(); toast(`${d.name} packed up their toolbox.`); renderSheet(); saveSoon();
 };
@@ -2813,7 +2974,7 @@ ACTS.hire = async (id) => {
 function openDecorInfo(slot) {
   const d = S.decor.find((x) => x.slot === slot); const def = decorDef(d.id); const st = decorStored(d);
   camFocus(SLOTS[slot].clone(), 1.7);
-  modal(`<h3>${esc(def.name)}</h3><p>Earns ${def.rate} coins every ${fmtT(def.every)} and holds up to ${fmt(capOf(def) * def.rate)} (about ${perk(4) ? 12 : 8} hours).</p><p>${st.full ? 'Full! Collect it.' : `Next coins in ${fmtT(st.next)}`}</p><div class="acts"><button class="btn ghost" data-act="sellDecor" data-a="${slot}">Sell for ${fmt(Math.round(def.price * 0.4))}</button><button class="btn" data-act="closeModal">OK</button></div>`);
+  modal(`<h3>${esc(def.name)}</h3><p>Earns $${def.rate} every ${fmtT(def.every)} and holds up to ${fmt(capOf(def) * def.rate)} (about ${perk(4) ? 12 : 8} hours).</p><p>${st.full ? 'Full! Collect it.' : `More cash in ${fmtT(st.next)}`}</p><div class="acts"><button class="btn ghost" data-act="sellDecor" data-a="${slot}">Sell for ${fmt(Math.round(def.price * 0.4))}</button><button class="btn" data-act="closeModal">OK</button></div>`);
 }
 ACTS.sellDecor = (slot) => {
   slot = +slot; const k = S.decor.findIndex((x) => x.slot === slot); if (k < 0) return;
@@ -2930,7 +3091,7 @@ function openRace() {
     ${blSection()}
     <div class="sec">Minigames</div>
     <div class="row"><span class="ic">${ICON.wrench}</span><span class="mid"><b>Pit Stop</b><small>Spin off 20 lug nuts as fast as you can. Gold under 8s. Uses 1 fuel.</small><small>${S.mg.pitBest ? `Best ${S.mg.pitBest.toFixed(2)}s` : 'No time yet'}${ownsCar('burrito-taco') ? '' : ' · Gold wins the Taco Rocket'}</small></span><span class="end"><button class="btn sm gold" data-act="pitGo">Play</button></span></div>
-    <div class="row"><span class="ic">${ICON.car}</span><span class="mid"><b>Highway Dash</b><small>Weave through traffic in your race car and grab coins for 60 seconds. Uses 1 fuel.</small><small>${S.mg.dashBest ? `Best ${fmt(S.mg.dashBest)}` : 'No score yet'}${ownsCar('trailhound-ghost') ? '' : ' · 1,500 wins the Desert Ghost'}</small></span><span class="end"><button class="btn sm gold" data-act="dashGo" ${away ? 'disabled' : ''}>Play</button></span></div>
+    <div class="row"><span class="ic">${ICON.car}</span><span class="mid"><b>Highway Dash</b><small>Weave through traffic in your race car and grab cash for 60 seconds. Uses 1 fuel.</small><small>${S.mg.dashBest ? `Best ${fmt(S.mg.dashBest)}` : 'No score yet'}${ownsCar('trailhound-ghost') ? '' : ' · 1,500 wins the Desert Ghost'}</small></span><span class="end"><button class="btn sm gold" data-act="dashGo" ${away ? 'disabled' : ''}>Play</button></span></div>
     <div class="row"><span class="ic">${ICON.bolt}</span><span class="mid"><b>Smash 'em Up</b><small>Shift on green, hit the nitro window, fly off the ramp into a busy junction. Every wreck pays. Uses 1 fuel.</small><small>${smashMedals()}</small></span><span class="end"><button class="btn sm gold" data-act="smashPick" ${away ? 'disabled' : ''}>Play</button></span></div>
     <div class="sec">Car Show</div>
     <div class="row"><span class="ic">${ICON.car}</span><span class="mid"><b>Sunday Car Show</b><small>Judges score style (paint, underglow, rims, ride height) plus performance. Uses 1 fuel.</small></span><span class="end"><span class="tag c">${fmt(showPrize(1))}</span><button class="btn sm gold" data-act="carShow" ${away ? 'disabled' : ''}>Enter</button></span></div>
@@ -2942,7 +3103,7 @@ const CASH_CUT = 0.6;
 const cashPay = (t) => Math.round(t.purse * CASH_CUT / 10) * 10;
 function cashSection(car, away) {
   const open = RACE_TIERS.filter((t) => t.l <= S.level);
-  return `<div class="sec">Cash runs</div><p class="note">Race as much as you like for coins. No fuel and no entry fee. A win pays ${Math.round(CASH_CUT * 100)}% of the normal purse and a little XP.</p>
+  return `<div class="sec">Cash runs</div><p class="note">Race as much as you like for cash. No fuel and no entry fee. A win pays ${Math.round(CASH_CUT * 100)}% of the normal purse and a little XP.</p>
   <div class="list">${open.map((t) => `<div class="row"><span class="ic">${ICON.coin}</span><span class="mid"><b>${esc(t.name)} cash run</b> ${typeTag(t.type || 'street')}<small>${fitTag(car, t.type || 'street')}</small></span><span class="end"><span class="tag c">${fmt(cashPay(t))}</span><button class="btn sm gold" data-act="cashGo" data-a="${t.id}" ${away ? 'disabled' : ''}>Go</button></span></div>`).join('')}</div>`;
 }
 ACTS.cashGo = (id) => { const t = RACE_TIERS.find((x) => x.id === id); if (!t || t.l > S.level) return; closeSheet(); startRace(t, { cash: true }); };
@@ -2985,9 +3146,9 @@ ACTS.blCards = () => {
   const b = R && R.bl; if (!b) return;
   const wins = S.bl.wins[b.rank] || 1, gotSlip = !!S.bl.slip[b.rank];
   const cash = Math.round(b.cash * (1 + 0.15 * S.shop));
-  const slip = gotSlip ? { k: 'cash', v: cash * 2, t: 'Big cash', sub: fmt(cash * 2) + ' coins' } : { k: 'slip', t: 'Pink slip', sub: carDef(b.car).name };
+  const slip = gotSlip ? { k: 'cash', v: cash * 2, t: 'Big cash', sub: '$' + fmt(cash * 2) } : { k: 'slip', t: 'Pink slip', sub: carDef(b.car).name };
   const part = { k: 'part', id: b.bm, t: BLACK_MARKET[b.bm].name, sub: BLACK_MARKET[b.bm].desc };
-  const money = { k: 'cash', v: cash, t: 'Cash', sub: fmt(cash) + ' coins' };
+  const money = { k: 'cash', v: cash, t: 'Cash', sub: '$' + fmt(cash) };
   const cards = [slip, part, money].sort(() => Math.random() - 0.5);
   deck = { b, cards, picked: 0, pity: !gotSlip && wins >= CARD_RULES.pityWins };
   modal(`<h3>Pick a card</h3><p>You beat <b>#${b.rank} ${esc(b.name)}</b>. One card is their pink slip, one is a black market part and one is cash. ${CARD_RULES.pick > 1 ? `Flip ${CARD_RULES.pick}.` : 'Flip one.'}</p>${deck.pity ? '<p class="note">Third win against this racer: the pink slip is guaranteed.</p>' : ''}
@@ -3047,8 +3208,8 @@ function moveView() {
   if (!nx) return `<div class="empty">You run ${esc(cur.name)}, the biggest shop in town. More shops are coming.</div>`;
   const ready = S.level >= nx.l && S.coins >= nx.cost;
   return `<div class="row sel"><span class="ic">${ICON.bay}</span><span class="mid"><b>Now: ${esc(cur.name)}</b><small>Shop ${S.shop + 1} · ${S.cars.length}/${MAX_CARS} cars · perks: ${S.perks.length ? S.perks.map((p) => PERKS.find((x) => x.id === p).name).join(', ') : 'none yet'}</small></span></div>
-  <div class="row"><span class="ic">${ICON.star}</span><span class="mid"><b>Next: ${esc(nx.name)}</b><small>All 6 bays open on day one. Customers pay ${Math.round(nx.pay * 100 - 100)}% more. You pick a new perk.</small><small>Needs level ${nx.l} and ${fmt(nx.cost)} coins (you have level ${S.level}, ${fmt(S.coins)}).</small></span></div>
-  <p class="note">Moving spends all your coins. Shop upgrades, bays and crew start over (Dex comes with you, and you stop paying everyone else). You keep your level, gems, decor, ${BL_NAME} progress and black market parts. You keep ${keepN()} of your cars and sell the rest to Big Lou, who lets you gamble for a better price. Running jobs and trips are cancelled.</p>
+  <div class="row"><span class="ic">${ICON.star}</span><span class="mid"><b>Next: ${esc(nx.name)}</b><small>All 6 bays open on day one. Customers pay ${Math.round(nx.pay * 100 - 100)}% more. You pick a new perk.</small><small>Needs level ${nx.l} and $${fmt(nx.cost)} (you have level ${S.level}, ${fmt(S.coins)}).</small></span></div>
+  <p class="note">Moving spends all your cash. Shop upgrades, bays and crew start over (Dex comes with you, and you stop paying everyone else). You keep your level, gems, decor, ${BL_NAME} progress and black market parts. You keep ${keepN()} of your cars and sell the rest to Big Lou, who lets you gamble for a better price. Running jobs and trips are cancelled.</p>
   <button class="btn wide ${ready ? 'gold' : ''}" data-act="moveStart" ${ready ? '' : 'disabled'}>Move to ${esc(nx.name)}</button>`;
 }
 ACTS.moveStart = () => {
@@ -3338,7 +3499,7 @@ function cvView() {
   const offer = (t) => {
     const lock = cvLevel(t) > S.level, have = mine.some((x) => x.id === t.id && cvLive(x));
     const what = t.kind === 'build' ? `${t.goal} vehicles (${[...new Set(t.models)].map((m) => carNameFor(m)).join(', ')})` : t.kind === 'repair' ? `${t.goal} bay jobs` : `${t.goal} custom ${carNameFor(ORDERS[t.order].model)}s`;
-    return `<div class="row ${lock ? 'lock' : ''}"><span class="ic">${ICON.car}</span><span class="mid"><b>${esc(t.who)}</b><small>${esc(t.ask)}: ${what} in ${t.days === 1 ? '1 day' : t.days + ' days'}</small><small>Pays ${fmt(t.coins)} coins + ${esc(cvPerkText(t.perk))} to everyone who helps</small></span>
+    return `<div class="row ${lock ? 'lock' : ''}"><span class="ic">${ICON.car}</span><span class="mid"><b>${esc(t.who)}</b><small>${esc(t.ask)}: ${what} in ${t.days === 1 ? '1 day' : t.days + ' days'}</small><small>Pays $${fmt(t.coins)} + ${esc(cvPerkText(t.perk))} to everyone who helps</small></span>
       <span class="end">${lock ? `<span class="tag t">Lv ${cvLevel(t)}</span>` : have ? `<span class="tag">Running</span>` : `<button class="btn sm red" data-act="cvStart" data-a="${t.id}" ${running >= CONVOY_MAX ? 'disabled' : ''}>Start</button>`}</span></div>`;
   };
   return `${mine.length ? `<div class="sec">Your convoys</div><div class="list">${mine.map(cvRow).join('')}</div>` : ''}
@@ -3439,7 +3600,7 @@ ACTS.cvClaim = async (code) => {
   if (t.perk.part) { if (S.bm.owned.includes(t.perk.part)) { addCoins(1500); extra = `1,500 coins (you already had the ${BLACK_MARKET[t.perk.part].name})`; } else { S.bm.owned.push(t.perk.part); extra = `the ${BLACK_MARKET[t.perk.part].name} part (fit it in My Cars, Tune)`; } }
   saveSoon(); closeSheet(); cvParade(t);
   if (t.perk.car) { extra = `a free ${carDef(t.perk.car).name}`; setTimeout(() => grantCar(t.perk.car, `Reward from the ${t.who} convoy`), 2600); }
-  modal(`<div class="burst">★</div><h3>${esc(t.who)} convoy done!</h3><p>Everyone who helped gets paid. You got ${fmt(coins)} coins${extra ? ` and ${esc(extra)}` : ''}.</p><div class="acts"><button class="btn" data-act="closeModal">Nice</button></div>`);
+  modal(`<div class="burst">★</div><h3>${esc(t.who)} convoy done!</h3><p>Everyone who helped gets paid. You got $${fmt(coins)}${extra ? ` and ${esc(extra)}` : ''}.</p><div class="acts"><button class="btn" data-act="closeModal">Nice</button></div>`);
   refreshNavDots();
 };
 // a line of trucks rolls past the shop when a convoy pays out
@@ -3508,7 +3669,7 @@ function refreshGoalDot() {
 }
 function openGoals() {
   setNav('');
-  openSheet('Goals', () => `<p class="note">Hit milestones to earn coins and gems.</p><div class="list">${GOALS.map((g) => {
+  openSheet('Goals', () => `<p class="note">Hit milestones to earn cash and gems.</p><div class="list">${GOALS.map((g) => {
     const st = goalState(g);
     return `<div class="row ${st.ready ? 'sel' : ''}"><span class="ic">${ICON.flag}</span><span class="mid"><b>${esc(g.name)}: ${fmt(st.target)}</b><small>${st.done ? 'All tiers complete' : `Tier ${st.k + 1} of ${g.tiers.length}`}</small><div class="progress"><b style="width:${clamp(st.cur / st.target * 100, 0, 100)}%"></b></div></span><span class="end">${st.done ? '<span class="tag x">Done</span>' : st.ready ? `<button class="btn sm gold" data-act="claimGoal" data-a="${g.id}">Claim</button>` : `<span class="tag t">${fmt(Math.min(st.cur, st.target))}/${fmt(st.target)}</span>`}<span class="tag c">${fmt(st.reward.c)}</span>${st.reward.g ? `<span class="tag g">${st.reward.g}</span>` : ''}</span></div>`;
   }).join('')}</div>`);
@@ -3526,7 +3687,7 @@ $('#goalBtn').onclick = () => { AU.init(); AU.click(); openGoals(); };
 /* ------------------------------------------------------------------ menu / modals */
 $('#menuBtn').onclick = () => {
   AU.init(); AU.click();
-  modal(`<h3>Lugnut Lane</h3><p>Level ${S.level} · ${S.stats.jobs} jobs done · ${fmt(S.stats.earned)} coins earned</p>
+  modal(`<h3>Lugnut Lane</h3><p>Level ${S.level} · ${S.stats.jobs} jobs done · $${fmt(S.stats.earned)} earned</p>
   <div class="acts" style="flex-direction:column"><button class="btn ghost wide" data-act="toggleMute">${S.muted ? 'Sound: off' : 'Sound: on'}</button><button class="btn ghost wide" data-act="gfx">Graphics: ${GFX.level === 'low' ? 'Light (faster)' : 'Fancy (glossy paint)'}</button><button class="btn ghost wide" data-act="howTo">How to play</button><button class="btn ghost wide" data-act="backup">Back up or move my save</button>${window.LUGNUT_NET ? `<button class="btn ghost wide" data-act="myName">My name for friends</button>` : ''}<button class="btn ghost wide" data-act="credits">Credits</button><button class="btn red wide" data-act="resetAsk">Start over</button><button class="btn wide" data-act="closeModal">Back to the shop</button></div>`);
 };
 $('#lvl').onclick = () => { AU.init(); AU.click(); const need = xpNeed(S.level); const next = unlocksAt(S.level + 1); modal(`<div class="burst">${S.level}</div><h3>Level ${S.level}</h3><p>${S.level >= MAX_LEVEL ? 'Max level. Legend status.' : `${fmt(need - S.xp)} XP to level ${S.level + 1}`}</p>${next.length ? `<p>Next level unlocks:</p><ul>${next.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="acts"><button class="btn" data-act="closeModal">Got it</button></div>`); };
@@ -3553,9 +3714,9 @@ ACTS.gfx = () => { const lv = GFX.level === 'low' ? 'high' : 'low'; GFX.pref = l
 ACTS.toggleMute = () => { S.muted = !S.muted; AU.setMuted(S.muted); saveSoon(); $('#menuBtn').click(); };
 ACTS.howTo = () => modal(`<h3>How to play</h3><ul>
 <li>Tap an empty bay to start a job. Your crew does the work, in real time.</li>
-<li>Tap the coin when it's done. Collect soon after it finishes for a 10% on-time bonus.</li>
+<li>When it's done the car drives out by itself. Tap the cash stack by the bay to collect.</li>
 <li>Customers wait at the curb with tips. Tap them to bring them in.</li>
-<li>Decor in the lounge earns coins on its own, even while you're away.</li>
+<li>Decor in the lounge earns cash on its own, even while you're away.</li>
 <li>Buy cars, style them and tune them in My Cars.</li>
 <li>Drag race: tap GAS on green, SHIFT in the green zone. Races use fuel, which refills over time.</li>
 <li>Road trips: fill every seat for a big bonus.</li></ul><div class="acts"><button class="btn" data-act="closeModal">Let's go</button></div>`);
@@ -3564,7 +3725,7 @@ ACTS.credits = () => modal(`<h3>Credits</h3><p style="text-align:left">An origin
 <li>3D engine: three.js (MIT)</li>
 <li>Fonts: Bungee and Nunito (SIL Open Font License)</li>
 <li>Sounds: synthesized in your browser</li></ul><div class="acts"><button class="btn" data-act="closeModal">Close</button></div>`);
-ACTS.resetAsk = () => modal(`<h3>Start over?</h3><p>This wipes your garage, cars and coins, here and in your account's copy. It can't be undone.</p><div class="acts"><button class="btn ghost" data-act="closeModal">Keep playing</button><button class="btn red" data-act="resetYes">Wipe it</button></div>`);
+ACTS.resetAsk = () => modal(`<h3>Start over?</h3><p>This wipes your garage, cars and cash, here and in your account's copy. It can't be undone.</p><div class="acts"><button class="btn ghost" data-act="closeModal">Keep playing</button><button class="btn red" data-act="resetYes">Wipe it</button></div>`);
 ACTS.resetYes = async () => {
   noSave = true; lsSet(RESET_KEY, String(now()));
   try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY + '-backup'); } catch (e) { /* */ }
@@ -3620,7 +3781,7 @@ function levelUpModal(L, first = L) {
   const gems = 2 * (L - first + 1);
   S.gems += gems; S.coins += bonus; bumpHud(true);
   AU.levelUp(); confetti();
-  modal(`<div class="burst">${L}</div><h3>${L > first ? `Up ${L - first + 1} levels!` : 'Level up!'}</h3><p>+${fmt(bonus)} coins and +${gems} gems</p>${ul.length ? `<ul>${groupUnlocks(ul).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="acts"><button class="btn" data-act="closeModal">Sweet!</button></div>`);
+  modal(`<div class="burst">${L}</div><h3>${L > first ? `Up ${L - first + 1} levels!` : 'Level up!'}</h3><p>+$${fmt(bonus)} and +${gems} gems</p>${ul.length ? `<ul>${groupUnlocks(ul).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="acts"><button class="btn" data-act="closeModal">Sweet!</button></div>`);
   Object.values(crewChars).forEach((ch) => { if (ch.atBay === -1 && ch.obj.visible) { ch.play('emote-yes'); setTimeout(() => ch.atBay === -1 && ch.play('idle'), 2000); } });
   updateSlotLabels();
   saveSoon();
@@ -3632,7 +3793,8 @@ function updateHint() {
   if (RACE.active || UI.view || !$('#modal').hidden || camState.scene !== 'shop') { h.hidden = true; return; }
   const anyJob = S.bays.some((b) => b.job), anyDone = S.bays.some((b) => b.job && now() >= b.job.end);
   if (S.tut === 0 && !anyJob) txt = S.curb.length ? 'Tap a waiting customer car to start a job' : 'Customers pull up out front. Tap their car to start';
-  else if (S.tut <= 1 && anyDone) txt = 'Job done! Tap the coin to collect';
+  else if (S.stats.jobs <= 3 && S.bays.some((b) => b.cash)) txt = 'Job done! Tap the cash by the bay';
+  else if (S.tut <= 1 && anyDone) txt = 'Done! The car leaves by itself';
   else if (S.tut === 2 && S.stats.races === 0 && S.stats.jobs >= 2) txt = 'Try the Race button for quick cash';
   else if (S.tut === 2 && S.decor.length === 0 && S.coins >= 120 && S.stats.jobs >= 4) txt = 'Buy decor in the lounge to earn while away';
   h.hidden = !txt; if (txt && h.textContent !== txt) h.textContent = txt;
@@ -4058,13 +4220,15 @@ async function endRaceMode() {
 /* ------------------------------------------------------------------ offline + daily */
 function welcomeBack(awayMs) {
   const t = now();
-  const done = S.bays.filter((b) => b.job && b.job.end <= t).length;
+  const done = S.bays.reduce((a, b) => a + (b.cash ? b.cash.n : 0), 0);
   const trips = S.trips.filter((x) => x.end <= t).length;
   const decor = S.decor.reduce((s, d) => s + decorStored(d).coins, 0);
   const lines = [];
-  if (done) lines.push(`${done} job${done > 1 ? 's' : ''} ready to collect`);
+  const piles = S.bays.reduce((a, b) => a + (b.cash ? b.cash.c : 0), 0);
+  if (done) lines.push(`${done} job${done > 1 ? 's' : ''} finished`);
+  if (piles) lines.push(`$${fmt(piles)} in cash waiting at the bays`);
   if (trips) lines.push(`${trips} road trip${trips > 1 ? 's' : ''} back home`);
-  if (decor) lines.push(`${fmt(decor)} coins waiting in the lounge`);
+  if (decor) lines.push(`$${fmt(decor)} waiting in the lounge`);
   if (S.curb.length) lines.push(`${S.curb.length} customer${S.curb.length > 1 ? 's' : ''} at the curb`);
   return lines;
 }
@@ -4127,7 +4291,7 @@ function spawnTraffic() {
   driveAlong(car.root, [a, a.clone().lerp(b, 0.5), b], { speed: rand(8, 12), car, ease: false, onDone: () => { disposeCar(car); trafficN--; } });
 }
 function crewWander() {
-  const idle = S.crew.filter((id) => !crewBusy(id) && crewChars[id] && crewChars[id].atBay === -1 && crewChars[id].obj.visible && crewHomeSpot(id) !== DESK_SPOT);
+  const idle = S.crew.filter((id) => !crewBusy(id) && bayOf(id) < 0 && crewChars[id] && crewChars[id].atBay === -1 && crewChars[id].obj.visible && crewHomeSpot(id) !== DESK_SPOT);
   if (!idle.length) return;
   const id = pick(idle), ch = crewChars[id];
   if ([...movers].some((m) => m.obj === ch.obj)) return;
@@ -4966,7 +5130,7 @@ function frame() {
     if (orderCar && !(UI.view && (UI.view.title === 'Custom order' || / convoy$/.test(UI.view.title)))) { disposeCar(orderCar); orderCar = null; orderCtx = null; syncOrderCar(); }
     liveT++;
     if (liveT % 4 === 0 && UI.view && !UI.pressing && ((UI.view.title.startsWith('Bay') && !UI.view.title.includes('pick')) || (UI.view.title === 'Road Trips' && UI.view.tab === 'active'))) renderSheet();
-    if (tick > 1) { tick = 0; updateCurb(); refreshNavDots(); refreshGoalDot(); applyTimeOfDay(); checkSpecials(); appTick(); payTick(); }
+    if (tick > 1) { tick = 0; updateCurb(); refreshNavDots(); refreshGoalDot(); applyTimeOfDay(); checkSpecials(); appTick(); payTick(); autoTick(); syncCashPiles(); }
   }
   updateLabels();
   // shadows only need refreshing every few frames (and every frame while cars drive)
@@ -4990,10 +5154,11 @@ async function boot() {
   setupComposer();
   resize();
   applyTimeOfDay(true);
+  finishJobs(true); autoAssign();
   S.bays.forEach((_, i) => syncBay(i, false));
   for (let i = S.bays.length; i < 6; i++) syncBay(i, false);
   spawnCrewChars();
-  syncLot(); syncDecor(); updateCurb(); updateBayLabels(); updateSlotLabels(); syncOrderCar();
+  syncLot(); syncDecor(); updateCurb(); updateBayLabels(); updateSlotLabels(); syncOrderCar(); syncCashPiles(); syncRecepChar();
   bumpHud(); refreshNavDots();
   camState.want.copy(HOME()); camState.target.copy(camState.want);
   $('#loading').classList.add('done'); setTimeout(() => $('#loading').remove(), 600);
