@@ -396,7 +396,7 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.45;
 
-const cam = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
+const cam = new THREE.OrthographicCamera(-10, 10, 10, -10, 5, 140);
 const CAM_DIR = new THREE.Vector3(1, 1.05, 1).normalize();
 const HOME = () => {
   if (innerWidth / innerHeight >= 0.8) return new THREE.Vector3(-1.5, 0, -2.5);
@@ -1002,11 +1002,11 @@ const BAYS3D = [];
 function buildWorld() {
   // ground
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ map: TEX.grass, roughness: 1 }));
-  grass.rotation.x = -Math.PI / 2; grass.position.y = -0.02; grass.receiveShadow = true; world.add(grass);
+  grass.rotation.x = -Math.PI / 2; grass.position.y = -0.03; grass.receiveShadow = true; world.add(grass);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(26.2, 11), new THREE.MeshStandardMaterial({ map: TEX.concrete, roughness: 0.75 })); STYLE3D.floor = floor.material;
   floor.rotation.x = -Math.PI / 2; floor.position.set(2.5, 0.0, -0.95); floor.receiveShadow = true; world.add(floor);
   const apron = new THREE.Mesh(new THREE.PlaneGeometry(38.3, 3.0), new THREE.MeshStandardMaterial({ map: TEX.apron, roughness: 0.9 }));
-  apron.rotation.x = -Math.PI / 2; apron.position.set(5.85, 0.0, 6.0); apron.receiveShadow = true; world.add(apron);
+  apron.rotation.x = -Math.PI / 2; apron.position.set(5.85, -0.006, 6.0); apron.receiveShadow = true; world.add(apron);
   const street = new THREE.Mesh(new THREE.PlaneGeometry(200, 5.2), new THREE.MeshStandardMaterial({ map: TEX.asphalt, roughness: 0.95 }));
   TEX.asphalt.repeat.set(40, 1);
   street.rotation.x = -Math.PI / 2; street.position.set(0, 0.0, 10.1); street.receiveShadow = true; world.add(street);
@@ -1018,18 +1018,18 @@ function buildWorld() {
 
   // customer parking: darker asphalt, white bays, curbs and a sign
   const cp = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 7.2), new THREE.MeshStandardMaterial({ map: TEX.lot, color: '#7f8692', roughness: 0.95 }));
-  cp.rotation.x = -Math.PI / 2; cp.position.set(20.7, 0.006, 1.1); cp.receiveShadow = true; world.add(cp);
+  cp.rotation.x = -Math.PI / 2; cp.position.set(20.7, 0.016, 1.1); cp.receiveShadow = true; world.add(cp);
   const drive = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 3.2), new THREE.MeshStandardMaterial({ map: TEX.lot, color: '#80868f', roughness: 0.95 })); // plain asphalt: the street texture's center line squeezed into a shimmering stripe here
-  drive.rotation.x = -Math.PI / 2; drive.position.set(20.7, 0.004, 6.0); drive.receiveShadow = true; world.add(drive);
+  drive.rotation.x = -Math.PI / 2; drive.position.set(20.7, 0.012, 6.0); drive.receiveShadow = true; world.add(drive);
   const lineM = new THREE.MeshBasicMaterial({ color: '#f4f1e8' });
-  for (let k = 0; k <= 3; k++) { const s = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 4.4), lineM); s.rotation.x = -Math.PI / 2; s.position.set(16.8 + k * 2.6, 0.013, 1.4); world.add(s); }
+  for (let k = 0; k <= 3; k++) { const s = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 4.4), lineM); s.rotation.x = -Math.PI / 2; s.position.set(16.8 + k * 2.6, 0.026, 1.4); world.add(s); }
   box(8.4, 0.16, 0.25, zoneCurb, 20.7, 0, -2.5, world, false); box(0.25, 0.16, 7.2, zoneCurb, 24.9, 0, 1.1, world, false); box(0.25, 0.16, 7.2, zoneCurb, 16.5, 0, 1.1, world, false);
   cyl(0.06, 0.06, 2.2, fenceM, 16.5, 0, -2.4, 8);
   const psign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.8), new THREE.MeshStandardMaterial({ map: signTex('PARKING', '#2d6cdf', '#ffffff', 1024, 320), roughness: 0.6 }));
   psign.position.set(16.5, 2.4, -2.36); world.add(psign);
   // shop edge: a yellow and black safety strip along the front of the bays
   const hz = new THREE.Mesh(new THREE.PlaneGeometry(26.2, 0.35), new THREE.MeshStandardMaterial({ map: canvasTex(256, 32, (c, w, h) => { c.fillStyle = '#1f2633'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffc533'; for (let x = -h; x < w + h; x += 32) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + 16, 0); c.lineTo(x + 32, 0); c.lineTo(x + 16, h); c.fill(); } }, [26, 1]), roughness: 0.8 }));
-  hz.rotation.x = -Math.PI / 2; hz.position.set(2.5, 0.011, 4.38); world.add(hz);
+  hz.rotation.x = -Math.PI / 2; hz.position.set(2.5, 0.024, 4.38); world.add(hz);
   // curbs + sidewalk
   const curbM = mat('#e9e4da');
   box(200, 0.14, 0.35, curbM, 0, 0, 7.55, world, false);
@@ -1038,7 +1038,7 @@ function buildWorld() {
   const yel = new THREE.MeshBasicMaterial({ color: '#f5c518' });
   for (let i = 0; i < 6; i++) {
     const x = bayX(i);
-    [[-1.42, 0], [1.42, 0]].forEach(([dx]) => { const s = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 6.6), yel); s.rotation.x = -Math.PI / 2; s.position.set(x + dx, 0.012, BAY_Z + 1.2); world.add(s); });
+    [[-1.42, 0], [1.42, 0]].forEach(([dx]) => { const s = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 6.6), yel); s.rotation.x = -Math.PI / 2; s.position.set(x + dx, 0.014, BAY_Z + 1.2); world.add(s); });
   }
   buildShopWalls();
   // sign
@@ -1331,7 +1331,7 @@ function livenStreet(sideM, fenceM) {
   // near sidewalk the whole length of the street, with a painted walking strip across the shop's driveway
   const walkM = mat('#ddd6c8', { roughness: 1 });
   // two pieces with a gap at the customer parking driveway, and below the driveway's height so the two never flicker
-  [[-100, 16.5], [24.9, 100]].forEach(([x0, x1]) => { const sw = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, 1.9), walkM); sw.rotation.x = -Math.PI / 2; sw.position.set((x0 + x1) / 2, 0.002, 6.45); sw.receiveShadow = true; world.add(sw); });
+  [[-100, 16.5], [24.9, 100]].forEach(([x0, x1]) => { const sw = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, 1.9), walkM); sw.rotation.x = -Math.PI / 2; sw.position.set((x0 + x1) / 2, 0.006, 6.45); sw.receiveShadow = true; world.add(sw); });
   // crosswalk to the park side
   const zebra = mat('#f4f1e8', { roughness: 0.8 });
   for (let k = 0; k < 7; k++) box(0.45, 0.02, 4.6, zebra, -11.6 + k * 0.8 - 2.4, 0.01, 10.15, world, false);
@@ -1373,8 +1373,8 @@ function makeFutureShop(kind, x, z, w, d, face) {
   // not open yet: a plain building being fixed up, with plywood over the openings, scaffolding and a clear sign
   const lotG = new THREE.Group(); lotG.position.set(x, 0, z); lotG.rotation.y = face; world.add(lotG);
   const front = 5.45 - z; // local z where the street sidewalk starts
-  const pad = new THREE.Mesh(new THREE.PlaneGeometry(w + 2.4, front + d / 2 + 0.8), mat('#c9c3b6', { roughness: 1 })); pad.rotation.x = -Math.PI / 2; pad.position.set(0, 0.006, (front - d / 2 - 0.8) / 2); pad.receiveShadow = true; lotG.add(pad);
-  const walk = new THREE.Mesh(new THREE.PlaneGeometry(3.6, front - d / 2), mat('#e6dcc6', { roughness: 1 })); walk.rotation.x = -Math.PI / 2; walk.position.set(0, 0.009, (front + d / 2) / 2); lotG.add(walk);
+  const pad = new THREE.Mesh(new THREE.PlaneGeometry(w + 2.4, front + d / 2 + 0.8), mat('#c9c3b6', { roughness: 1 })); pad.rotation.x = -Math.PI / 2; pad.position.set(0, 0.012, (front - d / 2 - 0.8) / 2); pad.receiveShadow = true; lotG.add(pad);
+  const walk = new THREE.Mesh(new THREE.PlaneGeometry(3.6, front - d / 2), mat('#e6dcc6', { roughness: 1 })); walk.rotation.x = -Math.PI / 2; walk.position.set(0, 0.024, (front + d / 2) / 2); lotG.add(walk);
   [-w / 2 - 0.6, w / 2 + 0.6].forEach((dx) => { box(0.9, 0.45, 0.9, mat('#8f877a'), dx, 0, front - 0.7, lotG, false); const fl = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 0), mat(info.color)); fl.position.set(dx, 0.68, front - 0.7); lotG.add(fl); });
   const wallOld = mat('#cdc6b8', { roughness: 0.95 }), trimOld = mat('#8f877a'), ply = mat('#c89a5e', { roughness: 0.9 }), plyDark = mat('#a87c45');
   box(w, 4.2, d, wallOld, 0, 0, 0, old, false); box(w + 0.3, 0.3, d + 0.3, trimOld, 0, 4.2, 0, old, false); box(w + 0.04, 0.6, d + 0.04, trimOld, 0, 0, 0, old, false);
@@ -5939,7 +5939,7 @@ function frame() {
   }
   updateLabels();
   // shadows only need refreshing every few frames (and every frame while cars drive)
-  shadowF++; if (movers.size > 0 ? shadowF % 2 === 0 : shadowF % 4 === 0) renderer.shadowMap.needsUpdate = true;
+  shadowF++; if (movers.size > 0 || FB.on || shadowF % 2 === 0) renderer.shadowMap.needsUpdate = true; // every frame while cars drive, so their shadows never stutter
   draw(scene, cam);
   fpsWatch(dt);
 }
