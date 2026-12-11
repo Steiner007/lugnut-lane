@@ -2996,12 +2996,13 @@ function queueModal(fn) { if ($('#modal').hidden) fn(); else modalQueue.push(fn)
 function closeModal() { $('#modal').hidden = true; delete $('#modal').dataset.lock; const next = modalQueue.shift(); if (next) setTimeout(next, 250); }
 ACTS.closeModal = () => { AU.click(); closeModal(); };
 $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal' && !$('#modal').dataset.lock) closeModal(); });
+let navSeq = 0; // bumps on every nav tap, so a slow scene change can tell a newer tap came in
 function setNav(tab) { document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab)); }
 const sceneTab = () => (camState.scene === 'shop' ? 'garage' : camState.scene);
 document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('click', async () => {
-  AU.init(); AU.click();
+  AU.init(); AU.click(); const my = ++navSeq;
   const t = b.dataset.tab;
-  if (t === 'garage') { const wasOpen = !!UI.view; if (camState.scene !== 'shop') { closeSheet(); setNav('garage'); await goScene('shop'); return; }
+  if (t === 'garage') { const wasOpen = !!UI.view; if (camState.scene === 'shop') goScene('shop', { keepCam: true }); /* cancels a half-done move to the car garage */ if (camState.scene !== 'shop') { closeSheet(); setNav('garage'); await goScene('shop'); return; }
     closeSheet(); setNav('garage');
     if (!wasOpen && areaNow === 'garage' && camState.wantZoom > 1.15) overview(); else zoomArea('garage');
     return; }
@@ -3010,7 +3011,7 @@ document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('clic
   if (t === 'reception') openReception();
   if (t === 'race') openRace();
   if (t === 'trips') openTrips();
-  if (t === 'shop') { if (camState.scene !== 'shop') await goScene('shop', { keepCam: true }); openShop(upgAffordable() ? 'upg' : 'decor'); }
+  if (t === 'shop') { if (camState.scene !== 'shop') await goScene('shop', { keepCam: true }); if (my !== navSeq) return; openShop(upgAffordable() ? 'upg' : 'decor'); }
 }));
 function refreshNavDots() {
   const t = now();
@@ -3637,8 +3638,9 @@ function camFocus(p, zoom = 1.6) { panVel.x = panVel.y = 0; camState.want.copy(p
 let carSel = null;
 async function openCars(uid) {
   if (uid) carSel = uid; if (!S.cars.find((c) => c.uid === carSel)) carSel = S.activeCar;
-  setNav('cars');
+  setNav('cars'); const my = ++navSeq;
   if (camState.scene !== 'cars') await goScene('cars');
+  if (my !== navSeq) return; // another tab was tapped during the fade
   openSheet('My Cars', (tab) => carsView(tab), { tabs: [['garage', 'My cars'], ['style', 'Paint'], ['parts', 'Parts'], ['perf', 'Tune'], ['dealer', 'Dealer']], tab: UI.view && UI.view.title === 'My Cars' ? UI.view.tab : 'garage', tall: false });
   focusCar(); if (uid) workEnter();
 }
@@ -5490,18 +5492,19 @@ const SCENES = {
   reception: { x0: RECEPT_X - 6, x1: RECEPT_X + 6, z0: -5, z1: 5, home: () => new THREE.Vector3(RECEPT_X, 0, 0), zoom: () => (phoneish() ? 1.15 : 1.2) },
 };
 const sceneOf = (p) => (p.x > 150 ? 'cars' : p.x < -150 ? 'reception' : 'shop');
-let fadeEl = null;
+let fadeEl = null, sceneSeq = 0;
 async function goScene(name, { instant = false, keepCam = false } = {}) {
   const sc = SCENES[name]; if (!sc) return;
-  if (camState.scene === name) { if (!keepCam) { camState.want.copy(sc.home()); camState.wantZoom = typeof sc.zoom === 'function' ? sc.zoom() : sc.zoom; } return; }
+  const my = ++sceneSeq; // a newer call wins, and the fade never gets left on
+  if (camState.scene === name) { if (fadeEl) fadeEl.classList.remove('on'); if (!keepCam) { camState.want.copy(sc.home()); camState.wantZoom = typeof sc.zoom === 'function' ? sc.zoom() : sc.zoom; } return; }
   if (!fadeEl) { fadeEl = document.createElement('div'); fadeEl.id = 'sceneFade'; document.body.appendChild(fadeEl); }
-  if (!instant) { fadeEl.classList.add('on'); await sleep(180); }
+  if (!instant) { fadeEl.classList.add('on'); await sleep(180); if (my !== sceneSeq) return; }
   camState.scene = name; areaNow = null; panVel.x = panVel.y = 0;
   const p = sc.home(); camState.want.copy(p); camState.target.copy(p);
   camState.wantZoom = camState.zoom = typeof sc.zoom === 'function' ? sc.zoom() : sc.zoom; updateCamProj();
   document.body.dataset.scene = name;
   if (typeof syncOverviewBtn === 'function') syncOverviewBtn(); if (waitBtn) syncWaitBtn();
-  if (!instant) { await sleep(60); fadeEl.classList.remove('on'); }
+  if (!instant) { await sleep(60); if (my === sceneSeq) fadeEl.classList.remove('on'); } else fadeEl.classList.remove('on');
 }
 /* areas of the lot: tap empty ground in one to zoom to it, tap again or press Overview to zoom back out */
 const phoneish = () => innerWidth / innerHeight < 0.8;
