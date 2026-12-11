@@ -57,6 +57,10 @@ const ICON = {
 // 4. Never delete or rename a car, part, job or crew id that a save might hold; add new ids instead.
 const SAVE_KEY = 'lugnut-lane-v2';
 const SAVE_VER = 2;
+// Jordan's full reset for everyone (Dec 11 2026): saves, cloud copies, friend cards, gifts and chat from before this
+// moment are set aside, so every player starts fresh on their next load. The old save is kept in RESET_OLD_KEY.
+const RESET_EPOCH = 1796988143996; // 2026-12-11T11:22Z
+const RESET_OLD_KEY = 'lugnut-lane-before-reset';
 const MIGRATE = {
   // v1 -> v2: same shape; v2 adds the format rules above and the cloud copy
   1: (d) => d,
@@ -108,7 +112,7 @@ function legacyStaff(c) {
 }
 function freshState() {
   return {
-    v: SAVE_VER, created: now(), coins: 300, gems: 5, xp: 0, level: 1,
+    v: SAVE_VER, ep: RESET_EPOCH, created: now(), coins: 300, gems: 5, xp: 0, level: 1,
     bays: [{ job: null }],
     crew: ['dex'], staff: {}, apps: [], appNext: now() + 90000, pay: { last: now() }, driver: 'you',
     cv: { list: [], done: [], seen: '' }, bl: { beaten: {}, wins: {}, slip: {} }, bm: { owned: [], fit: {} }, shop: 0, perks: [], order: null, orderNext: now() + 45000, moves: 0,
@@ -130,6 +134,8 @@ function load() {
     if (!raw) continue;
     try {
       const d = JSON.parse(raw);
+      // from before the full reset: keep one copy aside, then start fresh
+      if (d && typeof d === 'object' && d.ep !== RESET_EPOCH) { if (!lsGet(RESET_OLD_KEY)) lsSet(RESET_OLD_KEY, raw); continue; }
       const oldV = d && Number.isFinite(d.v) ? d.v : 1;
       const up = upgradeSave(d);
       if (up) {
@@ -317,7 +323,7 @@ async function cloudInit() {
     const snap = await withTimeout(CLOUD.ref.get(), 10000);
     if (snap.metadata && snap.metadata.fromCache) return; // can't tell what's stored: leave the cloud copy alone
     let remote = null;
-    if (snap.exists) { try { const cd = snap.data(); remote = upgradeSave(JSON.parse(cd.json)); if (remote) remote._at = cd.at || 0; } catch (e) { remote = null; } }
+    if (snap.exists) { try { const cd = snap.data(), rd = JSON.parse(cd.json); remote = rd && rd.ep === RESET_EPOCH ? upgradeSave(rd) : null; if (remote) remote._at = cd.at || 0; } catch (e) { remote = null; } }
     const resetAt = +(lsGet(RESET_KEY) || 0);
     if (remote && remote._at < resetAt) remote = null; // they chose Start over after this copy was made
     if (remote && bootFresh) {
@@ -6249,14 +6255,14 @@ async function netInit() {
     if (NET.db && NET.me) {
       NET.ready = true; setTimeout(() => S.cv.list.forEach((x) => { cvWatch(x); if (x.mine > 0) cvPush(x); }), 0);
       NET.db.collection('players').onSnapshot((snap) => {
-        NET.players = snap.docs.map((d) => d.data()).filter((p) => p && typeof p.uid === 'string'); NET.players.forEach((p) => { if (typeof p.nm === 'string' && p.nm.trim()) NET.names[p.uid] = p.nm.trim().slice(0, 20); });
+        NET.players = snap.docs.map((d) => d.data()).filter((p) => p && typeof p.uid === 'string' && p.ep === RESET_EPOCH); /* cards from before the full reset stay hidden */ NET.players.forEach((p) => { if (typeof p.nm === 'string' && p.nm.trim()) NET.names[p.uid] = p.nm.trim().slice(0, 20); });
         resolveNames(NET.players.map((p) => p.uid));
         readPokes();
         if (UI.view && UI.view.title === 'Friends' && !UI.pressing) renderSheet();
         if (NET.visit) { const vp = NET.players.find((x) => x.uid === NET.visit.uid); if (vp) visitLive(vp); }
       }, () => { NET.ready = false; });
       NET.db.collection('gifts').onSnapshot((snap) => {
-        const mine = []; snap.docs.forEach((d) => { const g = d.data(); if (!g || !Array.isArray(g.list)) return; g.list.forEach((x) => { if (x && x.to === NET.me && typeof x.gid === 'string' && !(S.gotGifts || []).includes(x.gid)) { const car = cleanCar(x.car); if (car) mine.push({ gid: x.gid, from: g.from, car }); } }); });
+        const mine = []; snap.docs.forEach((d) => { const g = d.data(); if (!g || !Array.isArray(g.list)) return; g.list.forEach((x) => { if (x && x.to === NET.me && typeof x.gid === 'string' && (Number(x.t) || 0) >= RESET_EPOCH && !(S.gotGifts || []).includes(x.gid)) { const car = cleanCar(x.car); if (car) mine.push({ gid: x.gid, from: g.from, car }); } }); });
         const fresh = mine.filter((g) => !NET.gifts.some((o) => o.gid === g.gid)); NET.gifts = mine;
         if (fresh.length) { resolveNames(fresh.map((g) => g.from)); toast(`🎁 You got ${fresh.length > 1 ? fresh.length + ' cars' : 'a car'} from a friend! Open Friends to claim.`, 'good'); }
         refreshFriendDot();
@@ -6285,7 +6291,7 @@ function realFriend(p) {
 }
 function profileDoc() {
   const show = [S.cars.find((c) => c.uid === S.activeCar), ...S.cars.filter((c) => c.uid !== S.activeCar).sort((a, b) => carStats(b).pi - carStats(a).pi)].filter(Boolean).slice(0, 5);
-  return { uid: NET.me, v: 1, nm: (() => { try { return (localStorage.getItem('lugnut-name') || '').slice(0, 20); } catch (e) { return ''; } })(), lvl: S.level, bays: S.bays.length, jobs: S.bays.slice(0, 12).map((b) => (b.job && b.job.id ? String(b.job.id).slice(0, 24) : '')), decor: S.decor.map((d) => d.id).slice(0, 8), style: S.style ? { floor: S.style.floor, wall: S.style.wall } : null, brand: cleanBrand(S.brand), pokes: (S.pokes || []).slice(-10).map((x) => ({ to: x.to, k: x.k, id: x.id, t: x.t })), cars: show.map(lookOf), nCars: S.cars.length,
+  return { uid: NET.me, v: 1, ep: RESET_EPOCH, nm: (() => { try { return (localStorage.getItem('lugnut-name') || '').slice(0, 20); } catch (e) { return ''; } })(), lvl: S.level, bays: S.bays.length, jobs: S.bays.slice(0, 12).map((b) => (b.job && b.job.id ? String(b.job.id).slice(0, 24) : '')), decor: S.decor.map((d) => d.id).slice(0, 8), style: S.style ? { floor: S.style.floor, wall: S.style.wall } : null, brand: cleanBrand(S.brand), pokes: (S.pokes || []).slice(-10).map((x) => ({ to: x.to, k: x.k, id: x.id, t: x.t })), cars: show.map(lookOf), nCars: S.cars.length,
     st: { wins: S.stats.wins, races: S.stats.races, best: S.stats.best || null, dash: S.mg.dashBest || 0, pit: S.mg.pitBest || null, shows: S.stats.showWins || 0, rare: S.cars.filter((c) => carDef(c.id).special).length } };
 }
 // friends see changes to this shop within a few seconds: publish shortly after each save (at most every 8 s)
@@ -6430,7 +6436,7 @@ function chatOpen(room, who, peer) {
     chatStop(); CHAT.room = room; CHAT.who = who; CHAT.peer = peer || null; CHAT.draft = ''; CHAT.err = false;
     try {
       CHAT.unsub = NET.db.collection(`chat/${room}/msgs`).recent('t', 100, (snap) => {
-        CHAT.msgs = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((m) => m && typeof m.text === 'string' && typeof m.from === 'string').sort((a, b) => (a.t || 0) - (b.t || 0));
+        CHAT.msgs = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((m) => m && typeof m.text === 'string' && typeof m.from === 'string' && (Number(m.t) || 0) >= RESET_EPOCH).sort((a, b) => (a.t || 0) - (b.t || 0));
         CHAT.err = false; resolveNames(CHAT.msgs.map((m) => m.from)); chatPaint();
       }, () => { CHAT.err = true; chatPaint(); });
     } catch (e) { CHAT.err = true; }
