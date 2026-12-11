@@ -5698,7 +5698,7 @@ async function startRace0(tier, opts = {}) {
   if (RACE.road) { RACE.road.material.color.set(rtype === 'offroad' ? '#c79a62' : '#ffffff'); RACE.ground.material.color.set(rtype === 'offroad' ? '#6b5434' : rtype === 'drift' ? '#3b3350' : '#2f4a3a'); } $('#rOpName').textContent = `${R.oppName} (PI ${opi})`;
   $('#rNos').hidden = !me.nitro; $('#rNos').textContent = R.me.nitroLeft > 1 ? 'NOS x2' : 'NOS';
   setRaceBtn('GAS', ''); $('#rBtn').style.visibility = ''; $('#rMsg').className = ''; clearFireworks();
-  raceMsg(`${RACE_TYPES[rtype].name} race`); AU.init(); AU.startEngine(); AU.setRpm(1100, 0.2);
+  raceMsg(tier.season ? tier.name : `${RACE_TYPES[rtype].name} race`); AU.init(); AU.startEngine(); AU.setRpm(1100, 0.2);
   R.lightStart = R.live ? 2.4 : 1.4 + rand(0, 0.8);
   if (R.live) setPresence({ busy: true, race: { id: R.live.id, x: 0, v: 0, done: false } });
   RACE.camPos = null; RACE.cam.fov = innerWidth / innerHeight < 0.8 ? 68 : 48;
