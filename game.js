@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
-} from './data.js?v=20261216f';
-import * as RP from './race.js?v=20261216f';
+} from './data.js?v=20261216g';
+import * as RP from './race.js?v=20261216g';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -189,6 +189,7 @@ function sanitize(s) {
   s.lounge = s.lounge && typeof s.lounge === 'object' ? { seat: clamp(Math.floor(num(s.lounge.seat, 0)), 0, 3), add: Object.assign({}, s.lounge.add || {}) } : { seat: 0, add: {} };
   s.stats = Object.assign(f.stats, s.stats || {}); s.fuel = Object.assign(f.fuel, s.fuel || {}); s.daily = Object.assign(f.daily, s.daily || {});
   s.stats.half = Number(s.stats.half) > 5 && Number(s.stats.half) < 90 ? Number(s.stats.half) : null;
+  if (typeof s.vipNext !== 'number' || !isFinite(s.vipNext)) s.vipNext = 0;
   if (!Array.isArray(s.bays) || !s.bays.length) s.bays = f.bays;
   s.bays = s.bays.slice(0, BAY_PRICES.length + 2).map((b) => {
     const o = { job: b && b.job && jobById(b.job.id) && Number.isFinite(b.job.end) ? b.job : null, crew: b && typeof b.crew === 'string' ? b.crew : null, repeat: b && typeof b.repeat === 'string' && jobById(b.repeat) ? b.repeat : null, cash: null };
@@ -2583,7 +2584,7 @@ function startJob(i, job, opts = {}) {
   const helpers = diy ? [] : (opts.helpers || []).filter((h) => h !== crew && !busyFor(h)).slice(0, jobSkill(job).help); helpers.forEach(takeCrew);
   const dur = diy ? 1e8 : jobDuration(job, crew, helpers);
   bay.job = {
-    id: job.id, start: now(), end: now() + dur * 1000, crew, helpers, diy: diy ? 0 : undefined, bonus: opts.bonus || 0, pm: PSTEPS.includes(opts.pm) ? opts.pm : priceMult(job.id), w: Number(opts.w) || 0,
+    id: job.id, start: now(), end: now() + dur * 1000, crew, helpers, diy: diy ? 0 : undefined, bonus: opts.bonus || 0, pm: PSTEPS.includes(opts.pm) ? opts.pm : priceMult(job.id), w: Number(opts.w) || 0, ...(opts.vip ? { vip: 1 } : {}),
     model: opts.model || pick(CUSTOMER_MODELS), paint: opts.paint || pick(PAINTS), rims: pick(['stock', 'stock', 'black', 'chrome']),
   };
   AU.open();
@@ -2653,7 +2654,7 @@ function startCurbInBay(key, i, how) { // a waiting customer pulls into bay i an
   const c = S.curb.find((x) => x.key === key); if (!c || !S.bays[i] || S.bays[i].job) return false;
   const job = jobById(c.job), crew = S.bays[i].crew; if (!crew) return false;
   nextBayFrom = spotFrom(c.spot);
-  const ok = startJob(i, job, { crew, bonus: c.bonus, model: c.model, paint: c.paint, pm: c.pm, w: now() - c.arrived }); nextBayFrom = null;
+  const ok = startJob(i, job, { crew, bonus: c.bonus, model: c.model, paint: c.paint, pm: c.pm, w: now() - c.arrived, vip: c.vip }); nextBayFrom = null;
   if (ok) { const from = spotFrom(c.spot); setTimeout(() => guestArrives(i, from), 2600); takeCurb(key); if (how) toast(how.replace('{bay}', `Bay ${i + 1}`).replace('{who}', crewDef(crew).name.replace(/ ".*?"/, '').split(' ')[0]).replace('{job}', job.name), 'good'); else floatText(new THREE.Vector3(BAYS3D[i].x, 3.2, BAY_Z), `Bay ${i + 1}: ${job.name}`, '#ffe08a'); }
   return ok;
 }
@@ -3111,7 +3112,14 @@ function updateCurb() {
       const pmNow = priceMult(job.id), keeps = Math.random() < Math.min(1, priceDemand(pmNow));
       pfbSee(job.id, keeps);
       if (!keeps) { if (Math.random() < 0.4) addReview('walk', { job, pm: pmNow }); if (GFX.booted && !RACE.active && t - (updateCurb.toldPrice || 0) > 45e3) { updateCurb.toldPrice = t; toast(`A car slowed down, saw $${fmt(Math.round(fairPrice(job) * pmNow))} for ${job.name} and kept driving`); } }
-      else if (free.length) S.curb.push({ pm: pmNow, key: S.nextCurb + '' + Math.random().toString(36).slice(2, 6), spot: pick(free), job: job.id, bonus: 0.3, expires: Math.max(arr + wzTier().wait * 60e3, t + 120e3), model: pick(CUSTOMER_MODELS), paint: pick(PAINTS), arrived: arr, q: arr });
+      else if (free.length) {
+        // now and then a VIP pulls up: a big tip and first in line, but they only wait a few minutes
+        if (!S.vipNext) S.vipNext = t + rand(6, 10) * 60e3;
+        const vip = S.level >= 3 && t >= S.vipNext && t - arr < 30000 && GFX.booted && !RACE.active && !S.curb.some((x) => x.vip);
+        if (vip) S.vipNext = t + rand(14, 24) * 60e3;
+        S.curb.push({ pm: pmNow, key: S.nextCurb + '' + Math.random().toString(36).slice(2, 6), spot: pick(free), job: job.id, bonus: vip ? 1.5 : 0.3, expires: vip ? arr + 200e3 : Math.max(arr + wzTier().wait * 60e3, t + 120e3), model: pick(CUSTOMER_MODELS), paint: vip ? pick(['#d4a017', '#111318', '#f4f4f6', '#7a1f2b']) : pick(PAINTS), arrived: arr, q: vip ? arr - 3600e3 : arr, ...(vip ? { vip: 1 } : {}) });
+        if (vip) { AU.honk(); toast(`A VIP just pulled up for a ${job.name.toLowerCase()}. Big tip, but they won't wait long.`, 'good'); }
+      }
     }
     S.nextCurb += (rand(55, 120) * (perk(2) ? 500 : 1000)) / adBoost() / starBoost() / cheapBoost();
   }
@@ -3131,9 +3139,10 @@ function updateCurb() {
       if (!up) driveAlong(car.root, [...road.slice(0, 3), new THREE.Vector3(p.x, 0, 6.4), new THREE.Vector3(p.x, 0, 3.6), p.clone()], { speed: 8, car, face: true });
       else driveAlong(car.root, road, { speed: 8, car, face: true, onDone: () => liftCar(car, p.y, () => driveAlong(car.root, [new THREE.Vector3(p.x, p.y, 6.2), new THREE.Vector3(p.x, p.y, 4.2), p.clone()], { speed: 4, car })) });
     } else { car.root.position.copy(p); car.root.rotation.y = Math.PI; }
-    const label = makeLabel('', () => tapCurb(c.key)); label.pos.set(p.x, p.y + 2.1, p.z);
+    const label = makeLabel(c.vip ? 'vipTag' : '', () => tapCurb(c.key)); label.pos.set(p.x, p.y + 2.1, p.z);
     curbCars.set(c.key, { car, label, spot: c.spot });
-    label.show = false; // no floating job bubble over waiting cars
+    if (c.vip) { label.set('&#9733; VIP'); const follow = () => { if (!label.el.isConnected) return; label.pos.copy(car.root.position).setY(car.root.position.y + 2.1); requestAnimationFrame(follow); }; follow(); } // the tag rides along with the car
+    else label.show = false; // no floating job bubble over ordinary waiting cars
   });
 }
 let waitBtn = null;
@@ -3167,7 +3176,7 @@ function openWaitZone() {
   openSheet('Waiting zone', () => {
     const line = curbLine(), t = now(), nx = WZ[(S.wz || 0) + 1];
     const rows = line.map((c, k) => { const job = jobById(c.job), lead = pickLead(job) || (S.bays.find((b) => b.crew) || {}).crew, takes = lead ? jobDuration(job, lead) : Math.round(job.t * speedMult()), pay = lead ? jobPay(job, lead, c.bonus) : job.c;
-      return `<div class="row"><span class="ic"><b class="rank">${k + 1}</b></span><span class="mid"><b>${esc(job.name)}</b><small>Takes ${fmtT(takes)} · pays about $${fmt(pay)} · leaves in ${fmtT(Math.max(0, (c.expires - t) / 1000))}</small></span><span class="end fbtns">${k ? `<button class="btn sm ghost" data-act="curbFirst" data-a="${esc(c.key)}">First</button>` : '<span class="tag x">Next</span>'}<button class="btn sm" data-act="curbOpen" data-a="${esc(c.key)}">Open</button></span></div>`; }).join('');
+      return `<div class="row"><span class="ic"><b class="rank">${k + 1}</b></span><span class="mid"><b>${c.vip ? '<span class="tag vip">VIP</span> ' : ''}${esc(job.name)}</b><small>Takes ${fmtT(takes)} · pays about $${fmt(pay)} · leaves in ${fmtT(Math.max(0, (c.expires - t) / 1000))}</small></span><span class="end fbtns">${k ? `<button class="btn sm ghost" data-act="curbFirst" data-a="${esc(c.key)}">First</button>` : '<span class="tag x">Next</span>'}<button class="btn sm" data-act="curbOpen" data-a="${esc(c.key)}">Open</button></span></div>`; }).join('');
     return `<p class="note">${line.length ? 'Free bays take the first car in line. Move a quick job up to get it done sooner.' : `Nobody is waiting. The next customer pulls up in about ${fmtT(Math.max(15, (S.nextCurb - t) / 1000))}.`} Cars that never get started drive off after ${wzTier().wait} minutes; once a job starts, they wait as long as it takes.</p>
     ${rows ? `<div class="list">${rows}</div>` : ''}
     <div class="sec">${esc(wzTier().name)} · ${line.length}/${wzSpots()} spots</div>
@@ -3201,8 +3210,8 @@ function tapCurb(key) {
   const line = curbLine(), pos = line.findIndex((x) => x.key === key) + 1, takes = lead ? jobDuration(job, lead) : Math.round(job.t * speedMult());
   const who = bi >= 0 ? crewDef(lead).name.replace(/ ".*?"/, '').split(' ')[0] : '';
   AU.click();
-  modal(`<h3>${esc(job.name)}</h3><p>${c.crash ? `This driver just got rear-ended out front and wants a ${esc(job.name.toLowerCase())}.` : `This customer wants a ${esc(job.name.toLowerCase())}. ${esc(job.blurb || '')}`}</p>
-  <div class="res"><span>Pay</span><span>$${lead ? fmt(Math.round(jobPay(job, lead) * (1 + c.bonus))) : `${fmt(job.c)}+`}</span><span>Takes</span><span>${fmtT(takes)}</span><span>Tip</span><span>+${Math.round(c.bonus * 100)}%</span><span>In line</span><span>#${pos} of ${line.length}</span><span>Leaves in</span><span>${fmtT(left)}</span></div>
+  modal(`<h3>${esc(job.name)}</h3><p>${c.vip ? `A VIP wants a ${esc(job.name.toLowerCase())}. They tip big and go first in line, but they only wait a few minutes.` : c.crash ? `This driver just got rear-ended out front and wants a ${esc(job.name.toLowerCase())}.` : `This customer wants a ${esc(job.name.toLowerCase())}. ${esc(job.blurb || '')}`}</p>
+  <div class="res"><span>Pay</span><span>$${lead ? fmt(Math.round(jobPay(job, lead) * (1 + c.bonus))) : `${fmt(Math.round(job.c * (1 + c.bonus)))}+`}</span><span>Takes</span><span>${fmtT(takes)}</span><span>Tip</span><span>+${Math.round(c.bonus * 100)}%</span><span>In line</span><span>#${pos} of ${line.length}</span><span>Leaves in</span><span>${fmtT(left)}</span></div>
   <div class="acts">${pos > 1 ? `<button class="btn ghost" data-act="curbFirst" data-a="${esc(key)}">Put first in line</button>` : ''}<button class="btn ghost" data-act="curbDiy" data-a="${esc(key)}">Do it yourself</button><button class="btn gold" data-act="curbCrew" data-a="${esc(key)}" ${bi < 0 ? 'disabled' : ''}>${bi >= 0 ? `Send to Bay ${bi + 1} · ${esc(who)}` : 'No bay ready'}</button></div>
   <p class="note">${bi >= 0 ? 'Tap outside to leave them waiting.' : esc(whyNoBay(job))}</p>`);
 }
@@ -3215,7 +3224,7 @@ function takeCurb(key) { // the customer pulls into a bay: remove them from the 
   const e = curbCars.get(key); if (e) { e.taken = true; disposeCar(e.car); }
   S.curb = S.curb.filter((x) => x.key !== key); updateCurb();
   if (S.tut === 0) S.tut = 1;
-  return { bonus: c.bonus, model: c.model, paint: c.paint };
+  return { bonus: c.bonus, model: c.model, paint: c.paint, vip: c.vip };
 }
 /* ------------------------------------------------------------------ road trips */
 const tripTime = (d) => Math.round(d.t * (perk(5) ? 0.75 : 1));
@@ -3278,11 +3287,12 @@ function updateBayLabels() {
     if (!j) { L.show = false; B.liftWant = 0; continue; }
     const job = jobById(j.id);
     if (!j.crew && t < j.end) { L.set(`<div class="timer diy"><span class="ring" style="--p:${((j.diy || 0) * 100).toFixed(1)}"></span>You ${Math.floor((j.diy || 0) * 100)}%</div>`); L.show = true; B.liftWant = 0; continue; }
+    const vm = j.vip ? '<b class="vipMini">VIP</b>' : '';
     if (t >= j.end) {
-      L.set('<div class="timer">Done!</div>'); L.show = true; B.liftWant = 0; // the car drives out by itself in a moment
+      L.set(`<div class="timer">${vm}Done!</div>`); L.show = true; B.liftWant = 0; // the car drives out by itself in a moment
     } else {
       const p = ((t - j.start) / (j.end - j.start)) * 100;
-      L.set(`<div class="timer"><span class="ring" style="--p:${p.toFixed(1)}"></span>${fmtT((j.end - t) / 1000)}</div>`); L.show = true;
+      L.set(`<div class="timer">${vm}<span class="ring" style="--p:${p.toFixed(1)}"></span>${fmtT((j.end - t) / 1000)}</div>`); L.show = true;
       B.liftWant = hasLift() && !(B.car && movers.size && [...movers].some((m) => m.obj === B.car.root)) ? 1.25 : 0;
     }
   }
@@ -3422,7 +3432,7 @@ ACTS.curbDiy = (key) => {
   const free = frees.find((k) => !S.bays[k].crew) ?? frees.find((k) => busyFor(S.bays[k].crew)) ?? frees[frees.length - 1];
   const job = jobById(c.job);
   nextBayFrom = spotFrom(c.spot);
-  if (startJob(free, job, { diy: true, bonus: c.bonus, model: c.model, paint: c.paint, pm: c.pm, w: now() - c.arrived })) { takeCurb(key); closeModal(); closeSheet(); diyOpen(free); }
+  if (startJob(free, job, { diy: true, bonus: c.bonus, model: c.model, paint: c.paint, pm: c.pm, w: now() - c.arrived, vip: c.vip })) { takeCurb(key); closeModal(); closeSheet(); diyOpen(free); }
   nextBayFrom = null;
 };
 ACTS.curbCrew = (key) => {
@@ -4062,8 +4072,8 @@ ACTS.jobGo = () => { const c = jobCtx; if (!c || !c.lead) return;
   const cc = c.curb && S.curb.find((x) => x.key === c.curb);
   if (c.curb && (!cc || S.bays[c.i].job)) { toast('That customer has gone.'); closeModal(); jobCtx = null; return; }
   if (cc) nextBayFrom = spotFrom(cc.spot);
-  const okStart = startJob(c.i, jobById(c.id), { crew: c.lead, helpers: c.helpers, ...(cc ? { bonus: cc.bonus, model: cc.model, paint: cc.paint } : {}) }); nextBayFrom = null;
-  if (okStart) { if (cc) { takeCurb(c.curb); toast(`${jobById(c.id).name} started in Bay ${c.i + 1} (+30% tip)`, 'good'); } closeModal(); closeSheet(); jobCtx = null; } };
+  const okStart = startJob(c.i, jobById(c.id), { crew: c.lead, helpers: c.helpers, ...(cc ? { bonus: cc.bonus, model: cc.model, paint: cc.paint, vip: cc.vip } : {}) }); nextBayFrom = null;
+  if (okStart) { if (cc) { takeCurb(c.curb); toast(`${jobById(c.id).name} started in Bay ${c.i + 1} (+${Math.round(cc.bonus * 100)}% tip)`, 'good'); } closeModal(); closeSheet(); jobCtx = null; } };
 ACTS.rush = (i) => rushJob(+i);
 ACTS.collect = (i) => { collectJob(+i); closeSheet(); };
 function buyBayPrompt(i) {

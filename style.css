@@ -853,3 +853,8 @@ body.previewing #sheet,body.previewing #nav,body.previewing #hud,body.previewing
 .lab.think.crewsay b{display:block;font-size:11px;color:#e5372b;text-transform:uppercase;letter-spacing:.04em}
 .lab.think.crewsay small{display:block;font-size:10px;font-weight:700;color:#8a93a3;margin-top:2px}
 @keyframes sayPop{0%{opacity:0;margin-top:10px}100%{opacity:1;margin-top:0}}
+
+.lab.vipTag{cursor:pointer;background:linear-gradient(135deg,#ffe27a,#d4a017);color:#3a2a00;font:900 12px/1 system-ui,sans-serif;letter-spacing:.06em;padding:5px 9px;border-radius:99px;border:2px solid #1f2633;box-shadow:0 3px 0 #1f2633,0 0 14px #ffd34d99;animation:vipBob 1.3s ease-in-out infinite}
+@keyframes vipBob{50%{margin-top:-5px}}
+.tag.vip{background:#d4a017;color:#3a2a00}
+.vipMini{background:#d4a017;color:#3a2a00;border-radius:99px;padding:1px 5px;font:900 9px/1.3 system-ui,sans-serif;margin-right:4px;letter-spacing:.05em}
