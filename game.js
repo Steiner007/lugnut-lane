@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
-} from './data.js?v=20261216n';
-import * as RP from './race.js?v=20261216n';
+} from './data.js?v=20261216o';
+import * as RP from './race.js?v=20261216o';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -1817,7 +1817,7 @@ function futureTick(dt) {
     }
   }
 }
-let CASINO_BULBS = null;
+let CASINO_BULBS = null, CASINO_POS = null, CAS_FLASH = 0;
 function buildTown() {
   const sideM = mat('#d8d2c6'), curbM = mat('#e9e4da'), fenceM = mat('#3a4150', { roughness: 0.6, metalness: 0.3 });
   // sidewalks that wrap the shop's block, so the town sits outside them
@@ -1873,7 +1873,7 @@ function buildTown() {
       const bulbs = [], bw = o.w - 0.7;
       for (let i = 0; i < 14; i++) { const t = i / 14, top = i < 7, bx = -bw / 2 + (top ? t * 2 : (t - 0.5) * 2) * bw, by = top ? 1.95 : 0.36;
         const b = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: '#fff3b0' })); b.position.set(bx, by, 0.04); mq.add(b); bulbs.push(b); }
-      CASINO_BULBS = bulbs;
+      CASINO_BULBS = bulbs; CASINO_POS = new THREE.Vector3(o.x, 0, z);
     }
   });
   // Bun Voyage: the burger place up the road, with its own tall sign
@@ -5266,7 +5266,7 @@ ACTS.casPull = async () => {
   if ($('#modal').hidden || !$('#modalCard .slotBox')) return;
   const big = m >= 30;
   slotsModal(won ? (big ? `JACKPOT! You won $${fmt(won)}` : `You won $${fmt(won)}`) : 'No match. Pull again?');
-  if (won) { $('#modalCard .slotBox').classList.add(big ? 'cbig' : 'cwin'); if (big) { AU.levelUp(); confetti(60); } else AU.bigCoin(); } else AU.error();
+  if (won) { $('#modalCard .slotBox').classList.add(big ? 'cbig' : 'cwin'); if (big) { AU.levelUp(); confetti(60); CAS_FLASH = performance.now() + 6000; } else AU.bigCoin(); } else AU.error();
 };
 
 /* blackjack: dealer stands on all 17s, blackjack pays 3:2, double on the first two cards */
@@ -5309,7 +5309,7 @@ function bjEnd(r) {
   if (won) addCoins(won, { x: innerWidth / 2, y: innerHeight * 0.45 }); casNote(won - g.bet);
   g.res = won > g.bet ? 'good' : won === g.bet ? '' : 'bad';
   const msg = { bj: `Blackjack! You won $${fmt(won)}`, win: bjVal(g.d) > 21 ? `Dealer busts! You won $${fmt(won)}` : `You win $${fmt(won)}`, push: 'Push. Your bet comes back.', lose: bjVal(g.d) === 21 && g.d.length === 2 ? 'Dealer has blackjack.' : 'Dealer wins.', bust: 'Bust! Over 21.' }[r];
-  if (r === 'bj') { AU.levelUp(); confetti(40); } else if (r === 'win') AU.bigCoin(); else if (r !== 'push') AU.error();
+  if (r === 'bj') { AU.levelUp(); confetti(40); CAS_FLASH = performance.now() + 5000; } else if (r === 'win') AU.bigCoin(); else if (r !== 'push') AU.error();
   bjModal(msg);
 }
 
@@ -5346,7 +5346,7 @@ ACTS.casSpin = async () => {
   await sleep(4400);
   CAS.busy = false; delete $('#modal').dataset.lock;
   if (pick.c) addCoins(pick.c, { x: innerWidth / 2, y: innerHeight * 0.4 }); if (pick.g) { S.gems += pick.g; bumpHud(); }
-  if (pick.big) { AU.levelUp(); confetti(70); } else AU.bigCoin();
+  if (pick.big) { AU.levelUp(); confetti(70); CAS_FLASH = performance.now() + 6000; } else AU.bigCoin();
   saveSoon();
   if ($('#modal').hidden || !$('#modalCard .cwheelBox')) { toast(`Prize Wheel: ${pick.c ? '$' + fmt(pick.c) : pick.g + ' gems'}`, 'good'); return; }
   $('#modalCard .casMsg').textContent = pick.big ? `JACKPOT! $${fmt(pick.c)}` : `You won ${pick.c ? '$' + fmt(pick.c) : pick.g + ' gems'}!`;
@@ -6620,7 +6620,7 @@ function tapAt(x, y) {
   else if (d.type === 'curb') { const c = S.curb.find((k) => k.spot === d.i); if (c) tapCurb(c.key); }
   else if (d.type === 'future') tapFuture(d.kind);
   else if (d.type === 'order') tapOrderCar();
-  else if (d.type === 'casino') casinoMenu();
+  else if (d.type === 'casino') { if (CASINO_POS) camFocus(CASINO_POS.clone().add(new THREE.Vector3(0, 0, -2)), 1.5); CAS_FLASH = performance.now() + 900; AU.click(); setTimeout(casinoMenu, 380); }
   else if (d.type === 'prank') cleanPranks();
   else if (d.type === 'mini') collectMini();
 }
@@ -8159,7 +8159,7 @@ function frame() {
   if (UI.view && UI.view.title === 'My Cars') { const e = lotCars.get(carSel); if (e && !e.car.driving) e.car.root.rotation.y += dt * 0.5; }
   else lotCars.forEach((e) => { if (!e.car.driving && Math.abs(e.car.root.rotation.y) > 0.001) e.car.root.rotation.y = lerpAngle(e.car.root.rotation.y, 0, 0.08); });
   // crew name tags
-  if (CASINO_BULBS && camState.scene === 'shop') { const ph = Math.floor(performance.now() / 180); CASINO_BULBS.forEach((b, i) => b.material.color.set((i + ph) % 3 ? '#fff3b0' : '#ff5a3d')); }
+  if (CASINO_BULBS && camState.scene === 'shop') { const nw = performance.now(), fl = nw < CAS_FLASH, ph = Math.floor(nw / (fl ? 90 : 180)); CASINO_BULBS.forEach((b, i) => b.material.color.set(fl ? (ph % 2 ? ['#ffcf3d', '#ff5a3d', '#4cc276', '#3da0ff'][(i + ph) % 4] : '#2a2140') : (i + ph) % 3 ? '#fff3b0' : '#ff5a3d')); }
   Object.values(crewChars).forEach((ch) => { if (ch.label) { ch.label.pos.set(ch.obj.position.x, 1.75, ch.obj.position.z); ch.label.show = ch.obj.visible && camState.zoom > 1.3; } });
   trafficT -= dt;
   if (trafficT <= 0) { trafficT = rand(2.2, 6); spawnTraffic(); }
