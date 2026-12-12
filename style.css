@@ -1201,3 +1201,9 @@ body.vshop #ovBtn,body.vshop #rotBtn,body.vshop #labels,body.vshop #hint,body.vs
 .prB{display:block}
 .cvDone{color:#16907a}.cvPay{font-weight:800;color:var(--ink)}
 .lvl.hasPr .xptxt{display:none}
+.wnName{margin-top:10px;font:400 15px Bungee,sans-serif;text-align:left;display:flex;justify-content:space-between;align-items:baseline}
+.wnName small{font:800 11px Nunito,system-ui,sans-serif;opacity:.55}
+.wnList>.wnName:first-child{margin-top:2px}
+#modalCard .wnList ul{list-style:disc;padding-left:20px;margin:4px 0 6px}
+#modalCard .wnList li{background:none;border:0;box-shadow:none;padding:2px 0;margin:2px 0;font-weight:700;font-size:14px;display:list-item}
+#modalCard .wnName{font-family:Bungee,sans-serif;font-weight:400;font-size:15px;color:var(--red)}

@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217s';
-import * as RP from './race.js?v=20261217s';
+} from './data.js?v=20261217t';
+import * as RP from './race.js?v=20261217t';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -7884,7 +7884,7 @@ $('#menuBtn').onclick = () => {
   <div class="acts menuSw"><button class="btn ghost sm" data-act="toggleMute">Sound ${S.muted ? 'off' : 'on'}</button><button class="btn ghost sm" data-act="toggleVoice">Voices ${S.voice === false ? 'off' : 'on'}</button><button class="btn ghost sm" data-act="gfx">${GFX.level === 'low' ? 'Detail low' : 'Detail high'}</button></div>
   <label class="musicSl">🎵 Shop music<input type="range" min="0" max="100" step="5" value="${Math.round(MUSIC.level() * 100)}" data-music><small>${MUSIC.level() ? Math.round(MUSIC.level() * 100) + '%' : 'Off'}</small></label>
   <label class="musicSl">🔊 Sound effects<input type="range" min="0" max="100" step="5" value="${Math.round((Number.isFinite(S.sfx) ? S.sfx : 1) * 100)}" data-sfx><small>${S.sfx === 0 ? 'Off' : Math.round((Number.isFinite(S.sfx) ? S.sfx : 1) * 100) + '%'}</small></label>
-  <div class="acts" style="flex-direction:column"><button class="btn ghost wide" data-act="howTo">How to play</button>${window.LUGNUT_NET ? `<button class="btn ghost wide" data-act="myName">My name for friends</button>` : ''}<button class="btn red wide" data-act="resetAsk">Start over</button><button class="btn wide" data-act="closeModal">Done</button></div>`);
+  <div class="acts" style="flex-direction:column"><button class="btn ghost wide" data-act="howTo">How to play</button><button class="btn ghost wide" data-act="wnAll">Update history</button>${window.LUGNUT_NET ? `<button class="btn ghost wide" data-act="myName">My name for friends</button>` : ''}<button class="btn red wide" data-act="resetAsk">Start over</button><button class="btn wide" data-act="closeModal">Done</button></div>`);
 };
 $('#lvl').onclick = () => { if (adminTap()) return; AU.init(); AU.click(); const need = xpNeed(S.level); const next = unlocksAt(S.level + 1); modal(`<div class="burst">${S.level}</div><h3>Level ${S.level}</h3><p>${S.level >= MAX_LEVEL ? 'Max level. Legend status.' : `${fmt(need - S.xp)} XP to level ${S.level + 1}`}</p>${next.length ? `<p>Next level unlocks:</p><ul>${next.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="acts"><button class="btn ghost" data-act="openPrestige">${S.moves ? `Prestige ${S.moves}` : 'Prestige'}</button><button class="btn" data-act="closeModal">Got it</button></div>`); };
 
@@ -10009,10 +10009,20 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
-  { v: '20261217s', items: ['Cleaner prestige badge by your level', 'Friends can now get a surprise worker'] },
-  { v: '20261217r', items: ['Convoys: everyone on a full convoy can collect', 'Convoy cards show the reward and who sent what', 'No invites on a full convoy, and full ones can\'t be joined', 'One convoy of your own at a time'] },
-  { v: '20261217q', items: ['What\'s new list after each update', 'Prestige badge by your level. Tap it', 'Friends rank by prestige, then level', 'Leaderboard: Collection and Most taps', 'Front desk is gone. Its cost came back as cash', 'Worker stats count right, helpers get credit'] },
-  { v: '20261217p', items: ['Fix my level button for old prestige runs', 'Idle workers help busy bays', 'Cleaner menu', 'New car looks: tint, trim, lights, camber', 'Two-tone roofs and 26 paints'] },
+  { v: '20261217t', name: 'History Update', d: 'Dec 12', items: ['Update history in the menu', 'Every update has a name'] },
+  { v: '20261217s', name: 'Hersho Update', d: 'Dec 12', items: ['Cleaner prestige badge by your level', 'Friends can now get a surprise worker'] },
+  { v: '20261217r', name: 'Convoy Update', d: 'Dec 12', items: ['Everyone on a full convoy can collect', 'Convoy cards show the reward and who sent what', 'No invites on a full convoy, and full ones can\'t be joined', 'One convoy of your own at a time'] },
+  { v: '20261217q', name: 'Prestige Update', d: 'Dec 12', items: ['What\'s new list after each update', 'Prestige badge by your level. Tap it', 'Friends rank by prestige, then level', 'Leaderboard: Collection and Most taps', 'Front desk is gone. Its cost came back as cash', 'Worker stats count right, helpers get credit'] },
+  { v: '20261217p', name: 'Car Looks Update', d: 'Dec 12', items: ['Fix my level button for old prestige runs', 'Idle workers help busy bays', 'Cleaner menu', 'New car looks: tint, trim, lights, camber', 'Two-tone roofs and 26 paints'] },
+  { v: 'h-fresh', name: 'Fresh Start Update', d: 'Dec 12', items: ['Helpers make jobs visibly faster', 'Moving shops starts fresh at level 1', 'Each shop has its own look'] },
+  { v: 'h-crew', name: 'Crew Update', d: 'Dec 12', items: ['Workers look their real height', 'Smoother Staff page', 'Redline tab redo with racer faces', 'Visit a friend\'s shop', 'Workers keep their own bay', 'Cop Chase removed'] },
+  { v: 'h-music', name: 'Music Update', d: 'Dec 12', items: ['Soft 8-bit shop music with 808s', 'Sound effects slider', 'Worker ID cards with career totals', 'Casino win and loss totals', 'Rented staffing and hiring managers'] },
+  { v: 'h-redline', name: 'Redline Update', d: 'Dec 12', items: ['Redline trash talk', '5-card flips with new prizes', 'Sell black market parts', 'Hurry trips', 'Worker tiers Common to Legendary'] },
+  { v: 'h-build', name: 'Build Shop Update', d: 'Dec 12', items: ['Build your own car from parts', 'Custom shop: pick the look first', 'Wheel sizes', 'Harder races with Gun It'] },
+  { v: 'h-casino', name: 'Casino Update', d: 'Dec 12', items: ['Lucky Lug Casino across the street', 'Slots, blackjack and a daily free spin', 'In-game cash only'] },
+  { v: 'h-race', name: 'Race Update', d: 'Dec 12', items: ['Half-mile races with ramp jumps', '12 shifts', 'Redline 100 Tier 5'] },
+  { v: 'h-vip', name: 'VIP Update', d: 'Dec 12', items: ['VIP customers with big tips', 'Custom shop opens at level 5', 'Reviews and job prices', 'Tap a worker to hear them talk'] },
+  { v: 'h-cartoon', name: 'Cartoon Update', d: 'Dec 11', items: ['Cel-shaded cartoon look', 'Level cap 100', 'Waiting zone, ads, sign twirler, nitrous', 'Hidden mini cars to find'] },
 ];
 const SEEN_VER_KEY = 'lugnut-lane-seen-ver';
 function whatsNew() {
@@ -10021,8 +10031,11 @@ function whatsNew() {
   const top = WHATS_NEW[0]; if (!top || seen === top.v) return;
   const k = WHATS_NEW.findIndex((n) => n.v === seen), list = WHATS_NEW.slice(0, k < 0 ? 2 : Math.max(1, Math.min(k, 3)));
   try { localStorage.setItem(SEEN_VER_KEY, top.v); } catch (e) {}
-  queueModal(() => modal(`<h3>What's new</h3><div class="wnList">${list.map((n, i) => `${i ? '<div class="wnOld">Last update</div>' : ''}<ul>${n.items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`).join('')}</div><div class="acts"><button class="btn gold" data-act="closeModal">Got it</button></div>`));
+  queueModal(() => modal(`<h3>What's new</h3><div class="wnList">${list.map(wnBlock).join('')}</div><div class="acts"><button class="btn ghost" data-act="wnAll">All updates</button><button class="btn gold" data-act="closeModal">Got it</button></div>`));
 }
+const wnBlock = (n) => `<div class="wnName">${esc(n.name)}<small>${esc(n.d || '')}</small></div><ul>${n.items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`;
+function updateHistory() { modal(`<h3>Update history</h3><div class="wnList">${WHATS_NEW.map(wnBlock).join('')}</div><div class="acts"><button class="btn" data-act="closeModal">Done</button></div>`); }
+ACTS.wnAll = () => { AU.click(); closeModal(); setTimeout(updateHistory, 220); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
 workWrapActs();
 boot().catch((e) => { console.error(e); $('#loadTxt').textContent = 'Something went wrong loading the shop. Try reloading.'; });
