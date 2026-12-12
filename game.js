@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218d';
-import * as RP from './race.js?v=20261218d';
+} from './data.js?v=20261218e';
+import * as RP from './race.js?v=20261218e';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -10250,10 +10250,103 @@ function snowTick(dt) {
   c.fill();
 }
 ACTS.snow = () => { SNOW.pref = SNOW.pref === 'on' ? 'off' : 'on'; try { localStorage.setItem('lugnut-snow', SNOW.pref); } catch (e) { /* */ } AU.click(); $('#menuBtn').click(); };
+/* ------------------------------------------------------------------ Santa's sleigh (Dec 12): in the winter season Santa flies over the shop now and then and drops a present to tap */
+const SANTA = { g: null, on: false, x: 0, dropX: 0, dropped: false, gift: null, L: null, fall: null, bellT: 0 };
+const SANTA_MAX = 4; // presents a day
+function santaState() {
+  if (!S.santa || typeof S.santa !== 'object') S.santa = {};
+  const d = new Date().toDateString(), st = S.santa;
+  if (st.day !== d) { st.day = d; st.n = 0; st.next = now() + (60 + Math.random() * 60) * 1000; } // the first sleigh of the day comes a minute or two in
+  if (!Number.isFinite(st.next)) st.next = now() + 20 * 60000;
+  return st;
+}
+function santaMesh() {
+  const g = new THREE.Group();
+  const red = mat('#d62828', { roughness: 0.5 }), gold = mat('#f4c542', { metalness: 0.6, roughness: 0.35 }), brown = mat('#7a4a26'), white = mat('#ffffff'), skin = mat('#f2c9a0'), dark = mat('#3a2412'), sack = mat('#8a5a2e');
+  // the sleigh: body, high back, gold runners curling up at the front
+  box(2.0, 0.6, 1.1, red, 0, 0.18, 0, g); box(0.45, 0.75, 1.1, red, -0.8, 0.78, 0, g); box(2.1, 0.08, 1.16, gold, 0, 0.74, 0, g, false);
+  [-0.45, 0.45].forEach((z) => { box(2.6, 0.07, 0.07, gold, 0.1, 0, z, g, false); box(0.07, 0.45, 0.07, gold, 1.38, 0, z, g, false); box(0.07, 0.3, 0.07, gold, -0.6, 0, z, g, false); box(0.07, 0.3, 0.07, gold, 0.6, 0, z, g, false); });
+  const sk = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), sack); sk.position.set(-0.55, 1.05, 0.15); g.add(sk);
+  // Santa
+  cyl(0.32, 0.4, 0.75, red, 0.1, 0.75, 0, 12, g); box(0.74, 0.1, 0.74, white, 0.1, 0.78, 0, g, false);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), skin); head.position.set(0.12, 1.72, 0); g.add(head);
+  const beard = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), white); beard.scale.set(0.8, 1.1, 1); beard.position.set(0.25, 1.58, 0); g.add(beard);
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.45, 12), red); hat.position.set(0.08, 2.04, 0); hat.rotation.z = 0.35; g.add(hat);
+  const pom = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), white); pom.position.set(-0.02, 2.25, 0); g.add(pom);
+  // two pairs of reindeer pulling on gold reins
+  const deer = [];
+  [[2.5, -0.4], [2.5, 0.4], [3.9, -0.4], [3.9, 0.4]].forEach(([x, z]) => {
+    const d = new THREE.Group(); d.position.set(x, 0.2, z); g.add(d);
+    box(0.95, 0.42, 0.34, brown, 0, 0.45, 0, d); box(0.22, 0.5, 0.2, brown, 0.52, 0.75, 0, d); box(0.36, 0.2, 0.2, brown, 0.7, 1.15, 0, d);
+    [-0.07, 0.07].forEach((k) => { box(0.04, 0.32, 0.04, dark, 0.58, 1.3, k * 2, d, false); box(0.16, 0.04, 0.04, dark, 0.62, 1.52, k * 2, d, false); });
+    const legs = []; [[-0.35, -0.1], [-0.35, 0.1], [0.35, -0.1], [0.35, 0.1]].forEach(([lx, lz]) => legs.push(box(0.08, 0.45, 0.08, brown, lx, 0, lz, d, false)));
+    deer.push({ d, legs });
+  });
+  [-0.4, 0.4].forEach((z) => box(3.0, 0.03, 0.03, gold, 2.3, 0.85, z, g, false));
+  g.userData.deer = deer; g.scale.setScalar(1.25);
+  return g;
+}
+function santaGiftMesh() {
+  const g = new THREE.Group(), wrap = mat(pick(['#d62828', '#1f9d55', '#2d6cdf']), { roughness: 0.6 }), rib = mat('#f4c542', { metalness: 0.5, roughness: 0.4 });
+  box(0.7, 0.6, 0.7, wrap, 0, 0, 0, g); box(0.74, 0.62, 0.14, rib, 0, 0, 0, g, false); box(0.14, 0.62, 0.74, rib, 0, 0, 0, g, false);
+  [-1, 1].forEach((k) => { const b = box(0.22, 0.14, 0.1, rib, k * 0.12, 0.62, 0, g, false); b.rotation.z = k * 0.5; });
+  return g;
+}
+function santaJingle() { if (!AU.ctx || S.muted) return; [1568, 1760, 1568, 2093].forEach((f, i) => AU.tone(f, 0.09, 'triangle', 0.07, i * 0.11)); }
+function santaPlaceGift(x, z, y = 0) {
+  if (!SANTA.gift) { SANTA.gift = santaGiftMesh(); world.add(SANTA.gift); }
+  SANTA.gift.position.set(x, y, z); SANTA.gift.visible = true;
+  if (!SANTA.L) SANTA.L = makeLabel('cashtag', () => santaOpen());
+  SANTA.L.pos.set(x, 1.5, z); SANTA.L.set(`<div class="bubble cash">🎁 <b>Tap to open</b></div>`); SANTA.L.show = false;
+}
+function santaStart() {
+  const st = santaState(); st.n = (st.n || 0) + 1; st.next = now() + (25 + Math.random() * 20) * 60000; saveSoon();
+  if (!SANTA.g) { SANTA.g = santaMesh(); world.add(SANTA.g); }
+  SANTA.on = true; SANTA.x = -46; SANTA.dropped = false; SANTA.g.visible = true;
+  SANTA.dropX = clamp(camState.target.x + (Math.random() * 6 - 3), -12, 13);
+  toast('Ho ho ho! Santa is flying over your shop.', 'good'); santaJingle();
+}
+function santaTick(dt) {
+  if (!S || !GFX.booted) return;
+  if (!winterSeason()) { if (SANTA.g) SANTA.g.visible = false; if (SANTA.L) SANTA.L.show = false; return; }
+  const st = santaState(), inShop = camState.scene === 'shop' && !NET.visit && !RACE.active && !MG.active;
+  // a present on the ground from before a reload
+  if (st.gift && !SANTA.fall && (!SANTA.gift || !SANTA.gift.visible)) santaPlaceGift(st.gift.x, st.gift.z);
+  if (SANTA.L) SANTA.L.show = inShop && !!st.gift && !SANTA.fall;
+  if (!SANTA.on && inShop && !st.gift && (st.n || 0) < SANTA_MAX && now() >= st.next && $('#modal').hidden) santaStart();
+  if (SANTA.on) {
+    SANTA.x += dt * 9; const t = performance.now() / 1000, g = SANTA.g;
+    g.position.set(SANTA.x, 10 + Math.sin(t * 2) * 0.35, 2.4); g.rotation.y = 0; g.rotation.z = Math.sin(t * 2 + 1) * 0.04; g.visible = camState.scene === 'shop';
+    g.userData.deer.forEach((q, i) => { q.d.position.y = 0.2 + Math.sin(t * 9 + i) * 0.12; q.legs.forEach((l, k) => { l.rotation.z = Math.sin(t * 12 + i + k * 1.6) * 0.5; }); });
+    SANTA.bellT -= dt; if (SANTA.bellT <= 0) { SANTA.bellT = 1.6; if (g.visible && Math.abs(SANTA.x - camState.target.x) < 26) santaJingle(); }
+    if (!SANTA.dropped && SANTA.x >= SANTA.dropX) { SANTA.dropped = true; st.gift = { x: Math.round(SANTA.x * 10) / 10, z: 3.4 }; saveSoon(); santaPlaceGift(st.gift.x, 3.4, 10); SANTA.fall = { y: 9.4, v: 0, x: st.gift.x, z: 3.4 }; }
+    if (SANTA.x > 62) { SANTA.on = false; g.visible = false; }
+  }
+  if (SANTA.fall && SANTA.gift) { // the present tumbles down, lands and bounces once
+    const F = SANTA.fall; F.v -= 14 * dt; F.y += F.v * dt; SANTA.gift.rotation.y += dt * 3;
+    if (F.y <= 0) { F.y = 0; if (F.v < -4) { F.v = -F.v * 0.35; AU.thud && AU.thud(); } else { SANTA.fall = null; SANTA.gift.rotation.y = 0.4; } }
+    SANTA.gift.position.set(F.x, F.y, F.z);
+  }
+}
+const SANTA_PRIZES = [{ id: 'cash', w: 55 }, { id: 'xp', w: 25 }, { id: 'gem', w: 20 }];
+function santaOpen() {
+  const st = santaState(); if (!st.gift || SANTA.fall) return;
+  const pos = new THREE.Vector3(st.gift.x, 1, st.gift.z);
+  st.gift = null; if (SANTA.gift) SANTA.gift.visible = false; if (SANTA.L) SANTA.L.show = false;
+  let r = Math.random() * 100, q = SANTA_PRIZES[0]; for (const x of SANTA_PRIZES) { if (r < x.w) { q = x; break; } r -= x.w; }
+  let title = '', text = '';
+  if (q.id === 'cash') { const n = Math.round(((800 + 400 * (S.level || 1)) * (1 + Math.random() * 1.5)) / 100) * 100; S.coins += n; S.stats.earned += n; bumpHud(); AU.bigCoin(); floatText(pos, `+$${fmt(n)}`, '#ffd34d'); title = `Santa left you $${fmt(n)}`; text = 'It went straight into the shop’s cash.'; }
+  else if (q.id === 'gem') { const n = 3 + Math.floor(Math.random() * 4); S.gems = (S.gems || 0) + n; bumpHud(); AU.coin(); title = `Santa left you ${n} gems`; text = `${n} gems were added to your account.`; }
+  else { const n = Math.max(80, Math.round(xpNeed(S.level) * (0.3 + Math.random() * 0.3))); addXp(n, pos); AU.levelUp(); title = `Santa left you ${fmt(n)} XP`; text = 'That counts toward your next level.'; }
+  confetti(30); save();
+  const left = SANTA_MAX - (st.n || 0);
+  modal(`<div class="burst" style="background:#d62828">🎁</div><h3>${title}</h3><p>${text}</p><p class="note">${left > 0 ? 'Santa comes back a few more times today. Keep an eye on the sky.' : 'That was Santa’s last stop at your shop today. He comes back tomorrow.'}</p><div class="acts"><button class="btn" data-act="closeModal">Nice</button></div>`);
+}
 function frame() {
   requestAnimationFrame(frame);
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05);
   snowTick(dt);
+  santaTick(dt);
   tick += Math.min(raw, 1); slowT += Math.min(raw, 1); // shop logic runs on the real clock, so a slow phone still fills bays every second
   if (MG.active && (MG.kind === 'sprint' || MG.kind === 'barn') && MG.update) { MG.update(dt); draw(MG.scene, MG.cam); return; }
   if (RACE.active && R) {
@@ -10477,6 +10570,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261218e', name: 'Santa Update', d: 'Dec 12', items: ['Santa flies over your shop a few times a day in the holiday season and drops a present.', 'Tap the present to open it for cash, gems or XP.'] },
   { v: '20261218d', name: 'Build Shop Update', d: 'Dec 12', items: ['The build shop is bigger now, with a real assembly line: frame jig, engine hoist, welding robot, tire stack and paint booth.', 'Your car rides the belt from station to station as it gets built.', 'Pick a builder to start a build. Better Wrench and Speed build faster, and the builder skips bay jobs while on the line.'] },
   { v: '20261218c', name: 'Road Trip Update', d: 'Dec 12', items: ['Faster cars get back from road trips sooner. A top car takes about half the time.', 'Each car shows its trip time when you pick one.', 'Sean might not be useless?'] },
   { v: '20261218a', name: 'Custom Shop Update', d: 'Dec 12', items: ['Lugnut Customs can build up to 2 paint booths beside the main lift, each with its own worker.', 'While a booth has a worker, Paint Touch-up customers drive straight into Customs and get painted there instead of waiting for a bay.', 'Tap the cash over a booth car to get paid. Booths start over when you prestige.'] },
