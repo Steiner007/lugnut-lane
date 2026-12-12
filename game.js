@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
-} from './data.js?v=20261216k';
-import * as RP from './race.js?v=20261216k';
+} from './data.js?v=20261216l';
+import * as RP from './race.js?v=20261216l';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -2481,10 +2481,15 @@ function makeLabel(cls, onTap) {
   labels.add(L); return L;
 }
 const _v = new THREE.Vector3(); let hudEl = null;
+function sheetTopPx() { // the sheet's top edge, read at most ~8 times a second (reading it every frame makes the phone redo the page layout)
+  const t = performance.now(); if (t - (sheetTopPx.t || 0) > 120) { sheetTopPx.t = t; sheetTopPx.v = sheet.getBoundingClientRect().top; } return sheetTopPx.v;
+}
 function updateLabels() {
   const w = innerWidth, h = innerHeight, hideAll = RACE.active;
   const carsOpen = UI.view && UI.view.title === 'My Cars';
-  const hudB = (hudEl ||= $('#hud')).getBoundingClientRect().bottom + 30;
+  // reading the HUD's size every frame forces the page to lay itself out again each frame; twice a second is plenty
+  const tn = performance.now(); if (tn - (updateLabels.ht || 0) > 500 || !updateLabels.hb) { updateLabels.ht = tn; updateLabels.hb = (hudEl ||= $('#hud')).getBoundingClientRect().bottom + 30; }
+  const hudB = updateLabels.hb;
   const sheetTop = UI.sheetH ? (SIDE.matches ? 1 : h - UI.sheetH - 84) : 0;
   for (const L of labels) {
     if (!L.show || hideAll || (carsOpen && L.lot)) { if (!L.el.classList.contains('hide')) L.el.classList.add('hide'); continue; }
@@ -2492,7 +2497,7 @@ function updateLabels() {
     const x = (_v.x * 0.5 + 0.5) * w, y = (-_v.y * 0.5 + 0.5) * h + L.offY;
     const off = x < 30 || x > w - 30 || y < hudB || y > h + 80 || (sheetTop && y > sheetTop + 20 && (!SIDE.matches || x < UI.sheetW + 20));
     L.el.classList.toggle('hide', off);
-    if (!off) L.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
+    if (!off) { const tf = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; if (L.tf !== tf) { L.tf = tf; L.el.style.transform = tf; } }
   }
 }
 function screenOf(pos) { _v.copy(pos).project(cam); return { x: (_v.x * 0.5 + 0.5) * innerWidth, y: (-_v.y * 0.5 + 0.5) * innerHeight }; }
@@ -4312,7 +4317,7 @@ function workTick(dt) {
       _wl.copy(look).applyQuaternion(q).add(car.root.position); _wv.copy(eye).applyQuaternion(q).add(car.root.position);
       if (fx === 'full') { _wv.copy(eye).add(car.root.position); _wl.copy(look).add(car.root.position); } // the car turns, the camera stays
       // pull back when the sheet leaves only a small window for the car
-      const vis = PV ? innerHeight - 90 : !SIDE.matches && UI.sheetH ? Math.max(120, sheet.getBoundingClientRect().top - (PV || WORK.dealer ? 170 : 70)) : innerHeight * 0.8;
+      const vis = PV ? innerHeight - 90 : !SIDE.matches && UI.sheetH ? Math.max(120, sheetTopPx() - (PV || WORK.dealer ? 170 : 70)) : innerHeight * 0.8;
       _wv.sub(_wl).multiplyScalar(clamp(innerHeight * 0.48 / vis, 1, 1.9)).add(_wl);
       const kk = 1 - Math.pow(0.015, dt); WORK.pos.lerp(_wv, kk); WORK.look.lerp(_wl, kk);
     }
@@ -4329,7 +4334,7 @@ function workTick(dt) {
   const cm = WORK.cam, a = innerWidth / innerHeight; if (cm.aspect !== a) { cm.aspect = a; }
   const sh = UI.sheetH || 0; // keep the car in the part of the screen the sheet doesn't cover
   if (PV) { const top = 70, bot = innerHeight - 16; cm.setViewOffset(innerWidth, innerHeight, 0, Math.round(innerHeight / 2 - (top + bot) / 2), innerWidth, innerHeight); } // full screen while you decide
-  else if (sh > 0 && !SIDE.matches) { const top = (WORK.dealer ? 170 : 70), bot = sheet.getBoundingClientRect().top - 8; cm.setViewOffset(innerWidth, innerHeight, 0, Math.round(innerHeight / 2 - (top + Math.max(top + 80, bot)) / 2), innerWidth, innerHeight); }
+  else if (sh > 0 && !SIDE.matches) { const top = (WORK.dealer ? 170 : 70), bot = sheetTopPx() - 8; cm.setViewOffset(innerWidth, innerHeight, 0, Math.round(innerHeight / 2 - (top + Math.max(top + 80, bot)) / 2), innerWidth, innerHeight); }
   else if (sh > 0 && SIDE.matches) cm.setViewOffset(innerWidth, innerHeight, -Math.round((UI.sheetW + 10) / 2), 0, innerWidth, innerHeight);
   else cm.clearViewOffset();
   cm.fov = a < 0.8 ? 52 : 40; cm.updateProjectionMatrix();
