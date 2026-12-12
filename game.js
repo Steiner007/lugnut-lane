@@ -11,9 +11,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217g';
-import * as RP from './race.js?v=20261217g';
-import * as CC from './chase.js?v=20261217g';
+} from './data.js?v=20261217h';
+import * as RP from './race.js?v=20261217h';
+import * as CC from './chase.js?v=20261217h';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -5415,7 +5415,7 @@ function staffModal(tab = 'hire') {
   if (tab === 'table') body = staffTable();
   else if (tab === 'mgr') body = mgrView();
   else if (tab === 'hire') { S.appsSeen = S.apps.map((a) => a.id); refreshNavDots();
-    body = `<p class="note">${full ? `Your crew is full (${CREW_MAX}). Let someone go to hire.` : `New faces in ${fmtT(Math.max(60, (S.appNext - now()) / 1000))}.`}</p>${mgrOn('hire') ? `<p class="note mgrnote">🔍 Your hiring manager shows real stats for ${fmtT(mgrLeft('hire') / 1000)} more.</p>` : S.apps.length ? '<button class="mgrhint" data-act="staffTab" data-a="mgr">🔍 Rent a hiring manager to see every stat up close and get a best pick</button>' : ''}
+    body = `${full ? `<p class="note">Your crew is full (${CREW_MAX}). Let someone go to hire.</p>` : hireTimer()}${mgrOn('hire') ? `<p class="note mgrnote">🔍 Your hiring manager shows real stats for ${fmtT(mgrLeft('hire') / 1000)} more.</p>` : S.apps.length ? '<button class="mgrhint" data-act="staffTab" data-a="mgr">🔍 Rent a hiring manager to see every stat up close and get a best pick</button>' : ''}
     ${S.apps.length ? `<div class="hirelist">${S.apps.slice(0, HIRE_N).map((a) => `<div class="hirecard ${a.leg ? 'legend' : ''} t-${wTier(a).id}" style="--rc:${wTier(a).col}"><img class="av pic" src="${portraitOf(a)}" alt="" style="background:${a.color}"><span class="mid"><b>${a.leg ? '★ ' : ''}${esc(a.name)}</b><small>${tierTag(a)} ${STAFF_TYPES[a.type].name} · $${fmt(a.wage)}/day</small>${statLine(a, true)}${hireExtra(a)}</span><button class="btn sm gold" data-act="hireApp" data-a="${a.id}" ${full ? 'disabled' : ''}><span>Hire</span><span class="tag c">${fmt(fee(a))}</span></button></div>`).join('')}</div>` : '<div class="empty">Nobody is looking for work right now.</div>'}`;
   } else {
     if (!S.crew.includes(staffPick)) staffPick = S.crew[0];
@@ -5476,14 +5476,33 @@ ACTS.staffBack = (t) => staffModal(t === 'table' ? 'table' : 'crew');
 ACTS.tblSort = (k) => { if (!TBL_COLS.some((c) => c[0] === k)) return; tblSort = tblSort.k === k ? { k, dir: -tblSort.dir } : { k, dir: k === 'name' || k === 'type' ? 1 : -1 }; AU.click(); staffModal('table'); };
 ACTS.staffSee = (id) => { if (!S.crew.includes(id)) return; staffPick = id; AU.click(); staffModal('crew'); };
 const HIRE_N = 3;
+const APP_ROUND = 2 * 3600e3;
+const appRound = () => APP_ROUND / (deskScout() >= 0 || mgrOn('hire') ? 1.33 : 1);
+const rerollCash = () => Math.round((400 + 120 * S.level) / 100) * 100, REROLL_GEMS = 2;
+function newApps(t) { // the whole desk turns over: everyone waiting leaves and three new people walk in
+  S.appNext = t + appRound(); S.apps = [];
+  let a = null; while (S.apps.length < HIRE_N) { a = genApplicant(); a.leaves = S.appNext + 60e3; S.apps.push(a); }
+  return a;
+}
+function hireTimer() {
+  const full = S.crew.length >= CREW_MAX, left = fmtT(Math.max(60, (S.appNext - now()) / 1000));
+  return `<div class="hireTimer"><span><small>New applicants in</small><b>${left}</b></span><span class="hireRe"><small>New faces now</small><button class="btn sm gold" data-act="appReroll" data-a="cash" ${full ? 'disabled' : ''}><span class="tag c">${fmt(rerollCash())}</span></button><button class="btn sm" data-act="appReroll" data-a="gems" ${full ? 'disabled' : ''}><span class="tag g">${REROLL_GEMS}</span></button></span></div>`;
+}
+ACTS.appReroll = (how) => {
+  if (S.crew.length >= CREW_MAX) return;
+  if (!(how === 'gems' ? spendGems(REROLL_GEMS) : spend(rerollCash()))) return;
+  const a = newApps(now()); syncApps(true); saveSoon(); refreshNavDots(); AU.coin();
+  toast(a && S.apps.some((x) => x.leg) ? 'A legendary worker is in this batch!' : 'Three new people are at the front desk.', 'good');
+  if (!$('#modal').hidden && $('#modalCard .staffwin')) staffModal('hire'); else if (!$('#modal').hidden && $('#modalCard .hirelist')) hireModal();
+};
 function fillApps() { // keep three people at the desk; a new one walks in for each spot that opened up when the next round comes
   let added = false;
-  while (S.apps.length < HIRE_N) { S.apps.push(genApplicant()); added = true; }
+  while (S.apps.length < HIRE_N) { const a = genApplicant(); if (S.appNext > now()) a.leaves = S.appNext + 60e3; S.apps.push(a); added = true; }
   if (added) { syncApps(true); saveSoon(); refreshNavDots(); }
 }
 function hireModal() {
   const full = S.crew.length >= CREW_MAX;
-  modal(`<h3>Hire</h3><p class="note">${full ? `Your crew is full (${CREW_MAX}). Let someone go to hire.` : S.apps.length ? `New faces in ${fmtT(Math.max(60, (S.appNext - now()) / 1000))}.` : `Nobody right now. New faces in ${fmtT(Math.max(60, (S.appNext - now()) / 1000))}.`}</p>
+  modal(`<h3>Hire</h3>${full ? `<p class="note">Your crew is full (${CREW_MAX}). Let someone go to hire.</p>` : hireTimer()}
   <div class="hirelist">${S.apps.slice(0, HIRE_N).map((a) => `<div class="hirecard ${a.leg ? 'legend' : ''} t-${wTier(a).id}" style="--rc:${wTier(a).col}"><span class="av" style="background:${a.color}">${esc(a.name[0])}</span><span class="mid"><b>${a.leg ? '★ ' : ''}${esc(a.name)}</b><small>${tierTag(a)} ${STAFF_TYPES[a.type].name} · $${fmt(a.wage)}/day</small>${statLine(a, true)}${hireExtra(a)}</span><button class="btn sm gold" data-act="hireApp" data-a="${a.id}" ${full ? 'disabled' : ''}><span>Hire</span><span class="tag c">${fmt(fee(a))}</span></button></div>`).join('')}</div>
   <div class="acts"><button class="btn ghost" data-act="myCrew">My crew (${S.crew.length})</button><button class="btn" data-act="closeModal">Done</button></div>`);
 }
@@ -5586,8 +5605,7 @@ function appTick() {
   const t = now(); let changed = false;
   const before = S.apps.length; S.apps = S.apps.filter((a) => a.leaves > t); if (S.apps.length !== before) changed = true;
   if (t >= S.appNext) {
-    S.appNext = t + rand(45, 75) * 60e3 / (deskScout() >= 0 || mgrOn('hire') ? 1.3 : 1); // about one an hour (was every 5 to 9 minutes)
-    if (S.apps.length < HIRE_N) { let a = null; while (S.apps.length < HIRE_N) { a = genApplicant(); S.apps.push(a); } changed = true; toast(a.leg ? `A legendary ${STAFF_TYPES[a.type].name.toLowerCase()} just walked in!` : 'New people are at the front desk looking for work.', a.leg ? 'good' : ''); AU.tone(880, 0.1, 'triangle', 0.08); AU.tone(660, 0.14, 'triangle', 0.08, 0.12); }
+    { const a = newApps(t); changed = true; toast(a.leg ? `A legendary ${STAFF_TYPES[a.type].name.toLowerCase()} just walked in!` : 'New people are at the front desk looking for work.', a.leg ? 'good' : ''); AU.tone(880, 0.1, 'triangle', 0.08); AU.tone(660, 0.14, 'triangle', 0.08, 0.12); }
   }
   if (changed) { syncApps(true); saveSoon(); refreshNavDots(); if (UI.view && UI.view.title === 'Store' && !UI.pressing) renderSheet(); }
 }
@@ -6599,13 +6617,29 @@ function owName(k, id) {
   const x = list.find((q) => q.id === id); return x ? x.name : id;
 }
 const orList = (a) => (a.length < 2 ? a[0] : a.length === 2 ? `${a[0]} or ${a[1]}` : `${a.slice(0, -1).join(', ')} or ${a[a.length - 1]}`);
+// The customer only spells out 2 of their 5 wishes. A custom worker with a good eye for Style reads more of them,
+// and other custom staff with good Style chip in. The rest stay as question marks: read the customer's note and guess.
+function owSeed() { const x = orderCtx ? 'cv' + (orderCtx.code || orderCtx.id || '') : S.order ? 'o' + S.order.arrived + '|' + S.order.k : 'none'; let h = 9; for (const c of String(x)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
+function owOrder() { let h = owSeed(); const keys = Object.keys(OW_LABEL), out = []; while (keys.length) { h = (h * 1103515245 + 12345) >>> 0; out.push(keys.splice((h >>> 8) % keys.length, 1)[0]); } return out; }
+function owReaders() {
+  const lead = csCrew(), out = [];
+  if (lead && crewDef(lead)) { const st = statOf(lead, 'style'); out.push({ id: lead, n: st >= 70 ? 3 : st >= 55 ? 2 : st >= 40 ? 1 : 0, lead: true }); }
+  S.crew.forEach((id) => { const w = crewDef(id); if (!w || id === lead || w.type !== 'custom') return; const st = statOf(id, 'style'); if (st >= 50) out.push({ id, n: st >= 70 ? 2 : 1 }); });
+  return out;
+}
+function owKnown() { const r = owReaders(), n = Math.min(5, 2 + r.reduce((a, x) => a + x.n, 0)); return { keys: new Set(owOrder().slice(0, n)), n, readers: r.filter((x) => x.n > 0) }; }
 function orderWants(o, d) {
+  const K = owKnown(); let got = 0, known = 0;
   const rows = Object.keys(OW_LABEL).map((k) => {
-    const names = o.want[k].map((id) => owName(k, id)), ok = d && o.want[k].includes(d[k]);
+    if (!K.keys.has(k)) return `<div class="owrow q"><i>?</i><span>${OW_LABEL[k]}</span><b>? ? ?</b></div>`;
+    const names = o.want[k].map((id) => owName(k, id)), ok = d && o.want[k].includes(d[k]); known++; if (ok) got++;
     const txt = k === 'spoiler' && o.want[k].length === 1 && o.want[k][0] === 'none' ? 'No spoiler' : orList(names);
     return `<div class="owrow ${ok ? 'ok' : ''}"><i>${ok ? '✓' : ''}</i><span>${OW_LABEL[k]}</span><b>${esc(txt)}</b></div>`;
   }).join('');
-  return `<div class="owants"><div class="owhd">What ${esc(o.who)} wants <em>${d ? orderScore(o, d) : 0}% match</em></div>${rows}</div>`;
+  const who = K.readers.map((x) => esc(csFirst(x.id)));
+  const foot = K.n >= 5 ? `${orList(who)} read every wish off the note.` : who.length ? `${orList(who)} worked out ${K.n} of 5. A custom worker with better Style reads more. Guess the rest from the note.`
+    : `${esc(o.who)} only spelled out 2 of 5. Guess the rest from the note, or put a custom worker with good Style in the shop to read more.`;
+  return `<div class="owants"><div class="owhd">What ${esc(o.who)} wants <em>${K.n >= 5 ? `${d ? orderScore(o, d) : 0}% match` : `${got} of ${known} known`}</em></div>${rows}<p class="owft">${foot}</p></div>`;
 }
 function orderScore(o, d) {
   const W = { paint: 35, finish: 15, rims: 15, spoiler: 20, ride: 15 }; let s = 0;
