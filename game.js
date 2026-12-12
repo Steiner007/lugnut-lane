@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217w';
-import * as RP from './race.js?v=20261217w';
+} from './data.js?v=20261217x';
+import * as RP from './race.js?v=20261217x';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -6646,7 +6646,8 @@ ACTS.movePerk = (id) => { moveCtx.perk = id; AU.click(); moveKeepModal(); };
    prestige: perk, keep a car, Big Lou buys the rest, fresh start at level 1. It stays Prestige 1 in the same shop, and the
    new perk takes the old one's place. A copy of the save is kept first in localStorage 'lugnut-lane-before-prestige-test'. */
 const PR_TEST_KEY = 'lugnut-lane-before-prestige-test';
-const prTestDue = () => S.moves === 1 && !S.prAsk && Array.isArray(S.prH) && S.prH[0] && !S.prH[0].at;
+const PR_TEST_ON = false; // on hold (Dec 12, Jordan: "Just put that on hold ... just let me continue where I was at")
+const prTestDue = () => PR_TEST_ON && S.moves === 1 && !S.prAsk && Array.isArray(S.prH) && S.prH[0] && !S.prH[0].at;
 function prTestBackup() { try { if (!localStorage.getItem(PR_TEST_KEY)) localStorage.setItem(PR_TEST_KEY, JSON.stringify(S)); } catch (e) { /* */ } }
 function prTestAsk() {
   prTestBackup();
