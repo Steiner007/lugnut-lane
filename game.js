@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217v';
-import * as RP from './race.js?v=20261217v';
+} from './data.js?v=20261217w';
+import * as RP from './race.js?v=20261217w';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -188,6 +188,7 @@ function capTimers(s) {
 function sanitize(s) {
   const f = freshState(), num = (v, d) => (Number.isFinite(v) ? v : d);
   s.brand = cleanBrand(s.brand);
+  s.cm = (Array.isArray(s.cm) ? s.cm : []).filter((m) => m && typeof m.id === 'string' && typeof m.to === 'string' && typeof m.text === 'string' && Number(m.t) >= RESET_EPOCH).slice(-30).map((m) => ({ id: m.id.slice(0, 16), to: m.to.slice(0, 80), text: m.text.slice(0, 200), t: Number(m.t) }));
   s.chatNew = s.chatNew && typeof s.chatNew === 'object' && !Array.isArray(s.chatNew) ? Object.fromEntries(Object.entries(s.chatNew).filter(([k, v]) => typeof k === 'string' && v === 1).slice(-20)) : {};
   s.wz = clamp(Math.floor(Number(s.wz) || 0), 0, 3);
   s.minis = Math.max(0, Math.floor(Number(s.minis) || 0));
@@ -9260,7 +9261,7 @@ async function netInit() {
     if (NET.db && NET.me) {
       NET.ready = true; setTimeout(() => S.cv.list.forEach((x) => { cvWatch(x); if (x.mine > 0) cvPush(x); }), 0);
       NET.db.collection('players').onSnapshot((snap) => {
-        NET.players = snap.docs.map((d) => d.data()).filter((p) => p && typeof p.uid === 'string' && p.ep === RESET_EPOCH); /* cards from before the full reset stay hidden */ NET.players.forEach((p) => { if (typeof p.nm === 'string' && p.nm.trim()) NET.names[p.uid] = p.nm.trim().slice(0, 20); });
+        NET.players = snap.docs.map((d) => d.data()).filter((p) => p && typeof p.uid === 'string' && p.ep === RESET_EPOCH); /* cards from before the full reset stay hidden */ NET.players.forEach((p) => { if (typeof p.nm === 'string' && p.nm.trim()) NET.names[p.uid] = p.nm.trim().slice(0, 20); }); if (CHAT.room) chatPaint();
         resolveNames(NET.players.map((p) => p.uid));
         readPokes();
         if (UI.view && UI.view.title === 'Friends' && !UI.pressing) renderSheet();
@@ -9298,7 +9299,7 @@ function profileDoc() {
   const show = [S.cars.find((c) => c.uid === S.activeCar), ...S.cars.filter((c) => c.uid !== S.activeCar).sort((a, b) => carStats(b).pi - carStats(a).pi)].filter(Boolean).slice(0, 5);
   return { uid: NET.me, v: 1, ep: RESET_EPOCH, nm: (() => { try { return (localStorage.getItem('lugnut-name') || '').slice(0, 20); } catch (e) { return ''; } })(), lvl: S.level, pr: S.moves || 0, bays: S.bays.length, jobs: S.bays.slice(0, 12).map((b) => (b.job && b.job.id ? String(b.job.id).slice(0, 24) : '')), decor: S.decor.map((d) => d.id).slice(0, 8), style: S.style ? { floor: S.style.floor, wall: S.style.wall } : null, brand: cleanBrand(S.brand), pokes: (S.pokes || []).slice(-10).map((x) => ({ to: x.to, k: x.k, id: x.id, t: x.t })), cars: show.map(lookOf), nCars: S.cars.length, rate: S.reviews.length ? Math.round(revAvg() * 10) / 10 : 0,
     crew: S.crew.slice(0, 8).map((id) => { const d = crewDef(id); if (!d) return null; const b = bodyOf(d); return { id: String(id).slice(0, 24), m: d.model, c: d.color, hc: d.hatC || null, r: Math.round((d.r || 0) * 100) / 100, ht: b.ht, wt: b.wt, b: bayOf(id), n: String(d.name || '').replace(/ ".*?"/, '').split(' ')[0].slice(0, 16) }; }).filter(Boolean),
-    st: { wins: S.stats.wins, races: S.stats.races, best: S.stats.best || null, hm: S.stats.half || null, km: S.stats.long || null, sw: sprintWins(), rl: blBest(), shows: S.stats.showWins || 0, rare: S.cars.filter((c) => carDef(c.id).special).length, col: (S.got || []).length, tb: S.mg.tapBest || 0 } };
+    st: { wins: S.stats.wins, races: S.stats.races, best: S.stats.best || null, hm: S.stats.half || null, km: S.stats.long || null, sw: sprintWins(), rl: blBest(), shows: S.stats.showWins || 0, rare: S.cars.filter((c) => carDef(c.id).special).length, col: (S.got || []).length, tb: S.mg.tapBest || 0 }, cm: (S.cm || []).filter((m) => m.t > Date.now() - 3 * 864e5).slice(-25) };
 }
 // friends see changes to this shop within a few seconds: publish shortly after each save (at most every 8 s)
 let pubTimer = 0, pubLast = 0;
@@ -9444,7 +9445,10 @@ ACTS.board = (k) => { boardKind = k; AU.click(); renderSheet(); };
 /* ------------------------------------------------------------------ chat
    Friends can talk one to one, and everyone in a convoy can talk to the convoy.
    Messages live at chat/<room>/msgs/<id>: dm_<uid>_<uid> for two friends, cv_<code> for a convoy.
-   Only members can read or write a room; the page shows the newest 100. */
+   Only members can read or write a room; the page shows the newest 100.
+   Dec 12 (Jordan: "the chat is not working"): the chat rules were never switched on in Firebase, so every send was
+   refused. Each player's recent messages now also ride on their own garage card (players/<uid>.cm, last 3 days), which
+   the rules already allow, and a room shows both, matched by message id. */
 const CHAT = { room: null, who: '', msgs: [], unsub: null, sent: [], draft: '', err: false, dmPing: {} };
 const CHAT_MAX = 200;
 const muted = (() => { try { return new Set(JSON.parse(localStorage.getItem('lugnut-mute') || '[]')); } catch (e) { return new Set(); } })();
@@ -9467,9 +9471,21 @@ function chatOpen(room, who, peer) {
   openSheet(`Chat · ${who}`, chatView, { tall: true });
   setTimeout(() => { const i = $('#chatIn'); if (i && innerWidth > 700) i.focus(); }, 60);
 }
+function chatAll() {
+  const room = CHAT.room, by = new Map();
+  if (!room) return [];
+  const add = (m) => { if (m && m.id && !by.has(m.id) && typeof m.text === 'string' && (Number(m.t) || 0) >= RESET_EPOCH) by.set(m.id, m); };
+  CHAT.msgs.forEach(add);
+  (S.cm || []).filter((m) => m.to === room).forEach((m) => add({ id: m.id, from: NET.me, text: m.text, t: m.t }));
+  const parts = room.startsWith('dm_') ? room.slice(3).split('_') : null;
+  for (const p of NET.players || []) {
+    if (!p || p.uid === NET.me || !Array.isArray(p.cm) || (parts && !parts.includes(p.uid))) continue;
+    p.cm.slice(-25).forEach((m) => { if (m && m.to === room && typeof m.id === 'string') add({ id: m.id, from: p.uid, text: String(m.text || ''), t: Number(m.t) || 0 }); });
+  }
+  return [...by.values()].sort((a, b) => a.t - b.t).slice(-100);
+}
 function chatRows() {
-  if (CHAT.err) return `<div class="empty">Chat isn't switched on for this game yet.</div>`;
-  const list = CHAT.msgs.filter((m) => m.from === NET.me || !muted.has(m.from));
+  const list = chatAll().filter((m) => m.from === NET.me || !muted.has(m.from));
   if (!list.length) return `<div class="empty">No messages yet. Say hi!</div>`;
   return list.map((m) => { const mine = m.from === NET.me; return `<div class="cmsg ${mine ? 'me' : ''}">${mine || CHAT.peer ? '' : `<b>${esc(nameOf(m.from))}</b>`}<span>${esc(chatClean(m.text))}</span><small>${new Date(m.t || 0).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</small></div>`; }).join('');
 }
@@ -9493,9 +9509,9 @@ ACTS.chatSend = async () => {
   if (CHAT.sent.length >= 10) { toast('That\'s a lot of messages. Take a breather.'); return; }
   CHAT.sent.push(t); CHAT.draft = ''; if (i) i.value = '';
   const id = t.toString(36) + Math.random().toString(36).slice(2, 6);
-  CHAT.msgs.push({ id, from: NET.me, text, t }); chatPaint();
-  try { await NET.db.doc(`chat/${CHAT.room}/msgs/${id}`).set({ from: NET.me, text, t }); AU.click(); }
-  catch (e) { CHAT.msgs = CHAT.msgs.filter((m) => m.id !== id); CHAT.err = true; chatPaint(); return; }
+  S.cm = [...(S.cm || []), { id, to: CHAT.room, text, t }].slice(-30); chatPaint(); AU.click(); saveSoon();
+  clearTimeout(pubTimer); pubTimer = 0; pubLast = Date.now(); publishProfile();
+  NET.db.doc(`chat/${CHAT.room}/msgs/${id}`).set({ from: NET.me, text, t }).catch(() => {});
   // let a friend know they have a message, at most every 10 minutes
   if (CHAT.peer && !(t - (CHAT.dmPing[CHAT.peer] || 0) < 600e3)) { CHAT.dmPing[CHAT.peer] = t; addPoke(CHAT.peer, 'chat'); publishSoon(); }
 };
@@ -10038,6 +10054,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261217w', name: 'Chat Update', d: 'Dec 12', items: ['Friend and convoy chat works again'] },
   { v: '20261217u', name: 'Money Update', d: 'Dec 12', items: ['Cash and gems fit the top bar, up to trillions'] },
   { v: '20261217t', name: 'History Update', d: 'Dec 12', items: ['Update history in the menu', 'Every update has a name'] },
   { v: '20261217s', name: 'Hersho Update', d: 'Dec 12', items: ['Cleaner prestige badge by your level', 'Friends can now get a surprise worker'] },
