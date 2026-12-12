@@ -1052,3 +1052,9 @@ body.csin #labels,body.csin #hint,body.csin #waitBtn,body.csin #allBtn,body.csin
 .musicSl{display:flex;align-items:center;gap:6px;font-weight:900;font-size:13px;padding:0 6px}
 .musicSl input{width:96px;accent-color:var(--mint)}
 .musicSl{justify-content:center;margin:2px 0 8px}.musicSl input{flex:1;max-width:180px}.musicSl small{min-width:34px;color:var(--mute)}
+
+.casStats{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;opacity:.9;margin-top:3px}
+.casStats b{font-weight:700}.cUp{color:#3fbf6a}.cDn{color:#e5534b}
+.casTotBox{background:rgba(255,255,255,.06);border-radius:10px;padding:6px 10px;margin:6px 0}
+.casTotBox small{opacity:.7;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+#modalCard .casMsg+.casStats{justify-content:center}

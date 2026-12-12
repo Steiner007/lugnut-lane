@@ -11,9 +11,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217e';
-import * as RP from './race.js?v=20261217e';
-import * as CC from './chase.js?v=20261217e';
+} from './data.js?v=20261217f';
+import * as RP from './race.js?v=20261217f';
+import * as CC from './chase.js?v=20261217f';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -195,7 +195,8 @@ function sanitize(s) {
   s.stats.half = Number(s.stats.half) > 5 && Number(s.stats.half) < 90 ? Number(s.stats.half) : null;
   s.stats.long = Number(s.stats.long) > 5 && Number(s.stats.long) < 90 ? Number(s.stats.long) : null; // best time on the 1 km, 13-gear track
   if (typeof s.vipNext !== 'number' || !isFinite(s.vipNext)) s.vipNext = 0;
-  s.casino = { day: s.casino && typeof s.casino.day === 'string' ? s.casino.day.slice(0, 12) : '', plays: Math.max(0, Math.floor(num(s.casino && s.casino.plays, 0))), net: num(s.casino && s.casino.net, 0), best: Math.max(0, num(s.casino && s.casino.best, 0)) };
+  const OLDCAS = s.casino && typeof s.casino === 'object' ? s.casino : null; s.casino = { day: s.casino && typeof s.casino.day === 'string' ? s.casino.day.slice(0, 12) : '', plays: Math.max(0, Math.floor(num(s.casino && s.casino.plays, 0))), net: num(s.casino && s.casino.net, 0), best: Math.max(0, num(s.casino && s.casino.best, 0)), games: {} };
+  { const og = (OLDCAS && OLDCAS.games) || {}; for (const k of ['slots', 'bj']) { const g = og[k] || {}; s.casino.games[k] = { w: Math.max(0, Math.floor(num(g.w, 0))), l: Math.max(0, Math.floor(num(g.l, 0))), p: Math.max(0, Math.floor(num(g.p, 0))), net: num(g.net, 0) }; } }
   if (!Array.isArray(s.bays) || !s.bays.length) s.bays = f.bays;
   s.bays = s.bays.slice(0, BAY_PRICES.length + 2).map((b) => {
     const o = { job: b && b.job && jobById(b.job.id) && Number.isFinite(b.job.end) ? b.job : null, crew: b && typeof b.crew === 'string' ? b.crew : null, repeat: b && typeof b.repeat === 'string' && jobById(b.repeat) ? b.repeat : null, cash: null };
@@ -503,18 +504,66 @@ const MUSIC = {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g); g.connect(this.gain); o.start(t); o.stop(t + dur + 0.05);
   },
+  // heavy 808: a sine that drops into the note and rings out, pushed through soft clipping so it still reads on phone speakers
+  b808(freq, t, dur, vol, slideTo) {
+    const c = AU.ctx, o = c.createOscillator(), g = c.createGain(); o.type = 'sine';
+    o.frequency.setValueAtTime(freq * 2.2, t); o.frequency.exponentialRampToValueAtTime(freq, t + 0.06);
+    if (slideTo) { o.frequency.setValueAtTime(freq, t + dur * 0.45); o.frequency.exponentialRampToValueAtTime(slideTo, t + dur * 0.8); }
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.setValueAtTime(vol, t + 0.09); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(this.sub); o.start(t); o.stop(t + dur + 0.05);
+  },
+  kick(t, vol) {
+    const c = AU.ctx, o = c.createOscillator(), g = c.createGain(); o.type = 'sine';
+    o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.09);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+    o.connect(g); g.connect(this.sub); o.start(t); o.stop(t + 0.32);
+  },
+  noise(t, dur, vol, type, freq, q) {
+    const c = AU.ctx;
+    if (!this.nbuf) { const n = Math.floor(c.sampleRate * 0.5); this.nbuf = c.createBuffer(1, n, c.sampleRate); const d = this.nbuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; }
+    const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); src.buffer = this.nbuf;
+    f.type = type; f.frequency.value = freq; f.Q.value = q || 0.7;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f); f.connect(g); g.connect(this.out); src.start(t, Math.random() * 0.3); src.stop(t + dur + 0.02);
+  },
+  hat(t, vol, open) { this.noise(t, open ? 0.22 : 0.035, vol, 'highpass', 7500); },
+  clap(t, vol) { [0, 0.012, 0.024].forEach((d, i) => this.noise(t + d, i === 2 ? 0.16 : 0.02, vol, 'bandpass', 1400, 1.2)); this.noise(t, 0.09, vol * 0.6, 'bandpass', 220, 1); },
+  // trap drums for one eighth note: 16th hats, with 32nd and triplet rolls now and then
+  drums(bar, k, t, e) {
+    const roll = (k === 7 && bar % 2 === 1) || (k === 3 && bar === 5), trip = k === 7 && bar === 7;
+    const hv = 0.05;
+    if (trip) for (let i = 0; i < 3; i++) this.hat(t + i * e / 3, hv * (0.7 + i * 0.15));
+    else if (roll) for (let i = 0; i < 4; i++) this.hat(t + i * e / 4, hv * (0.55 + i * 0.12));
+    else { this.hat(t, hv, k === 2 && bar % 4 === 3); this.hat(t + e / 2, hv * 0.6); }
+    if (k === 4) this.clap(t, 0.16);
+    if (k === 0 || (k === 5 && bar % 2 === 0)) this.kick(t, 0.5);
+  },
+  // 808 notes per bar: [step, length in eighths, slide up by semitones]
+  b8: [[0, 2.6, 0], [3, 1.8, 0], [6, 1.9, 0]],
+  b8b: [[0, 2.6, 0], [3, 1.4, 0], [5, 0.9, 12], [6, 1.9, 0]],
   tick() {
     const c = AU.ctx; if (!c) return;
-    if (!this.gain) { this.gain = c.createGain(); this.gain.gain.value = 0; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2600; this.gain.connect(f); f.connect(AU.master); }
+    if (!this.gain) {
+      this.out = c.createGain(); this.out.gain.value = 0; this.out.connect(AU.master);
+      this.gain = c.createGain(); const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2600; this.gain.connect(f); f.connect(this.out);
+      // 808 bus: soft clip for grit, then a low shelf for weight
+      this.sub = c.createGain(); this.sub.gain.value = 0.9; const ws = c.createWaveShaper(), curve = new Float32Array(1024);
+      for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; curve[i] = Math.tanh(2.4 * x) / Math.tanh(2.4); }
+      ws.curve = curve; const sh = c.createBiquadFilter(); sh.type = 'lowshelf'; sh.frequency.value = 90; sh.gain.value = 5;
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+      this.sub.connect(ws); ws.connect(sh); sh.connect(lp); lp.connect(this.out);
+    }
     const want = this.want(), vol = want ? this.level() * 0.32 : 0;
-    this.gain.gain.setTargetAtTime(vol, c.currentTime, want ? 0.8 : 0.3);
+    this.out.gain.setTargetAtTime(vol, c.currentTime, want ? 0.8 : 0.3);
     if (!want) { this.on = false; return; }
     if (!this.on) { this.on = true; this.next = c.currentTime + 0.1; }
     const eighth = 60 / 84 / 2;
     while (this.next < c.currentTime + 0.4) {
       const bar = Math.floor(this.step / 8) % 8, k = this.step % 8, ch = this.chords[bar], t = this.next;
       this.note(this.hz(ch[this.arp[k]]), t, eighth * 0.9, 'square', 0.035);
-      if (k % 4 === 0) this.note(this.hz(ch[0] - 24), t, eighth * 3.6, 'triangle', 0.11);
+      const root = this.hz(ch[0] - 24), pat = bar % 4 === 3 ? this.b8b : this.b8;
+      pat.forEach(([at, len, up]) => { if (at === k) this.b808(root, t, eighth * len, 0.42, up ? root * Math.pow(2, up / 12) : 0); });
+      if (this.step >= 16) this.drums(bar, k, t, eighth);
       const m = this.mel[bar][k]; if (m > 0 && Math.floor(this.step / 64) % 2 === 1) this.note(this.hz(m), t, eighth * 1.7, 'triangle', 0.06);
       this.step = (this.step + 1) % 128; this.next += eighth;
     }
@@ -5888,13 +5937,26 @@ function casBet() { const ch = casChips(); if (!CAS.bet || !ch.includes(CAS.bet)
 function casChipRow(act) {
   return `<div class="casChips">${casChips().map((c) => `<button class="casChip ${c === casBet() ? 'on' : ''}" data-act="${act}" data-a="${c}" ${CAS.busy ? 'disabled' : ''}>$${c >= 1000 ? c / 1000 + 'k' : c}</button>`).join('')}</div>`;
 }
-function casNote(won) { S.casino.plays++; S.casino.net += won; if (won > (S.casino.best || 0)) S.casino.best = won; saveSoon(); }
+const CAS_GAMES = { slots: 'Slots', bj: 'Blackjack' };
+function casG(k) { const g = S.casino.games || (S.casino.games = {}); return g[k] || (g[k] = { w: 0, l: 0, p: 0, net: 0 }); }
+function casNote(won, k) {
+  S.casino.plays++; S.casino.net += won; if (won > (S.casino.best || 0)) S.casino.best = won;
+  if (k) { const g = casG(k); if (won > 0) g.w++; else if (won < 0) g.l++; else g.p++; g.net += won; }
+  saveSoon();
+}
+function casTot() { const t = { w: 0, l: 0, p: 0, net: 0 }; for (const k in CAS_GAMES) { const g = casG(k); t.w += g.w; t.l += g.l; t.p += g.p; t.net += g.net; } return t; }
+const casUpDown = (n) => n > 0 ? `<b class="cUp">up $${fmt(n)}</b>` : n < 0 ? `<b class="cDn">down $${fmt(-n)}</b>` : `<b>even</b>`;
+function casStatLine(k) {
+  const g = k ? casG(k) : casTot(), n = g.w + g.l + g.p;
+  if (!n) return `<div class="casStats"><span>No games yet</span></div>`;
+  return `<div class="casStats"><span><b class="cUp">${fmt(g.w)}</b> won</span><span><b class="cDn">${fmt(g.l)}</b> lost</span>${g.p ? `<span><b>${fmt(g.p)}</b> even</span>` : ''}<span>${casUpDown(g.net)}</span></div>`;
+}
 function casinoRows(away) {
   if (S.level < CASINO_LEVEL) return `<div class="row lock rcRow"><span class="rcType" style="--rt:#d4a017">${ICON.star}</span><span class="mid"><b>Lucky Lug Casino</b><small>Opens at level ${CASINO_LEVEL}</small></span><span class="end"><span class="tag t">Lv ${CASINO_LEVEL}</span></span></div>`;
   const spun = S.casino.day === todayStr();
-  return `<div class="sec">Lucky Lug Casino</div><p class="note">Play for in-game cash. Bets go up to $${fmt(casMaxBet())} at your level.${S.casino.plays ? ` So far you're ${S.casino.net >= 0 ? 'up' : 'down'} $${fmt(Math.abs(S.casino.net))} over ${fmt(S.casino.plays)} game${S.casino.plays === 1 ? '' : 's'}.${S.casino.best ? ` Your biggest win is $${fmt(S.casino.best)}.` : ''}` : ''}</p><div class="list">
-    <div class="row rcRow"><span class="rcType casIc" style="--rt:#d4a017">🎰</span><span class="mid"><b>Parts Slots</b><small>Line up three of a kind. Three gems pays 400 times your bet.</small></span><span class="end"><button class="btn sm gold" data-act="casSlots">Play</button></span></div>
-    <div class="row rcRow"><span class="rcType casIc" style="--rt:#2f9e57">🃏</span><span class="mid"><b>Blackjack</b><small>Beat the dealer to 21. Blackjack pays 3 to 2.</small></span><span class="end"><button class="btn sm gold" data-act="casBj">Play</button></span></div>
+  return `<div class="sec">Lucky Lug Casino</div><p class="note">Play for in-game cash. Bets go up to $${fmt(casMaxBet())} at your level.${S.casino.best ? ` Your biggest win is $${fmt(S.casino.best)}.` : ''}</p><div class="casTotBox"><small>All games</small>${casStatLine()}</div><div class="list">
+    <div class="row rcRow"><span class="rcType casIc" style="--rt:#d4a017">🎰</span><span class="mid"><b>Parts Slots</b><small>Line up three of a kind. Three gems pays 400 times your bet.</small>${casStatLine('slots')}</span><span class="end"><button class="btn sm gold" data-act="casSlots">Play</button></span></div>
+    <div class="row rcRow"><span class="rcType casIc" style="--rt:#2f9e57">🃏</span><span class="mid"><b>Blackjack</b><small>Beat the dealer to 21. Blackjack pays 3 to 2.</small>${casStatLine('bj')}</span><span class="end"><button class="btn sm gold" data-act="casBj">Play</button></span></div>
     <div class="row rcRow ${spun ? 'done' : ''}"><span class="rcType casIc" style="--rt:#e2483d">🎡</span><span class="mid"><b>Prize Wheel</b><small>${spun ? `Spun today · next free spin tomorrow` : 'One free spin a day for cash or gems.'}</small></span><span class="end">${spun ? '<span class="tag x">Done</span>' : '<button class="btn sm gold" data-act="casWheel">Spin</button>'}</span></div>
   </div>`;
 }
@@ -5903,9 +5965,9 @@ function casinoMenu() {
   AU.click(); if (UI.view) closeSheet();
   if (S.level < CASINO_LEVEL) { modal(`<h3>Lucky Lug Casino</h3><p>The casino across the street lets you in at level ${CASINO_LEVEL}. It's for in-game cash only.</p><p class="note">You're level ${S.level}.</p><div class="acts"><button class="btn" data-act="closeModal">Got it</button></div>`); return; }
   const spun = S.casino.day === todayStr();
-  modal(`<h3>Lucky Lug Casino</h3><p class="note">In-game cash only. Bets go up to $${fmt(casMaxBet())} at your level.</p><div class="list">
-    <button class="row" data-act="casSlots"><span class="ic casIc">🎰</span><span class="mid"><b>Parts Slots</b><small>Three of a kind pays up to 400 times your bet</small></span></button>
-    <button class="row" data-act="casBj"><span class="ic casIc">🃏</span><span class="mid"><b>Blackjack</b><small>Beat the dealer to 21</small></span></button>
+  modal(`<h3>Lucky Lug Casino</h3><p class="note">In-game cash only. Bets go up to $${fmt(casMaxBet())} at your level.</p><div class="casTotBox"><small>All games</small>${casStatLine()}</div><div class="list">
+    <button class="row" data-act="casSlots"><span class="ic casIc">🎰</span><span class="mid"><b>Parts Slots</b><small>Three of a kind pays up to 400 times your bet</small>${casStatLine('slots')}</span></button>
+    <button class="row" data-act="casBj"><span class="ic casIc">🃏</span><span class="mid"><b>Blackjack</b><small>Beat the dealer to 21</small>${casStatLine('bj')}</span></button>
     <button class="row" data-act="casWheel" ${spun ? 'disabled' : ''}><span class="ic casIc">🎡</span><span class="mid"><b>Prize Wheel</b><small>${spun ? 'Spun today. Next free spin tomorrow' : 'Your free spin for today is ready'}</small></span></button>
   </div><div class="acts"><button class="btn ghost" data-act="closeModal">Leave</button></div>`);
 }
@@ -5922,7 +5984,7 @@ function slotPay(a, b, c) { // multiplier of the bet: 3 of a kind, first two mat
 function slotsModal(msg = 'Pick a bet and pull.') {
   const st = CAS.slots || (CAS.slots = [0, 1, 2]);
   modal(`<h3>Parts Slots</h3><div class="slotBox"><div class="slotWin"></div>${st.map((s, i) => `<div class="reel" data-r="${i}"><div class="strip"><span>${SLOT_SYM[s][0]}</span></div></div>`).join('')}</div>
-    <p class="casMsg">${esc(msg)}</p>${casChipRow('casSlotBet')}
+    <p class="casMsg">${esc(msg)}</p>${casStatLine('slots')}${casChipRow('casSlotBet')}
     <div class="slotPays">${SLOT_SYM.slice().reverse().map((s) => `<span>${s[0]}${s[0]}${s[0]} <b>×${s[2]}</b></span>`).join('')}<span>💎💎 <b>×5</b></span><span>first two match <b>×1.2</b></span></div>
     <div class="acts"><button class="btn ghost" data-act="closeModal" ${CAS.busy ? 'disabled' : ''}>Leave</button><button class="btn gold" data-act="casPull" ${CAS.busy ? 'disabled' : ''}>Pull · $${fmt(casBet())}</button></div>`);
 }
@@ -5949,7 +6011,7 @@ ACTS.casPull = async () => {
   await sleep(dur(2) * 1000 + 200);
   CAS.slots = res; const m = slotPay(...res), won = Math.round(bet * m);
   if (won) addCoins(won, { x: innerWidth / 2, y: innerHeight * 0.4 });
-  casNote(won - bet); CAS.busy = false; delete $('#modal').dataset.lock;
+  casNote(won - bet, 'slots'); CAS.busy = false; delete $('#modal').dataset.lock;
   if ($('#modal').hidden || !$('#modalCard .slotBox')) return;
   const big = m >= 30;
   slotsModal(won ? (big ? `JACKPOT! You won $${fmt(won)}` : `You won $${fmt(won)}`) : 'No match. Pull again?');
@@ -5964,7 +6026,7 @@ const bjCard = (c, i, hide) => hide ? `<span class="bjc cback" style="--i:${i}">
 function bjModal(msg) {
   const g = CAS.bj;
   if (!g) {
-    modal(`<h3>Blackjack</h3><p class="casMsg">${esc(msg || 'Pick a bet and deal.')}</p>${casChipRow('casBjBet')}<p class="note">Dealer stands on 17. Double on your first two cards, or split a pair.</p>
+    modal(`<h3>Blackjack</h3><p class="casMsg">${esc(msg || 'Pick a bet and deal.')}</p>${casStatLine('bj')}${casChipRow('casBjBet')}<p class="note">Dealer stands on 17. Double on your first two cards, or split a pair.</p>
       <div class="acts"><button class="btn ghost" data-act="closeModal">Leave</button><button class="btn gold" data-act="casDeal">Deal · $${fmt(casBet())}</button></div>`);
     return;
   }
@@ -5974,7 +6036,7 @@ function bjModal(msg) {
     ${(g.parts || []).map((h, k) => `<div class="bjHand bjDone"><small>Hand ${k + 1} · ${h.bust ? 'Bust' : bjVal(h.p)}${h.res ? ' · ' + h.res : ''}</small><div class="bjCards">${h.p.map((c, i) => bjCard(c, i)).join('')}</div></div>`).join('')}
     ${g.p ? `<div class="bjHand"><small>${g.parts ? `Hand ${g.parts.length + 1}` : 'You'} · ${bjVal(g.p)}</small><div class="bjCards">${g.p.map((c, i) => bjCard(c, i)).join('')}</div></div>` : ''}
     <p class="casMsg ${g.res || ''}">${esc(msg || 'Hit or stand?')}</p>
-    ${g.done ? `${casChipRow('casBjBet')}<div class="acts"><button class="btn ghost" data-act="casBjLeave">Leave</button><button class="btn gold" data-act="casDeal">Deal again · $${fmt(casBet())}</button></div>`
+    ${g.done ? `${casStatLine('bj')}${casChipRow('casBjBet')}<div class="acts"><button class="btn ghost" data-act="casBjLeave">Leave</button><button class="btn gold" data-act="casDeal">Deal again · $${fmt(casBet())}</button></div>`
       : `<div class="acts"><button class="btn ghost" data-act="casStand">Stand</button>${g.p.length === 2 && S.coins >= g.bet ? `<button class="btn" data-act="casDouble">Double</button>` : ''}${bjCanSplit(g) ? `<button class="btn" data-act="casSplit">Split</button>` : ''}<button class="btn gold" data-act="casHit">Hit</button></div>`}`);
   $('#modal').dataset.lock = g.done ? '' : '1'; if (g.done) delete $('#modal').dataset.lock;
 }
@@ -6006,7 +6068,7 @@ function bjNext(bust) { // the hand in play is finished
   if (g.parts.some((h) => !h.bust)) while (bjVal(g.d) < 17) g.d.push(bjDraw());
   const d = bjVal(g.d); let won = 0, bet = 0;
   g.parts.forEach((h) => { const v = bjVal(h.p); bet += h.bet; const r = h.bust ? 'lose' : d > 21 || v > d ? 'win' : v === d ? 'push' : 'lose'; h.res = { win: 'Win', push: 'Push', lose: 'Lose' }[r]; won += h.bet * { win: 2, push: 1, lose: 0 }[r]; });
-  won = Math.round(won); if (won) addCoins(won, { x: innerWidth / 2, y: innerHeight * 0.45 }); casNote(won - bet);
+  won = Math.round(won); if (won) addCoins(won, { x: innerWidth / 2, y: innerHeight * 0.45 }); casNote(won - bet, 'bj');
   g.bet = bet; g.res = won > bet ? 'good' : won === bet ? '' : 'bad';
   if (won > bet) AU.bigCoin(); else if (won < bet) AU.error();
   bjModal(won > bet ? `You won $${fmt(won)} on two hands` : won === bet ? 'Even. Your bets come back.' : won ? `You got $${fmt(won)} back` : 'Both hands lose.');
@@ -6014,7 +6076,7 @@ function bjNext(bust) { // the hand in play is finished
 function bjDealer() { const g = CAS.bj; while (bjVal(g.d) < 17) g.d.push(bjDraw()); const p = bjVal(g.p), d = bjVal(g.d); bjEnd(d > 21 || p > d ? 'win' : p === d ? 'push' : 'lose'); }
 function bjEnd(r) {
   const g = CAS.bj; g.done = true; const pay = { bj: 2.5, win: 2, push: 1 }[r] || 0, won = Math.round(g.bet * pay);
-  if (won) addCoins(won, { x: innerWidth / 2, y: innerHeight * 0.45 }); casNote(won - g.bet);
+  if (won) addCoins(won, { x: innerWidth / 2, y: innerHeight * 0.45 }); casNote(won - g.bet, 'bj');
   g.res = won > g.bet ? 'good' : won === g.bet ? '' : 'bad';
   const msg = { bj: `Blackjack! You won $${fmt(won)}`, win: bjVal(g.d) > 21 ? `Dealer busts! You won $${fmt(won)}` : `You win $${fmt(won)}`, push: 'Push. Your bet comes back.', lose: bjVal(g.d) === 21 && g.d.length === 2 ? 'Dealer has blackjack.' : 'Dealer wins.', bust: 'Bust! Over 21.' }[r];
   if (r === 'bj') { AU.levelUp(); confetti(40); CAS_FLASH = performance.now() + 5000; } else if (r === 'win') AU.bigCoin(); else if (r !== 'push') AU.error();
