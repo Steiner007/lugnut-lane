@@ -10,9 +10,9 @@ import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
-  BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217a';
-import * as RP from './race.js?v=20261217a';
+  BL_NAME, BL_TALK, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
+} from './data.js?v=20261217b';
+import * as RP from './race.js?v=20261217b';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -254,6 +254,7 @@ function sanitize(s) {
     if (c.rims && !RIMS.some((r) => r.id === c.rims)) c.rims = 'stock';
   }
   s.bl = s.bl && typeof s.bl === 'object' ? { beaten: s.bl.beaten || {}, wins: s.bl.wins || {}, slip: s.bl.slip || {} } : f.bl;
+  s.wUp = Number.isFinite(s.wUp) ? clamp(Math.floor(s.wUp), 0, 99) : 0;
   s.bm = s.bm && Array.isArray(s.bm.owned) ? { owned: [...new Set(s.bm.owned.filter((id) => BLACK_MARKET[id]))], fit: s.bm.fit && typeof s.bm.fit === 'object' ? s.bm.fit : {} } : f.bm;
   const cv = s.cv && typeof s.cv === 'object' ? s.cv : {};
   s.cv = { list: Array.isArray(cv.list) ? cv.list.filter((x) => x && typeof x.code === 'string' && /^[A-Z0-9]{6}$/.test(x.code) && CONVOYS.some((t) => t.id === x.id) && Number.isFinite(x.end)).map((x) => ({ ...x, mine: clamp(Math.floor(num(x.mine, 0)), 0, 99999) })).slice(0, 12) : [], done: Array.isArray(cv.done) ? cv.done.filter((c) => typeof c === 'string').slice(-60) : [], seen: typeof cv.seen === 'string' ? cv.seen : '' };
@@ -437,6 +438,13 @@ const AU = {
   air() { this.noise(0.5, 0.06, 4000); this.tone(160, 0.6, 'sawtooth', 0.03, 0, 1.6); },
   cardFlip() { this.noise(0.08, 0.12, 1800); this.tone(880, 0.1, 'triangle', 0.1, 0.05); },
   truck() { this.tone(55, 2.4, 'sawtooth', 0.07, 0, 1.5); this.noise(2.2, 0.05, 260); this.tone(330, 0.5, 'square', 0.04, 2.0); },
+  brake(vol = 1, when = 0) { // a short brake squeal: two close high notes that beat against each other and sag as the car stops, over a hiss of tire
+    if (!this.ctx || vol <= 0.02) return; const n = this.ctx.currentTime;
+    if (n - (this._brakeT || 0) < 0.7) return; this._brakeT = n;
+    const d = 0.42 + Math.random() * 0.18, f = 2050 + Math.random() * 450;
+    this.tone(f, d, 'sine', 0.05 * vol, when, 0.78); this.tone(f * 1.012, d * 0.95, 'sine', 0.04 * vol, when, 0.8);
+    this.tone(f * 2, d * 0.7, 'triangle', 0.012 * vol, when, 0.78); this.noise(d * 0.9, 0.05 * vol, 3200, when);
+  },
   gavel() { this.noise(0.06, 0.3, 500); this.tone(180, 0.1, 'square', 0.1); },
   // crossing the finish line: a whoosh past the flag, then the crowd (a roar and an air horn when you're first, a groan when you're not)
   crowd(dur = 1.8, when = 0, hz = 1100) { this.noise(dur, 0.09, hz, when); this.noise(dur * 0.8, 0.05, hz * 2.2, when + 0.1); },
@@ -2570,7 +2578,9 @@ function updateMovers(dt) {
       continue;
     }
     let sp = m.speed;
-    if (m.ease) { const rem = m.len - m.d; sp = m.speed * clamp(Math.min(rem, m.d + 0.6) / 2.2, 0.18, 1); }
+    if (m.ease) { const rem = m.len - m.d; sp = m.speed * clamp(Math.min(rem, m.d + 0.6) / 2.2, 0.18, 1);
+      // a car pulling up to a stop squeals its brakes, louder the closer you're looking
+      if (m.car && !m.reverse && !m.squeal && m.len > 5 && rem < 1.9 && m.d > 2) { m.squeal = 1; const p = m.obj.position; if (!RACE.active && !MG.active && sceneOf(p) === sceneOf(camState.target)) { const dd = Math.hypot(p.x - camState.target.x, p.z - camState.target.z); AU.brake(clamp(1.25 - dd / 34, 0, 1) * clamp(1.4 - camState.zoom * 0.4, 0.5, 1)); } } }
     // slow down for corners: look a little ahead and compare headings
     const t0 = m.d / m.len, ahead = Math.min(1, t0 + 1.6 / m.len);
     m.curve.getTangentAt(t0, _tan); const h0 = Math.atan2(_tan.x, _tan.z); m.curve.getTangentAt(ahead, _tan); const h1 = Math.atan2(_tan.x, _tan.z);
@@ -3120,11 +3130,11 @@ function deskView() {
   ${nx ? `<button class="btn wide gold" data-act="recepUp" ${S.level < nx.l ? 'disabled' : ''}>${lv ? `Train Rosa: wait ${fmtT(nx.wait)}` : 'Put Rosa on customers'} <span class="tag c">${fmt(nx.c)}</span>${S.level < nx.l ? ` <span class="tag t">Lv ${nx.l}</span>` : ''}</button>${lv ? '' : `<p class="note">Wage $${fmt(nx.wage)} a day.</p>`}` : ''}`;
 }
 
+const rushGems = (rem) => Math.max(1, Math.ceil(rem / (perk(3) ? 1500 : 900)));
 function rushJob(i) {
   const j = S.bays[i].job; if (!j) return;
   const rem = (j.end - now()) / 1000; if (rem <= 0) return;
-  const cost = Math.max(1, Math.ceil(rem / (perk(3) ? 1500 : 900)));
-  if (!spendGems(cost)) return;
+  if (!spendGems(rushGems(rem))) return;
   j.end = now(); AU.buy(); toast('Rushed!', 'good'); closeSheet(); saveSoon();
 }
 
@@ -4575,6 +4585,18 @@ ACTS.jobGo = () => { const c = jobCtx; if (!c || !c.lead) return;
   const okStart = startJob(c.i, jobById(c.id), { crew: c.lead, helpers: c.helpers, ...(cc ? { bonus: cc.bonus, model: cc.model, paint: cc.paint, vip: cc.vip } : {}) }); nextBayFrom = null;
   if (okStart) { if (cc) { takeCurb(c.curb); toast(`${jobById(c.id).name} started in Bay ${c.i + 1} (+${Math.round(cc.bonus * 100)}% tip)`, 'good'); } closeModal(); closeSheet(); jobCtx = null; } };
 ACTS.rush = (i) => rushJob(+i);
+// road trips can be hurried with gems too (Dec 12, Jordan): same price as hurrying a bay job, then the car is back to collect
+ACTS.rushTripAsk = (k) => {
+  const t = S.trips[+k]; if (!t) return; const rem = (t.end - now()) / 1000; if (rem <= 0) { renderSheet(); return; }
+  const d = tripDef(t.id), g = rushGems(rem);
+  modal(`<h3>Hurry the ${esc(d ? d.name : 'trip')}?</h3><p>The car comes back now instead of in ${fmtT(rem)}, with the same pay. Costs ${g} gem${g === 1 ? '' : 's'} (you have ${fmt(S.gems)}).</p><div class="acts"><button class="btn ghost" data-act="closeModal">Not now</button><button class="btn gold" data-act="rushTrip" data-a="${+k}" data-b="${t.start}">Hurry · ${g} gems</button></div>`);
+};
+ACTS.rushTrip = (k, start) => {
+  const t = S.trips[+k]; if (!t || (start && +start !== t.start)) { closeModal(); return; }
+  const rem = (t.end - now()) / 1000; if (rem <= 0) { closeModal(); renderSheet(); return; }
+  if (!spendGems(rushGems(rem))) { closeModal(); return; }
+  t.end = now(); AU.buy(); closeModal(); toast('Back from the road. Tap Collect.', 'good'); renderSheet(); saveSoon();
+};
 ACTS.collect = (i) => { collectJob(+i); closeSheet(); };
 function buyBayPrompt(i) {
   const p = BAY_PRICES[i];
@@ -5483,7 +5505,7 @@ ACTS.hireApp = async (id) => {
   AU.levelUp(); if (a.leg) confetti(); toast(`${a.name} joined the crew!`, 'good'); autoAssign(); syncApps(); if (!$('#modal').hidden && $('#modalCard .staffwin')) { staffPick = a.id; staffModal('crew'); } else if (!$('#modal').hidden && $('#modalCard .hirelist')) closeModal(); else renderSheet(); refreshNavDots(); saveSoon();
 };
 ACTS.passApp = (id) => { S.apps = S.apps.filter((x) => x.id !== id); AU.click(); syncApps(); renderSheet(); refreshNavDots(); saveSoon(); };
-ACTS.fireAsk = (id) => { const d = crewDef(id); if (!d) return; modal(`<h3>Let ${esc(d.name)} go?</h3><p>They leave today and you stop paying their $${fmt(d.wage)} a day. You don't get the signing fee back.</p><div class="acts"><button class="btn ghost" data-act="closeModal">Keep them</button><button class="btn red" data-act="fireYes" data-a="${id}">Let go</button></div>`); };
+ACTS.fireAsk = (id) => { const d = crewDef(id); if (!d) return; modal(`<h3>Let ${esc(d.name)} go?</h3><p>They leave today and you stop paying their $${fmt(d.wage)} a day. You don't get the signing fee back.</p>${crewBusy(id) === 'bay' ? `<p class="note">They're on a job. It stays in the bay with its progress kept, and the next free worker (or you) finishes it.</p>` : ''}<div class="acts"><button class="btn ghost" data-act="closeModal">Keep them</button><button class="btn red" data-act="fireYes" data-a="${id}">Let go</button></div>`); };
 ACTS.fireYes = (id) => {
   if (!S.crew.includes(id) || S.crew.length < 2) { closeModal(); return; }
   if (crewBusy(id) === 'trip') { closeModal(); toast(`${crewDef(id).name.split(' ')[0]} is on a road trip. Let them go when they're back.`, 'bad'); return; }
@@ -5494,7 +5516,10 @@ ACTS.fireYes = (id) => {
     if ((j.helpers || []).includes(id)) { j.helpers = j.helpers.filter((h) => h !== id); j.auto = (j.auto || []).filter((h) => h !== id); }
     if (j.crew !== id) continue;
     const next = (j.helpers || [])[0] || S.crew.find((x) => x !== id && !crewBusy(x) && (crewDef(x) || {}).type !== 'desk' && !isDeskCrew(x));
-    if (!next) { closeModal(); toast(`Nobody is free to take over ${crewDef(id).name.split(' ')[0]}'s job. Try again when it's done.`, 'bad'); AU.error(); return; }
+    if (!next) { // nobody free: the car waits in the bay with its progress kept, for you or the next free worker to finish
+      const span = Math.max(1, j.end - j.start); j.diy = clamp((now() - j.start) / span, 0, 0.97); j.crew = null; j.helpers = []; j.auto = []; j.end = j.start + 1e11; b.crew = null;
+      continue;
+    }
     j.crew = next; j.helpers = (j.helpers || []).filter((h) => h !== next); j.auto = (j.auto || []).filter((h) => h !== next); b.crew = next;
     if (GFX.booted && crewChars[next]) placeCrewNow(next);
   }
@@ -5601,7 +5626,7 @@ function tripsView(tab) {
     if (!S.trips.length) return '<div class="empty">No cars on the road. Plan a trip to earn while you wait.</div>';
     return `<div class="list">${S.trips.map((t, k) => {
       const d = tripDef(t.id), car = S.cars.find((c) => c.uid === t.car), rem = (t.end - now()) / 1000, r = tripReward(t, car || { id: 'plodder' }, t.crew);
-      return `<div class="row"><span class="ic">${ICON.pin}</span><span class="mid"><b>${esc(d.name)}</b><small>${esc(car ? carDef(car.id).name : 'Car')} · ${t.crew.length ? t.crew.map((id) => esc(crewDef(id).name)).join(', ') : 'solo'}</small><div class="progress"><b style="width:${clamp(((now() - t.start) / (t.end - t.start)) * 100, 0, 100)}%"></b></div></span><span class="end">${rem > 0 ? `<span class="tag t">${fmtT(rem)}</span><span class="tag c">${fmt(r.c)}</span>` : `<button class="btn sm gold" data-act="collectTrip" data-a="${k}">Collect</button>`}</span></div>`;
+      return `<div class="row"><span class="ic">${ICON.pin}</span><span class="mid"><b>${esc(d.name)}</b><small>${esc(car ? carDef(car.id).name : 'Car')} · ${t.crew.length ? t.crew.map((id) => esc(crewDef(id).name)).join(', ') : 'solo'}</small><div class="progress"><b style="width:${clamp(((now() - t.start) / (t.end - t.start)) * 100, 0, 100)}%"></b></div></span><span class="end">${rem > 0 ? `<span class="tag t">${fmtT(rem)}</span><span class="tag c">${fmt(r.c)}</span><button class="btn sm ghost" data-act="rushTripAsk" data-a="${k}">Hurry <span class="tag g">${rushGems(rem)}</span></button>` : `<button class="btn sm gold" data-act="collectTrip" data-a="${k}">Collect</button>`}</span></div>`;
     }).join('')}</div>`;
   }
   const freeCars = S.cars.filter((c) => !carBusy(c.uid));
@@ -5952,23 +5977,70 @@ ACTS.blGo = (rank) => {
   if (b !== blNext() && !S.bl.beaten[b.rank]) return;
   if (fuelNow().n < 1) { toast(`Out of race fuel. +1 in ${fmtT(fuelNext())}`, 'bad'); AU.error(); return; }
   S.fuel.n--; if (S.fuel.n === FUEL_MAX - 1) S.fuel.last = now();
-  closeSheet(); startRace(blTier(b), { bl: b });
+  closeSheet(); blTalk(b, 'taunt', 4200); startRace(blTier(b), { bl: b });
 };
+/* ---- Redline trash talk: the racer says a line before the race, and one after (Dec 12, Jordan). Spoken with the
+   browser's own voices, no outside service; a tap on the bubble skips it. Speech follows the game's sound switch. */
+const TALK = { el: null, hide: 0, voices: [] };
+const FEM = /female|samantha|victoria|karen|moira|tessa|fiona|zira|susan|serena|allison|ava|kate|veena|hazel|catherine|nicky|joana|monica|paulina|amelie|anna/i;
+const MAL = /\bmale|daniel|alex\b|fred|david|mark|rishi|aaron|arthur|gordon|oliver|thomas|tom\b|lee\b|george|ralph|bruce|junior|reed|rocko|grandpa|eddy/i;
+function talkVoices() { try { const v = (window.speechSynthesis && speechSynthesis.getVoices()) || []; TALK.voices = v.filter((x) => /^en/i.test(x.lang)); if (!TALK.voices.length) TALK.voices = v; } catch (e) { TALK.voices = []; } return TALK.voices; }
+try { if (window.speechSynthesis) { talkVoices(); speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', talkVoices); } } catch (e) { /* no speech here */ }
+function blTalkLine(b, kind) {
+  const t = BL_TALK[b.rank] || ['m', 1, 1, 'Not bad. Not bad at all.', 'Better luck next time.'];
+  return kind === 'taunt' ? (t[5] || b.line || 'You think you can beat me?') : kind === 'lose' ? t[3] : t[4];
+}
+function blSpeak(b, text) {
+  if (S.muted || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+  try {
+    const t = BL_TALK[b.rank] || ['m', 1, 1], vs = TALK.voices.length ? TALK.voices : talkVoices();
+    const pool = vs.filter((v) => (t[0] === 'f' ? FEM : MAL).test(v.name)), list = pool.length ? pool : vs;
+    let h = 0; for (const ch of b.name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text); if (list.length) u.voice = list[h % list.length];
+    // when no voice matches, lean the pitch toward the racer instead
+    u.pitch = clamp(t[1] + (pool.length ? 0 : t[0] === 'f' ? 0.25 : -0.15), 0.1, 2); u.rate = clamp(t[2], 0.5, 1.6); u.volume = 1;
+    speechSynthesis.speak(u);
+  } catch (e) { /* speech is a bonus */ }
+}
+function blTalk(b, kind, ms = 3600) {
+  if (!b) return; const text = blTalkLine(b, kind);
+  if (!TALK.el) { TALK.el = document.createElement('div'); TALK.el.id = 'talk'; TALK.el.addEventListener('pointerdown', (e) => { e.stopPropagation(); talkHide(); }); document.body.appendChild(TALK.el); }
+  const col = b.paint || '#ff4d3d';
+  TALK.el.innerHTML = `<span class="tav" style="background:${col}">${esc(b.name.replace(/^The /, '').split(' ').map((w) => w[0]).join('').slice(0, 2))}</span><span class="tbody"><b>${esc(b.name)} <small>#${b.rank}</small></b><span>${esc(text)}</span></span><small class="tskip">tap to skip</small>`;
+  TALK.el.className = 'show ' + kind; clearTimeout(TALK.hide); TALK.hide = setTimeout(talkHide, ms);
+  blSpeak(b, text);
+}
+function talkHide() { clearTimeout(TALK.hide); if (TALK.el) TALK.el.className = ''; try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* none */ } }
 let deck = null;
 ACTS.blCards = () => {
   const b = R && R.bl; if (!b) return;
   const wins = S.bl.wins[b.rank] || 1, gotSlip = !!S.bl.slip[b.rank];
-  const cash = Math.round(b.cash * (1 + 0.15 * S.shop));
-  const slip = gotSlip ? { k: 'cash', v: cash * 2, t: 'Big cash', sub: '$' + fmt(cash * 2) } : { k: 'slip', t: 'Pink slip', sub: carDef(b.car).name };
-  const part = { k: 'part', id: b.bm, t: BLACK_MARKET[b.bm].name, sub: BLACK_MARKET[b.bm].desc };
-  const money = { k: 'cash', v: cash, t: 'Cash', sub: '$' + fmt(cash) };
-  const cards = [slip, part, money].sort(() => Math.random() - 0.5);
+  const cash = Math.round(b.cash * 2 * (1 + 0.15 * S.shop)); // Dec 12: cash cards doubled
+  const slip = { k: 'slip', t: 'Pink slip', sub: carDef(b.car).name + (gotSlip ? ' (another one)' : '') }; // Dec 12 (Jordan): the pink slip is always one of the five
+  const money = { k: 'cash', v: cash, t: 'Cash', sub: '$' + fmt(cash), r: 'common' };
+  // Dec 12 (Jordan): five cards now, with more kinds of prize. The black market part only turns up now and then.
+  const gemsN = 4 + Math.round((100 - b.rank) / 8), xpN = Math.round(60 + (100 - b.rank) * 9);
+  const pool = [
+    [3.5, money],
+    [3, { k: 'xp', v: xpN, t: 'XP boost', sub: `+${fmt(xpN)} XP`, r: 'common' }],
+    [3, { k: 'fuel', t: 'Race fuel', sub: 'Tank filled to the top', r: 'common' }],
+    [2.6, { k: 'gems', v: gemsN, t: 'Gems', sub: `${gemsN} gems`, r: 'uncommon' }],
+    [1.6, { k: 'cash', v: cash * 3, t: 'Jackpot', sub: '$' + fmt(cash * 3), r: 'rare' }],
+    [1.2, { k: 'wup', t: 'Worker upgrade', sub: 'Raise one stat a full grade', r: 'epic' }],
+    ...(BLACK_MARKET[b.bm] && !S.bm.owned.includes(b.bm) ? [[0.8, { k: 'part', id: b.bm, t: BLACK_MARKET[b.bm].name, sub: BLACK_MARKET[b.bm].desc, r: 'epic' }]] : []),
+    [0.6, { k: 'gems', v: gemsN * 4, t: 'Gem stash', sub: `${gemsN * 4} gems`, r: 'legendary' }],
+  ];
+  const extra = []; while (extra.length < 4 && pool.length) { let roll = Math.random() * pool.reduce((a, x) => a + x[0], 0), i = 0; for (; i < pool.length - 1; i++) { roll -= pool[i][0]; if (roll <= 0) break; } extra.push(pool.splice(i, 1)[0][1]); }
+  slip.r = 'legendary';
+  const cards = [slip, ...extra].sort(() => Math.random() - 0.5);
   deck = { b, cards, picked: 0, pity: !gotSlip && wins >= CARD_RULES.pityWins };
-  modal(`<h3>Pick a card</h3><p>You beat <b>#${b.rank} ${esc(b.name)}</b>. One card is their pink slip, one is a black market part and one is cash. ${CARD_RULES.pick > 1 ? `Flip ${CARD_RULES.pick}.` : 'Flip one.'}</p>${deck.pity ? '<p class="note">Third win against this racer: the pink slip is guaranteed.</p>' : ''}
+  modal(`<h3>Pick a card</h3><p>You beat <b>#${b.rank} ${esc(b.name)}</b>. One card is always their pink slip. The rest are surprises: cash, gems, XP, fuel, a jackpot, a worker upgrade, and now and then a black market part. ${CARD_RULES.pick > 1 ? `Flip ${CARD_RULES.pick}.` : 'Flip one.'}</p>${deck.pity ? '<p class="note">Third win against this racer: the pink slip is guaranteed.</p>' : ''}
   <div class="cards">${cards.map((_, i) => `<button class="pcard" data-act="blFlip" data-a="${i}"><span class="face back"><b>?</b></span></button>`).join('')}</div><div class="acts" id="cardActs"></div>`);
   $('#modal').dataset.lock = '1';
 };
-function cardFace(c, mine) { return `<span class="face ${c.k} ${mine ? 'mine' : ''}"><small>${esc(c.t)}</small><b>${c.k === 'slip' ? 'SLIP' : c.k === 'part' ? 'PART' : '$$$'}</b><small>${esc(c.sub)}</small></span>`; }
+const CARD_BIG = { slip: 'SLIP', part: 'PART', cash: '$$$', gems: 'GEMS', xp: 'XP', fuel: 'FUEL', recruit: 'STAR', wup: 'UP' };
+function cardFace(c, mine) { const rc = (WRARITY.find((t) => t.id === c.r) || WRARITY[0]); return `<span class="face ${c.k} ${mine ? 'mine' : ''}" style="--rc:${rc.col}"><em class="rar" style="background:${rc.col}">${esc(rc.name || rc.id)}</em><small>${esc(c.t)}</small><b>${CARD_BIG[c.k] || '?'}</b><small>${esc(c.sub)}</small></span>`; }
 ACTS.blFlip = (i) => {
   if (!deck || deck.picked >= CARD_RULES.pick) return; i = +i;
   const btns = [...document.querySelectorAll('.pcard')]; if (!btns[i] || btns[i].classList.contains('open')) return;
@@ -5978,12 +6050,20 @@ ACTS.blFlip = (i) => {
   setTimeout(() => blClaim(c, deck.b), 350);
   if (deck.picked >= CARD_RULES.pick) setTimeout(() => {
     btns.forEach((el, k) => { if (!el.classList.contains('open')) { el.classList.add('open', 'dim'); el.innerHTML = cardFace(deck.cards[k], false); } });
-    const a = $('#cardActs'); if (a) { a.innerHTML = '<button class="btn" data-act="raceLeave">Back to garage</button>'; bindActions(a); }
+    const a = $('#cardActs'); if (a) { a.innerHTML = (S.wUp > 0 ? '<button class="btn gold" data-act="wUpPick">Upgrade a worker</button>' : '') + '<button class="btn" data-act="raceLeave">Back to garage</button>'; bindActions(a); }
   }, 900);
 };
 function blClaim(c, b) {
   const at = { x: innerWidth / 2, y: innerHeight / 2 };
   if (c.k === 'cash') { addCoins(c.v, at); AU.bigCoin(); }
+  else if (c.k === 'gems') { S.gems += c.v; bumpHud(); AU.bigCoin(); toast(`+${c.v} gems`, 'good'); }
+  else if (c.k === 'xp') { addXp(c.v, at); AU.coin(); }
+  else if (c.k === 'fuel') { fuelNow(); S.fuel.n = Math.max(S.fuel.n, FUEL_MAX); S.fuel.last = now(); AU.buy(); toast('Race fuel topped up.', 'good'); }
+  else if (c.k === 'wup') { S.wUp = (S.wUp || 0) + 1; AU.levelUp(); toast('Worker upgrade won. Pick who gets it.', 'good'); }
+  else if (c.k === 'recruit') {
+    let a = null; for (let k = 0; k < 60; k++) { const x = genApplicant(); if (WRARITY.indexOf(wTier(x)) >= 2) { a = x; break; } a = a || x; }
+    if (a) { S.apps.unshift(a); S.apps = S.apps.slice(0, Math.max(HIRE_N, 3)); refreshNavDots && refreshNavDots(); toast(`${a.name} wants to join. They're waiting at the hiring desk.`, 'good'); AU.levelUp(); }
+  }
   else if (c.k === 'part') {
     if (S.bm.owned.includes(c.id)) { const v = Math.round(b.cash * 0.8); addCoins(v, at); toast(`You already have the ${c.t}. Sold the spare for $${fmt(v)}.`, 'good'); }
     else { S.bm.owned.push(c.id); toast(`${c.t} added. Fit it in My Cars > Tune.`, 'good'); AU.levelUp(); }
@@ -6003,10 +6083,39 @@ function bmView(c) {
   return `<div class="sec">Black market</div>` + S.bm.owned.slice().sort((a, b) => rank(a) - rank(b)).map((id) => {
     const p = BLACK_MARKET[id], where = Object.entries(S.bm.fit).find(([, v]) => v === id), here = on === id;
     const other = where && +where[0] !== c.uid ? S.cars.find((x) => x.uid === +where[0]) : null;
-    return `<div class="upg"><div class="mid"><b>${esc(p.name)}</b><br><small class="note">${esc(p.desc)}${other ? ` · on your ${esc(carDef(other.id).name)}` : ''}</small></div>${here ? '<button class="btn sm ghost" data-act="bmOff">Remove</button>' : `<button class="btn sm" data-act="bmFit" data-a="${id}">Fit</button>`}</div>`;
+    return `<div class="upg"><div class="mid"><b>${esc(p.name)}</b><br><small class="note">${esc(p.desc)}${other ? ` · on your ${esc(carDef(other.id).name)}` : ''}</small></div>${here ? '<button class="btn sm ghost" data-act="bmOff">Remove</button>' : `<button class="btn sm" data-act="bmFit" data-a="${id}">Fit</button>${where ? '' : `<button class="btn sm ghost" data-act="bmSellAsk" data-a="${id}">Sell</button>`}`}</div>`;
   }).join('');
 }
 ACTS.bmFit = (id) => { const c = S.cars.find((x) => x.uid === carSel); if (!c || !S.bm.owned.includes(id)) return; for (const k of Object.keys(S.bm.fit)) if (S.bm.fit[k] === id) delete S.bm.fit[k]; S.bm.fit[c.uid] = id; AU.buy(); toast(`${BLACK_MARKET[id].name} fitted`, 'good'); renderSheet(); saveSoon(); };
+/* worker upgrade (Redline card): one stat goes up a full grade, B to A and so on (Dec 12, Jordan) */
+const nextGradeAt = (v) => { const i = gradeIdx(v); return i >= GRADES.length - 1 ? 100 : GRADES[i + 1][1]; };
+ACTS.wUpPick = () => {
+  if (!(S.wUp > 0)) { toast('No worker upgrades left.', 'bad'); return; }
+  if (!S.crew.length) { toast('Hire a worker first. The upgrade keeps.', 'bad'); return; }
+  const chip = (id, d, k) => { const v = d.st[k] || 0, to = nextGradeAt(v), name = k[0].toUpperCase() + k.slice(1); return `<button class="chip ${v >= 100 ? 'off' : ''}" data-act="wUpGo" data-a="${esc(id)}" data-b="${k}" ${v >= 100 ? 'disabled' : ''}>${name} ${gradeOf(v)}${v >= 100 ? '' : ` → ${gradeOf(v) === 'S' ? '100' : gradeOf(to)}`}</button>`; };
+  const row = (id) => { const d = crewDef(id); if (!d || !d.st) return ''; return `<div class="wup"><b>${esc(d.name)}</b> ${tierTag(d)}<div class="wupS">${STAT_KEYS.map((k) => chip(id, d, k)).join('')}</div></div>`; };
+  delete $('#modal').dataset.lock;
+  modal(`<h3>Worker upgrade${S.wUp > 1 ? ` ×${S.wUp}` : ''}</h3><p>Pick a worker and a stat. It jumps up one full grade.</p><div class="wupList">${S.crew.map(row).join('')}</div><div class="acts"><button class="btn ghost" data-act="${R && RACE.active ? 'raceLeave' : 'closeModal'}">Save it for later</button></div>`);
+};
+ACTS.wUpGo = (id, k) => {
+  const d = crewDef(id); if (!(S.wUp > 0) || !d || !d.st || !STAT_KEYS.includes(k)) return;
+  const v = d.st[k] || 0; if (v >= 100) return; const to = nextGradeAt(v);
+  d.st[k] = to; S.wUp--; AU.levelUp(); toast(`${d.name.split(' ')[0]}'s ${k} is now ${to === 100 ? '100' : gradeOf(to)}.`, 'good'); saveSoon();
+  if (S.wUp > 0) ACTS.wUpPick(); else if (R && RACE.active) ACTS.raceLeave(); else closeModal();
+};
+/* sell a black market part you don't want, for about half its value (Dec 12, Jordan) */
+const bmValue = (id) => Math.round((3000 + ((BM_POWER[id] || 1.04) - 1) * 60000) / 100) * 100;
+ACTS.bmSellAsk = (id) => {
+  if (!S.bm.owned.includes(id)) return; const p = BLACK_MARKET[id];
+  if (Object.values(S.bm.fit).includes(id)) { toast(`Take the ${p.name} off the car first.`, 'bad'); return; }
+  const v = Math.round(bmValue(id) / 2);
+  modal(`<h3>Sell the ${esc(p.name)}?</h3><p>You get $${fmt(v)}, about half what it's worth. It's gone for good.</p><div class="acts"><button class="btn ghost" data-act="closeModal">Keep it</button><button class="btn red" data-act="bmSell" data-a="${esc(id)}">Sell for $${fmt(v)}</button></div>`);
+};
+ACTS.bmSell = (id) => {
+  if (!S.bm.owned.includes(id) || Object.values(S.bm.fit).includes(id)) { closeModal(); return; }
+  S.bm.owned = S.bm.owned.filter((x) => x !== id); const v = Math.round(bmValue(id) / 2);
+  addCoins(v, { x: innerWidth / 2, y: innerHeight / 2 }); AU.bigCoin(); closeModal(); toast(`Sold the ${BLACK_MARKET[id].name} for $${fmt(v)}.`, 'good'); renderSheet(); saveSoon();
+};
 ACTS.bmOff = () => { const c = S.cars.find((x) => x.uid === carSel); if (c) delete S.bm.fit[c.uid]; AU.click(); renderSheet(); saveSoon(); };
 
 
@@ -7693,6 +7802,7 @@ function gunTap() {
 }
 function gunTick() {
   const me = R.me, on = R.phase === 'run' && RP.inStretch(me), b = $('#rGun');
+  if (!on && !R.gunWarn && R.phase === 'run' && RP.nearStretch && RP.nearStretch(me)) { R.gunWarn = 1; raceGrade('GET READY TO GUN IT...', '#ffd23a'); AU.tone(520, 0.06, 'square', 0.05); }
   if (on !== R.gunOn) {
     R.gunOn = on; b.hidden = !on;
     if (on) { raceGrade('FINAL STRETCH! GUN IT!', '#ff9a3c'); AU.tone(660, 0.08, 'square', 0.07); AU.tone(990, 0.1, 'square', 0.07, 0.08); buzz([20, 20, 20]); }
@@ -7736,7 +7846,7 @@ function updateRace(dt) {
   // idle revving before launch
   if (!me.launched && R.phase !== 'done') { me.rpm = 1100 + Math.sin(R.t * 3) * 200 + (R.light >= 0 ? 1500 : 0); }
   if (me.finished) { // over the line: you lift off, the engine winds down as the car rolls to a stop
-    if (!R.lineT) { R.lineT = R.t; AU.finishLine(!op.finished || op.et > me.et); }
+    if (!R.lineT) { R.lineT = R.t; AU.finishLine(!op.finished || op.et > me.et); AU.brake(1, 0.9); }
     const k = clamp((R.t - R.lineT) / 2.2, 0, 1); AU.setRpm(lerp(Math.min(me.rpm, 6200), 1100, k * (2 - k)), 0.15, (1 - k) * 0.8);
   } else AU.setRpm(me.rpm, me.launched ? 1 : 0.3, me.gv ? clamp(me.v / me.gv[me.ng - 1], 0, 1) : 0);
   if (me.finished && $('#rBtn').style.visibility !== 'hidden') { $('#rBtn').style.visibility = 'hidden'; $('#rNos').hidden = true; }
@@ -7845,6 +7955,7 @@ function finishRace(reason) {
     const gap = opEt && me.et ? Math.abs(me.et - opEt) : 9;
     raceMsg(reason === 'jump' ? 'RED LIGHT' : win ? 'YOU WIN!' : gap < 0.6 ? 'SO CLOSE' : 'BEATEN'); if (reason !== 'jump') $('#rMsg').className = 'banner ' + (win ? 'win' : 'lose');
     if (win) { AU.levelUp(); confetti(); } else AU.error();
+    if (R.bl && reason !== 'jump') setTimeout(() => { if (R && RACE.active) blTalk(R.bl, win ? 'lose' : 'gloat', 3200); }, 700);
     setTimeout(() => {
       if (!R || !RACE.active) return;
       $('#modal').dataset.lock = '1';
@@ -7852,7 +7963,7 @@ function finishRace(reason) {
       const blWin = win && R.bl && reason !== 'jump';
       if (blWin) { S.bl.beaten[R.bl.rank] = true; S.bl.wins[R.bl.rank] = (S.bl.wins[R.bl.rank] || 0) + 1; saveSoon(); }
       modal(`<h3>${reason === 'jump' ? 'Jump start!' : win ? 'Victory!' : 'Beaten'}</h3>
-      <p>${reason === 'jump' ? 'You left before the green. Wait for it next time.' : win ? `${esc(R.oppName)} is buying the sodas.` : (gap < 0.6 ? `${esc(R.oppName)} edged you out by ${gap.toFixed(2)}s. Tighter shifts!` : `${esc(R.oppName)} won by ${gap.toFixed(1)}s. An engine or gearbox upgrade will help.`)}</p>
+      <p>${reason === 'jump' ? 'You left before the green. Wait for it next time.' : R.bl ? `<span class="tline">“${esc(blTalkLine(R.bl, win ? 'lose' : 'gloat'))}” <small>${esc(R.bl.name)}</small></span>` : win ? `${esc(R.oppName)} is buying the sodas.` : (gap < 0.6 ? `${esc(R.oppName)} edged you out by ${gap.toFixed(2)}s. Tighter shifts!` : `${esc(R.oppName)} won by ${gap.toFixed(1)}s. An engine or gearbox upgrade will help.`)}</p>
       ${reason === 'jump' ? '' : `<div class="res"><span>Your time</span><span>${me.et.toFixed(3)}s</span><span>Rival time</span><span>${opEt && opEt < 90 ? opEt.toFixed(3) + 's' : '—'}</span><span>Reaction</span><span>${me.react.toFixed(3)}s</span><span>Elite shifts</span><span>${perfect} / ${me.shifts.length}</span>${S.stats.half ? `<span>Best time</span><span>${S.stats.half.toFixed(3)}s${R.newBest ? ' <b class="newbest">New best!</b>' : ''}</span>` : ''}</div>${me.shifts.length ? `<div class="shiftrow">${me.shifts.map((g, i) => `<span class="sg ${g.toLowerCase()}" title="Gear ${i + 2}: ${g}">${i + 2}</span>`).join('')}</div>` : ''}`}
       ${win ? `<div class="big">+$${fmt(purse)}</div>` : ''}${R.wager ? `<p class="note"><b>Bet ${win ? 'won' : 'lost'}: ${win ? '+' : '-'}$${fmt(R.wager)}</b></p>` : ''}
       <div class="acts">${blWin ? `<button class="btn gold" data-act="blCards">Flip a card</button>` : `<button class="btn ghost" data-act="raceLeave">Back to garage</button>${R.live || t.id === 'ghost' || !R.bl ? '' : `<button class="btn red" data-act="raceAgain">Rematch (fuel ${fuelNow().n})</button>`}`}</div>`);
@@ -7907,7 +8018,7 @@ function payRace() {
 }
 ACTS.raceLeave = () => { delete $('#modal').dataset.lock; closeModal(); endRaceMode(); };
 // daily and cash rivals are once a day; only Redline rematches
-ACTS.raceAgain = () => { if (!R || raceBusy || !R.bl) return; delete $('#modal').dataset.lock; closeModal(); const t = R.tier, blAgain = R.bl; payRace();
+ACTS.raceAgain = () => { if (!R || raceBusy || !R.bl) return; delete $('#modal').dataset.lock; closeModal(); const t = R.tier, blAgain = R.bl; blTalk(blAgain, 'taunt', 3600); payRace();
   if (R.cash) { $('#rBtn').style.visibility = ''; startRace(t, { cash: true }); return; } if (fuelNow().n < 1) { toast(`Out of race fuel. +1 in ${fmtT(fuelNext())}`, 'bad'); endRaceMode(); return; } if (t.fee && !spend(t.fee)) { endRaceMode(); return; } S.fuel.n--; if (S.fuel.n === FUEL_MAX - 1) S.fuel.last = now(); $('#rBtn').style.visibility = ''; startRace(t, blAgain ? { bl: blAgain } : {}); };
 async function endRaceMode() {
   if (raceBusy) return;

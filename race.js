@@ -73,7 +73,8 @@ export function newZone(r, rng = Math.random) {
   return r.zone;
 }
 // GUN IT: on the final stretch, tap fast for a small extra push. Each tap adds a bit, it fades back quickly, and it's capped so it stays small.
-export const GUN = { from: 0.86, perTap: 0.02, cap: 0.14, fade: 1.0 };
+export const GUN = { from: 0.74, warn: 0.68, perTap: 0.02, cap: 0.14, fade: 1.0 };
+export const nearStretch = (r) => r.launched && !r.finished && r.x >= DIST * GUN.warn && r.x < DIST * GUN.from;
 export const inStretch = (r) => r.launched && !r.finished && r.x >= DIST * GUN.from;
 export function gunTap(r) { if (!inStretch(r)) return false; r.gun = Math.min(GUN.cap, (r.gun || 0) + GUN.perTap); return true; }
 // rivals tap too: the better the driver, the harder they gun it (a steady 3 to 7 taps a second)
