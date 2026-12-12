@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217i';
-import * as RP from './race.js?v=20261217i';
+} from './data.js?v=20261217j';
+import * as RP from './race.js?v=20261217j';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -101,11 +101,12 @@ function perkFor(w) { // a small bonus that matches the worker's type
   if (w.type === 'mech') return ['xp', Math.round(w.st.wrench * 0.001 * 100) / 100];
   return ['none', 0];
 }
-function finishStaff(w) { const [pk, v] = perkFor(w); w.perk = pk; w.v = v; if (!w.wageK) w.wageK = (SHOPS[(S && S.shop) || 0] || SHOPS[0]).pay; w.wage = wageFor(w); w.bio = w.fact; w.model = w.model || 'character-male-a'; if (!w.since) w.since = now(); return w; }
+function finishStaff(w) { const [pk, v] = perkFor(w); w.perk = pk; w.v = v; if (!w.wageK) w.wageK = (SHOPS[(S && S.shop) || 0] || SHOPS[0]).pay; w.wage = wageFor(w); w.bio = w.fact; w.model = w.model || 'character-male-a'; if (!w.since) w.since = now(); if (!Number.isFinite(w.ht) || !Number.isFinite(w.wt)) Object.assign(w, rollBody(w.id)); return w; }
 function cleanStaff(x) {
   if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !STAFF_TYPES[x.type]) return null;
   const st = {}; for (const k of STAT_KEYS) st[k] = clamp(Math.round(Number(x.st && x.st[k]) || 0), 0, 100);
   const w = { id: x.id.slice(0, 24), name: String(x.name || 'Worker').slice(0, 40), type: x.type, st, fact: String(x.fact || '').slice(0, 140), leg: !!x.leg, free: !!x.free, wageK: clamp(Number(x.wageK) || 1, 1, 3), color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : '#2d6cdf', model: x.model, hatC: /^#[0-9a-f]{6}$/i.test(x.hatC) ? x.hatC : undefined, raceCd: Number(x.raceCd) || 0, r: Number.isFinite(x.r) ? x.r : 0.5, since: Number(x.since) || 0, car: cleanCareer(x.car) };
+  if (Number.isFinite(x.ht) && Number.isFinite(x.wt)) { w.ht = clamp(Math.round(x.ht), BODY_H[0], BODY_H[1]); w.wt = clamp(Math.round(x.wt), BODY_W[0], BODY_W[1]); }
   if (Number.isFinite(x.leaves)) { w.leaves = x.leaves; w.arrived = Number(x.arrived) || 0; }
   return finishStaff(w);
 }
@@ -163,6 +164,26 @@ function cleanBrand(b) {
   const col = (v, d) => (BRAND_COLS.includes(v) ? v : d);
   let c1 = col(b.c1, '#ff5a36'), c2 = col(b.c2, '#ffffff'); if (c1 === c2) c2 = c1 === '#ffffff' ? '#1f2633' : '#ffffff';
   return { name, c1, c2 };
+}
+/* A phone whose clock was ahead when the game saved leaves every timer stuck in the future once the clock is set right
+   (Dec 12: an Android player saw "the next customer pulls up in about 186h 26m"). When the save says it was last played
+   in the future, every timer made on that clock moves back by the same amount; the shop's own schedules are capped too. */
+function fixClock(s) {
+  const t = now(), ahead = (Number(s.lastSeen) || 0) - t;
+  if (ahead > 120e3 && ahead < 3e11) {
+    const walk = (o, d) => { if (!o || typeof o !== 'object' || d > 6) return;
+      for (const k of Object.keys(o)) { const v = o[k];
+        if (typeof v === 'number' && v > t && v < 4e12 && v > 1.5e12) o[k] = v - ahead; else if (v && typeof v === 'object') walk(v, d + 1); } };
+    walk(s, 0); s.lastSeen = t;
+  }
+  capTimers(s);
+}
+function capTimers(s) {
+  const t = now(), cap = (v, max, fb) => (Number.isFinite(v) && v <= t + max ? v : t + fb);
+  s.nextCurb = cap(s.nextCurb, 6 * 60e3, 20e3);
+  s.orderNext = cap(s.orderNext, 10 * 60e3, 60e3);
+  s.appNext = cap(s.appNext, 3 * 3600e3, 30 * 60e3);
+  if (s.vipNext) s.vipNext = cap(s.vipNext, 30 * 60e3, 10 * 60e3);
 }
 function sanitize(s) {
   const f = freshState(), num = (v, d) => (Number.isFinite(v) ? v : d);
@@ -276,6 +297,7 @@ function sanitize(s) {
   }
   if (s.pay.last > t) s.pay.last = t;
   if (s.fuel.last > t) s.fuel.last = t;
+  fixClock(s);
   return s;
 }
 let saveTimer = 0;
@@ -1232,7 +1254,25 @@ function kBuild(ch, model, scale) { // put a Kenney Mini Character (CC0) model i
 }
 // a hat in the worker's own color, so two workers never look the same: a cap, a beanie or a headband
 const HAT_KINDS = ['cap', 'beanie', 'band', 'cap', 'none'];
-function lookFor(w) { if (!w || w.id === 'dex') return null; return { hat: HAT_KINDS[Math.floor((w.r || 0) * HAT_KINDS.length) % HAT_KINDS.length], c: w.hatC || w.color || '#2d6cdf' }; }
+function lookFor(w) { if (!w) return null; const b = bodyLook(w); if (w.id === 'dex') return { hat: 'none', ...b }; return { hat: HAT_KINDS[Math.floor((w.r || 0) * HAT_KINDS.length) % HAT_KINDS.length], c: w.hatC || w.color || '#2d6cdf', ...b }; }
+/* every worker has their own build (Dec 12, Jordan: "a three-foot-tall guy, and really, really fat, like 400 pounds ... a really, really tall guy,
+   like 8'10", and super skinny"). Height in inches and weight in pounds, rolled once from the worker's id and kept in the save. */
+const BODY_H = [36, 106], BODY_W = [40, 400], BASE_IN = 66.6; // the model stands about 5'6" at normal size (0.3 units a foot)
+function rollBody(id) {
+  let h = 2166136261; for (const c of String(id) + '#body') h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  const r = () => { h = (Math.imul(h, 1103515245) + 12345) >>> 0; return (h >>> 8) / 16777216; };
+  const tri = (a, b) => a + (b - a) * (r() + r()) / 2;
+  const a = r(); let ht;
+  if (a < 0.05) ht = tri(36, 50); else if (a < 0.15) ht = tri(50, 63); else if (a < 0.85) ht = tri(62, 77); else if (a < 0.95) ht = tri(76, 88); else ht = tri(86, 106);
+  ht = Math.round(ht);
+  const b = r(); let wt;
+  if (b < 0.05) wt = tri(330, 400); // the big guys
+  else { const bmi = ht > 86 && b < 0.75 ? tri(12, 17) : b < 0.12 ? tri(13, 17.5) : b < 0.6 ? tri(19, 26) : b < 0.88 ? tri(26, 36) : tri(36, 52); wt = bmi * ht * ht / 703; }
+  return { ht, wt: clamp(Math.round(wt), BODY_W[0], BODY_W[1]) };
+}
+function bodyOf(w) { const ok = w && Number.isFinite(w.ht) && Number.isFinite(w.wt); return ok ? { ht: w.ht, wt: w.wt } : rollBody(w ? w.id : 'x'); }
+function bodyLook(w) { const { ht, wt } = bodyOf(w), bmi = 703 * wt / (ht * ht); return { hs: ht / BASE_IN, f: clamp(Math.sqrt(bmi / 22), 0.66, 2.3) }; }
+const ftIn = (n) => `${Math.floor(n / 12)}'${n % 12}"`;
 function addHat(ch, look) {
   if (!look || look.hat === 'none' || !ch.root) return;
   const hm = ch.root.getObjectByName('head-mesh'); if (!hm || !hm.geometry) return;
@@ -1343,31 +1383,33 @@ function makeToonChar(model, scale = 2, color = '#2d6cdf', look = null) {
   const cap = (r, len) => new THREE.CapsuleGeometry(r, len, 5, 12);
   const obj = new THREE.Group(), root = G('root', 0, 0, 0, obj);
   const sw = fem ? 0.9 : 1; // shoulder width
+  const f = look && look.f ? look.f : 1, hs = look && look.hs ? look.hs : 1, fa = Math.sqrt(f), fo = 1 + (f - 1) * 0.8; // build: f is how wide, hs how tall
   // hips and legs
   const hips = G('hips', 0, 0.84, 0, root);
-  add(cap(0.14, 0.05), suit, 0, 0, 0, hips, 1.18 * sw, 1, 0.86);
-  add(new THREE.CylinderGeometry(0.168 * sw, 0.168 * sw, 0.05, 18), suitD, 0, 0.08, 0, hips, 1, 1, 0.82);
-  add(new THREE.BoxGeometry(0.06, 0.045, 0.02), M('#ffd23f', { metalness: 0.4, roughness: 0.35 }), 0, 0.08, 0.14, hips);
+  add(cap(0.14, 0.05), suit, 0, 0, 0, hips, 1.18 * sw * f, 1, 0.86 * f);
+  add(new THREE.CylinderGeometry(0.168 * sw, 0.168 * sw, 0.05, 18), suitD, 0, 0.08, 0, hips, f, 1, 0.82 * f);
+  add(new THREE.BoxGeometry(0.06, 0.045, 0.02), M('#ffd23f', { metalness: 0.4, roughness: 0.35 }), 0, 0.08, 0.14 * f, hips);
   const leg = (sd) => {
-    const th = G(sd < 0 ? 'thigh-left' : 'thigh-right', sd * 0.088, -0.03, 0, hips);
-    add(cap(0.074, 0.22), suit, 0, -0.17, 0, th);
+    const th = G(sd < 0 ? 'thigh-left' : 'thigh-right', sd * 0.088 * (1 + (f - 1) * 0.7), -0.03, 0, hips);
+    add(cap(0.074, 0.22), suit, 0, -0.17, 0, th, f ** 0.75, 1, f ** 0.75);
     const kn = G('knee', 0, -0.37, 0, th);
-    add(cap(0.066, 0.22), suit, 0, -0.16, 0, kn);
+    add(cap(0.066, 0.22), suit, 0, -0.16, 0, kn, fa, 1, fa);
     add(cap(0.07, 0.1), boot, 0, -0.33, 0.045, kn, 1.05, 0.62, 1.35);
     return { th, kn };
   };
   const lg = leg(-1), rg = leg(1);
   // body
   const torso = G('torso', 0, 0.1, 0, hips);
-  add(cap(0.165, 0.17), suit, 0, 0.19, 0, torso, 1.2 * sw, 1, 0.82);
-  add(new THREE.BoxGeometry(0.2 * sw, 0.15, 0.03), suitD, 0, 0.2, 0.13, torso); // bib pocket
-  add(new THREE.BoxGeometry(0.08, 0.035, 0.012), white, 0.07, 0.3, 0.135, torso); // name patch
-  add(new THREE.CylinderGeometry(0.075, 0.095, 0.05, 14), white, 0, 0.36, 0, torso); // t-shirt collar
-  add(new THREE.CylinderGeometry(0.05, 0.055, 0.09, 12), skin, 0, 0.41, 0, torso); // neck
+  add(cap(0.165, 0.17), suit, 0, 0.19, 0, torso, 1.2 * sw * f, 1, 0.82 * f * (f > 1.3 ? 1.08 : 1));
+  if (f > 1.2) add(new THREE.SphereGeometry(0.17, 20, 14), suit, 0, 0.1, 0.03 + 0.05 * f, torso, 1.05 * f, 0.9 + 0.12 * f, 0.85 * f); // a big round belly
+  add(new THREE.BoxGeometry(0.2 * sw, 0.15, 0.03), suitD, 0, 0.2, f > 1.2 ? 0.2 + 0.08 * f : 0.13 * f, torso); // bib pocket
+  add(new THREE.BoxGeometry(0.08, 0.035, 0.012), white, 0.07 * f, 0.3, 0.135 * f, torso); // name patch
+  add(new THREE.CylinderGeometry(0.075, 0.095, 0.05, 14), white, 0, 0.36, 0, torso, fa, 1, fa); // t-shirt collar
+  add(new THREE.CylinderGeometry(0.05, 0.055, 0.09, 12), skin, 0, 0.41, 0, torso, f ** 0.6, 1, f ** 0.6); // neck
   const arm = (sd) => {
-    const sh = G(sd < 0 ? 'arm-left' : 'arm-right', sd * 0.215 * sw, 0.33, 0, torso);
-    add(new THREE.SphereGeometry(0.072, 14, 10), suit, 0, 0, 0, sh);
-    add(cap(0.06, 0.16), suit, 0, -0.13, 0, sh);
+    const sh = G(sd < 0 ? 'arm-left' : 'arm-right', sd * 0.215 * sw * fo, 0.33, 0, torso);
+    add(new THREE.SphereGeometry(0.072, 14, 10), suit, 0, 0, 0, sh, fa, fa, fa);
+    add(cap(0.06, 0.16), suit, 0, -0.13, 0, sh, fa, 1, fa);
     const el = G('elbow', 0, -0.26, 0, sh);
     add(cap(0.052, 0.14), skin, 0, -0.1, 0, el); // rolled-up sleeves
     add(new THREE.CylinderGeometry(0.064, 0.064, 0.05, 12), suit, 0, -0.005, 0, el); // the cuff
@@ -1406,8 +1448,8 @@ function makeToonChar(model, scale = 2, color = '#2d6cdf', look = null) {
     else if (look.hat === 'beanie') { add(new THREE.SphereGeometry(0.17, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), hm, 0, 0.13, -0.005, head, 1, 1.05, 1); add(new THREE.TorusGeometry(0.166, 0.025, 6, 22), hd, 0, 0.14, -0.005, head).rotation.x = Math.PI / 2; add(new THREE.SphereGeometry(0.035, 8, 6), hd, 0, 0.31, -0.01, head); }
     else if (look.hat === 'band') { add(new THREE.TorusGeometry(0.158, 0.02, 6, 24), hm, 0, 0.19, -0.005, head, 1, 1, 0.98).rotation.x = Math.PI / 2 - 0.12; }
   }
-  obj.scale.setScalar(scale / 2.25);
-  const ch = { obj, root, toon: true, hips, torso, head, la, ra, lg, rg, hand: ra.hand, mouth, tool: null, toolLv: -1, cur: 'idle', t: Math.random() * 10, ph: Math.random() * 6, work: { swing: 0, pump: 0 }, yesT: 0, look, model, P: null, lookYaw: 0, lookT: 0 };
+  obj.scale.setScalar(scale / 2.25 * hs);
+  const ch = { s0: scale / 2.25 * hs, obj, root, toon: true, hips, torso, head, la, ra, lg, rg, hand: ra.hand, mouth, tool: null, toolLv: -1, cur: 'idle', t: Math.random() * 10, ph: Math.random() * 6, work: { swing: 0, pump: 0 }, yesT: 0, look, model, P: null, lookYaw: 0, lookT: 0 };
   ch.play = (name) => { const n = name === 'work' ? 'interact-right' : name; if (n === 'emote-yes') ch.yesT = 1.4; ch.cur = ['idle', 'walk', 'interact-right', 'emote-yes', 'sit'].includes(n) ? n : 'idle'; };
   ch.setTool = (lv) => { if (ch.toolLv === lv) return; if (ch.tool) { ch.hand.remove(ch.tool); freeOwned(ch.tool); } ch.tool = makeTool(lv); ch.hand.add(ch.tool); ch.toolLv = lv; };
   ch.setTool(toolLevel());
@@ -2531,19 +2573,19 @@ function startGag(B, i, ch, car, lift) {
   gagNext = now() + rand(35, 70) * 1000;
 }
 function endGag(B, ch, car) {
-  ch.obj.scale.set(1, 1, 1); ch.obj.rotation.z = 0; if (B.gag.home) ch.obj.position.copy(B.gag.home);
+  ch.obj.scale.setScalar(ch.s0 || 1); ch.obj.rotation.z = 0; if (B.gag.home) ch.obj.position.copy(B.gag.home);
   const w = car && car.swapWheel; if (w) { w.position.x = w.userData.x1; w.rotation.z = 0; w.position.y = w.userData.y1 != null ? w.userData.y1 : w.position.y; }
   B.gag = null; ch.play('interact-right');
 }
 function runGag(B, ch, car, dt) {
   const G = B.gag; G.t += dt; const t = G.t, once = (k, at) => { if (t >= at && !G.fired[k]) { G.fired[k] = 1; return true; } return false; };
-  const head = () => ch.obj.position.clone().add(new THREE.Vector3(0, 1.7, 0));
+  const head = () => ch.obj.position.clone().add(new THREE.Vector3(0, 1.7 * (ch.s0 || 1), 0));
   if (G.kind === 'squash') { // the car slips off the jack and flattens the worker like a pancake
     if (t < 0.5) car.holder.position.y = 0.14;
     else car.holder.position.y = Math.max(-0.04, 0.14 - (t - 0.5) * 1.6);
     if (once('drop', 0.55)) { AU.thud(); AU.oof(0.05); buzz(25); }
     const sq = t < 0.6 ? 1 : t < 2.4 ? 0.28 : t < 2.7 ? 0.28 + (t - 2.4) * 4 : Math.max(1, 1.5 - (t - 2.7) * 3);
-    ch.obj.scale.set(1 + (1 - Math.min(1, sq)) * 0.7, sq, 1 + (1 - Math.min(1, sq)) * 0.7);
+    { const k0 = ch.s0 || 1; ch.obj.scale.set(k0 * (1 + (1 - Math.min(1, sq)) * 0.7), k0 * sq, k0 * (1 + (1 - Math.min(1, sq)) * 0.7)); }
     if (once('pop', 2.4)) { AU.boing(); for (let k = 0; k < 6; k++) emit(head(), 'spark'); floatText(head(), 'Oof!', '#ffcf3a'); }
     if (t > 2.4 && t < 3.6 && Math.random() < dt * 8) emit(head(), 'spark');
     if (t > 3.6) endGag(B, ch, car);
@@ -3533,6 +3575,7 @@ function updateCurb() {
   const gone = S.curb.filter((c) => c.expires <= t);
   if (gone.length) { gone.slice(0, 3).forEach((c) => { if (Math.random() < 0.5) addReview('gaveUp', { job: jobById(c.job) }); }); S.curb = S.curb.filter((c) => c.expires > t); if (GFX.booted && !RACE.active && t - (updateCurb.toldGone || 0) > 30e3) { updateCurb.toldGone = t; toast(`A customer who wanted ${gone.length > 1 ? 'work done' : 'a ' + jobById(gone[0].job).name.toLowerCase()} got tired of waiting and drove off`); } }
   if (t - S.nextCurb > 3600e3) S.nextCurb = t - 600e3;
+  if (!(S.nextCurb <= t + 6 * 60e3)) S.nextCurb = t + 20e3; // never more than a few minutes away, whatever the phone's clock did
   let guard = 0;
   while (t >= S.nextCurb && guard++ < 20) {
     if (S.curb.length < wzSpots()) {
@@ -7017,7 +7060,8 @@ function idvBuild() {
   const chart = canvasTex(512, 1024, (g, w, h) => {
     g.fillStyle = '#d7dae4'; g.fillRect(0, 0, w, h); g.strokeStyle = '#8a90a4'; g.fillStyle = '#5b6176'; g.font = 'bold 34px sans-serif';
     const ft = h / 15.3; // the wall is about 15 feet tall next to a 6 foot worker
-    for (let k = 0; k <= 30; k++) { const y = h - k * ft / 2, big = k % 2 === 0; g.lineWidth = big ? 5 : 2;
+    const y0 = h - h * 0.12 / 4.6; // the chart starts at the top of the stand the worker is on
+    for (let k = 0; k <= 30; k++) { const y = y0 - k * ft / 2, big = k % 2 === 0; g.lineWidth = big ? 5 : 2;
       g.beginPath(); g.moveTo(0, y); g.lineTo(big ? 110 : 55, y); g.stroke(); g.beginPath(); g.moveTo(w, y); g.lineTo(w - (big ? 110 : 55), y); g.stroke();
       if (big && k) g.fillText(String(k / 2) + 'ft', 120, y + 11); }
   });
@@ -7079,7 +7123,8 @@ function idvPanel(force) {
   const days = Math.max(0, Math.floor((now() - (d.since || now())) / 86400000));
   const bars = STAT_KEYS.filter((k) => k !== 'scout' || d.type === 'desk').map((k) => { const v = d.st[k] || 0;
     return `<div class="ivSt ${k === main ? 'main' : ''}"><span>${STAT_NAMES[k]}</span><i><b style="width:${v}%"></b></i><em>${v}<small>${gradeOf(v)}</small></em></div>`; }).join('');
-  const facts = [['Jobs done', fmt(c.j)], ['Jobs helped', fmt(c.h)], ['Money made', '$' + fmt(c.m)], ['Custom builds', fmt(c.c)],
+  const bd = bodyOf(d);
+  const facts = [['Height', ftIn(bd.ht)], ['Weight', `${fmt(bd.wt)} lb`], ['Jobs done', fmt(c.j)], ['Jobs helped', fmt(c.h)], ['Money made', '$' + fmt(c.m)], ['Custom builds', fmt(c.c)],
     d.type === 'racer' || c.r ? ['Races won', `${fmt(c.rw)} of ${fmt(c.r)}`] : null, ['Road trips', fmt(c.t)],
     ['Days on crew', fmt(days)], ['Wage', d.free ? 'Profit share' : `$${fmt(d.wage)} a day`]].filter(Boolean);
   const [act, ac] = crewActivity(id), n = S.crew.length;
@@ -7104,9 +7149,9 @@ function idvTick(dt) {
   IDV.cam.aspect = W / (H + P); IDV.cam.setViewOffset(W, H + P, 0, P, W, H); IDV.cam.updateProjectionMatrix();
   // a slow push in from wide to a full-length portrait
   // fit the whole worker in the space above the card, whatever the screen shape
-  const tn = 2 * Math.tan(THREE.MathUtils.degToRad(16)), vis = Math.max(140, H - P), fullH = 2.5 * (H + P) / vis;
+  const fh = Math.max(2.5, (ch.s0 || 1) * 1.67 + 0.55), tn = 2 * Math.tan(THREE.MathUtils.degToRad(16)), vis = Math.max(140, H - P), fullH = fh * (H + P) / vis;
   const dist = Math.max(fullH / tn, 1.9 / (tn * W / (H + P))) * (1 + 0.5 * Math.exp(-IDV.t * 2.2));
-  IDV.cam.position.set(Math.sin(-0.08) * dist, 1.35 + 0.4 * Math.exp(-IDV.t * 2.2), dist); IDV.cam.lookAt(_iv.set(0, 1.05, 0));
+  IDV.cam.position.set(Math.sin(-0.08) * dist, fh * 0.54 + 0.4 * Math.exp(-IDV.t * 2.2), dist); IDV.cam.lookAt(_iv.set(0, fh * 0.42, 0));
   if ((IDV.pt = (IDV.pt || 0) + dt) > 0.5) { IDV.pt = 0; idvPanel(); }
 }
 canvas.addEventListener('pointerdown', (e) => { if (!idvOn()) return; e.stopImmediatePropagation(); try { canvas.setPointerCapture(e.pointerId); } catch (_) {} IDV.drag = { x: e.clientX, y0: IDV.yaw, moved: false }; IDV.idleT = 0; }, { capture: true });
@@ -9514,7 +9559,7 @@ function frame() {
     if (key !== CASINO_BULBS.userData.ph) { CASINO_BULBS.userData.ph = key; const c = casBulbCol; // only when the pattern steps, not every frame
       for (let i = 0; i < 14; i++) CASINO_BULBS.setColorAt(i, c.set(fl ? (a % 2 ? ['#ffcf3d', '#ff5a3d', '#4cc276', '#3da0ff'][(i + a) % 4] : '#2a2140') : (i + a) % 3 ? '#fff3b0' : '#ff5a3d'));
       CASINO_BULBS.instanceColor.needsUpdate = true; } }
-  Object.values(crewChars).forEach((ch) => { if (ch.label) { ch.label.pos.set(ch.obj.position.x, 1.75, ch.obj.position.z); ch.label.show = ch.obj.visible && IDV.peek === ch.id; } });
+  Object.values(crewChars).forEach((ch) => { if (ch.label) { ch.label.pos.set(ch.obj.position.x, 1.65 * (ch.s0 || 1) + 0.1, ch.obj.position.z); ch.label.show = ch.obj.visible && IDV.peek === ch.id; } });
   trafficT -= dt;
   if (trafficT <= 0) { trafficT = rand(2.2, 6); spawnTraffic(); }
   trafTick(dt); fbTick(dt); miniTick(); loungeTick(dt); futureTick(dt); podiumTick(dt); dressTick(dt);
