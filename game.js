@@ -2950,6 +2950,8 @@ function buildWaitZone() {
 // a billboard across the road while that ad runs
 function syncBillboard() {
   const on = adLeft('billboard') > 0;
+  const bk = JSON.stringify(cleanBrand(S.brand));
+  if (BILL && on && BILL.userData.bk !== bk) { world.remove(BILL); BILL.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); }); BILL = null; } // the shop was renamed
   if (on && !BILL) {
     BILL = new THREE.Group(); world.add(BILL);
     const steel = mat('#5d6675', { roughness: 0.5, metalness: 0.4 });
@@ -2957,7 +2959,7 @@ function syncBillboard() {
     const b = cleanBrand(S.brand);
     const face = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 2.2), new THREE.MeshStandardMaterial({ map: signTex(b.name, b.c1, b.c2, 1024, 430), roughness: 0.6 }));
     face.position.set(0, 5.2, 0.12); BILL.add(face); box(5.5, 2.5, 0.2, mat('#f4f1e8'), 0, 3.95, 0, BILL);
-    BILL.position.set(21, 0, 15.2);
+    BILL.position.set(21, 0, 15.2); BILL.userData.bk = bk;
   }
   if (BILL) BILL.visible = on;
 }
@@ -7356,7 +7358,7 @@ function frame() {
     if (orderCar && !(UI.view && (UI.view.title === 'Custom order' || / convoy$/.test(UI.view.title)))) { disposeCar(orderCar); orderCar = null; orderCtx = null; syncOrderCar(); }
     liveT++;
     if (liveT % 4 === 0 && UI.view && !UI.pressing && ((UI.view.title.startsWith('Bay') && !UI.view.title.includes('pick')) || (UI.view.title === 'Road Trips' && UI.view.tab === 'active'))) renderSheet();
-    if (tick > 1) { tick = 0; updateCurb(); refreshNavDots(); refreshGoalDot(); applyTimeOfDay(); checkSpecials(); appTick(); payTick(); autoTick(); syncCashPiles(); syncAllBtn(); }
+    if (tick > 1) { tick = 0; updateCurb(); refreshNavDots(); refreshGoalDot(); applyTimeOfDay(); checkSpecials(); appTick(); payTick(); autoTick(); syncCashPiles(); syncAllBtn(); if (BILL ? BILL.visible !== adLeft('billboard') > 0 || (BILL.visible && BILL.userData.bk !== JSON.stringify(cleanBrand(S.brand))) : false) syncBillboard(); }
   }
   updateLabels();
   // shadows only need refreshing every few frames (and every frame while cars drive)
