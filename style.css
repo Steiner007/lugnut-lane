@@ -1058,3 +1058,29 @@ body.csin #labels,body.csin #hint,body.csin #waitBtn,body.csin #allBtn,body.csin
 .casTotBox{background:rgba(255,255,255,.06);border-radius:10px;padding:6px 10px;margin:6px 0}
 .casTotBox small{opacity:.7;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
 #modalCard .casMsg+.casStats{justify-content:center}
+
+body.idv #ovBtn,body.idv #rotBtn,body.idv #labels,body.idv #hint,body.idv #waitBtn,body.idv #allBtn,body.idv #overviewBtn,body.idv #nav,body.idv #pvBar{display:none!important}
+#idvCard{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 10px);z-index:7;width:min(96vw,440px);max-height:54vh;overflow:auto;background:#fffdf6;border:3px solid #1f2633;border-radius:18px;box-shadow:0 4px 0 #1f2633;padding:0 0 10px;text-align:left}
+#idvCard[hidden]{display:none}
+#idvCard .ivTop{display:flex;justify-content:space-between;background:var(--ic,#2d6cdf);color:#fff;font-weight:900;font-size:11px;letter-spacing:.08em;padding:6px 12px;border-bottom:3px solid var(--rc,#1f2633)}
+#idvCard .ivHead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px 2px}
+#idvCard .ivHead b{font-size:19px;display:block;line-height:1.15}
+#idvCard .ivHead small{font-size:12px;opacity:.85}
+#idvCard .ivNav{display:flex;gap:4px;flex:none}
+#idvCard .ivNav .btn{min-width:38px;font-size:20px;padding:2px 8px}
+#idvCard .ivNow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 12px}
+#idvCard .ivStats{padding:4px 12px;display:grid;grid-template-columns:1fr 1fr;gap:5px 14px}
+#idvCard .ivSt{display:grid;grid-template-columns:52px 1fr 40px;align-items:center;gap:8px;font-size:12px;font-weight:700}
+#idvCard .ivSt i{display:block;height:9px;border-radius:6px;background:#e6e2d6;overflow:hidden}
+#idvCard .ivSt i b{display:block;height:100%;border-radius:6px;background:#9aa3b2}
+#idvCard .ivSt.main i b{background:var(--rc,#2d6cdf)}
+#idvCard .ivSt.main span{color:var(--rc)}
+#idvCard .ivSt em{font-style:normal;text-align:right}
+#idvCard .ivSt em small{margin-left:4px;opacity:.7}
+#idvCard .ivCar{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:6px 12px}
+#idvCard .ivCar span{background:#f1ede2;border-radius:10px;padding:4px 6px;display:flex;flex-direction:column;min-width:0}
+#idvCard .ivCar small{font-size:9px;line-height:1.15;text-transform:uppercase;letter-spacing:.04em;opacity:.65}
+#idvCard .ivCar b{font-size:13px;line-height:1.15}
+#idvCard .bio{margin:4px 12px;font-size:12px;opacity:.8;font-style:italic}
+#idvCard .acts{padding:4px 12px 0;display:flex;gap:8px;justify-content:space-between}
+.idcard + .ivSee,.ivSee{display:block;margin:0 auto 10px}

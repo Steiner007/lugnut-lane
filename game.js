@@ -11,9 +11,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217f';
-import * as RP from './race.js?v=20261217f';
-import * as CC from './chase.js?v=20261217f';
+} from './data.js?v=20261217g';
+import * as RP from './race.js?v=20261217g';
+import * as CC from './chase.js?v=20261217g';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -102,11 +102,11 @@ function perkFor(w) { // a small bonus that matches the worker's type
   if (w.type === 'mech') return ['xp', Math.round(w.st.wrench * 0.001 * 100) / 100];
   return ['none', 0];
 }
-function finishStaff(w) { const [pk, v] = perkFor(w); w.perk = pk; w.v = v; if (!w.wageK) w.wageK = (SHOPS[(S && S.shop) || 0] || SHOPS[0]).pay; w.wage = wageFor(w); w.bio = w.fact; w.model = w.model || 'character-male-a'; return w; }
+function finishStaff(w) { const [pk, v] = perkFor(w); w.perk = pk; w.v = v; if (!w.wageK) w.wageK = (SHOPS[(S && S.shop) || 0] || SHOPS[0]).pay; w.wage = wageFor(w); w.bio = w.fact; w.model = w.model || 'character-male-a'; if (!w.since) w.since = now(); return w; }
 function cleanStaff(x) {
   if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !STAFF_TYPES[x.type]) return null;
   const st = {}; for (const k of STAT_KEYS) st[k] = clamp(Math.round(Number(x.st && x.st[k]) || 0), 0, 100);
-  const w = { id: x.id.slice(0, 24), name: String(x.name || 'Worker').slice(0, 40), type: x.type, st, fact: String(x.fact || '').slice(0, 140), leg: !!x.leg, free: !!x.free, wageK: clamp(Number(x.wageK) || 1, 1, 3), color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : '#2d6cdf', model: x.model, hatC: /^#[0-9a-f]{6}$/i.test(x.hatC) ? x.hatC : undefined, raceCd: Number(x.raceCd) || 0, r: Number.isFinite(x.r) ? x.r : 0.5 };
+  const w = { id: x.id.slice(0, 24), name: String(x.name || 'Worker').slice(0, 40), type: x.type, st, fact: String(x.fact || '').slice(0, 140), leg: !!x.leg, free: !!x.free, wageK: clamp(Number(x.wageK) || 1, 1, 3), color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : '#2d6cdf', model: x.model, hatC: /^#[0-9a-f]{6}$/i.test(x.hatC) ? x.hatC : undefined, raceCd: Number(x.raceCd) || 0, r: Number.isFinite(x.r) ? x.r : 0.5, since: Number(x.since) || 0, car: cleanCareer(x.car) };
   if (Number.isFinite(x.leaves)) { w.leaves = x.leaves; w.arrived = Number(x.arrived) || 0; }
   return finishStaff(w);
 }
@@ -260,6 +260,7 @@ function sanitize(s) {
   s.rlx = Array.isArray(s.rlx) ? [...new Set(s.rlx.filter((x) => typeof x === 'string' && x.length < 30))] : [];
   s.wUp = Number.isFinite(s.wUp) ? clamp(Math.floor(s.wUp), 0, 99) : 0;
   s.music = Number.isFinite(s.music) ? clamp(s.music, 0, 1) : 0.5;
+  s.sfx = Number.isFinite(s.sfx) ? clamp(s.sfx, 0, 1) : 1; s.voice = s.voice !== false;
   { const m = s.mgr && typeof s.mgr === 'object' ? s.mgr : {}; s.mgr = { staff: Number.isFinite(m.staff) ? m.staff : 0, hire: Number.isFinite(m.hire) ? m.hire : 0, staffOff: !!m.staffOff, staffTold: !!m.staffTold, hireTold: !!m.hireTold }; }
   s.bm = s.bm && Array.isArray(s.bm.owned) ? { owned: [...new Set(s.bm.owned.filter((id) => BLACK_MARKET[id]))], fit: s.bm.fit && typeof s.bm.fit === 'object' ? s.bm.fit : {} } : f.bm;
   const cv = s.cv && typeof s.cv === 'object' ? s.cv : {};
@@ -391,7 +392,7 @@ const AU = {
     } catch (e) { this.ctx = null; }
   },
   ambOk(i) { const t = performance.now(); if (this.ambI === i || t - (this.ambT || 0) > 4000) { this.ambI = i; this.ambT = t; return true; } return false; },
-  quietTick() { if (!this.sfx) return; const q = camState.scene === 'shop' && !RACE.active && !(MG && MG.active); this.sfx.gain.setTargetAtTime(q ? 0.5 : 1, this.ctx.currentTime, 0.3); },
+  quietTick() { if (!this.sfx) return; const q = camState.scene === 'shop' && !RACE.active && !(MG && MG.active); const v = S && Number.isFinite(S.sfx) ? S.sfx : 1; this.sfx.gain.setTargetAtTime((q ? 0.5 : 1) * v, this.ctx.currentTime, 0.15); },
   setMuted(m) { if (this.master) this.master.gain.value = m ? 0 : 0.55; },
   tone(freq, dur = 0.12, type = 'sine', vol = 0.25, when = 0, slide = 0) {
     const c = this.ctx; if (!c) return; const t = c.currentTime + when;
@@ -570,6 +571,7 @@ const MUSIC = {
   },
   start() { if (this.timer) return; this.timer = setInterval(() => { try { this.tick(); } catch (e) { /* audio can fail on some phones */ } }, 120); },
 };
+document.addEventListener('input', (e) => { const el = e.target; if (!el || !el.matches || !el.matches('[data-sfx]')) return; S.sfx = clamp(Number(el.value) / 100 || 0, 0, 1); const sm = el.parentNode.querySelector('small'); if (sm) sm.textContent = S.sfx ? Math.round(S.sfx * 100) + '%' : 'Off'; AU.init(); AU.quietTick(); clearTimeout(AU.sfxT); AU.sfxT = setTimeout(() => AU.click(), 120); saveSoon(); });
 document.addEventListener('input', (e) => { const el = e.target; if (!el || !el.matches || !el.matches('[data-music]')) return; S.music = clamp(Number(el.value) / 100 || 0, 0, 1); const sm = el.parentNode.querySelector('small'); if (sm) sm.textContent = S.music ? Math.round(S.music * 100) + '%' : 'Off'; AU.init(); MUSIC.start(); saveSoon(); });
 
 /* ------------------------------------------------------------------ renderer + scene */
@@ -3008,7 +3010,7 @@ function collectJob(i) {
   setTimeout(() => addXp(xp, new THREE.Vector3(BAYS3D[i].x, 3.2, BAY_Z)), 160);
   if (onTime) setTimeout(() => toast('On-time bonus! +10% cash, +25% XP', 'good'), 100);
   AU.coin(); buzz(10);
-  S.stats.jobs++; cvOnJob();
+  S.stats.jobs++; cvOnJob(); wCarAdd(j.crew, 'j'); wCarAdd(j.crew, 'm', pay); (j.helpers || []).forEach((h) => wCarAdd(h, 'h'));
   const crew = j.crew, helpers = j.helpers || [];
   bay.job = null;
   syncBay(i, true);
@@ -3074,7 +3076,7 @@ function finishJobs(quiet) {
     const base = Math.round(jobPay(job, j.crew, j.bonus, j.pm) * 1.1), tip = j.crew ? Math.round(base * loungeTip()) : 0, pay = base + tip, xp = jobXp(job, j.crew);
     if (!quiet) guestLeaves(i, tip);
     b.cash = b.cash ? { c: b.cash.c + pay, x: b.cash.x + xp, n: b.cash.n + 1 } : { c: pay, x: xp, n: 1 };
-    S.stats.jobs++; cvOnJob();
+    S.stats.jobs++; cvOnJob(); wCarAdd(j.crew, 'j'); wCarAdd(j.crew, 'm', pay); (j.helpers || []).forEach((h) => wCarAdd(h, 'h'));
     const crew = j.crew, helpers = j.helpers || [];
     if ((j.vip || Math.random() < (quiet ? 0.25 : 0.6)) && (!quiet || (finishJobs.qn = (finishJobs.qn || 0) + 1) <= 5)) addReview('done', { job, crew, helpers: helpers.slice(), w: j.w || 0, pm: j.pm === undefined ? 1 : j.pm });
     const doneCar = !quiet && BAYS3D[i] && BAYS3D[i].car;
@@ -3689,6 +3691,7 @@ function collectTrip(k) {
   const car = S.cars.find((c) => c.uid === t.car); const r = tripReward(t, car || { id: 'plodder' }, t.crew);
   S.trips.splice(k, 1);
   addCoins(r.c, { x: innerWidth / 2, y: innerHeight * 0.45 }); addXp(r.x);
+  t.crew.forEach((id) => { wCarAdd(id, 't'); wCarAdd(id, 'm', Math.round(r.c / Math.max(1, t.crew.length))); });
   AU.bigCoin(); toast(`${tripDef(t.id).name} complete!${r.full ? ' Full-car bonus!' : ''}`, 'good');
   t.crew.forEach((id) => { const ch = crewChars[id]; if (ch) { ch.obj.visible = true; ch.obj.position.set(DOOR_X, 0, SHOP_Z1 + 1.2); sendCrewHome(id); } });
   const e = lotCars.get(t.car);
@@ -5421,7 +5424,7 @@ function staffModal(tab = 'hire') {
     <div class="crewActs">${S.crew.map((id) => { const x = crewDef(id); if (!x) return ''; return `<button class="caRow ${id === staffPick ? 'on' : ''}" data-act="staffSee" data-a="${esc(id)}" style="--rc:${wTier(x).col}"><span class="caName"><b>${x.leg ? '★ ' : ''}${esc(x.name.replace(/ ".*?"/, ''))}</b><small>${tierTag(x)} ${STAFF_TYPES[x.type].name}</small></span>${actTag(id)}</button>`; }).join('')}</div>
     ${d ? `<div class="idcard" style="--ic:${STAFF_TYPES[d.type].color || d.color}"><div class="idtop"><span>${esc(cleanBrand(S.brand).name)}</span><span>STAFF ID</span></div>
       <div class="idmain"><img class="idpic" src="${portraitOf(d)}" alt="" style="background:${d.color}"><div class="idinfo"><b>${d.leg ? '★ ' : ''}${esc(d.name)}</b><small>${tierTag(d)} ${STAFF_TYPES[d.type].name} <button class="infob" data-act="statHelp" data-a="${d.type}" aria-label="What the stats do">?</button></small><small>${d.free ? 'Works for a share' : `$${fmt(d.wage)} a day`}</small>${actTag(d.id)}</div></div>
-      ${statLine(d, false)}${d.perk !== 'none' && d.v ? `<small class="perk">+${Math.round(d.v * 100)}% ${PERK_TXT[d.perk]}</small>` : ''}<p class="bio">"${esc(d.fact)}"</p></div>` : ''}
+      ${statLine(d, false)}${d.perk !== 'none' && d.v ? `<small class="perk">+${Math.round(d.v * 100)}% ${PERK_TXT[d.perk]}</small>` : ''}<p class="bio">"${esc(d.fact)}"</p></div><button class="btn sm gold ivSee" data-act="idvSee" data-a="${esc(d.id)}">See ${esc(csFirst(d.id))} up close</button>` : ''}
     ${d && d.type !== 'desk' && S.level >= ORDER_LEVEL ? (S.cs.crew === d.id ? `<button class="btn sm ghost" data-act="csSet" data-a="|staff">Bring ${esc(csFirst(d.id))} back from the custom shop</button>` : `<button class="btn sm" data-act="csSet" data-a="${esc(d.id)}|staff" ${busy === 'bay' || busy === 'trip' ? 'disabled' : ''}>Put ${esc(csFirst(d.id))} in the custom shop</button>${busy === 'bay' || busy === 'trip' ? '<p class="note">Free once their current job is done.</p>' : ''}`) : ''}
     ${d && S.crew.length > 1 ? (busy === 'trip' ? `<p class="note">${esc(d.name.split(' ')[0])} is on a road trip. You can let them go when they're back.</p>` : `<button class="btn sm ghost letgo" data-act="fireAsk" data-a="${esc(d.id)}">Let ${esc(d.name.split(' ')[0])} go</button>`) : ''}`;
   }
@@ -5703,7 +5706,7 @@ ACTS.hireApp = async (id) => {
   if (!spend(fee(a))) return;
   hiring = true; setTimeout(() => { hiring = false; }, 600);
   S.apps = S.apps.filter((x) => x !== a); delete a.leaves; delete a.arrived;
-  S.staff[a.id] = finishStaff(a); S.crew.push(a.id);
+  S.staff[a.id] = finishStaff(a); S.staff[a.id].since = now(); S.staff[a.id].car = cleanCareer(null); S.crew.push(a.id);
   const ach = appChars[a.id]; let from = null; if (ach) { from = ach.obj.position.clone(); delete appChars[a.id]; freeChar(ach); }
   spawnCrewChars(); const ch = crewChars[a.id]; if (ch && from) { ch.obj.position.copy(from); walkTo(ch, crewHomeSpot(a.id), () => { ch.play('idle'); arriveHome(ch, a.id, true); }); }
   AU.levelUp(); if (a.leg) confetti(); toast(`${a.name} joined the crew!`, 'good'); autoAssign(); syncApps(); if (!$('#modal').hidden && $('#modalCard .staffwin')) { staffPick = a.id; staffModal('crew'); } else if (!$('#modal').hidden && $('#modalCard .hirelist')) closeModal(); else renderSheet(); refreshNavDots(); saveSoon();
@@ -6209,7 +6212,7 @@ function blTalkLine(b, kind) {
   return kind === 'taunt' ? (t[5] || b.line || 'You think you can beat me?') : kind === 'lose' ? t[3] : t[4];
 }
 function blSpeak(b, text) {
-  if (S.muted || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+  if (S.muted || S.voice === false || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
   try {
     const t = BL_TALK[b.rank] || ['m', 1, 1], vs = TALK.voices.length ? TALK.voices : talkVoices();
     const pool = vs.filter((v) => (t[0] === 'f' ? FEM : MAL).test(v.name)), list = pool.length ? pool : vs;
@@ -6723,6 +6726,7 @@ ACTS.csCollect = () => {
   if (car) { styleCar(car, j.d); CS3D.moving++; setTimeout(() => { leaveCustoms(car); setTimeout(() => { CS3D.moving = Math.max(0, CS3D.moving - 1); }, 2600); }, 400); }
   closeModal();
   if (pay) addCoins(pay, { x: innerWidth / 2, y: innerHeight * 0.45 });
+  if (by) { wCarAdd(by, 'c'); wCarAdd(by, 'm', pay); }
   if (j.cv) { if (counts) { addXp(8); AU.coin(); cvAdd(x, 1); } else AU.error(); }
   else { S.stats.orders = (S.stats.orders || 0) + 1; addXp(15 + Math.round(score / 4)); score >= 60 ? AU.levelUp() : AU.coin(); addReview('custom', { crew: by, sc: score }); }
   const t = j.cv ? cvTpl(x ? x.id : '') : null;
@@ -6957,6 +6961,124 @@ canvas.addEventListener('pointermove', (e) => { if (!csinOn() || !CSIN.drag) ret
 const csinUp = (e) => { if (!CSIN.drag) return; CSIN.drag = null; if (csinOn()) e.stopImmediatePropagation(); };
 canvas.addEventListener('pointerup', csinUp, { capture: true }); canvas.addEventListener('pointercancel', csinUp, { capture: true });
 canvas.addEventListener('wheel', (e) => { if (csinOn()) e.stopImmediatePropagation(); }, { capture: true });
+/* ---- worker close-up: tap a worker and the camera moves in, then cuts to them alone in a lit room with their staff ID */
+const IDV = { on: false, id: null, scene: null, cam: null, ch: null, t: 0, yaw: 0, drag: null, html: '', idleT: 0, emoteT: 4, peek: null, say: '' };
+const idvOn = () => IDV.on && !RACE.active && !MG.active && !UI.view && !NET.visit;
+function idvBuild() {
+  if (IDV.scene) return;
+  const sc = new THREE.Scene(); sc.background = new THREE.Color('#1c2335'); sc.fog = new THREE.Fog('#1c2335', 12, 28);
+  sc.environment = scene.environment; sc.environmentIntensity = 0.4;
+  sc.add(new THREE.HemisphereLight('#f4f6ff', '#3a3550', 1.0));
+  const key = new THREE.DirectionalLight('#fff3df', 2.2); key.position.set(-3, 8, 6); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
+  Object.assign(key.shadow.camera, { left: -4, right: 4, top: 5, bottom: -2, near: 1, far: 24 }); key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03; sc.add(key);
+  const rim = new THREE.PointLight('#7fb0ff', 14, 10); rim.position.set(2.6, 3.4, -1.6); sc.add(rim);
+  const warm = new THREE.PointLight('#ffb36b', 6, 10); warm.position.set(3, 2, 4); sc.add(warm);
+  const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, ...o });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), M('#2a3246')); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.35, 0.12, 48), M('#ece6d4', { roughness: 0.5 })); disc.position.y = 0.06; disc.receiveShadow = true; sc.add(disc);
+  IDV.ringM = new THREE.MeshStandardMaterial({ color: '#ffcf3a', emissive: '#ffcf3a', emissiveIntensity: 0.9 });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.045, 8, 64), IDV.ringM); ring.rotation.x = Math.PI / 2; ring.position.y = 0.125; sc.add(ring);
+  // back wall with a height chart, like the wall behind an ID photo
+  const chart = canvasTex(512, 1024, (g, w, h) => {
+    g.fillStyle = '#d7dae4'; g.fillRect(0, 0, w, h); g.strokeStyle = '#8a90a4'; g.fillStyle = '#5b6176'; g.font = 'bold 34px sans-serif';
+    const ft = h / 15.3; // the wall is about 15 feet tall next to a 6 foot worker
+    for (let k = 0; k <= 30; k++) { const y = h - k * ft / 2, big = k % 2 === 0; g.lineWidth = big ? 5 : 2;
+      g.beginPath(); g.moveTo(0, y); g.lineTo(big ? 110 : 55, y); g.stroke(); g.beginPath(); g.moveTo(w, y); g.lineTo(w - (big ? 110 : 55), y); g.stroke();
+      if (big && k) g.fillText(String(k / 2) + 'ft', 120, y + 11); }
+  });
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 4.6), M('#ffffff', { map: chart, roughness: 0.9 })); wall.position.set(0, 2.3, -1.9); wall.receiveShadow = true; sc.add(wall);
+  const side = M('#323b52');
+  [-1, 1].forEach((s) => { const p = new THREE.Mesh(new THREE.BoxGeometry(2.6, 4.6, 0.2), side); p.position.set(s * 3.1, 2.3, -1.95); p.receiveShadow = true; sc.add(p); });
+  IDV.signM = new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.12 });
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.7), IDV.signM); sign.position.set(0, 4.95, -1.88); sc.add(sign);
+  // two lamps on stands, pointed at the worker
+  const lampM = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff3cf', emissiveIntensity: 1.4 }), poleM = M('#1f2633', { roughness: 0.5 });
+  [-1, 1].forEach((s) => { const g = new THREE.Group(); g.position.set(s * 2.3, 0, 1.6);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.6, 8), poleM); pole.position.y = 1.3; g.add(pole);
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.16, 0.36, 16, 1, true), poleM); head.position.y = 2.7; head.rotation.x = Math.PI / 2; head.rotation.z = 0; g.add(head);
+    const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.26, 16), lampM); bulb.position.set(0, 2.7, -0.17); bulb.rotation.y = Math.PI; g.add(bulb);
+    g.lookAt(0, 0, 0); g.rotation.x = 0; sc.add(g); });
+  IDV.scene = sc;
+  IDV.cam = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.1, 60);
+}
+function idvSign() {
+  const b = cleanBrand(S.brand), key = b.name + '|' + (STAFF_TYPES[crewDef(IDV.id).type] || {}).color;
+  if (IDV.signKey === key) return; IDV.signKey = key;
+  if (IDV.signM.map) IDV.signM.map.dispose();
+  IDV.signM.map = signTex((b.name + ' staff').toUpperCase().slice(0, 28), STAFF_TYPES[crewDef(IDV.id).type].color || '#2d6cdf', '#ffffff', 1024, 200); IDV.signM.needsUpdate = true;
+}
+function idvSetChar() {
+  if (IDV.ch) { freeChar(IDV.ch); IDV.ch = null; }
+  const d = crewDef(IDV.id); if (!d) return;
+  const ch = makeChar(d.model, 2.25, d.color, lookFor(d)); ch.noFx = true; if (ch.setTool) ch.setTool(toolLevel());
+  ch.obj.position.set(0, 0.12, 0); ch.obj.rotation.y = 0; ch.play('emote-yes'); setTimeout(() => { if (IDV.ch === ch) ch.play('idle'); }, 1500); IDV.scene.add(ch.obj); IDV.ch = ch;
+  IDV.yaw = 0.35; IDV.emoteT = 6; IDV.ringM.color.set(wTier(d).col); IDV.ringM.emissive.set(wTier(d).col); idvSign();
+}
+function idvOpen(id) {
+  if (!S.crew.includes(id) || !crewDef(id) || RACE.active || MG.active) return;
+  if (UI.view) closeSheet(); if (!$('#modal').hidden) closeModal();
+  if (CSIN.on) csinLeave();
+  idvBuild(); IDV.id = id; IDV.on = true; IDV.t = 0; IDV.peek = null; idvSetChar();
+  document.body.classList.add('idv'); IDV.html = ''; idvPanel(true);
+}
+function idvLeave() {
+  if (!IDV.on) return;
+  IDV.on = false; document.body.classList.remove('idv'); const p = $('#idvCard'); if (p) p.hidden = true;
+  if (IDV.ch) { freeChar(IDV.ch); IDV.ch = null; }
+  const ch = crewChars[IDV.id]; if (ch && ch.obj.visible) camFocus(ch.obj.position.clone(), 1.6);
+}
+ACTS.idvBack = () => { AU.click(); idvLeave(); };
+ACTS.idvCard = () => { AU.click(); const id = IDV.id; idvLeave(); staffPick = id; staffModal('crew'); };
+ACTS.idvSee = (id) => { AU.click(); idvOpen(id || staffPick); };
+ACTS.idvStep = (dir) => { const i = S.crew.indexOf(IDV.id), n = S.crew.length; if (n < 2) return; AU.click(); IDV.id = S.crew[(i + (Number(dir) || 1) + n) % n]; IDV.say = ''; idvSetChar(); IDV.html = ''; idvPanel(true); };
+// career totals, kept with each worker in the save
+function wCar(id) { const w = S.staff && S.staff[id]; if (!w) return null; return w.car || (w.car = { j: 0, h: 0, m: 0, c: 0, r: 0, rw: 0, t: 0 }); }
+function wCarAdd(id, k, n = 1) { const c = id && id !== 'you' ? wCar(id) : null; if (c) c[k] = (c[k] || 0) + n; }
+function cleanCareer(x) { const o = { j: 0, h: 0, m: 0, c: 0, r: 0, rw: 0, t: 0 }; if (x && typeof x === 'object') for (const k in o) o[k] = Math.max(0, Math.floor(Number(x[k]) || 0)); o.rw = Math.min(o.rw, o.r); return o; }
+const idNum = (id) => { let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return 'LL-' + String(h % 90000 + 10000); };
+function idvPanelH() { const p = $('#idvCard'); return p && !p.hidden ? Math.min(innerHeight * 0.6, p.offsetHeight + 16) : 0; }
+function idvPanel(force) {
+  let p = $('#idvCard'); if (!p) { p = document.createElement('div'); p.id = 'idvCard'; $('#app').appendChild(p); }
+  const id = IDV.id, d = crewDef(id); if (!d) { idvLeave(); return; }
+  const c = wCar(id) || cleanCareer(null), T = STAFF_TYPES[d.type], tier = wTier(d), main = T.stat;
+  const days = Math.max(0, Math.floor((now() - (d.since || now())) / 86400000));
+  const bars = STAT_KEYS.filter((k) => k !== 'scout' || d.type === 'desk').map((k) => { const v = d.st[k] || 0;
+    return `<div class="ivSt ${k === main ? 'main' : ''}"><span>${STAT_NAMES[k]}</span><i><b style="width:${v}%"></b></i><em>${v}<small>${gradeOf(v)}</small></em></div>`; }).join('');
+  const facts = [['Jobs done', fmt(c.j)], ['Jobs helped', fmt(c.h)], ['Money made', '$' + fmt(c.m)], ['Custom builds', fmt(c.c)],
+    d.type === 'racer' || c.r ? ['Races won', `${fmt(c.rw)} of ${fmt(c.r)}`] : null, ['Road trips', fmt(c.t)],
+    ['Days on crew', fmt(days)], ['Wage', d.free ? 'Profit share' : `$${fmt(d.wage)} a day`]].filter(Boolean);
+  const [act, ac] = crewActivity(id), n = S.crew.length;
+  const html = `<div class="ivTop" style="--ic:${T.color || d.color}"><span>${esc(cleanBrand(S.brand).name)}</span><span>STAFF ID · ${idNum(id)}</span></div>
+    <div class="ivHead"><div><b>${d.leg ? '★ ' : ''}${esc(d.name)}</b><small>${tierTag(d)} ${esc(T.name)} · main skill ${gradeOf(d.st[main] || 0)}</small></div>${n > 1 ? `<span class="ivNav"><button class="btn ghost sm" data-act="idvStep" data-a="-1" aria-label="Previous worker">‹</button><button class="btn ghost sm" data-act="idvStep" data-a="1" aria-label="Next worker">›</button></span>` : ''}</div>
+    <div class="ivNow"><span class="actTag" style="--ac:${ac}">${esc(act === 'Nothing' ? 'Free right now' : act)}</span>${d.perk !== 'none' && d.v ? `<small class="perk">+${Math.round(d.v * 100)}% ${PERK_TXT[d.perk]}</small>` : ''}</div>
+    <div class="ivStats">${bars}</div>
+    <div class="ivCar">${facts.map(([k, v]) => `<span><small>${k}</small><b>${v}</b></span>`).join('')}</div>
+    ${d.fact ? `<p class="bio">"${esc(d.fact)}"</p>` : ''}
+    <div class="acts"><button class="btn ghost sm" data-act="idvBack">Back to the shop</button><button class="btn sm" data-act="idvCard">Jobs and options</button></div>`;
+  p.style.setProperty('--rc', tier.col);
+  if (html !== IDV.html || force) { IDV.html = html; p.innerHTML = html; bindActions(p); }
+  p.hidden = !IDV.on;
+}
+const _iv = new THREE.Vector3();
+function idvTick(dt) {
+  IDV.t += dt; const ch = IDV.ch; if (!ch || !S.crew.includes(IDV.id)) { idvLeave(); return; }
+  if (!IDV.drag) { IDV.idleT += dt; if (IDV.idleT > 4) IDV.yaw = lerpAngle(IDV.yaw, 0.35 + Math.sin(IDV.t * 0.35) * 0.35, 1 - Math.pow(0.5, dt)); }
+  ch.obj.rotation.y = IDV.yaw;
+  IDV.emoteT -= dt; if (IDV.emoteT <= 0) { IDV.emoteT = rand(7, 12); ch.play('emote-yes'); setTimeout(() => { if (IDV.ch === ch) ch.play('idle'); }, 1500); }
+  const P = idvPanelH(), W = innerWidth, H = innerHeight;
+  IDV.cam.aspect = W / (H + P); IDV.cam.setViewOffset(W, H + P, 0, P, W, H); IDV.cam.updateProjectionMatrix();
+  // a slow push in from wide to a full-length portrait
+  // fit the whole worker in the space above the card, whatever the screen shape
+  const tn = 2 * Math.tan(THREE.MathUtils.degToRad(16)), vis = Math.max(140, H - P), fullH = 2.5 * (H + P) / vis;
+  const dist = Math.max(fullH / tn, 1.9 / (tn * W / (H + P))) * (1 + 0.5 * Math.exp(-IDV.t * 2.2));
+  IDV.cam.position.set(Math.sin(-0.08) * dist, 1.35 + 0.4 * Math.exp(-IDV.t * 2.2), dist); IDV.cam.lookAt(_iv.set(0, 1.05, 0));
+  if ((IDV.pt = (IDV.pt || 0) + dt) > 0.5) { IDV.pt = 0; idvPanel(); }
+}
+canvas.addEventListener('pointerdown', (e) => { if (!idvOn()) return; e.stopImmediatePropagation(); try { canvas.setPointerCapture(e.pointerId); } catch (_) {} IDV.drag = { x: e.clientX, y0: IDV.yaw, moved: false }; IDV.idleT = 0; }, { capture: true });
+canvas.addEventListener('pointermove', (e) => { if (!idvOn() || !IDV.drag) return; e.stopImmediatePropagation(); if (Math.abs(e.clientX - IDV.drag.x) > 6) IDV.drag.moved = true; IDV.yaw = IDV.drag.y0 + (e.clientX - IDV.drag.x) * 0.012; IDV.idleT = 0; }, { capture: true });
+const idvUp = (e) => { if (!IDV.drag) return; const tap = !IDV.drag.moved; IDV.drag = null; if (!idvOn()) return; e.stopImmediatePropagation(); if (tap && IDV.ch && e.type === 'pointerup') { IDV.ch.play('emote-yes'); IDV.emoteT = 6; AU.click(); setTimeout(() => { if (IDV.ch) IDV.ch.play('idle'); }, 1500); } };
+canvas.addEventListener('pointerup', idvUp, { capture: true }); canvas.addEventListener('pointercancel', idvUp, { capture: true });
+canvas.addEventListener('wheel', (e) => { if (idvOn()) e.stopImmediatePropagation(); }, { capture: true });
 function csAssign(id, quiet) {
   const old = csCrew();
   if (!id || id === old) S.cs.crew = null;
@@ -7470,8 +7592,9 @@ $('#goalBtn').onclick = () => { AU.init(); AU.click(); openGoals(); };
 $('#menuBtn').onclick = () => {
   AU.init(); AU.click();
   modal(`<h3>Lugnut Lane</h3><p>Level ${S.level} · ${S.stats.jobs} jobs done · $${fmt(S.stats.earned)} earned${S.minis ? ` · ${S.minis} mini car${S.minis === 1 ? '' : 's'} found` : ''}</p>
-  <div class="acts menuSw"><button class="btn ghost sm" data-act="toggleMute">Sound ${S.muted ? 'off' : 'on'}</button><button class="btn ghost sm" data-act="gfx">${GFX.level === 'low' ? 'Detail low' : 'Detail high'}</button>${SNOW.season ? `<button class="btn ghost sm" data-act="snow">Snow ${SNOW.pref}</button>` : ''}</div>
+  <div class="acts menuSw"><button class="btn ghost sm" data-act="toggleMute">Sound ${S.muted ? 'off' : 'on'}</button><button class="btn ghost sm" data-act="toggleVoice">Voices ${S.voice === false ? 'off' : 'on'}</button><button class="btn ghost sm" data-act="gfx">${GFX.level === 'low' ? 'Detail low' : 'Detail high'}</button>${SNOW.season ? `<button class="btn ghost sm" data-act="snow">Snow ${SNOW.pref}</button>` : ''}</div>
   <label class="musicSl">🎵 Shop music<input type="range" min="0" max="100" step="5" value="${Math.round(MUSIC.level() * 100)}" data-music><small>${MUSIC.level() ? Math.round(MUSIC.level() * 100) + '%' : 'Off'}</small></label>
+  <label class="musicSl">🔊 Sound effects<input type="range" min="0" max="100" step="5" value="${Math.round((Number.isFinite(S.sfx) ? S.sfx : 1) * 100)}" data-sfx><small>${S.sfx === 0 ? 'Off' : Math.round((Number.isFinite(S.sfx) ? S.sfx : 1) * 100) + '%'}</small></label>
   <div class="acts" style="flex-direction:column"><button class="btn ghost wide" data-act="howTo">How to play</button><button class="btn ghost wide" data-act="backup">Back up or move my save</button>${window.LUGNUT_NET ? `<button class="btn ghost wide" data-act="myName">My name for friends</button>` : ''}<button class="btn ghost wide" data-act="credits">Credits</button><button class="btn red wide" data-act="resetAsk">Start over</button><button class="btn wide" data-act="closeModal">Done</button></div>`);
 };
 $('#lvl').onclick = () => { if (adminTap()) return; AU.init(); AU.click(); const need = xpNeed(S.level); const next = unlocksAt(S.level + 1); modal(`<div class="burst">${S.level}</div><h3>Level ${S.level}</h3><p>${S.level >= MAX_LEVEL ? 'Max level. Legend status.' : `${fmt(need - S.xp)} XP to level ${S.level + 1}`}</p>${next.length ? `<p>Next level unlocks:</p><ul>${next.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="acts"><button class="btn" data-act="closeModal">Got it</button></div>`); };
@@ -7495,6 +7618,7 @@ ACTS.loadSave = () => {
   } catch (e) { toast("That code didn't work", 'bad'); AU.error(); }
 };
 ACTS.gfx = () => { const lv = GFX.level === 'low' ? 'high' : 'low'; GFX.pref = lv; try { localStorage.setItem('lugnut-gfx', lv); } catch (e) { /* */ } setGfx(lv); AU.click(); $('#menuBtn').click(); };
+ACTS.toggleVoice = () => { S.voice = S.voice === false; if (!S.voice) { try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* none */ } } AU.click(); saveSoon(); $('#menuBtn').click(); };
 ACTS.toggleMute = () => { S.muted = !S.muted; AU.setMuted(S.muted); saveSoon(); $('#menuBtn').click(); };
 ACTS.howTo = () => modal(`<h3>How to play</h3><ul>
 <li>Tap a bay or a waiting customer to start a job. Tap the cash by the bay when it's done.</li>
@@ -7634,7 +7758,7 @@ canvas.addEventListener('pointerup', endPointer);
 // Pinch with two fingers anywhere over the game, even when a finger lands on a name tag or timer bubble
 // (those take the pointer for themselves, so the canvas alone would only ever see one finger and drag).
 const PINCH = { on: false, d0: 0, z0: 1 };
-const pinchSpot = (e) => !RACE.active && !MG.active && !workOn() && !csinOn() && camState.scene && ![...e.touches].some((t) => t.target && t.target.closest && t.target.closest('#sheet, #modal, #nav, #diy, #mg, #hud, input'));
+const pinchSpot = (e) => !RACE.active && !MG.active && !workOn() && !csinOn() && !idvOn() && camState.scene && ![...e.touches].some((t) => t.target && t.target.closest && t.target.closest('#sheet, #modal, #nav, #diy, #mg, #hud, input'));
 const touchGap = (e) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
 window.addEventListener('touchstart', (e) => {
   if (e.touches.length !== 2 || !pinchSpot(e)) return;
@@ -7782,11 +7906,8 @@ function crewTap(id) {
   const atBay = ch.atBay !== -1, walking = [...movers].some((m) => m.obj === ch.obj);
   const pool = atBay ? CREW_LINES.bay : S.twirl === id ? CREW_LINES.twirl : d.raceCd > now() ? CREW_LINES.tired : [...CREW_LINES.any, ...(CREW_LINES[d.type] || [])];
   if (!atBay && !walking && S.twirl !== id && !ch.gag) { ch.play('emote-yes'); setTimeout(() => { if (ch.atBay === -1 && ch.cur !== 'walk' && ![...movers].some((m) => m.obj === ch.obj)) ch.play('idle'); }, 1500); }
-  const L = makeLabel('think crewsay', () => { AU.click(); if (crewBubble) { crewBubble.L.remove(); crewBubble = null; } staffPick = id; staffModal('crew'); });
-  L.set(`<b>${esc(csFirst(id))}</b> ${esc(pick(pool))}<small>Tap for their card</small>`);
-  const b = { L, ch, t: performance.now() }; crewBubble = b;
-  const step = (t) => { if (crewBubble !== b) return; if (t - b.t > 3600 || !ch.obj.visible || RACE.active) { L.remove(); crewBubble = null; return; } L.pos.copy(ch.obj.position).setY(ch.obj.position.y + 2.05); requestAnimationFrame(step); };
-  L.pos.copy(ch.obj.position).setY(ch.obj.position.y + 2.05); requestAnimationFrame(step);
+  IDV.peek = id; camFocus(ch.obj.position.clone().setY(0.9), 2.7);
+  setTimeout(() => { if (IDV.peek === id && !RACE.active && !MG.active) idvOpen(id); else if (IDV.peek === id) IDV.peek = null; }, 620);
 }
 
 /* ------------------------------------------------------------------ day / night by local clock */
@@ -7915,7 +8036,7 @@ async function startRace0(tier, opts = {}) {
   if (bl) { oppDef = carDef(bl.car); ohp = blHp(bl); opi = blPi(bl); }
   await need(['car:' + md.model, 'car:' + oppDef.model]);
   R = {
-    tier, phase: 'pre', t: 0, light: -1, me: makeRacer(ms.hp * myFit.mult * dMult, me.tires, me.gear, me.nitro, null, bmOf(me)), op: bl ? makeRacer(ohp * FIT[fitFor(oppDef.model, rtype)].mult, bl.tires, bl.gear, bl.nitro, bl.ai, bl.bm) : makeRacer(ohp, look ? look.tires : otires, look ? look.gear : ogear, look ? look.nitro || 0 : onitro, tier.ai), bl,
+    drv, tier, phase: 'pre', t: 0, light: -1, me: makeRacer(ms.hp * myFit.mult * dMult, me.tires, me.gear, me.nitro, null, bmOf(me)), op: bl ? makeRacer(ohp * FIT[fitFor(oppDef.model, rtype)].mult, bl.tires, bl.gear, bl.nitro, bl.ai, bl.bm) : makeRacer(ohp, look ? look.tires : otires, look ? look.gear : ogear, look ? look.nitro || 0 : onitro, tier.ai), bl,
     live: opts.live ? { ...opts.live } : null, cash: !!opts.cash && !opts.bl && !opts.live, wager: opts.opp && !opts.bl ? wagerOk(opts.wager) : 0,
     oppName: bl ? `#${bl.rank} ${bl.name}` : opts.opp ? opts.opp.name : pick(RIVALS), oppPi: opi, jump: false, greenAt: 0, result: null, msgT: 0,
   };
@@ -8207,6 +8328,7 @@ function finishRace(reason) {
   if (win && t.id === 'live') S.stats.liveWins = (S.stats.liveWins || 0) + 1;
   if (R.live) { if (reason === 'jump') { R.jump = true; liveReport(); } else liveReport(); }
   if (win) { S.stats.wins++; purse = R.cash ? cashPay(t) : t.purse; }
+  if (R.drv && R.drv !== 'you' && reason !== 'jump') { wCarAdd(R.drv, 'r'); if (win) { wCarAdd(R.drv, 'rw'); wCarAdd(R.drv, 'm', purse); } }
   // best time on the 1 km track, from any clean finish (the old quarter-mile and half-mile bests stay in the save but are no longer shown)
   const prevBest = S.stats.long; R.newBest = false;
   if (reason !== 'jump' && me.finished && me.et > 5 && me.et < 90 && (!prevBest || me.et < prevBest)) { S.stats.long = me.et; R.newBest = !!prevBest; }
@@ -9513,7 +9635,7 @@ function frame() {
     if (key !== CASINO_BULBS.userData.ph) { CASINO_BULBS.userData.ph = key; const c = casBulbCol; // only when the pattern steps, not every frame
       for (let i = 0; i < 14; i++) CASINO_BULBS.setColorAt(i, c.set(fl ? (a % 2 ? ['#ffcf3d', '#ff5a3d', '#4cc276', '#3da0ff'][(i + a) % 4] : '#2a2140') : (i + a) % 3 ? '#fff3b0' : '#ff5a3d'));
       CASINO_BULBS.instanceColor.needsUpdate = true; } }
-  Object.values(crewChars).forEach((ch) => { if (ch.label) { ch.label.pos.set(ch.obj.position.x, 1.75, ch.obj.position.z); ch.label.show = ch.obj.visible && camState.zoom > 1.3; } });
+  Object.values(crewChars).forEach((ch) => { if (ch.label) { ch.label.pos.set(ch.obj.position.x, 1.75, ch.obj.position.z); ch.label.show = ch.obj.visible && IDV.peek === ch.id; } });
   trafficT -= dt;
   if (trafficT <= 0) { trafficT = rand(2.2, 6); spawnTraffic(); }
   trafTick(dt); fbTick(dt); miniTick(); loungeTick(dt); futureTick(dt); podiumTick(dt); dressTick(dt);
@@ -9531,7 +9653,7 @@ function frame() {
   // shadows only need refreshing every few frames (and every frame while cars drive)
   shadowF++; if (movers.size > 0 || FB.on || TRAF.length || shadowF % 2 === 0) renderer.shadowMap.needsUpdate = true; // every frame while cars drive, so their shadows never stutter
   if (!WORK.on && !WORK.entering && UI.view && UI.view.title === 'My Cars' && /^(style|parts|perf)$/.test(UI.view.tab)) workEnter();
-  if (workOn()) { workTick(dt); draw(WORK.scene, WORK.cam); } else if (csinOn()) { csinTick(dt); draw(CSIN.scene, CSIN.cam); } else { if (WORK.on && !(UI.view && UI.view.title === 'My Cars')) workLeave(); if (CSIN.on) csinLeave(); draw(scene, cam); }
+  if (workOn()) { workTick(dt); draw(WORK.scene, WORK.cam); } else if (idvOn()) { idvTick(dt); draw(IDV.scene, IDV.cam); } else if (csinOn()) { csinTick(dt); draw(CSIN.scene, CSIN.cam); } else { if (WORK.on && !(UI.view && UI.view.title === 'My Cars')) workLeave(); if (CSIN.on) csinLeave(); if (IDV.on) idvLeave(); draw(scene, cam); }
   fpsWatch(dt);
 }
 
