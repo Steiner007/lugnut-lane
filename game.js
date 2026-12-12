@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218h';
-import * as RP from './race.js?v=20261218h';
+} from './data.js?v=20261218i';
+import * as RP from './race.js?v=20261218i';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -335,6 +335,7 @@ function saveJSON() {
 let PV = null; // { uid, orig, cost, label, xp }
 function pvStart(c, patch, cost, label, xp = 0) {
   if (PV) pvCancel(true);
+  if (NEON.pv) neonCancel(true);
   // you can always try a look on, even before you can pay for it; only Yes needs the cash
   const orig = {}; for (const k in patch) orig[k] = c[k];
   for (const k in patch) { if (patch[k] === undefined) delete c[k]; else c[k] = patch[k]; }
@@ -344,7 +345,7 @@ function pvStart(c, patch, cost, label, xp = 0) {
 function pvBar() {
   let b = $('#pvBar');
   document.body.classList.toggle('previewing', !!PV); // the sheet steps aside so the whole car shows
-  if (!PV) { if (b) b.hidden = true; return; }
+  if (!PV) { if (NEON.pv) return neonBar(); if (b) b.hidden = true; return; }
   if (!b) { b = document.createElement('div'); b.id = 'pvBar'; $('#app').appendChild(b); }
   b.innerHTML = `<div class="pvTxt"><span><b>${esc(PV.label)}</b>${PV.cost ? ` · $${fmt(PV.cost)}` : ''}</span><small>Are you sure?</small></div><button class="btn ghost sm" data-act="pvCancel">No</button>${PV.cost && S.coins < PV.cost ? `<button class="btn sm short" data-act="pvBuy">Need $${fmt(PV.cost - S.coins)}</button>` : `<button class="btn sm" data-act="pvBuy">Yes</button>`}`;
   b.hidden = false; bindActions(b);
@@ -1966,6 +1967,7 @@ function rebuildCarsRoom() {
   carsRoomG = new THREE.Group(); carsRoomG.name = 'carsRoom';
   world.children.slice(n0).forEach((o) => carsRoomG.add(o));
   world.add(carsRoomG);
+  neonBuild();
   if (typeof syncLot === 'function' && S && S.cars) { for (const [, e] of lotCars) if (!e.car.driving) e.car.root.position.set(0, -50, 0); syncLot(); }
 }
 function buildCarsRoomLv(lv) {
@@ -2015,7 +2017,7 @@ function buildCarsRoomLv(lv) {
   place('furn:pottedPlant', cx + W / 2 - 0.7, backZ + 0.7, 1.8);
   if (lv === 2) {
     // neon strip along the back wall and a turning podium up front for your favorite car
-    const neon = new THREE.Mesh(new THREE.BoxGeometry(W - 1, 0.08, 0.08), new THREE.MeshStandardMaterial({ color: '#1fd1b2', emissive: '#1fd1b2', emissiveIntensity: 3 })); neon.position.set(cx, 2.3, backZ + 0.25); world.add(neon);
+    const neon = new THREE.Mesh(new THREE.BoxGeometry(W - 1, 0.08, 0.08), new THREE.MeshStandardMaterial({ color: '#1fd1b2', emissive: '#1fd1b2', emissiveIntensity: 3 })); neon.position.set(cx, 2.3, backZ + 0.25); neon.name = 'stockNeon'; world.add(neon);
     place('furn:pottedPlant', cx - W / 2 + 0.7, cz + D / 2 - 0.7, 1.8);
     const px = cx + 2.8, pz = cz + D / 2 - 4.3;
     const base = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.15, 0.3, 40), mat('#1f2633', { roughness: 0.3, metalness: 0.6 })); base.position.set(px, 0.15, pz); base.castShadow = true; base.receiveShadow = true; world.add(base);
@@ -2036,6 +2038,170 @@ function syncPodium() {
   PODIUM.car = makeCar(d.model, c); PODIUM.disc.add(PODIUM.car.root); PODIUM.key = key; PODIUM.uid = c.uid;
 }
 function podiumTick(dt) { if (PODIUM.disc && camState.scene === 'cars') PODIUM.disc.rotation.y += dt * 0.4; }
+
+/* ------------------------------------------------------------------ garage neon (Dec 12, Jordan): light strips and neon signs for
+   My Cars, tried on the wall first, then bought. Bought ones swap in and out for free. */
+const NEON_STRIPS = [
+  { id: 'teal', name: 'Teal', col: '#1fd1b2', c: 2500, l: 1 },
+  { id: 'pink', name: 'Pink', col: '#ff3d9a', c: 2500, l: 1 },
+  { id: 'purple', name: 'Purple', col: '#a45bff', c: 2500, l: 1 },
+  { id: 'red', name: 'Red', col: '#ff3b3b', c: 2500, l: 1 },
+  { id: 'blue', name: 'Blue', col: '#2f8bff', c: 2500, l: 1 },
+  { id: 'green', name: 'Green', col: '#3dff7a', c: 2500, l: 1 },
+  { id: 'gold', name: 'Gold', col: '#ffc21f', c: 4000, l: 4 },
+  { id: 'rainbow', name: 'Rainbow', col: 'rainbow', c: 12000, l: 10 },
+];
+const NEON_SIGNS = [
+  { id: 'turbo', name: 'TURBO', txt: 'TURBO', col: '#ff3d9a', c: 4000, l: 1 },
+  { id: 'nitro', name: 'NITRO', txt: 'NITRO', col: '#2fd4ff', c: 4000, l: 1 },
+  { id: 'open', name: 'OPEN 24/7', txt: 'OPEN 24/7', col: '#ff4040', c: 3000, l: 1 },
+  { id: 'bolt', name: 'Lightning bolt', shape: 'bolt', col: '#ffe14a', c: 5000, l: 3 },
+  { id: 'wrench', name: 'Wrench', shape: 'wrench', col: '#3dff7a', c: 5000, l: 3 },
+  { id: 'drift', name: 'DRIFT KING', txt: 'DRIFT KING', col: '#b46bff', c: 6000, l: 5 },
+  { id: 'flame', name: 'Flame', shape: 'flame', col: '#ff7a1a', c: 7000, l: 6 },
+  { id: 'throttle', name: 'FULL THROTTLE', txt: 'FULL THROTTLE', col: '#ffb020', c: 8000, l: 8 },
+  { id: 'lugnut', name: 'LUGNUT LANE', txt: 'LUGNUT LANE', col: '#1fd1b2', c: 10000, l: 10 },
+];
+var NEON = { g: null, strip: [], halo: [], light: null, signs: [null, null], signKey: ['', ''], pv: null, slot: 0, hue: 0, tex: {} };
+function neonState() {
+  let n = S.neon;
+  if (!n || typeof n !== 'object') n = S.neon = {};
+  if (!Array.isArray(n.own)) n.own = [];
+  n.own = n.own.filter((id) => typeof id === 'string' && (NEON_STRIPS.some((x) => 'strip:' + x.id === id) || NEON_SIGNS.some((x) => 'sign:' + x.id === id)));
+  if (n.strip && !n.own.includes('strip:' + n.strip)) n.strip = null;
+  if (!Array.isArray(n.signs)) n.signs = [null, null];
+  n.signs = [0, 1].map((k) => (n.signs[k] && n.own.includes('sign:' + n.signs[k]) ? n.signs[k] : null));
+  return n;
+}
+// what the wall shows right now: what you own and put up, with a try-on on top
+function neonEff() {
+  const n = neonState(), e = { strip: n.strip || null, signs: n.signs.slice() };
+  if (NEON.pv) { if (NEON.pv.kind === 'strip') e.strip = NEON.pv.id; else { const o = e.signs.indexOf(NEON.pv.id); if (o >= 0) e.signs[o] = null; e.signs[NEON.pv.slot] = NEON.pv.id; } }
+  return e;
+}
+function neonGlowTex() {
+  if (NEON.tex.halo) return NEON.tex.halo;
+  return (NEON.tex.halo = canvasTex(64, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,.75)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }));
+}
+function neonPaths(g, shape, w, h) {
+  const cx = w / 2, cy = h / 2;
+  g.beginPath();
+  if (shape === 'bolt') { const P = [[40, -150], [-70, 15], [5, 15], [-40, 150], [80, -25], [5, -25], [40, -150]]; P.forEach(([x, y], i) => (i ? g.lineTo(cx + x, cy + y) : g.moveTo(cx + x, cy + y))); g.closePath(); }
+  else if (shape === 'wrench') {
+    const hx = cx - 170, hy = cy, r = 80, ax = r * Math.cos(2.55), ay = r * Math.sin(2.55);
+    g.moveTo(hx + ax, hy - ay); g.lineTo(hx - 22, hy - 24); g.lineTo(hx - 22, hy + 24); g.lineTo(hx + ax, hy + ay); // the jaw
+    g.arc(hx, hy, r, 2.55, 0.33, true); g.lineTo(cx + 210, hy + 26); g.arc(cx + 210, hy, 26, Math.PI / 2, -Math.PI / 2, true); g.lineTo(hx + r * Math.cos(0.33), hy - r * Math.sin(0.33)); g.arc(hx, hy, r, -0.33, -2.55, true);
+    g.moveTo(cx + 230, hy); g.arc(cx + 210, hy, 9, 0, Math.PI * 2);
+  } else if (shape === 'flame') {
+    g.moveTo(cx, cy + 150); g.bezierCurveTo(cx - 130, cy + 150, cx - 150, cy + 30, cx - 80, cy - 50); g.bezierCurveTo(cx - 60, cy - 10, cx - 40, cy, cx - 30, cy + 10);
+    g.bezierCurveTo(cx - 40, cy - 70, cx - 10, cy - 120, cx + 20, cy - 160); g.bezierCurveTo(cx + 30, cy - 90, cx + 140, cy - 40, cx + 120, cy + 50); g.bezierCurveTo(cx + 110, cy + 120, cx + 60, cy + 150, cx, cy + 150); g.closePath();
+    g.moveTo(cx, cy + 115); g.bezierCurveTo(cx - 50, cy + 115, cx - 60, cy + 60, cx - 20, cy + 20); g.bezierCurveTo(cx, cy + 50, cx + 30, cy + 40, cx + 30, cy + 10); g.bezierCurveTo(cx + 60, cy + 50, cx + 55, cy + 115, cx, cy + 115);
+  }
+}
+function neonSignTex(it) {
+  if (NEON.tex[it.id]) return NEON.tex[it.id];
+  const t = canvasTex(1024, 384, (g, w, h) => {
+    g.lineJoin = g.lineCap = 'round'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let fs = 200; g.font = `400 ${fs}px Bungee, Impact, sans-serif`;
+    if (it.txt) { const tw = g.measureText(it.txt).width; if (tw > w * 0.9) { fs = Math.floor(fs * (w * 0.9) / tw); g.font = `400 ${fs}px Bungee, Impact, sans-serif`; } }
+    const draw = (blur, lw, col, alpha) => {
+      g.save(); g.globalAlpha = alpha; g.shadowColor = it.col; g.shadowBlur = blur;
+      if (it.txt) { g.lineWidth = lw; g.strokeStyle = col; g.fillStyle = col; if (lw) g.strokeText(it.txt, w / 2, h / 2 + 6); else g.fillText(it.txt, w / 2, h / 2 + 6); }
+      else { neonPaths(g, it.shape, w, h); g.lineWidth = lw || 6; g.strokeStyle = col; g.stroke(); }
+      g.restore();
+    };
+    g.translate(w / 2, h / 2); g.scale(it.txt ? 1 : 1.12, it.txt ? 1 : 1.12); g.translate(-w / 2, -h / 2);
+    draw(60, it.txt ? 22 : 40, it.col, 0.7); draw(30, it.txt ? 12 : 26, it.col, 1); draw(14, it.txt ? 0 : 16, it.col, 1); draw(4, it.txt ? 0 : 7, '#ffffff', 0.9);
+    if (it.txt) { g.save(); g.globalAlpha = 0.9; g.fillStyle = '#fff'; g.shadowColor = it.col; g.shadowBlur = 8; g.font = g.font; g.fillText(it.txt, w / 2, h / 2 + 6); g.restore(); g.save(); g.globalAlpha = 0.45; g.fillStyle = it.col; g.fillText(it.txt, w / 2, h / 2 + 6); g.restore(); }
+  });
+  return (NEON.tex[it.id] = t);
+}
+function neonSlotX(k) { return CARS_X + (k ? 1 : -1) * (garageW() / 4 + 0.6); }
+function neonBuild() {
+  if (!carsRoomG) return;
+  const W = garageW(), D = garageD(), backZ = -D / 2, cx = CARS_X;
+  const g = new THREE.Group(); g.name = 'neon'; carsRoomG.add(g);
+  NEON.g = g; NEON.strip = []; NEON.halo = []; NEON.signs = [null, null]; NEON.signKey = ['', ''];
+  const tubeM = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
+  const haloM = new THREE.MeshBasicMaterial({ color: '#ffffff', map: neonGlowTex(), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const tube = (len, x, y, z, ry) => {
+    const t = new THREE.Mesh(new THREE.BoxGeometry(len, 0.07, 0.07), tubeM); t.position.set(x, y, z); t.rotation.y = ry; g.add(t); NEON.strip.push(t);
+    const hl = new THREE.Mesh(new THREE.PlaneGeometry(len + 0.3, 0.9), haloM); hl.position.set(x, y, z); hl.rotation.y = ry; g.add(hl); NEON.halo.push(hl);
+  };
+  tube(W - 1, cx, 2.35, backZ + 0.26, 0); // along the top of the back wall
+  tube(W - 1, cx, 0.08, backZ + 0.26, 0); // and along the floor under it
+  tube(D - 2, cx - W / 2 + 0.26, 2.35, 0, Math.PI / 2); // both side walls
+  tube(D - 2, cx + W / 2 - 0.26, 2.35, 0, -Math.PI / 2);
+  NEON.tubeM = tubeM; NEON.haloM = haloM;
+  NEON.light = new THREE.PointLight('#ffffff', 0, W + 6, 1.4); NEON.light.position.set(cx, 2.4, backZ + 2.2); g.add(NEON.light);
+  neonSync();
+}
+function neonSync() {
+  if (!NEON.g || !S) return;
+  const e = neonEff(), st = NEON_STRIPS.find((x) => x.id === e.strip);
+  NEON.strip.concat(NEON.halo).forEach((m) => { m.visible = !!st; });
+  if (st && st.col !== 'rainbow') { NEON.tubeM.color.set(st.col); NEON.haloM.color.set(st.col); }
+  NEON.light.intensity = st ? 7 : 0; if (st && st.col !== 'rainbow') NEON.light.color.set(st.col);
+  const stock = carsRoomG && carsRoomG.getObjectByName('stockNeon'); if (stock) stock.visible = !st;
+  const backZ = -garageD() / 2;
+  for (let k = 0; k < 2; k++) {
+    const id = e.signs[k] || '', key = id + '|' + garageLv();
+    if (NEON.signKey[k] === key) continue;
+    if (NEON.signs[k]) { NEON.g.remove(NEON.signs[k]); NEON.signs[k].traverse((o) => { if (o.geometry) o.geometry.dispose(); }); NEON.signs[k] = null; }
+    NEON.signKey[k] = key; const it = NEON_SIGNS.find((x) => x.id === id); if (!it) continue;
+    const sg = new THREE.Group(); sg.position.set(neonSlotX(k), 3.05, backZ + 0.24);
+    const w = Math.min(3.4, garageW() / 4 - 0.6), h = w * 0.375;
+    const board = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, h + 0.06, 0.04), new THREE.MeshStandardMaterial({ color: '#14181f', roughness: 0.3, metalness: 0.1, transparent: true, opacity: 0.88 })); sg.add(board);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: neonSignTex(it), transparent: true, depthWrite: false, toneMapped: false })); face.position.z = 0.03; sg.add(face);
+    NEON.g.add(sg); NEON.signs[k] = sg;
+  }
+}
+function neonTick(dt) {
+  if (!NEON.g) return;
+  NEON.g.visible = !NET.visit;
+  if (!NEON.g.visible || camState.scene !== 'cars' || !S) return;
+  const e = neonEff();
+  if (e.strip === 'rainbow') { NEON.hue = (NEON.hue + dt * 0.09) % 1; NEON.tubeM.color.setHSL(NEON.hue, 1, 0.55); NEON.haloM.color.setHSL(NEON.hue, 1, 0.55); NEON.light.color.setHSL(NEON.hue, 1, 0.55); }
+  // a soft buzz in the glow, like real neon
+  const f = 0.5 + Math.sin(performance.now() / 160) * 0.04 + Math.sin(performance.now() / 47) * 0.02; NEON.haloM.opacity = f;
+}
+// the camera looks at the back wall while the Neon tab is open
+function neonCam(on) {
+  if (on && !UI.neonCam && camState.scene === 'cars' && !NET.visit) {
+    if (typeof workLeave === 'function') workLeave();
+    UI.neonCam = { yaw: camState.wantYaw };
+    camState.wantYaw = Math.round(camState.yaw / (Math.PI * 2)) * Math.PI * 2;
+    camFocus(new THREE.Vector3(CARS_X, 2.2, -garageD() / 2 + 2.4), clamp(Math.min(1, 16.4 / garageW()) * (innerWidth / innerHeight < 0.8 ? 1.7 : 1.5), 0.9, 1.8));
+  } else if (!on && UI.neonCam) { neonCancel(true); const y = UI.neonCam.yaw; UI.neonCam = null; camState.wantYaw = y; camBack(); }
+}
+function neonItem(kind, id) { return (kind === 'strip' ? NEON_STRIPS : NEON_SIGNS).find((x) => x.id === id); }
+function neonBar() {
+  let b = $('#pvBar');
+  document.body.classList.toggle('previewing', !!NEON.pv || !!PV);
+  if (!NEON.pv) { if (!PV && b) b.hidden = true; return; }
+  if (!b) { b = document.createElement('div'); b.id = 'pvBar'; $('#app').appendChild(b); }
+  const it = neonItem(NEON.pv.kind, NEON.pv.id), cost = it.c;
+  b.innerHTML = `<div class="pvTxt"><span><b>${esc(NEON.pv.label)}</b> · $${fmt(cost)}</span><small>Buy it?</small></div><button class="btn ghost sm" data-act="neonNo">No</button>${S.coins < cost ? `<button class="btn sm short" data-act="neonBuy">Need $${fmt(cost - S.coins)}</button>` : `<button class="btn sm" data-act="neonBuy">Buy</button>`}`;
+  b.hidden = false; bindActions(b);
+}
+function neonCancel(quiet) { if (!NEON.pv) return; NEON.pv = null; neonBar(); neonSync(); if (!quiet) { AU.click(); if (UI.view) renderSheet(); } }
+function neonLabel(kind, it, slot) { return kind === 'strip' ? `${it.name} light strips` : `${it.name} sign${slot != null ? (slot ? ' (right)' : ' (left)') : ''}`; }
+function neonView() {
+  const n = neonState(), e = neonEff();
+  const row = (kind, it) => {
+    const own = n.own.includes(kind + ':' + it.id), lock = it.l > S.level;
+    const on = kind === 'strip' ? n.strip === it.id : n.signs[NEON.slot] === it.id;
+    const elsewhere = kind === 'sign' && !on && n.signs.includes(it.id);
+    const sw = it.col === 'rainbow' ? 'background:linear-gradient(90deg,#ff3b3b,#ffc21f,#3dff7a,#2f8bff,#a45bff)' : `background:${it.col};box-shadow:0 0 8px ${it.col}`;
+    const right = lock ? `<span class="tag">Level ${it.l}</span>` : on ? '<span class="tag x">Up</span>' : own ? `<span class="tag c">${elsewhere ? 'Move here' : 'Put up'}</span>` : `<span class="tag c">$${fmt(it.c)}</span>`;
+    return `<button class="row neonRow ${on ? 'sel' : ''} ${lock ? 'lock' : ''}" data-act="neonTry" data-a="${kind}" data-b="${it.id}"><span class="ic"><span class="neonSw" style="${sw}"></span></span><span class="mid"><b>${esc(kind === 'strip' ? it.name : it.name)}</b><small>${own ? (on ? 'Tap to take it down' : 'Yours, free to put up') : lock ? 'Locked' : 'Tap to try it on the wall'}</small></span>${right}</button>`;
+  };
+  return `<p class="note">Tap one to see it on your garage wall first. Buy it only if you like it.</p>
+    <div class="sec">Light strips</div><div class="list">${NEON_STRIPS.map((x) => row('strip', x)).join('')}</div>
+    <div class="sec">Neon signs</div>
+    <div class="opts neonSlots">${[0, 1].map((k) => `<button class="opt ${NEON.slot === k ? 'on' : ''}" data-act="neonSlot" data-a="${k}">${k ? 'Right' : 'Left'} spot${e.signs[k] ? ': ' + esc(neonItem('sign', e.signs[k]).name) : ''}</button>`).join('')}${n.signs[NEON.slot] ? `<button class="opt" data-act="neonOff" data-a="${NEON.slot}">Take down</button>` : ''}</div>
+    <div class="list">${NEON_SIGNS.map((x) => row('sign', x)).join('')}</div>`;
+}
 function garageTree() {
   const lv = garageLv();
   return `<div class="tree"><div class="treeHead"><span class="ic">${ICON.car}</span><span class="mid"><b>My Cars garage</b><small>${esc(GARAGE[lv].name)} · ${S.cars.length}/${maxCars()} cars</small></span><span class="tag x">${lv + 1}/${GARAGE.length}</span></div>${GARAGE.map((g, k) => {
@@ -3649,7 +3815,7 @@ function syncLot() {
     L.show = !!L.html;
   });
   for (const [uid, e] of lotCars) if (!seen.has(uid)) { disposeCar(e.car); lotCars.delete(uid); const L = lotLabels.get(uid); if (L) { L.remove(); lotLabels.delete(uid); } }
-  syncPodium();
+  syncPodium(); neonSync();
 }
 
 /* ------------------------------------------------------------------ decor */
@@ -4039,6 +4205,7 @@ function renderSheet() {
   body.scrollTop = st;
   bindActions(body);
   signCam(v.title === 'Store' && v.tab === 'style');
+  neonCam(v.title === 'My Cars' && v.tab === 'neon');
 }
 // while you change the shop name or sign colors, the camera frames the sign, then goes back when you leave that tab
 function signCam(on) {
@@ -4057,6 +4224,8 @@ function camBack() { // the area you were looking at, or the overview of this sc
 }
 function closeSheet() {
   if (PV) pvCancel(true);
+  if (NEON.pv) neonCancel(true);
+  UI.neonCam = null;
   if (typeof workLeave === 'function') workLeave();
   if (CHAT.room) chatStop();
   sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); UI.view = null; UI.sheetH = 0; updateCamProj();
@@ -4241,6 +4410,31 @@ ACTS.bldStep = (a) => { if (!BLD) return; const n = a === '+1' ? BLD.step + 1 : 
 ACTS.bldTt = (k) => { if (!BLD || !TTYPES[k]) return; BLD.ttype = k; AU.click(); buildModal(); };
 ACTS.bldBp = (id) => { const d = bldBlueprints().find((x) => x.id === id); if (!d || !BLD) return; BLD.id = id; BLD.paint = d.paint; AU.click(); buildModal(); };
 ACTS.bldPick = (cat, i) => { if (!BLD || !BLD_CATS.includes(cat)) return; const n = Math.floor(Number(i)); if (!(n >= 0 && n <= bldUnl(cat))) return; BLD[cat] = n; AU.click(); buildModal(); };
+ACTS.neonSlot = (k) => { NEON.slot = Number(k) ? 1 : 0; AU.click(); renderSheet(); };
+ACTS.neonTry = (kind, id) => {
+  if (NET.visit) return; const it = neonItem(kind, id); if (!it) return;
+  if (it.l > S.level) { toast(`Unlocks at level ${it.l}`); return; }
+  const n = neonState();
+  if (n.own.includes(kind + ':' + id)) { // owned: put it up or take it down, free
+    if (kind === 'strip') n.strip = n.strip === id ? null : id;
+    else { const k = NEON.slot; if (n.signs[k] === id) n.signs[k] = null; else { const o = n.signs.indexOf(id); if (o >= 0) n.signs[o] = null; n.signs[k] = id; } }
+    neonCancel(true); AU.click(); neonSync(); renderSheet(); saveSoon(); return;
+  }
+  if (PV) pvCancel(true);
+  NEON.pv = { kind, id, slot: NEON.slot, label: neonLabel(kind, it, kind === 'sign' ? NEON.slot : null) };
+  AU.click(); neonSync(); neonBar();
+};
+ACTS.neonNo = () => neonCancel();
+ACTS.neonBuy = () => {
+  const p = NEON.pv; if (!p) return; const it = neonItem(p.kind, p.id); if (!it) return neonCancel(true);
+  if (!spend(it.c)) { neonBar(); return; }
+  const n = neonState(); n.own.push(p.kind + ':' + p.id);
+  if (p.kind === 'strip') n.strip = p.id; else { const o = n.signs.indexOf(p.id); if (o >= 0) n.signs[o] = null; n.signs[p.slot] = p.id; }
+  NEON.pv = null; neonBar(); neonSync(); AU.buy(); addXp(Math.round(it.c / 100));
+  toast(`${neonLabel(p.kind, it)} are up!`.replace('sign are', 'sign is'), 'good');
+  confetti(); renderSheet(); saveSoon();
+};
+ACTS.neonOff = (k) => { const n = neonState(); n.signs[Number(k) ? 1 : 0] = null; neonCancel(true); AU.click(); neonSync(); renderSheet(); saveSoon(); };
 ACTS.bldPaint = (p) => { if (!BLD || !PAINTS.includes(p)) return; BLD.paint = p; AU.click(); buildModal(); };
 ACTS.bldFinish = (f) => { const x = FINISHES.find((q) => q.id === f); if (!BLD || !x || x.rare || x.l > S.level) return; BLD.finish = f; AU.click(); buildModal(); };
 ACTS.bldGo = () => {
@@ -5070,7 +5264,7 @@ async function openCars(uid) {
   setNav('cars'); const my = ++navSeq;
   if (camState.scene !== 'cars') await goScene('cars');
   if (my !== navSeq) return; // another tab was tapped during the fade
-  openSheet('My Cars', (tab) => carsView(tab), { tabs: [['garage', 'My cars'], ['style', 'Paint'], ['parts', 'Parts'], ['perf', 'Tune'], ['dealer', 'Dealer'], ['binder', 'Binder']], tab: UI.view && UI.view.title === 'My Cars' ? UI.view.tab : 'garage', tall: false });
+  openSheet('My Cars', (tab) => carsView(tab), { tabs: [['garage', 'My cars'], ['style', 'Paint'], ['parts', 'Parts'], ['perf', 'Tune'], ['dealer', 'Dealer'], ['neon', 'Neon'], ['binder', 'Binder']], tab: UI.view && UI.view.title === 'My Cars' ? UI.view.tab : 'garage', tall: false });
   focusCar(); if (uid) workEnter();
 }
 function focusCar() {
@@ -5133,6 +5327,7 @@ function carsView(tab) {
       }).join('') + bmView(c);
   }
   if (tab === 'binder') return binderView();
+  if (tab === 'neon') return neonView();
   if (tab === 'dealer') {
     const forSale = CARS.filter((x) => x.price > 0 && !x.special), firstLock = forSale.findIndex((x) => x.l > S.level);
     return `<div class="sec">Dealer</div><div class="list">${forSale.filter((x, k) => x.l <= S.level || k === firstLock).map((x) => {
@@ -10488,7 +10683,7 @@ function frame() {
   Object.values(crewChars).forEach((ch) => { if (ch.label) { ch.label.pos.set(ch.obj.position.x, 1.65 * (ch.s0 || 1) + 0.1, ch.obj.position.z); ch.label.show = ch.obj.visible && IDV.peek === ch.id; } });
   trafficT -= dt;
   if (trafficT <= 0) { trafficT = rand(2.2, 6); spawnTraffic(); }
-  trafTick(dt); fbTick(dt); miniTick(); loungeTick(dt); futureTick(dt); podiumTick(dt); dressTick(dt);
+  trafTick(dt); fbTick(dt); miniTick(); loungeTick(dt); futureTick(dt); podiumTick(dt); neonTick(dt); dressTick(dt);
   wanderT -= dt;
   if (wanderT <= 0) { wanderT = rand(5, 11); crewWander(); }
   if (slowT > 0.25) {
@@ -10661,6 +10856,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261218i', name: 'Garage Neon Update', d: 'Dec 12', items: ['My Cars has a new Neon tab with light strips in 8 colors, rainbow included, and 9 neon signs.', 'Tap one to see it glowing on your garage wall first, then buy it only if you like it.', 'Signs go in a left and a right spot. Anything you bought goes up or comes down for free.'] },
   { v: '20261218h', name: 'Build Shop Fix', d: 'Dec 12', items: ['Building a car part by part: the list of options now scrolls all the way down, and the Back and Next buttons stay in place.'] },
   { v: '20261218g', name: 'Car Parts Update', d: 'Dec 12', items: ['Build a car one part at a time in the build shop: tires first, then the body, tire size, grip, engine, gearbox, nitrous and looks.', 'Tires pick what the car is for: street, drift or off-road. Big tires help off-road, little tires help on pavement.', 'Every part shows its price and what it helps in green and hurts in red. The more you put on, the more it costs.'] },
   { v: '20261218f', name: 'Inbox Update', d: 'Dec 12', items: ['A bell next to the camera button opens your inbox, with a dot when something new happened.', 'It keeps your good news, like unlocks, finished builds and Santa visits, so you can read anything you missed.', 'Your convoys show at the top with how far along they are and how much time is left.'] },
