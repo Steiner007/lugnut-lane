@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217l';
-import * as RP from './race.js?v=20261217l';
+} from './data.js?v=20261217m';
+import * as RP from './race.js?v=20261217m';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -6255,12 +6255,25 @@ const blHp = (b) => Math.round(blHp0(b) * (b.hpMul || 1));
 const blPi = (b) => Math.round(blHp(b) * 0.9 + blRest(b));
 let blShowOld = false;
 ACTS.blOld = () => { blShowOld = !blShowOld; AU.click(); renderSheet(); };
+/* Redline tab, redone (Dec 12, Jordan: "the racers' names and like whether it's a good fit or not, that whole tab for them is just
+   poopy ... put a random picture of that racer ... when you tap on whatever one you're about to race"). Every racer has a face that
+   never changes (rolled from their number), one plain matchup word, and tapping a racer opens their card before you race. */
+const blType = (t) => `<span class="blType" style="--rt:${RACE_TYPES[t || 'street'].color}">${RACE_TYPES[t || 'street'].name}</span>`;
+const blHash = (b) => { let h = 2166136261; for (const c of 'bl' + b.rank) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h; };
+function blFace(b) { const h = blHash(b); return { id: 'bl' + b.rank, model: CHAR_MODELS[h % CHAR_MODELS.length], color: b.paint || '#2d3a8c', hatC: HAT_COLORS[(h >>> 7) % HAT_COLORS.length], r: ((h >>> 11) % 1000) / 1000 }; }
+function blMatch(b) {
+  const me = S.cars.find((c) => c.uid === S.activeCar) || S.cars[0], f = carFit(me, b.type || 'street'), myHp = carStats(me).hp, hp = blHp(b);
+  const eff = myHp * f.mult, r = eff / hp, skill = 1 - 0.04 * (blTierNo(b) - 1); // later tiers shift cleaner, so the same power gap counts for more
+  const k = r * skill >= 1.06 ? ['good', 'Good matchup', '#119a72', 'You out-power them. Clean shifts should win it.'] : r * skill >= 0.9 ? ['even', 'Even race', '#c98a00', 'Close on power. Your shifting decides it.'] : r * skill >= 0.72 ? ['tough', 'Tough race', '#e07020', 'They have more power. You need near-perfect shifts.'] : ['hard', 'Very tough', '#d8312a', 'They have a lot more power. Upgrade first or try another car.'];
+  return { me, f, myHp, hp, eff: Math.round(eff), id: k[0], name: k[1], col: k[2], tip: k[3] };
+}
 function blRow(b, kind) {
-  const d = carDef(b.car), me = S.cars.find((c) => c.uid === S.activeCar) || S.cars[0], myHp = carStats(me).hp, hp = blHp(b);
-  const cmp = hp > myHp * 1.15 ? 'hi' : hp < myHp * 0.95 ? 'lo' : 'eq'; // red when they out-power you, green when you out-power them
-  const btn = kind === 'soon' ? `<span class="tag">Locked</span>` : `<button class="btn sm ${kind === 'next' ? 'red' : 'ghost'}" data-act="blGo" data-a="${b.rank}" ${carBusy(S.activeCar) ? 'disabled' : ''}>${kind === 'next' ? 'Race' : 'Rematch'}</button>`;
-  const sub = kind === 'next' ? `<small>${fitTag(me, b.type || 'street')}</small>` : kind === 'old' ? `<small>Beaten${(S.bl.wins[b.rank] || 0) > 1 ? ` ${S.bl.wins[b.rank]}x` : ''}${S.bl.slip[b.rank] ? ' · slip won' : ''}</small>` : '';
-  return `<div class="row blrow ${kind === 'next' ? 'sel' : kind === 'soon' ? 'soon' : ''}"><span class="ic"><span class="rank">#${b.rank}</span></span><span class="mid"><b>${esc(b.name)}${b.boss ? ' <span class="tag" style="color:var(--red2)">Boss</span>' : ''}</b><small class="blcar">${typeTag(b.type || 'street')} ${esc(d.name)}</small><small class="blhp"><b class="hpv ${cmp}">${fmt(hp)} hp</b> · you have ${fmt(myHp)}</small>${sub}</span><span class="end">${btn}</span></div>`;
+  const d = carDef(b.car), m = blMatch(b), pic = kind === 'soon' ? '' : lazyPic(blFace(b));
+  const end = kind === 'soon' ? `<span class="blLock">${ICON.lock || '🔒'}</span>` : `<button class="btn sm ${kind === 'next' ? 'red' : 'ghost'}" data-act="blGo" data-a="${b.rank}" ${carBusy(S.activeCar) ? 'disabled' : ''}>${kind === 'next' ? 'Race' : 'Rematch'}</button>`;
+  const sub = kind === 'old' ? `<small class="blBeat">✓ Beaten${(S.bl.wins[b.rank] || 0) > 1 ? ` ${S.bl.wins[b.rank]} times` : ''}${S.bl.slip[b.rank] ? ' · pink slip won' : ''}</small>` : kind === 'soon' ? `<small>${esc(d.name)} · ${RACE_TYPES[b.type || 'street'].name}</small>` : '';
+  const face = kind === 'soon' ? `<span class="blNo">#${b.rank}</span>` : `<span class="blPic" style="--pc:${b.paint || '#2d3a8c'}"><img data-pid="bl${b.rank}" class="${pic ? 'in' : ''}" src="${pic || 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='}" alt=""><i>#${b.rank}</i></span>`;
+  const meta = kind === 'soon' ? '' : `<small class="blCarLn">${esc(d.name)} · ${RACE_TYPES[b.type || 'street'].name}</small><span class="blMatch" style="--mc:${m.col}">${m.name}</span>`;
+  return `<div class="blrow2 ${kind}" ${kind === 'soon' ? '' : `data-act="blGo" data-a="${b.rank}"`}>${face}<span class="mid"><b>${esc(b.name)}${b.boss ? ' <span class="blBoss">Boss</span>' : ''}</b>${meta}${sub}</span><span class="end">${end}</span></div>`;
 }
 function blSection() {
   if (!blOpen()) {
@@ -6269,23 +6282,47 @@ function blSection() {
     return `<div class="rcLock"><span class="rcLockTop">${ICON.flag}<b>The ${BL_NAME}</b></span><p>The 100 toughest street racers in town. Reach level ${BL_UNLOCK.level} and win ${BL_UNLOCK.wins} races to get a shot at #100.</p>${bar('Level', lv, BL_UNLOCK.level)}${bar('Wins', w, BL_UNLOCK.wins)}</div>`;
   }
   const nx = blNext(), tn = nx ? blTierNo(nx) : BL_TIERS.length - 1, here = BL_ALL.filter((b) => blTierNo(b) === tn), beaten = here.filter((b) => S.bl.beaten[b.rank]);
-  const lastTn = BL_TIERS.length - 1, tierNotes = ['', 'These racers are much better than street rivals.', 'Tier 2 racers drive faster cars and rarely miss a shift. Bigger cash, double XP and two new black market parts.', 'Tier 3 racers drive the fastest cars in town and almost never miss a shift. Triple XP and two new black market parts.', 'Tier 4 racers bring supercars and the best drivers in town. Four times the XP, and the boss drops the Quad Turbo Kit.', 'Tier 5 racers almost never miss. Five times the XP, and Cyrus Vane drops the Ion Injector.'];
+  const lastTn = BL_TIERS.length - 1, tierNotes = ['', 'Much better than street rivals.', 'Faster cars, rarely miss a shift. Double XP.', 'The fastest cars in town, almost never miss a shift. Triple XP.', 'Supercars and the best drivers in town. Four times the XP.', 'They almost never miss. Five times the XP.'];
   const old = BL_ALL.filter((b) => blTierNo(b) < tn && S.bl.beaten[b.rank]);
-  const tDone = tn > 1 ? `<div class="row"><span class="ic">${ICON.star}</span><span class="mid"><b>${tn > 2 ? `Tiers 1 to ${tn - 1}` : 'Tier 1'} cleared</b><small>Rematch them any time for cash and cards.</small></span><span class="end"><button class="btn sm ghost" data-act="blOld">${blShowOld ? 'Hide' : 'Show'}</button></span></div>${blShowOld ? old.slice().reverse().map((b) => blRow(b, 'old')).join('') : ''}` : '';
+  const tot = BL_ALL.filter((b) => S.bl.beaten[b.rank]).length;
+  const prog = `<div class="blHead"><div><b>Tier ${tn}</b><small>${tierNotes[tn]}</small></div><div class="blProg"><b>${beaten.length}/${here.length}</b><small>beaten</small></div><i class="blBar"><b style="width:${Math.round(100 * beaten.length / here.length)}%"></b></i><small class="blTot">${tot} of ${BL_ALL.length} Redline racers beaten${blBest() ? ` · best #${blBest()}` : ''}</small></div>`;
+  const tDone = tn > 1 ? `<div class="blrow2 old tiers"><span class="blNo">${ICON.star}</span><span class="mid"><b>${tn > 2 ? `Tiers 1 to ${tn - 1}` : 'Tier 1'} cleared</b><small>Rematch them any time for cash and cards.</small></span><span class="end"><button class="btn sm ghost" data-act="blOld">${blShowOld ? 'Hide' : 'Show'}</button></span></div>${blShowOld ? old.slice().reverse().map((b) => blRow(b, 'old')).join('') : ''}` : '';
   const lk = nx ? BL_LOCKS[tn] : null;
-  const head = !nx ? `<div class="row sel"><span class="ic">${ICON.star}</span><span class="mid"><b>Tier ${lastTn} cleared!</b><small>You beat all ${BL_ALL.length}. Numbers #${100 - BL_ALL.length} to #1 come in a later update.</small></span></div>`
-    : !blReady(nx) ? `<div class="rcLock"><span class="rcLockTop">${ICON.flag}<b>Tier ${tn} opens at level ${lk.level}</b></span><p>${lk.text}</p><div class="stat"><span>Level</span><i><b style="width:${Math.round(100 * Math.min(S.level, lk.level) / lk.level)}%"></b></i><span>${Math.min(S.level, lk.level)}/${lk.level}</span></div></div>`
-    : blRow(nx, 'next');
-  return `<div class="sec">${BL_NAME} · Tier ${tn}</div>${beaten.length ? '' : `<p class="note">${tierNotes[tn]}${Object.keys(S.bl.beaten).length ? '' : ' Beat one and flip a card: their pink slip, a black market part or cash. Uses 1 fuel.'}</p>`}
-  <div class="list">${head}${nx && blReady(nx) ? here.filter((b) => b.rank < nx.rank && !S.bl.beaten[b.rank]).sort((x, y) => y.rank - x.rank).map((b) => blRow(b, 'soon')).join('') : ''}${beaten.slice().reverse().map((b) => blRow(b, 'old')).join('')}${tDone}</div>`;
+  let next = '';
+  if (!nx) next = `<div class="blrow2 next"><span class="blNo">${ICON.star}</span><span class="mid"><b>Tier ${lastTn} cleared!</b><small>You beat all ${BL_ALL.length}. Numbers #${100 - BL_ALL.length} to #1 come in a later update.</small></span></div>`;
+  else if (!blReady(nx)) next = `<div class="rcLock"><span class="rcLockTop">${ICON.flag}<b>Tier ${tn} opens at level ${lk.level}</b></span><p>${lk.text}</p><div class="stat"><span>Level</span><i><b style="width:${Math.round(100 * Math.min(S.level, lk.level) / lk.level)}%"></b></i><span>${Math.min(S.level, lk.level)}/${lk.level}</span></div></div>`;
+  else {
+    const m = blMatch(nx), d = carDef(nx.car), pic = lazyPic(blFace(nx)), w = Math.max(m.eff, m.hp);
+    next = `<div class="blNext" data-act="blGo" data-a="${nx.rank}" style="--mc:${m.col};--pc:${nx.paint || '#2d3a8c'}"><div class="blNtop"><span class="blBig"><img data-pid="bl${nx.rank}" class="${pic ? 'in' : ''}" src="${pic || 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='}" alt=""></span><span class="mid"><small class="blUp">Up next · #${nx.rank}${nx.boss ? ' · Boss' : ''}</small><b>${esc(nx.name)}</b><small>${esc(d.name)} ${blType(nx.type)}</small><span class="blMatch big">${m.name}</span></span></div>
+      <div class="blVs"><span>You</span><i><b style="width:${Math.round(100 * m.eff / w)}%;background:#2d6cdf"></b></i><em>${fmt(m.eff)} hp</em><span>Them</span><i><b style="width:${Math.round(100 * m.hp / w)}%;background:${nx.paint || '#d8312a'}"></b></i><em>${fmt(m.hp)} hp</em></div>
+      <small class="blFit" style="--fc:${m.f.color}">Your ${esc(carDef(m.me.id).name)} is a <b>${m.f.name.toLowerCase()}</b> for ${RACE_TYPES[nx.type || 'street'].name.toLowerCase()}${Math.round((m.f.mult - 1) * 100) ? ` (${m.f.mult > 1 ? '+' : ''}${Math.round((m.f.mult - 1) * 100)}% power)` : ''}.</small>
+      <button class="btn red blGoBtn" data-act="blGo" data-a="${nx.rank}" ${carBusy(S.activeCar) ? 'disabled' : ''}>See ${esc(nx.name.split(' ')[0])} and race</button></div>`;
+  }
+  const soon = nx && blReady(nx) ? here.filter((b) => b.rank < nx.rank && !S.bl.beaten[b.rank]).sort((x, y) => y.rank - x.rank) : [];
+  return `${prog}${next}${soon.length ? `<div class="sec">Still to come</div><div class="list bl2">${soon.map((b) => blRow(b, 'soon')).join('')}</div>` : ''}${beaten.length || tDone ? `<div class="sec">Beaten</div><div class="list bl2">${beaten.slice().reverse().map((b) => blRow(b, 'old')).join('')}${tDone}</div>` : ''}${Object.keys(S.bl.beaten).length ? '' : '<p class="note">Beat one and flip a card: their pink slip, a black market part or cash. Each race uses 1 fuel.</p>'}`;
 }
+// Tap a racer: their card with a picture, their car, the matchup, then Race (Dec 12, Jordan)
 ACTS.blGo = (rank) => {
+  if (raceBusy) return;
+  const b = BL_ALL.find((x) => x.rank === +rank); if (!b || !blOpen() || !blReady(b)) return;
+  if (b !== blNext() && !S.bl.beaten[b.rank]) return;
+  AU.click();
+  const m = blMatch(b), d = carDef(b.car), w = Math.max(m.eff, m.hp), busy = carBusy(S.activeCar), fu = fuelNow().n;
+  modal(`<div class="blCard" style="--pc:${b.paint || '#2d3a8c'};--mc:${m.col}"><div class="blCtop"><span class="blCno">#${b.rank}</span>${b.boss ? '<span class="blBoss">Boss</span>' : ''}<span class="blCtier">Redline · Tier ${blTierNo(b)}</span></div>
+    <div class="blCrow"><div class="blCpic"><img src="${portraitOf(blFace(b))}" alt=""></div><div class="blCwho"><h3>${esc(b.name)}</h3><p class="blCcar">${esc(d.name)} ${blType(b.type)}</p>${b.line ? `<p class="blQuote">"${esc(b.line)}"</p>` : ''}</div></div>
+    <div class="blCmatch"><b>${m.name}</b><small>${m.tip}</small></div>
+    <div class="blVs"><span>You</span><i><b style="width:${Math.round(100 * m.eff / w)}%;background:#2d6cdf"></b></i><em>${fmt(m.eff)} hp</em><span>Them</span><i><b style="width:${Math.round(100 * m.hp / w)}%;background:${b.paint || '#d8312a'}"></b></i><em>${fmt(m.hp)} hp</em></div>
+    <small class="blFit" style="--fc:${m.f.color}">Your ${esc(carDef(m.me.id).name)}: <b>${m.f.name.toLowerCase()}</b> for ${RACE_TYPES[b.type || 'street'].name.toLowerCase()}${Math.round((m.f.mult - 1) * 100) ? ` (${m.f.mult > 1 ? '+' : ''}${Math.round((m.f.mult - 1) * 100)}% power)` : ''}</small>
+    ${S.bl.beaten[b.rank] ? `<p class="note">Beaten${(S.bl.wins[b.rank] || 0) > 1 ? ` ${S.bl.wins[b.rank]} times` : ''}${S.bl.slip[b.rank] ? '. You already won their pink slip.' : '.'}</p>` : '<p class="note">Win to flip a card: pink slip, cash or a black market part.</p>'}
+    <div class="acts"><button class="btn ghost" data-act="closeModal">Back</button><button class="btn red" data-act="blStart" data-a="${b.rank}" ${busy || fu < 1 ? 'disabled' : ''}>${busy ? 'Car is busy' : fu < 1 ? 'Out of fuel' : 'Race · 1 fuel'}</button></div></div>`);
+};
+ACTS.blStart = (rank) => {
   if (raceBusy) return;
   const b = BL_ALL.find((x) => x.rank === +rank); if (!b || !blOpen() || !blReady(b)) return;
   if (b !== blNext() && !S.bl.beaten[b.rank]) return;
   if (fuelNow().n < 1) { toast(`Out of race fuel. +1 in ${fmtT(fuelNext())}`, 'bad'); AU.error(); return; }
   S.fuel.n--; if (S.fuel.n === FUEL_MAX - 1) S.fuel.last = now();
-  closeSheet(); blTalk(b, 'taunt', 4200); startRace(blTier(b), { bl: b });
+  closeModal(); closeSheet(); blTalk(b, 'taunt', 4200); startRace(blTier(b), { bl: b });
 };
 /* ---- Redline trash talk: the racer says a line before the race, and one after (Dec 12, Jordan). Spoken with the
    browser's own voices, no outside service; a tap on the bubble skips it. Speech follows the game's sound switch. */
@@ -6315,7 +6352,7 @@ function blTalk(b, kind, ms = 3600) {
   if (!b) return; const text = blTalkLine(b, kind);
   if (!TALK.el) { TALK.el = document.createElement('div'); TALK.el.id = 'talk'; TALK.el.addEventListener('pointerdown', (e) => { e.stopPropagation(); talkHide(); }); document.body.appendChild(TALK.el); }
   const col = b.paint || '#ff4d3d';
-  TALK.el.innerHTML = `<span class="tav" style="background:${col}">${esc(b.name.replace(/^The /, '').split(' ').map((w) => w[0]).join('').slice(0, 2))}</span><span class="tbody"><b>${esc(b.name)} <small>#${b.rank}</small></b><span>${esc(text)}</span></span><small class="tskip">tap to skip</small>`;
+  TALK.el.innerHTML = `<span class="tav" style="background:${col}">${b.rank && b.paint ? `<img src="${portraitOf(blFace(b))}" alt="">` : esc(b.name.replace(/^The /, '').split(' ').map((w) => w[0]).join('').slice(0, 2))}</span><span class="tbody"><b>${esc(b.name)} <small>#${b.rank}</small></b><span>${esc(text)}</span></span><small class="tskip">tap to skip</small>`;
   TALK.el.className = 'show ' + kind; clearTimeout(TALK.hide); TALK.hide = setTimeout(talkHide, ms);
   blSpeak(b, text);
 }
