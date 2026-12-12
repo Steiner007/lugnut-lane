@@ -10,10 +10,10 @@ import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
-  BL_NAME, BL_TALK, RL_GLOWS, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217d';
-import * as RP from './race.js?v=20261217d';
-import * as CC from './chase.js?v=20261217d';
+  BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
+} from './data.js?v=20261217e';
+import * as RP from './race.js?v=20261217e';
+import * as CC from './chase.js?v=20261217e';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -258,6 +258,7 @@ function sanitize(s) {
   { const c = s.chase && typeof s.chase === 'object' ? s.chase : {}; const n = (v, hi) => clamp(Math.floor(Number(v) || 0), 0, hi); s.chase = { heat: n(c.heat, 5), at: Number(c.at) > 0 ? Number(c.at) : 0, esc: n(c.esc, 1e6), caught: n(c.caught, 1e6), best: n(c.best, 5) }; }
   s.rlx = Array.isArray(s.rlx) ? [...new Set(s.rlx.filter((x) => typeof x === 'string' && x.length < 30))] : [];
   s.wUp = Number.isFinite(s.wUp) ? clamp(Math.floor(s.wUp), 0, 99) : 0;
+  s.music = Number.isFinite(s.music) ? clamp(s.music, 0, 1) : 0.5;
   { const m = s.mgr && typeof s.mgr === 'object' ? s.mgr : {}; s.mgr = { staff: Number.isFinite(m.staff) ? m.staff : 0, hire: Number.isFinite(m.hire) ? m.hire : 0, staffOff: !!m.staffOff, staffTold: !!m.staffTold, hireTold: !!m.hireTold }; }
   s.bm = s.bm && Array.isArray(s.bm.owned) ? { owned: [...new Set(s.bm.owned.filter((id) => BLACK_MARKET[id]))], fit: s.bm.fit && typeof s.bm.fit === 'object' ? s.bm.fit : {} } : f.bm;
   const cv = s.cv && typeof s.cv === 'object' ? s.cv : {};
@@ -385,23 +386,25 @@ const AU = {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     try {
       const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-      this.ctx = new C(); this.master = this.ctx.createGain(); this.master.gain.value = S.muted ? 0 : 0.55; this.master.connect(this.ctx.destination);
+      this.ctx = new C(); this.master = this.ctx.createGain(); this.master.gain.value = S.muted ? 0 : 0.55; this.master.connect(this.ctx.destination); this.sfx = this.ctx.createGain(); this.sfx.connect(this.master); MUSIC.start();
     } catch (e) { this.ctx = null; }
   },
+  ambOk(i) { const t = performance.now(); if (this.ambI === i || t - (this.ambT || 0) > 4000) { this.ambI = i; this.ambT = t; return true; } return false; },
+  quietTick() { if (!this.sfx) return; const q = camState.scene === 'shop' && !RACE.active && !(MG && MG.active); this.sfx.gain.setTargetAtTime(q ? 0.5 : 1, this.ctx.currentTime, 0.3); },
   setMuted(m) { if (this.master) this.master.gain.value = m ? 0 : 0.55; },
   tone(freq, dur = 0.12, type = 'sine', vol = 0.25, when = 0, slide = 0) {
     const c = this.ctx; if (!c) return; const t = c.currentTime + when;
     const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(freq, t);
     if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq * slide), t + dur);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g); g.connect(this.sfx); o.start(t); o.stop(t + dur + 0.02);
   },
   noise(dur = 0.2, vol = 0.2, freq = 1200, when = 0) {
     const c = this.ctx; if (!c) return; const t = c.currentTime + when;
     const len = Math.floor(c.sampleRate * dur), b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
     const s = c.createBufferSource(); s.buffer = b; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.8;
-    const g = c.createGain(); g.gain.value = vol; s.connect(f); f.connect(g); g.connect(this.master); s.start(t);
+    const g = c.createGain(); g.gain.value = vol; s.connect(f); f.connect(g); g.connect(this.sfx); s.start(t);
   },
   click() { this.tone(660, 0.05, 'triangle', 0.12); },
   open() { this.tone(520, 0.07, 'triangle', 0.12); this.tone(780, 0.08, 'triangle', 0.1, 0.05); },
@@ -423,7 +426,7 @@ const AU = {
     o.type = 'sawtooth'; o.frequency.value = 70 * pitch; lfo.type = 'square'; lfo.frequency.value = 26 * pitch; lg.gain.value = 0.05;
     f.type = 'bandpass'; f.frequency.value = 950 * pitch; f.Q.value = 1.1;
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.02); g.gain.setValueAtTime(0.07, t + dur - 0.06); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    lfo.connect(lg); lg.connect(g.gain); o.connect(f); f.connect(g); g.connect(this.master);
+    lfo.connect(lg); lg.connect(g.gain); o.connect(f); f.connect(g); g.connect(this.sfx);
     o.start(t); lfo.start(t); o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
     this.noise(dur, 0.035, 3200 * pitch);
   },
@@ -453,7 +456,7 @@ const AU = {
     if (!this.ctx) return; this.sirenStop(); const c = this.ctx, o = c.createOscillator(), o2 = c.createOscillator(), lfo = c.createOscillator(), lg = c.createGain(), g = c.createGain();
     o.type = 'square'; o2.type = 'sine'; o.frequency.value = 720; o2.frequency.value = 1440; lfo.type = 'triangle'; lfo.frequency.value = 0.55; lg.gain.value = 260;
     lfo.connect(lg); lg.connect(o.frequency); const lg2 = c.createGain(); lg2.gain.value = 520; lfo.connect(lg2); lg2.connect(o2.frequency);
-    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2400; g.gain.value = 0.0001; o.connect(f); o2.connect(f); f.connect(g); g.connect(this.master);
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2400; g.gain.value = 0.0001; o.connect(f); o2.connect(f); f.connect(g); g.connect(this.sfx);
     o.start(); o2.start(); lfo.start(); this.siren = { o, o2, lfo, g };
   },
   sirenNear(k) { if (this.siren && this.ctx) this.siren.g.gain.setTargetAtTime(0.012 + 0.03 * k, this.ctx.currentTime, 0.1); },
@@ -471,7 +474,7 @@ const AU = {
     const c = this.ctx; if (!c || this.engine) return;
     const o1 = c.createOscillator(), o2 = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
     o1.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; f.frequency.value = 900; f.Q.value = 4; g.gain.value = 0.0001;
-    o1.connect(f); o2.connect(f); f.connect(g); g.connect(this.master); o1.start(); o2.start();
+    o1.connect(f); o2.connect(f); f.connect(g); g.connect(this.sfx); o1.start(); o2.start();
     g.gain.exponentialRampToValueAtTime(0.13, c.currentTime + 0.3);
     this.engine = { o1, o2, f, g };
   },
@@ -485,6 +488,40 @@ const AU = {
     e.g.gain.setTargetAtTime(0.0001, t, 0.15); setTimeout(() => { try { e.o1.stop(); e.o2.stop(); } catch (x) { /* */ } }, 600); this.engine = null;
   },
 };
+// soft 8-bit music for the shop: a calm loop made on the fly (no files), only while you're in the shop and not racing
+const MUSIC = {
+  gain: null, timer: 0, next: 0, step: 0, on: false,
+  // C, Am, F, G, then C, Em, F, G; 8 eighth notes a bar at 84 beats a minute
+  chords: [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62], [60, 64, 67], [52, 55, 59], [53, 57, 60], [55, 59, 62]],
+  arp: [0, 1, 2, 1, 0, 2, 1, 2],
+  mel: [[76, -1, 74, 72, -1, 72, 74, -1], [72, -1, -1, 69, -1, 71, 72, -1], [69, -1, 72, -1, 77, -1, 76, 74], [74, -1, -1, -1, 71, -1, 74, -1], [76, -1, 79, 76, -1, 74, 72, -1], [71, -1, -1, 72, 74, -1, 71, -1], [72, -1, 69, 72, -1, 77, 76, -1], [74, -1, -1, 71, -1, -1, -1, -1]],
+  hz: (m) => 440 * Math.pow(2, (m - 69) / 12),
+  level: () => (S && Number.isFinite(S.music) ? S.music : 0.5),
+  want() { return !!(AU.ctx && S && this.level() > 0 && camState.scene === 'shop' && !RACE.active && !(MG && MG.active) && !document.hidden); },
+  note(freq, t, dur, type, vol) {
+    const c = AU.ctx, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(this.gain); o.start(t); o.stop(t + dur + 0.05);
+  },
+  tick() {
+    const c = AU.ctx; if (!c) return;
+    if (!this.gain) { this.gain = c.createGain(); this.gain.gain.value = 0; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2600; this.gain.connect(f); f.connect(AU.master); }
+    const want = this.want(), vol = want ? this.level() * 0.32 : 0;
+    this.gain.gain.setTargetAtTime(vol, c.currentTime, want ? 0.8 : 0.3);
+    if (!want) { this.on = false; return; }
+    if (!this.on) { this.on = true; this.next = c.currentTime + 0.1; }
+    const eighth = 60 / 84 / 2;
+    while (this.next < c.currentTime + 0.4) {
+      const bar = Math.floor(this.step / 8) % 8, k = this.step % 8, ch = this.chords[bar], t = this.next;
+      this.note(this.hz(ch[this.arp[k]]), t, eighth * 0.9, 'square', 0.035);
+      if (k % 4 === 0) this.note(this.hz(ch[0] - 24), t, eighth * 3.6, 'triangle', 0.11);
+      const m = this.mel[bar][k]; if (m > 0 && Math.floor(this.step / 64) % 2 === 1) this.note(this.hz(m), t, eighth * 1.7, 'triangle', 0.06);
+      this.step = (this.step + 1) % 128; this.next += eighth;
+    }
+  },
+  start() { if (this.timer) return; this.timer = setInterval(() => { try { this.tick(); } catch (e) { /* audio can fail on some phones */ } }, 120); },
+};
+document.addEventListener('input', (e) => { const el = e.target; if (!el || !el.matches || !el.matches('[data-music]')) return; S.music = clamp(Number(el.value) / 100 || 0, 0, 1); const sm = el.parentNode.querySelector('small'); if (sm) sm.textContent = S.music ? Math.round(S.music * 100) + '%' : 'Off'; AU.init(); MUSIC.start(); saveSoon(); });
 
 /* ------------------------------------------------------------------ renderer + scene */
 const canvas = $('#c');
@@ -2511,7 +2548,7 @@ function bayWork(dt) {
       if (B.jack && B.jack.userData.handle) B.jack.userData.handle.rotation.x = -0.9 + (ch.work.pump ? Math.sin(B.cyc * 7) * 0.3 : 0);
     } else car.holder.rotation.z = 0;
     if (w) w.position.x = w.userData.x1 - off * 0.55;
-    if (near && !B.gag) {
+    if (near && !B.gag && AU.ambOk(i)) {
       const kind = job.id;
       if (!lift && hit(0.1)) { AU.pump(); AU.pump(0.45); AU.pump(0.9); }
       if (lift && hit(0.1)) AU.air();
@@ -6473,8 +6510,9 @@ ACTS.orderOpen = async () => {
 let orderCtx = null; // set while building a car for a custom convoy
 function orderView() {
   const o = ORDERS[orderCtx ? orderCtx.k : S.order ? S.order.k : 0], d = orderDraft;
-  const chips = (key, list, label) => `<div class="sec">${label}</div><div class="seat">${list.map(([id, name, sw]) => `<button class="chip ${d[key] === id ? 'on' : ''}" data-act="od" data-a="${key}:${id}">${sw ? `<span class="sw" style="width:16px;height:16px;border-radius:5px;background:${sw};display:inline-block;vertical-align:middle"></span>` : esc(name)}${key !== 'paint' && csPartSecs(key, id) ? ` <small class="ptime">+${csPartSecs(key, id)}s</small>` : ''}</button>`).join('')}</div>`;
+  const chips = (key, list, label) => `<div class="sec">${label}</div><div class="seat">${list.map(([id, name, sw]) => `<button class="chip ${d[key] === id ? 'on' : ''}" data-act="od" data-a="${key}:${id}">${sw ? `<span class="sw" style="width:16px;height:16px;border-radius:5px;background:${sw};display:inline-block;vertical-align:middle"></span><small class="swn">${esc(PAINT_NAMES[sw] || '')}</small>` : esc(name)}${key !== 'paint' && csPartSecs(key, id) ? ` <small class="ptime">+${csPartSecs(key, id)}s</small>` : ''}</button>`).join('')}</div>`;
   return `<div class="row sel"><span class="ic">${ICON.person}</span><span class="mid"><b>${esc(o.who)}</b><small>"${esc(o.text)}"</small></span></div>
+  ${orderWants(o, d)}
   ${(() => { const w = csCrew(), secs = csSecs(d, w || 'you'); return `<div class="row sel"><span class="ic">${ICON.person}</span><span class="mid"><b>Build time ${fmtT(secs)}</b><small>${w ? `${esc(csFirst(w))} builds it (Style ${gradeOf(statOf(w, 'style'))}). Their speed is counted in.` : 'You build it yourself, which is slower. Put a worker in the custom shop to go faster.'}</small></span><span class="end"><button class="btn sm ghost" data-act="csPickCrew">${w ? 'Change' : 'Pick worker'}</button></span></div>`; })()}
   ${chips('paint', PAINTS.map((p) => [p, p, p]), 'Paint')}
   ${chips('finish', FINISHES.filter((f) => !f.rare && f.id !== 'chrome').map((f) => [f.id, f.name]), 'Finish')}
@@ -6488,6 +6526,22 @@ function orderView() {
 ACTS.csPickCrew = () => { AU.click(); const pool = S.crew.filter((id) => { const q = crewDef(id); return q && q.type !== 'desk'; }), w = csCrew();
   modal(`<h3>Who builds it?</h3><p class="note">Better Style and Speed build faster.</p><div class="seat">${pool.map((id) => { const q = crewDef(id), b = busyFor(id), bad = b && b !== 'custom' && b !== 'twirl'; return `<button class="chip ${w === id ? 'on' : ''}" data-act="csSet" data-a="${esc(id)}|order" ${bad ? 'disabled' : ''}><span class="av" style="background:${q.color}">${esc(q.name[0])}</span>${esc(csFirst(id))} <small>${gradeOf(statOf(id, 'style'))}</small></button>`; }).join('')}<button class="chip ${w ? '' : 'on'}" data-act="csSet" data-a="|order">Me</button></div><div class="acts"><button class="btn" data-act="closeModal">Done</button></div>`); };
 ACTS.od = (a) => { const [k, v] = a.split(':'); orderDraft[k] = v; if (orderCar) styleCar(orderCar, orderDraft); AU.click(); renderSheet(); };
+// the order notes: each part the customer asked for, named plainly, so it's a build and not a guessing game
+const OW_LABEL = { paint: 'Paint', finish: 'Finish', rims: 'Wheels', spoiler: 'Spoiler', ride: 'Ride height' };
+function owName(k, id) {
+  if (k === 'paint') return PAINT_NAMES[id] || id;
+  const list = k === 'finish' ? FINISHES : k === 'rims' ? RIMS : k === 'spoiler' ? PARTS.spoiler : RIDES;
+  const x = list.find((q) => q.id === id); return x ? x.name : id;
+}
+const orList = (a) => (a.length < 2 ? a[0] : a.length === 2 ? `${a[0]} or ${a[1]}` : `${a.slice(0, -1).join(', ')} or ${a[a.length - 1]}`);
+function orderWants(o, d) {
+  const rows = Object.keys(OW_LABEL).map((k) => {
+    const names = o.want[k].map((id) => owName(k, id)), ok = d && o.want[k].includes(d[k]);
+    const txt = k === 'spoiler' && o.want[k].length === 1 && o.want[k][0] === 'none' ? 'No spoiler' : orList(names);
+    return `<div class="owrow ${ok ? 'ok' : ''}"><i>${ok ? '✓' : ''}</i><span>${OW_LABEL[k]}</span><b>${esc(txt)}</b></div>`;
+  }).join('');
+  return `<div class="owants"><div class="owhd">What ${esc(o.who)} wants <em>${d ? orderScore(o, d) : 0}% match</em></div>${rows}</div>`;
+}
 function orderScore(o, d) {
   const W = { paint: 35, finish: 15, rims: 15, spoiler: 20, ride: 15 }; let s = 0;
   for (const k of Object.keys(W)) if (o.want[k].includes(d[k])) s += W[k];
@@ -7355,6 +7409,7 @@ $('#menuBtn').onclick = () => {
   AU.init(); AU.click();
   modal(`<h3>Lugnut Lane</h3><p>Level ${S.level} · ${S.stats.jobs} jobs done · $${fmt(S.stats.earned)} earned${S.minis ? ` · ${S.minis} mini car${S.minis === 1 ? '' : 's'} found` : ''}</p>
   <div class="acts menuSw"><button class="btn ghost sm" data-act="toggleMute">Sound ${S.muted ? 'off' : 'on'}</button><button class="btn ghost sm" data-act="gfx">${GFX.level === 'low' ? 'Detail low' : 'Detail high'}</button>${SNOW.season ? `<button class="btn ghost sm" data-act="snow">Snow ${SNOW.pref}</button>` : ''}</div>
+  <label class="musicSl">🎵 Shop music<input type="range" min="0" max="100" step="5" value="${Math.round(MUSIC.level() * 100)}" data-music><small>${MUSIC.level() ? Math.round(MUSIC.level() * 100) + '%' : 'Off'}</small></label>
   <div class="acts" style="flex-direction:column"><button class="btn ghost wide" data-act="howTo">How to play</button><button class="btn ghost wide" data-act="backup">Back up or move my save</button>${window.LUGNUT_NET ? `<button class="btn ghost wide" data-act="myName">My name for friends</button>` : ''}<button class="btn ghost wide" data-act="credits">Credits</button><button class="btn red wide" data-act="resetAsk">Start over</button><button class="btn wide" data-act="closeModal">Done</button></div>`);
 };
 $('#lvl').onclick = () => { if (adminTap()) return; AU.init(); AU.click(); const need = xpNeed(S.level); const next = unlocksAt(S.level + 1); modal(`<div class="burst">${S.level}</div><h3>Level ${S.level}</h3><p>${S.level >= MAX_LEVEL ? 'Max level. Legend status.' : `${fmt(need - S.xp)} XP to level ${S.level + 1}`}</p>${next.length ? `<p>Next level unlocks:</p><ul>${next.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="acts"><button class="btn" data-act="closeModal">Got it</button></div>`); };
@@ -9408,7 +9463,7 @@ function frame() {
     if (orderCar && !(UI.view && (UI.view.title === 'Custom order' || / convoy$/.test(UI.view.title)))) { disposeCar(orderCar); orderCar = null; orderCtx = null; syncOrderCar(); }
     liveT++;
     if (liveT % 4 === 0 && UI.view && !UI.pressing && ((UI.view.title.startsWith('Bay') && !UI.view.title.includes('pick')) || (UI.view.title === 'Road Trips' && UI.view.tab === 'active'))) renderSheet();
-    if (tick > 1) { tick = 0; updateCurb(); refreshNavDots(); refreshGoalDot(); applyTimeOfDay(); checkSpecials(); appTick(); payTick(); autoTick(); syncCashPiles(); syncAllBtn(); if (BILL ? BILL.visible !== adLeft('billboard') > 0 || (BILL.visible && BILL.userData.bk !== JSON.stringify(cleanBrand(S.brand))) : false) syncBillboard(); }
+    if (tick > 1) { tick = 0; updateCurb(); refreshNavDots(); refreshGoalDot(); applyTimeOfDay(); checkSpecials(); appTick(); payTick(); autoTick(); AU.quietTick(); syncCashPiles(); syncAllBtn(); if (BILL ? BILL.visible !== adLeft('billboard') > 0 || (BILL.visible && BILL.userData.bk !== JSON.stringify(cleanBrand(S.brand))) : false) syncBillboard(); }
   }
   updateLabels();
   // shadows only need refreshing every few frames (and every frame while cars drive)

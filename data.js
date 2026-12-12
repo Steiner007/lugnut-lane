@@ -67,6 +67,7 @@ export const CARS = [
 export const CUSTOMER_MODELS = ['sedan', 'taxi', 'hatchback-sports', 'van', 'suv', 'sedan-sports', 'suv-luxury', 'truck', 'delivery', 'police'];
 
 export const PAINTS = ['#e84a3c', '#ff8a2b', '#ffc21a', '#3fae49', '#1fd1b2', '#5b8def', '#2d3a8c', '#8b5cf6', '#ff5fa2', '#f5f5f5', '#9aa3ad', '#1b1d22', '#7a4b2a', '#c9a227'];
+export const PAINT_NAMES = { '#e84a3c': 'Red', '#ff8a2b': 'Orange', '#ffc21a': 'Yellow', '#3fae49': 'Green', '#1fd1b2': 'Teal', '#5b8def': 'Sky blue', '#2d3a8c': 'Navy', '#8b5cf6': 'Purple', '#ff5fa2': 'Pink', '#f5f5f5': 'White', '#9aa3ad': 'Silver', '#1b1d22': 'Black', '#7a4b2a': 'Brown', '#c9a227': 'Gold' };
 export const GLOWS = ['#22e3ff', '#ff3df2', '#44ff6a', '#ffcf3d', '#ff4a3d', '#8f6bff'];
 export const RL_GLOWS = ['#ff1f3d', '#f4f1ff']; // Redline exclusive underglow
 export const RIDES = [
