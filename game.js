@@ -5777,7 +5777,7 @@ function updateHint() {
   const h = $('#hint'); let txt = '';
   if (RACE.active || UI.view || !$('#modal').hidden || camState.scene !== 'shop') { h.hidden = true; return; }
   const anyJob = S.bays.some((b) => b.job), anyDone = S.bays.some((b) => b.job && now() >= b.job.end);
-  if (S.tut === 0 && !anyJob) txt = S.curb.length ? 'Customers roll into a free bay by themselves. Tap one to see the job' : 'Customers pull into a free bay by themselves. When the bays are full, they wait in the waiting zone';
+  if (S.tut === 0 && !anyJob) txt = S.curb.length ? 'Customers pull into free bays. Tap one to see the job' : 'Customers pull into free bays. Extra cars wait out front';
   else if (S.stats.jobs <= 3 && S.bays.some((b) => b.cash)) txt = 'Job done! Tap the cash by the bay';
   h.hidden = !txt; if (txt && h.textContent !== txt) h.textContent = txt;
 }
