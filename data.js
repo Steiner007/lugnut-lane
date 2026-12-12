@@ -57,6 +57,10 @@ export const CARS = [
   { id: 'falcata-pearl',   rarity: 'epic', special: 'show', name: 'Falcata GT Pearl',         model: 'race',             price: 55000, l: 10, hp: 610, seats: 2, paint: '#f4f1ff', finish: 'pearl',  blurb: 'Shifts color when you walk past it.', how: 'Win Best in Show 5 times' },
   { id: 'furrow-midas',    rarity: 'legendary', special: 'barn', name: 'Furrow King Midas',   model: 'tractor',          price: 40000, l: 6,  hp: 170, seats: 1, paint: '#ffd04a', finish: 'gold',   blurb: 'A solid gold tractor. Nobody asked. Everyone wants it.' },
   { id: 'pumper-inferno',  rarity: 'legendary', special: 'barn', name: 'Inferno Pumper',      model: 'firetruck',        price: 60000, l: 11, hp: 540, seats: 6, paint: '#ff3b1f', finish: 'metal',  blurb: 'Puts out fires. Starts rumors.' },
+  // Redline exclusives (Dec 12, Jordan): only from Redline cards, never in the store
+  { id: 'rl-phantom',      rarity: 'epic', special: 'redline', name: 'Redline Phantom',     model: 'sedan-sports',     price: 30000, l: 1,  hp: 470, seats: 4, paint: '#121318', finish: 'inferno', glow: '#ff1f3d', blurb: 'Black paint, red glow. Only Redline winners drive one.' },
+  { id: 'rl-viper',        rarity: 'epic', special: 'redline', name: 'Redline Viper GTi',    model: 'hatchback-sports', price: 26000, l: 1,  hp: 400, seats: 4, paint: '#b3001b', finish: 'inferno', blurb: 'Small, red and very angry.' },
+  { id: 'rl-wraith',       rarity: 'legendary', special: 'redline', name: 'Redline Wraith', model: 'race',             price: 90000, l: 1,  hp: 720, seats: 2, paint: '#0d0d12', finish: 'galaxy', glow: '#f4f1ff', blurb: 'The prize nobody else has.' },
   { id: 'vector-prism',    rarity: 'legendary', special: 'legend', name: 'Vector X Prism',    model: 'race-future',      price: 150000,l: 12, hp: 880, seats: 2, paint: '#9be7ff', finish: 'prism',  blurb: 'Every color at once. Every race at once.', how: 'Win Legends Night 3 times' },
 ];
 
@@ -64,6 +68,7 @@ export const CUSTOMER_MODELS = ['sedan', 'taxi', 'hatchback-sports', 'van', 'suv
 
 export const PAINTS = ['#e84a3c', '#ff8a2b', '#ffc21a', '#3fae49', '#1fd1b2', '#5b8def', '#2d3a8c', '#8b5cf6', '#ff5fa2', '#f5f5f5', '#9aa3ad', '#1b1d22', '#7a4b2a', '#c9a227'];
 export const GLOWS = ['#22e3ff', '#ff3df2', '#44ff6a', '#ffcf3d', '#ff4a3d', '#8f6bff'];
+export const RL_GLOWS = ['#ff1f3d', '#f4f1ff']; // Redline exclusive underglow
 export const RIDES = [
   { id: 'lifted',  name: 'Lifted',  y: 0.16 },
   { id: 'stock',   name: 'Stock',   y: 0 },
@@ -80,6 +85,8 @@ export const RIMS = [
   { id: 'bronze', name: 'Bronze', tint: '#c08a4a' },
   { id: 'neon',   name: 'Neon',   tint: '#5dff7a' },
   { id: 'white',  name: 'Snow',   tint: '#f4f6fa' },
+  { id: 'redline',  name: 'Redline Red', tint: '#ff2a3a', rl: true }, // Redline exclusives: only from Redline cards
+  { id: 'obsidian', name: 'Obsidian',    tint: '#202127', rl: true },
 ];
 // Body parts. Each has a price and unlock level. Built from simple shapes that hug each car's shape.
 export const PARTS = {
@@ -119,6 +126,8 @@ export const FINISHES = [
   { id: 'chrome', name: 'Chrome',   price: 8000, l: 9, r: 0.1,  m: 0.82, cc: 0.5, score: 13 },
   { id: 'gold',   name: 'Gold',     price: 0,    l: 1, r: 0.22, m: 0.62, cc: 0.8, score: 15, rare: true },
   { id: 'prism',  name: 'Prism',    price: 0,    l: 1, r: 0.12, m: 0.7,  cc: 1,   ir: 1, wide: true, score: 18, rare: true },
+  { id: 'inferno', name: 'Inferno',  price: 0,    l: 1, r: 0.18, m: 0.55, cc: 1,   ir: 1, score: 16, rare: true, rl: true }, // Redline exclusive
+  { id: 'galaxy',  name: 'Galaxy',   price: 0,    l: 1, r: 0.08, m: 0.8,  cc: 1,   ir: 1, wide: true, score: 19, rare: true, rl: true },
 ];
 export const BARN = { cost: (lvl) => 2500 + lvl * 350, cooldown: 4 * 3600e3, odds: { rare: 0.8, epic: 0.17, legendary: 0.03 }, unlock: 3 };
 

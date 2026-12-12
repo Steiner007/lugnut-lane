@@ -10,9 +10,10 @@ import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
-  BL_NAME, BL_TALK, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217b';
-import * as RP from './race.js?v=20261217b';
+  BL_NAME, BL_TALK, RL_GLOWS, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
+} from './data.js?v=20261217c';
+import * as RP from './race.js?v=20261217c';
+import * as CC from './chase.js?v=20261217c';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -254,6 +255,8 @@ function sanitize(s) {
     if (c.rims && !RIMS.some((r) => r.id === c.rims)) c.rims = 'stock';
   }
   s.bl = s.bl && typeof s.bl === 'object' ? { beaten: s.bl.beaten || {}, wins: s.bl.wins || {}, slip: s.bl.slip || {} } : f.bl;
+  { const c = s.chase && typeof s.chase === 'object' ? s.chase : {}; const n = (v, hi) => clamp(Math.floor(Number(v) || 0), 0, hi); s.chase = { heat: n(c.heat, 5), at: Number(c.at) > 0 ? Number(c.at) : 0, esc: n(c.esc, 1e6), caught: n(c.caught, 1e6), best: n(c.best, 5) }; }
+  s.rlx = Array.isArray(s.rlx) ? [...new Set(s.rlx.filter((x) => typeof x === 'string' && x.length < 30))] : [];
   s.wUp = Number.isFinite(s.wUp) ? clamp(Math.floor(s.wUp), 0, 99) : 0;
   s.bm = s.bm && Array.isArray(s.bm.owned) ? { owned: [...new Set(s.bm.owned.filter((id) => BLACK_MARKET[id]))], fit: s.bm.fit && typeof s.bm.fit === 'object' ? s.bm.fit : {} } : f.bm;
   const cv = s.cv && typeof s.cv === 'object' ? s.cv : {};
@@ -445,6 +448,15 @@ const AU = {
     this.tone(f, d, 'sine', 0.05 * vol, when, 0.78); this.tone(f * 1.012, d * 0.95, 'sine', 0.04 * vol, when, 0.8);
     this.tone(f * 2, d * 0.7, 'triangle', 0.012 * vol, when, 0.78); this.noise(d * 0.9, 0.05 * vol, 3200, when);
   },
+  sirenStart() { // a two-tone wail that rises and falls
+    if (!this.ctx) return; this.sirenStop(); const c = this.ctx, o = c.createOscillator(), o2 = c.createOscillator(), lfo = c.createOscillator(), lg = c.createGain(), g = c.createGain();
+    o.type = 'square'; o2.type = 'sine'; o.frequency.value = 720; o2.frequency.value = 1440; lfo.type = 'triangle'; lfo.frequency.value = 0.55; lg.gain.value = 260;
+    lfo.connect(lg); lg.connect(o.frequency); const lg2 = c.createGain(); lg2.gain.value = 520; lfo.connect(lg2); lg2.connect(o2.frequency);
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2400; g.gain.value = 0.0001; o.connect(f); o2.connect(f); f.connect(g); g.connect(this.master);
+    o.start(); o2.start(); lfo.start(); this.siren = { o, o2, lfo, g };
+  },
+  sirenNear(k) { if (this.siren && this.ctx) this.siren.g.gain.setTargetAtTime(0.012 + 0.03 * k, this.ctx.currentTime, 0.1); },
+  sirenStop() { const s = this.siren; if (!s) return; this.siren = null; try { s.g.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05); [s.o, s.o2, s.lfo].forEach((x) => x.stop(this.ctx.currentTime + 0.3)); } catch (e) { /* already stopped */ } },
   gavel() { this.noise(0.06, 0.3, 500); this.tone(180, 0.1, 'square', 0.1); },
   // crossing the finish line: a whoosh past the flag, then the crowd (a roar and an air horn when you're first, a groan when you're not)
   crowd(dur = 1.8, when = 0, hz = 1100) { this.noise(dur, 0.09, hz, when); this.noise(dur * 0.8, 0.05, hz * 2.2, when + 0.1); },
@@ -4646,10 +4658,10 @@ function carsView(tab) {
     return carCard(c) + `
       <div class="sec">Paint <span class="tag c">${cs.paint}</span></div><div class="swatches">${PAINTS.map((p) => `<button class="sw ${c.paint === p ? 'on' : ''}" style="background:${p}" data-act="cos" data-a="paint" data-b="${p}" aria-label="Paint ${p}"></button>`).join('')}</div>
       <div class="custom"><label class="cpick" style="background:${c.paint}"><input type="color" id="cpick" value="${c.paint}" aria-label="Pick any color"></label><span class="mid"><b>Any color you like</b><small>Pick a custom shade</small></span><button class="btn sm" data-act="customPaint"><span class="tag c">${cs.custom}</span></button></div>
-      <div class="sec">Finish</div><div class="opts">${nextLockOnly(FINISHES.filter((f) => !f.rare || f.id === d.finish || c.finish === f.id)).map((f) => { const lock = f.l > S.level; return `<button class="opt ${(c.finish || 'gloss') === f.id ? 'on' : ''} ${lock ? 'lockd' : ''}" data-act="finish" data-a="${f.id}">${f.name}${lock ? ` · Lv ${f.l}` : f.price && (c.finish || 'gloss') !== f.id ? ` · $${fmt(f.price)}` : ''}</button>`; }).join('')}</div>
-      <div class="sec">Underglow <span class="tag c">${cs.glow}</span></div><div class="swatches"><button class="sw none ${!c.glow ? 'on' : ''}" data-act="cos" data-a="glow" data-b="" aria-label="No underglow"></button>${GLOWS.map((p) => `<button class="sw ${c.glow === p ? 'on' : ''}" style="background:${p}" data-act="cos" data-a="glow" data-b="${p}" aria-label="Underglow ${p}"></button>`).join('')}</div>
+      <div class="sec">Finish</div><div class="opts">${nextLockOnly(FINISHES.filter((f) => !f.rare || f.id === d.finish || c.finish === f.id || rlHas('fin:' + f.id))).map((f) => { const lock = f.l > S.level; return `<button class="opt ${(c.finish || 'gloss') === f.id ? 'on' : ''} ${lock ? 'lockd' : ''}" data-act="finish" data-a="${f.id}">${f.name}${lock ? ` · Lv ${f.l}` : f.price && (c.finish || 'gloss') !== f.id ? ` · $${fmt(f.price)}` : ''}</button>`; }).join('')}</div>
+      <div class="sec">Underglow <span class="tag c">${cs.glow}</span></div><div class="swatches"><button class="sw none ${!c.glow ? 'on' : ''}" data-act="cos" data-a="glow" data-b="" aria-label="No underglow"></button>${[...GLOWS, ...RL_GLOWS.filter((p) => rlHas('glow:' + p))].map((p) => `<button class="sw ${c.glow === p ? 'on' : ''} ${RL_GLOWS.includes(p) ? 'rlx' : ''}" style="background:${p}" data-act="cos" data-a="glow" data-b="${p}" aria-label="Underglow ${p}"></button>`).join('')}</div>
       <div class="sec">Ride height <span class="tag c">${cs.ride}</span></div><div class="opts">${RIDES.map((r) => `<button class="opt ${c.ride === r.id ? 'on' : ''}" data-act="cos" data-a="ride" data-b="${r.id}">${r.name}</button>`).join('')}</div>
-      <div class="sec">Rims <span class="tag c">${cs.rims}</span></div><div class="opts">${RIMS.map((r) => `<button class="opt ${c.rims === r.id ? 'on' : ''}" data-act="cos" data-a="rims" data-b="${r.id}">${r.name}</button>`).join('')}</div>
+      <div class="sec">Rims <span class="tag c">${cs.rims}</span></div><div class="opts">${RIMS.filter((r) => !r.rl || c.rims === r.id || rlHas('rim:' + r.id)).map((r) => `<button class="opt ${c.rims === r.id ? 'on' : ''} ${r.rl ? 'rlx' : ''}" data-act="cos" data-a="rims" data-b="${r.id}">${r.name}</button>`).join('')}</div>
       <div class="sec">Wheel size <span class="tag c">${cs.wsz}</span></div><div class="opts">${WHEEL_SIZES.map((r) => `<button class="opt ${(c.wsz || 'stock') === r.id ? 'on' : ''}" data-act="cos" data-a="wsz" data-b="${r.id}">${r.name}</button>`).join('')}</div>
       <div class="sec">Tire smoke <span class="tag c">${cs.smoke}</span></div><div class="swatches">${SMOKES.map((p) => `<button class="sw smk ${(c.smoke || SMOKES[0]) === p ? 'on' : ''}" style="background:${p}" data-act="smoke" data-a="${p}" aria-label="Smoke ${p}"></button>`).join('')}</div>
       `;
@@ -4868,7 +4880,7 @@ function rareCarsView() {
   <div class="sec">Rare cars (${owned}/${specials.length})</div><div class="list">${specials.map((x) => {
     const own = ownsCar(x.id), ready = !own && x.special !== 'barn' && specialReady(x);
     if (!rareShowAll && !ready) return ''; // only the ones you can claim, unless you ask to see them all
-    const end = own ? '<span class="tag x">Owned</span>' : ready ? `<button class="btn sm gold" data-act="claimSpecial" data-a="${x.id}">Claim</button>` : `<span class="tag t">${x.special === 'barn' ? 'Barn Find' : 'Event'}</span>`;
+    const end = own ? '<span class="tag x">Owned</span>' : ready ? `<button class="btn sm gold" data-act="claimSpecial" data-a="${x.id}">Claim</button>` : `<span class="tag t">${x.special === 'barn' ? 'Barn Find' : x.special === 'redline' ? 'Redline cards' : 'Event'}</span>`;
     return `<div class="row rare ${own ? '' : 'unowned'}" style="--rc:${RARITY[x.rarity].col}"><span class="ic"><span class="sw" style="width:28px;height:28px;border-radius:9px;background:${x.paint}"></span></span><span class="mid"><b>${esc(x.name)} ${rarTag(x)}</b><small>${own ? esc(x.blurb) : x.how ? `${esc(x.how)} (${specialProgress(x)})` : 'Found in Barn Finds'}</small><small>${finishDef(x.finish).name} finish · ${x.hp} hp</small></span><span class="end">${end}</span></div>`;
   }).join('')}<button class="btn ghost wide sm" data-act="rareAll">${rareShowAll ? 'Hide rare cars' : 'Show all rare cars'}</button></div>`;
 }
@@ -5081,6 +5093,7 @@ ACTS.sellYes = () => {
 ACTS.finish = (id) => {
   const c = S.cars.find((x) => x.uid === carSel), f = finishDef(id); if ((c.finish || 'gloss') === id) return;
   if (f.l > S.level) { toast(`${f.name} unlocks at level ${f.l}`, 'bad'); AU.error(); return; }
+  if (f.rl && !rlHas('fin:' + id)) return;
   pvStart(c, { finish: id }, f.price || 0, f.name);
 };
 const curCar = () => S.cars.find((x) => x.uid === carSel);
@@ -5116,6 +5129,8 @@ ACTS.cos = (kind, val) => {
   const c = S.cars.find((x) => x.uid === carSel);
   const cur = c[kind] || (kind === 'wsz' ? 'stock' : ''); if (cur === (val || '')) return;
   if (kind === 'wsz' && !WHEEL_SIZES.some((w) => w.id === val)) return;
+  if (kind === 'rims' && (RIMS.find((r) => r.id === val) || {}).rl && !rlHas('rim:' + val)) return;
+  if (kind === 'glow' && RL_GLOWS.includes(val) && !rlHas('glow:' + val)) return;
   if (kind === 'glow' && !val) { c.glow = null; syncLot(); renderSheet(); saveSoon(); return; }
   pvStart(c, { [kind]: val || null }, COSMETIC_COST[kind], { paint: 'New paint', rims: 'New rims', ride: 'New ride height', glow: 'Underglow', wsz: 'New wheel size' }[kind] || 'New look');
 };
@@ -5190,11 +5205,11 @@ function comfortTree() {
     return `<div class="node ${own ? 'own' : next ? 'next' : 'later'}"><i class="pip"></i><span class="mid"><b>${esc(d.name)}</b><small>${what}</small></span><span class="end">${end}</span></div>`;
   }).join('')}</div>`;
 }
-ACTS.buyUpg = (id) => {
+ACTS.buyUpg = (id, _b, _el, free) => {
   const br = SHOP_TREE.find((b) => b.id === id), t = br && upgNext(br); if (!t) return;
   if (t.l > S.level) { toast(`Unlocks at level ${t.l}`, 'bad'); AU.error(); return; }
   const before = speedMult();
-  if (!spend(t.c)) return;
+  if (free !== 'free' && !spend(t.c)) return;
   if (!S.upg) S.upg = {};
   S.upg[id] = upg(id) + 1;
   if (id === 'speed') { // running jobs finish sooner too
@@ -5702,6 +5717,7 @@ function raceView(tab) {
   if (tab === 'friends') return top + friendRaceSection();
   if (tab === 'games') return `${top}<div class="sec">Mini games</div><div class="list">
     <div class="row rcRow"><span class="rcType" style="--rt:var(--red)">${ICON.flag}</span><span class="mid"><b>Tap Sprint</b><small>Tap fast to beat two rivals. Uses 1 fuel.</small></span><span class="end"><button class="btn sm gold" data-act="sprintPick" ${away ? 'disabled' : ''}>Play</button></span></div>
+    <div class="row rcRow"><span class="rcType" style="--rt:#2a6bff">${ICON.flag}</span><span class="mid"><b>Cop Chase</b><small>${S.level < CHASE_LEVEL ? `Opens at level ${CHASE_LEVEL}` : `Outrun the cops to the hideout. Heat ${chaseRec().heat} / ${CC.HEAT_MAX}. Uses 1 fuel.`}</small></span><span class="end"><button class="btn sm red" data-act="chasePick" ${away || S.level < CHASE_LEVEL ? 'disabled' : ''}>Play</button></span></div>
     ${showRow(away)}
     </div>${casinoRows(away)}${cashSection(car, away)}`;
   const open = RACE_TIERS.filter((t) => t.l <= S.level), locked = RACE_TIERS.filter((t) => t.l > S.level);
@@ -6012,6 +6028,26 @@ function blTalk(b, kind, ms = 3600) {
   blSpeak(b, text);
 }
 function talkHide() { clearTimeout(TALK.hide); if (TALK.el) TALK.el.className = ''; try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* none */ } }
+/* Redline exclusives: cosmetics and cars you can only win from Redline cards, plus a free shop upgrade (Dec 12, Jordan) */
+const rlHas = (k) => !!(S && S.rlx && S.rlx.includes(k));
+const RLX_ITEMS = [
+  { id: 'rim:redline', t: 'Redline Red rims', r: 'rare' },
+  { id: 'glow:#ff1f3d', t: 'Redline red underglow', r: 'rare' },
+  { id: 'rim:obsidian', t: 'Obsidian rims', r: 'epic' },
+  { id: 'fin:inferno', t: 'Inferno paint finish', r: 'epic' },
+  { id: 'glow:#f4f1ff', t: 'Ghost white underglow', r: 'epic' },
+  { id: 'fin:galaxy', t: 'Galaxy paint finish', r: 'legendary' },
+];
+function rlCards(b) {
+  const out = [];
+  const cos = RLX_ITEMS.filter((x) => !rlHas(x.id));
+  if (cos.length) { const x = pick(cos); out.push([x.r === 'legendary' ? 0.5 : x.r === 'epic' ? 1.0 : 1.4, { k: 'rlx', id: x.id, t: x.t, sub: 'Redline exclusive', r: x.r }]); }
+  const cars = CARS.filter((d) => d.special === 'redline' && !ownsCar(d.id)).filter((d) => d.rarity !== 'legendary' || b.rank <= 80);
+  if (cars.length) { const d = pick(cars); out.push([d.rarity === 'legendary' ? 0.25 : 0.45, { k: 'rlcar', id: d.id, t: d.name, sub: 'Redline exclusive car', r: d.rarity === 'legendary' ? 'legendary' : 'epic' }]); }
+  const br = SHOP_TREE.map((x) => [x, upgNext(x)]).filter(([, t]) => t && t.l <= S.level);
+  if (br.length) { const [x, t] = pick(br); out.push([1.1, { k: 'fup', id: x.id, t: 'Free upgrade', sub: t.name, r: 'rare' }]); }
+  return out;
+}
 let deck = null;
 ACTS.blCards = () => {
   const b = R && R.bl; if (!b) return;
@@ -6030,16 +6066,17 @@ ACTS.blCards = () => {
     [1.2, { k: 'wup', t: 'Worker upgrade', sub: 'Raise one stat a full grade', r: 'epic' }],
     ...(BLACK_MARKET[b.bm] && !S.bm.owned.includes(b.bm) ? [[0.8, { k: 'part', id: b.bm, t: BLACK_MARKET[b.bm].name, sub: BLACK_MARKET[b.bm].desc, r: 'epic' }]] : []),
     [0.6, { k: 'gems', v: gemsN * 4, t: 'Gem stash', sub: `${gemsN * 4} gems`, r: 'legendary' }],
+    ...rlCards(b),
   ];
   const extra = []; while (extra.length < 4 && pool.length) { let roll = Math.random() * pool.reduce((a, x) => a + x[0], 0), i = 0; for (; i < pool.length - 1; i++) { roll -= pool[i][0]; if (roll <= 0) break; } extra.push(pool.splice(i, 1)[0][1]); }
   slip.r = 'legendary';
   const cards = [slip, ...extra].sort(() => Math.random() - 0.5);
   deck = { b, cards, picked: 0, pity: !gotSlip && wins >= CARD_RULES.pityWins };
-  modal(`<h3>Pick a card</h3><p>You beat <b>#${b.rank} ${esc(b.name)}</b>. One card is always their pink slip. The rest are surprises: cash, gems, XP, fuel, a jackpot, a worker upgrade, and now and then a black market part. ${CARD_RULES.pick > 1 ? `Flip ${CARD_RULES.pick}.` : 'Flip one.'}</p>${deck.pity ? '<p class="note">Third win against this racer: the pink slip is guaranteed.</p>' : ''}
+  modal(`<h3>Pick a card</h3><p>You beat <b>#${b.rank} ${esc(b.name)}</b>. One card is always their pink slip. The rest are surprises: cash, gems, XP, fuel, a worker upgrade, a free shop upgrade, Redline-only rims, finishes and cars, and now and then a black market part. ${CARD_RULES.pick > 1 ? `Flip ${CARD_RULES.pick}.` : 'Flip one.'}</p>${deck.pity ? '<p class="note">Third win against this racer: the pink slip is guaranteed.</p>' : ''}
   <div class="cards">${cards.map((_, i) => `<button class="pcard" data-act="blFlip" data-a="${i}"><span class="face back"><b>?</b></span></button>`).join('')}</div><div class="acts" id="cardActs"></div>`);
   $('#modal').dataset.lock = '1';
 };
-const CARD_BIG = { slip: 'SLIP', part: 'PART', cash: '$$$', gems: 'GEMS', xp: 'XP', fuel: 'FUEL', recruit: 'STAR', wup: 'UP' };
+const CARD_BIG = { slip: 'SLIP', part: 'PART', cash: '$$$', gems: 'GEMS', xp: 'XP', fuel: 'FUEL', recruit: 'STAR', wup: 'UP', rlx: 'RL', rlcar: 'CAR', fup: 'FREE' };
 function cardFace(c, mine) { const rc = (WRARITY.find((t) => t.id === c.r) || WRARITY[0]); return `<span class="face ${c.k} ${mine ? 'mine' : ''}" style="--rc:${rc.col}"><em class="rar" style="background:${rc.col}">${esc(rc.name || rc.id)}</em><small>${esc(c.t)}</small><b>${CARD_BIG[c.k] || '?'}</b><small>${esc(c.sub)}</small></span>`; }
 ACTS.blFlip = (i) => {
   if (!deck || deck.picked >= CARD_RULES.pick) return; i = +i;
@@ -6059,6 +6096,13 @@ function blClaim(c, b) {
   else if (c.k === 'gems') { S.gems += c.v; bumpHud(); AU.bigCoin(); toast(`+${c.v} gems`, 'good'); }
   else if (c.k === 'xp') { addXp(c.v, at); AU.coin(); }
   else if (c.k === 'fuel') { fuelNow(); S.fuel.n = Math.max(S.fuel.n, FUEL_MAX); S.fuel.last = now(); AU.buy(); toast('Race fuel topped up.', 'good'); }
+  else if (c.k === 'rlx') { if (!rlHas(c.id)) S.rlx.push(c.id); AU.levelUp(); toast(`${c.t} is yours. Only Redline winners have it. Find it in My Cars > Style.`, 'good'); }
+  else if (c.k === 'rlcar') {
+    const d = carDef(c.id);
+    if (S.cars.length >= maxCars()) { const v = Math.round(d.price * 0.8); addCoins(v, at); toast(`Your lot is full, so you sold the ${d.name} for $${fmt(v)}.`, 'bad'); }
+    else { S.cars.push({ uid: S.nextUid++, id: d.id, paint: d.paint, finish: d.finish || 'gloss', glow: d.glow || null, ride: 'lowered', rims: 'redline', eng: 0, tires: 0, gear: 0, nitro: 0 }); if (!rlHas('rim:redline')) S.rlx.push('rim:redline'); need(['car:' + d.model]).then(() => syncLot()); AU.levelUp(); confetti(40); toast(`The ${d.name} is yours. Nobody can buy one.`, 'good'); }
+  }
+  else if (c.k === 'fup') { if (c.id) { ACTS.buyUpg(c.id, null, null, 'free'); } else { addCoins(c.v || 2000, at); } }
   else if (c.k === 'wup') { S.wUp = (S.wUp || 0) + 1; AU.levelUp(); toast('Worker upgrade won. Pick who gets it.', 'good'); }
   else if (c.k === 'recruit') {
     let a = null; for (let k = 0; k < 60; k++) { const x = genApplicant(); if (WRARITY.indexOf(wTier(x)) >= 2) { a = x; break; } a = a || x; }
@@ -8365,7 +8409,7 @@ function mgClose() {
   if (MG.kind === 'barn') barnFinish();
   setPresence({ busy: false });
   $('#mg').hidden = true; $('#mgBody').innerHTML = ''; $('#hud').style.display = ''; $('#nav').style.display = ''; document.body.classList.remove('racing');
-  MG.active = false; MG.kind = null; MG.update = null; setNav('garage'); AU.stopEngine();
+  MG.active = false; MG.kind = null; MG.update = null; setNav('garage'); AU.stopEngine(); AU.sirenStop(); CHASE.on = false;
 }
 function useFuel() {
   if (fuelNow().n < 1) { toast(`Out of race fuel. +1 in ${fmtT(fuelNext())}`, 'bad'); AU.error(); return false; }
@@ -8514,6 +8558,163 @@ async function startSprint(k) {
     msg.textContent = place === 1 ? 'YOU WIN!' : place === 2 ? '2nd' : '3rd';
     if (place === 1) { confetti(40); AU.levelUp(); } else AU.whoosh();
     setTimeout(() => mgResult(place === 1 ? 'You won the sprint!' : place === 2 ? 'Second place' : 'Third place', [['Your time', me.done ? myT.toFixed(2) + 's' : 'DNF'], ['Best', (S.mg.sprint[T.id].best ? S.mg.sprint[T.id].best.toFixed(2) + 's' : '–') + (best ? ' (new!)' : '')], ['Total taps', `${R.total}` + (tapRec ? ' (new best!)' : ` (best ${S.mg.tapBest})`)], ['Fastest tapping', `${R.peak} taps/s`]], coins, xp, 'sprintAgain'), 1300);
+    saveSoon();
+  }
+}
+
+/* ------------------------------------------------------------------ COP CHASE (Dec 12, Jordan: "a cop chase kinda thing would be really fun")
+   A cruiser starts right behind you. Shift clean and hit the ramps and spike strips on time to pull away; reach the
+   hideout to escape. Heat goes up with each escape (faster cops, spike strips) and cools off over a few hours.
+   The rules live in chase.js; this draws it. */
+const CHASE = { scene: null, cam: null, built: false, obsMeshes: [] };
+const chaseRec = () => { const c = S.chase && typeof S.chase === 'object' ? S.chase : {}; return { heat: CC.heatNow(c.heat, c.at, now()), esc: c.esc || 0, caught: c.caught || 0, best: c.best || 0 }; };
+const CHASE_LEVEL = 3;
+ACTS.chasePick = () => {
+  const r = chaseRec(), lock = S.level < CHASE_LEVEL, pay = Math.round(CC.payFor(r.heat, S.level) * moneyMult());
+  const flames = '🔥'.repeat(r.heat) || 'none';
+  modal(`<h3>Cop Chase</h3><p>A cruiser is right on your bumper. Shift in the green and hit <b>Jump</b> just before each ramp to pull away. Reach the hideout to escape.</p>
+  <div class="res"><span>Heat</span><span>${r.heat ? `${r.heat} / ${CC.HEAT_MAX} ${flames}` : 'none'}</span><span>Escape pays</span><span>$${fmt(pay)}</span><span>Get caught</span><span>$${fmt(CC.fineFor(S.coins, S.level))} fine</span><span>Escapes</span><span>${r.esc}</span></div>
+  <p class="note">Each escape raises the heat: faster cops and spike strips, bigger pay. Heat drops one level every two hours. Uses 1 race fuel (you have ${fuelNow().n}).</p>
+  <div class="acts"><button class="btn ghost" data-act="closeModal">Not now</button><button class="btn red" data-act="chaseGo" ${lock ? 'disabled' : ''}>${lock ? `Level ${CHASE_LEVEL}` : 'Hit the gas'}</button></div>`);
+};
+ACTS.chaseGo = () => { if (S.level < CHASE_LEVEL || !useFuel()) return; closeModal(); closeSheet(); startChase(); };
+ACTS.chaseAgain = () => { delete $('#modal').dataset.lock; closeModal(); mgPay(); if (!useFuel()) { AU.whoosh(); wipe().then(mgClose); return; } startChase(); };
+function buildChaseScene() {
+  const sc = new THREE.Scene(); CHASE.scene = sc;
+  sc.background = new THREE.Color('#1c2140'); sc.fog = new THREE.Fog('#1c2140', 40, 130);
+  sc.environment = scene.environment; sc.environmentIntensity = 0.3;
+  sc.add(new THREE.HemisphereLight('#8fa4ff', '#2a2f3a', 0.9));
+  const moon = new THREE.DirectionalLight('#c9d4ff', 1.3); moon.castShadow = true; moon.shadow.mapSize.set(1024, 1024);
+  Object.assign(moon.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 60 }); moon.shadow.bias = -0.0008; moon.shadow.normalBias = 0.03; sc.add(moon, moon.target); CHASE.sun = moon;
+  const L = CC.CH.len + 160;
+  const roadT = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#34373f'; g.fillRect(0, 0, w, h); speckle(g, w, h, 1400, ['#2c2f36', '#3e424b'], 2); g.fillStyle = '#e9e4d6'; g.fillRect(4, 0, 6, h); g.fillRect(w - 10, 0, 6, h); g.fillStyle = '#ffc533'; g.fillRect(w / 2 - 5, 0, 4, h); g.fillRect(w / 2 + 1, 0, 4, h); }, true);
+  roadT.repeat.set(1, L / 9);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(9, L), new THREE.MeshStandardMaterial({ map: roadT, roughness: 0.8 })); road.rotation.x = -Math.PI / 2; road.position.set(0, 0.01, -L / 2 + 40); road.receiveShadow = true; sc.add(road);
+  const walkM = new THREE.MeshStandardMaterial({ color: '#7d8290', roughness: 0.9 });
+  [-1, 1].forEach((s) => { const w = new THREE.Mesh(new THREE.BoxGeometry(3, 0.2, L), walkM); w.position.set(s * 6, 0.1, -L / 2 + 40); w.receiveShadow = true; sc.add(w); });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, L), new THREE.MeshStandardMaterial({ color: '#23262e', roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.02, -L / 2 + 40); sc.add(ground);
+  // city blocks with lit windows, street lamps
+  const winT = canvasTex(128, 256, (g, w, h) => { g.fillStyle = '#2a2e3d'; g.fillRect(0, 0, w, h); for (let y = 10; y < h; y += 22) for (let x = 10; x < w; x += 22) { g.fillStyle = Math.random() < 0.45 ? pick(['#ffd479', '#ffe9b0', '#9fd3ff']) : '#1a1d27'; g.fillRect(x, y, 12, 14); } });
+  const cols = ['#4a3f5c', '#3d4b5e', '#5a4338', '#394a44', '#2f3550'];
+  for (let z = 30; z > -L + 40; z -= 13) [-1, 1].forEach((s) => {
+    const h = rand(6, 18), wd = rand(7, 11);
+    const m = new THREE.MeshStandardMaterial({ color: pick(cols), map: winT, emissive: '#ffffff', emissiveMap: winT, emissiveIntensity: 0.55, roughness: 0.8 });
+    const b = new THREE.Mesh(new THREE.BoxGeometry(wd, h, 11), m); b.position.set(s * (8 + wd / 2), h / 2, z + rand(-1, 1)); sc.add(b);
+  });
+  const poleM = new THREE.MeshStandardMaterial({ color: '#1f2633', roughness: 0.5 }), lampM = new THREE.MeshStandardMaterial({ color: '#fff3c4', emissive: '#ffd98a', emissiveIntensity: 2 });
+  for (let z = 10; z > -L + 40; z -= 26) [-1, 1].forEach((s) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 5, 6), poleM); p.position.set(s * 4.9, 2.5, z + (s > 0 ? 13 : 0)); sc.add(p); const l = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), lampM); l.position.set(s * 4.5, 5, p.position.z); sc.add(l); });
+  // the hideout: a garage with its door up, waiting at the end of the road
+  const end = -CC.CH.len, hide = new THREE.Group(); hide.position.set(0, 0, end - 6);
+  const wallM = new THREE.MeshStandardMaterial({ color: '#59616f', roughness: 0.9 });
+  const back = new THREE.Mesh(new THREE.BoxGeometry(14, 7, 1), wallM); back.position.set(0, 3.5, -6); hide.add(back);
+  [-6.5, 6.5].forEach((x) => { const s = new THREE.Mesh(new THREE.BoxGeometry(1, 7, 12), wallM); s.position.set(x, 3.5, 0); hide.add(s); });
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(14, 0.6, 12), new THREE.MeshStandardMaterial({ color: '#3b414c' })); roof.position.set(0, 7.2, 0); hide.add(roof);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(11, 0.4, 0.3), new THREE.MeshStandardMaterial({ color: '#c9ced8', metalness: 0.4, roughness: 0.4 })); door.position.set(0, 6.6, 6); hide.add(door);
+  const inside = new THREE.PointLight('#ffb35a', 18, 22); inside.position.set(0, 5, 0); hide.add(inside);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.6), new THREE.MeshBasicMaterial({ map: signTex('HIDEOUT', '#1f2633', '#ffc533', 1024, 180) })); sign.position.set(0, 8.4, 6.2); hide.add(sign);
+  const safe = new THREE.Mesh(new THREE.PlaneGeometry(9, 0.6), new THREE.MeshBasicMaterial({ color: '#3fae49' })); safe.rotation.x = -Math.PI / 2; safe.position.set(0, 0.03, 6.5); hide.add(safe);
+  sc.add(hide);
+  CHASE.cam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 300);
+  CHASE.built = true;
+}
+function chaseObstacles(c) {
+  const sc = CHASE.scene; CHASE.obsMeshes.forEach((m) => sc.remove(m)); CHASE.obsMeshes = [];
+  const rampM = new THREE.MeshStandardMaterial({ color: '#ffc533', roughness: 0.6 }), stripeM = new THREE.MeshStandardMaterial({ color: '#1f2633' });
+  const spikeM = new THREE.MeshStandardMaterial({ color: '#b9c0cc', metalness: 0.7, roughness: 0.3 }), coneM = new THREE.MeshStandardMaterial({ color: '#ff7a1a', emissive: '#ff5a00', emissiveIntensity: 0.4 });
+  for (const o of c.obs) {
+    const g = new THREE.Group(); g.position.set(0, 0, -o.x);
+    if (o.kind === 'ramp') {
+      const shape = new THREE.Shape(); shape.moveTo(0, 0); shape.lineTo(3.2, 0); shape.lineTo(3.2, 0.75); shape.closePath();
+      const w = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 3.4, bevelEnabled: false }), rampM); w.rotation.y = Math.PI / 2; w.position.set(-1.7, 0, 0); w.castShadow = true; g.add(w);
+      for (let k = 0; k < 3; k++) { const s = new THREE.Mesh(new THREE.BoxGeometry(3.42, 0.05, 0.3), stripeM); s.position.set(0, 0.2 + k * 0.22, -0.8 - k * 0.9); s.rotation.x = 0.23; g.add(s); }
+    } else {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.06, 0.7), stripeM); base.position.y = 0.04; g.add(base);
+      for (let x = -4; x <= 4; x += 0.45) { const s = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.25, 5), spikeM); s.position.set(x, 0.18, 0); g.add(s); }
+      [-4.6, 4.6].forEach((x) => { const cn = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.8, 10), coneM); cn.position.set(x, 0.4, 0); g.add(cn); });
+    }
+    CHASE.scene.add(g); CHASE.obsMeshes.push(g); o.mesh = g;
+  }
+}
+async function startChase() {
+  const car = S.cars.find((c) => c.uid === S.activeCar) || S.cars[0];
+  await need(['car:' + carDef(car.id).model, 'car:police']);
+  AU.whoosh(); await wipe();
+  if (!CHASE.built) buildChaseScene();
+  const sc = CHASE.scene, rec = chaseRec();
+  [CHASE.me, CHASE.copCar].forEach((x) => x && sc.remove(x.root));
+  const me = makeCar(carDef(car.id).model, car); me.root.rotation.y = Math.PI; me.root.position.set(1.4, 0, 0); sc.add(me.root); CHASE.me = me;
+  const cop = makeCar('police', { paint: '#f5f5f5', rims: 'black' }); cop.root.rotation.y = Math.PI; cop.root.position.set(1.4, 0, CC.CH.startGap); sc.add(cop.root); CHASE.copCar = cop;
+  // light bar: red and blue blocks that flash, and one light that throws their color on the road
+  const bar = new THREE.Group(); bar.position.set(0, 1.62, 0.1);
+  const red = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.22), new THREE.MeshStandardMaterial({ color: '#ff2a2a', emissive: '#ff0000', emissiveIntensity: 3 })); red.position.x = -0.24;
+  const blue = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.22), new THREE.MeshStandardMaterial({ color: '#2a6bff', emissive: '#0040ff', emissiveIntensity: 3 })); blue.position.x = 0.24;
+  bar.add(red, blue); cop.holder.add(bar);
+  const flash = new THREE.PointLight('#ff2020', 14, 16); flash.position.set(0, 2.4, 0); cop.root.add(flash);
+  const st = carStats(car), pm = 1 + clamp((st.pi - 200) / 3000, 0, 0.12); // a better car helps a little; driving does the rest
+  const C = CC.makeChase(rec.heat, pm); chaseObstacles(C); CHASE.C = C;
+  MG.active = true; MG.kind = 'sprint'; MG.quit = false; MG.scene = sc; MG.cam = CHASE.cam;
+  const el = mgOverlay('Cop Chase'); el.classList.add('sprint', 'chase');
+  $('#mgBody').innerHTML = `<div class="spMsg" id="chMsg">3</div><div class="spBar chBar"><i class="fin"></i><b class="cop" id="chCop" style="background:#2a6bff"></b><b class="me" id="chMe" style="background:#ffc533"></b></div><div class="chGap" id="chGap"></div>
+  <div class="chTach"><i class="zone"></i><i class="needle" id="chNeedle"></i><span id="chGear">1</span></div>
+  <div class="chBtns"><button class="chBtn jump" id="chJump">JUMP</button><button class="chBtn shift" id="chShift">SHIFT</button></div>`;
+  const msg = $('#chMsg'), needle = $('#chNeedle'), gearEl = $('#chGear'), gapEl = $('#chGap'), jBtn = $('#chJump'), sBtn = $('#chShift');
+  const say = (t, col) => { msg.textContent = t; msg.style.color = col || '#fff'; msg.style.animation = 'none'; void msg.offsetWidth; msg.style.animation = ''; clearTimeout(CHASE.msgT); CHASE.msgT = setTimeout(() => { if (msg.textContent === t) msg.textContent = ''; }, 900); };
+  const doShift = (e) => { if (e) e.preventDefault(); const q = CC.shift(C); if (!q) return; AU.shift(); buzz(12); say(q === 'Elite' ? 'ELITE SHIFT!' : q === 'Good' ? 'GOOD SHIFT' : 'EARLY', q === 'Elite' ? '#1fd1b2' : q === 'Good' ? '#ffc533' : '#ff7a45'); sBtn.classList.remove('hit'); void sBtn.offsetWidth; sBtn.classList.add('hit'); };
+  const doJump = (e) => { if (e) e.preventDefault(); const q = CC.jump(C); if (!q) return; if (q === 'Too early') { say('TOO EARLY', '#ff7a45'); return; } AU.whoosh(); buzz(20); say(q === 'Perfect jump' ? 'PERFECT JUMP!' : 'CLEAN JUMP', q === 'Perfect jump' ? '#1fd1b2' : '#ffc533'); jBtn.classList.remove('hit'); void jBtn.offsetWidth; jBtn.classList.add('hit'); };
+  sBtn.onpointerdown = doShift; jBtn.onpointerdown = doJump;
+  CHASE.key = (e) => { if (MG.kind !== 'sprint' || !CHASE.on) return; if (e.repeat) return; if (e.code === 'Space' || e.code === 'ArrowLeft') doJump(e); else if (e.code === 'Enter' || e.code === 'ArrowUp' || e.code === 'ArrowRight') doShift(e); };
+  window.removeEventListener('keydown', CHASE.keyRef || (() => {})); CHASE.keyRef = CHASE.key; window.addEventListener('keydown', CHASE.key);
+  CHASE.on = true; AU.startEngine(); AU.sirenStart();
+  let last = 3, lastMsg = null, blink = 0;
+  MG.update = (dt) => {
+    const prev = C.t; dt = Math.min(dt, 0.05); CC.step(C, dt);
+    if (C.t < 0) { const n = Math.min(3, Math.ceil(-C.t)); if (n !== last && n > 0) { last = n; msg.textContent = n; AU.beep(false); } }
+    else if (prev < 0) { say('GO!'); AU.beep(true); }
+    if (C.msg && C.msg !== lastMsg) { say(C.msg, '#ff5a4a'); AU.thud(); buzz([30, 30, 30]); C.msg = null; }
+    lastMsg = C.msg;
+    const m = C.me, gap = m.x - C.cop.x;
+    // your car and the cruiser
+    const air = m.air > 0 ? Math.sin(((0.75 - m.air) / 0.75) * Math.PI) * 1.5 : 0;
+    me.root.position.set(1.4, air, -m.x); me.holder.rotation.x = m.air > 0 ? -0.12 * Math.cos(((0.75 - m.air) / 0.75) * Math.PI) : lerp(me.holder.rotation.x, 0, 0.2);
+    me.spin -= m.v * dt / 0.35; spinWheels(me);
+    cop.root.position.set(lerp(cop.root.position.x, gap < 8 ? 1.4 : -1.2, 0.02), 0, -C.cop.x); cop.spin -= C.cop.v * dt / 0.35; spinWheels(cop);
+    blink += dt; const on = Math.floor(blink * 6) % 2 === 0;
+    red.material.emissiveIntensity = on ? 4 : 0.2; blue.material.emissiveIntensity = on ? 0.2 : 4; flash.color.set(on ? '#ff2020' : '#2050ff');
+    AU.sirenNear(clamp(1 - (gap - 2) / 30, 0.15, 1));
+    // hud
+    const r = CC.rpmOf(C); needle.style.left = (clamp(r, 0, 1.02) * 100).toFixed(1) + '%'; needle.classList.toggle('hot', r >= 0.88); gearEl.textContent = m.g;
+    sBtn.classList.toggle('ready', r >= 0.74 && m.g < CC.CH.gears);
+    const o = CC.nextObs(C), d = o ? o.x - m.x : 99; jBtn.classList.toggle('ready', d <= CC.CH.win && m.air === 0); jBtn.textContent = o && o.kind === 'spike' && d < 40 ? 'JUMP SPIKES' : 'JUMP';
+    gapEl.textContent = `Cop ${Math.max(0, Math.round(gap))} m behind`; gapEl.className = 'chGap ' + (gap < 6 ? 'hot' : gap < 12 ? 'warm' : '');
+    $('#chMe').style.left = (clamp(m.x / CC.CH.len, 0, 1) * 100).toFixed(1) + '%'; $('#chCop').style.left = (clamp(C.cop.x / CC.CH.len, 0, 1) * 100).toFixed(1) + '%';
+    $('#mgScore').textContent = C.t > 0 ? C.t.toFixed(1) + 's' : ''; $('#mgInfo').textContent = `${Math.max(0, Math.round(CC.CH.len - m.x))} m to the hideout`;
+    AU.setRpm(1100 + clamp(r, 0, 1) * 6400, 0.9, m.v / 60);
+    // camera behind and above you, the cruiser in view
+    const cam = CHASE.cam, portrait = innerWidth < innerHeight; cam.aspect = innerWidth / innerHeight; cam.fov = portrait ? 68 : 54; cam.updateProjectionMatrix();
+    const back0 = (portrait ? 11 : 8.5) + m.v * 0.04, back = clamp(gap + 7, back0, back0 + 12); // pull back to keep the cruiser in the shot
+    cam.position.set(0.6, (portrait ? 7.4 : 4.6) + m.v * 0.01 + (back - back0) * 0.35, -m.x + back); cam.lookAt(0.6, 0, -m.x - (portrait ? 3 : 12));
+    CHASE.sun.position.set(8, 22, -m.x + 8); CHASE.sun.target.position.set(0, 0, -m.x - 6); renderer.shadowMap.needsUpdate = true;
+    if (C.over && !C.done) { C.done = 1; finish(); }
+    if (!C.over && C.t > 90) { C.over = 'caught'; C.done = 1; finish(); }
+  };
+  function finish() {
+    CHASE.on = false; AU.stopEngine(); AU.sirenStop(); window.removeEventListener('keydown', CHASE.key);
+    const esc = C.over === 'escaped', heat = C.heat;
+    const prev = S.chase && typeof S.chase === 'object' ? S.chase : {}, nowHeat = CC.heatNow(prev.heat, prev.at, now());
+    const elite = C.shifts.filter((s) => s === 'Elite').length, clean = C.jumps.filter((s) => /jump/i.test(s)).length;
+    let coins = 0, gems = 0, fine = 0;
+    if (esc) {
+      coins = Math.round(CC.payFor(heat, S.level) * moneyMult()); if (Math.random() < 0.08 + heat * 0.04) gems = 2 + heat;
+      S.chase = { heat: Math.min(CC.HEAT_MAX, nowHeat + 1), at: now(), esc: (prev.esc || 0) + 1, caught: prev.caught || 0, best: Math.max(prev.best || 0, heat) };
+      say('ESCAPED!', '#1fd1b2'); confetti(40); AU.levelUp();
+    } else {
+      fine = CC.fineFor(S.coins, S.level); S.coins -= fine; bumpHud();
+      S.chase = { heat: nowHeat, at: prev.at || now(), esc: prev.esc || 0, caught: (prev.caught || 0) + 1, best: prev.best || 0 };
+      say('BUSTED!', '#ff5a4a'); AU.error();
+    }
+    if (gems) { S.gems += gems; bumpHud(); }
+    const xp = esc ? 25 + heat * 10 : 6;
+    setTimeout(() => mgResult(esc ? 'You got away!' : 'Busted!', [['Heat', `${heat} → ${S.chase.heat}`], ['Elite shifts', `${elite} / ${C.shifts.length}`], ['Clean jumps', `${clean} / ${C.obs.length}`], ...(gems ? [['Bonus', `${gems} gems`]] : []), ...(fine ? [['Fine', `-$${fmt(fine)}`]] : [])], coins, xp, 'chaseAgain'), 1300);
     saveSoon();
   }
 }

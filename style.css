@@ -1000,3 +1000,21 @@ body.csin #labels,body.csin #hint,body.csin #waitBtn,body.csin #allBtn,body.csin
 .face.gems{background:#1c8fd1}.face.xp{background:#8b5cf6}.face.fuel{background:#e8792b}.face.recruit{background:#c9930e}
 .wupList{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto;text-align:left}
 .wup{background:#f3f5f9;border-radius:12px;padding:8px}.wupS{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.opt.rlx,.sw.rlx{box-shadow:0 0 0 2px #ff2a3a,0 3px 0 var(--ink)}
+.face.rlx{background:linear-gradient(135deg,#b3001b,#1b1d22)}.face.rlcar{background:linear-gradient(135deg,#1b1d22,#b3001b)}.face.fup{background:#2d6cdf}
+.face.wup{background:#8b5cf6}
+/* Cop Chase */
+#mg.chase #mgBody{justify-content:flex-end;padding-bottom:calc(var(--sb) + 18px)}
+.chBar b.cop{width:16px;height:16px}
+.chGap{position:absolute;top:30px;left:0;right:0;text-align:center;font:900 15px Nunito,sans-serif;color:#fff;text-shadow:0 2px 0 var(--ink)}
+.chGap.warm{color:#ffc533}.chGap.hot{color:#ff5a4a;animation:chPulse .5s infinite alternate}@keyframes chPulse{to{transform:scale(1.12)}}
+.chTach{position:relative;width:min(80vw,320px);height:22px;border-radius:12px;background:rgba(31,38,51,.8);border:3px solid var(--ink);margin-bottom:12px;overflow:hidden}
+.chTach .zone{position:absolute;left:74%;width:14%;top:0;bottom:0;background:#ffc533aa}.chTach .zone::after{content:'';position:absolute;left:100%;width:86%;top:0;bottom:0;background:#1fd1b2bb}
+.chTach .needle{position:absolute;top:-2px;bottom:-2px;width:5px;margin-left:-2px;background:#fff;box-shadow:0 0 6px #fff}.chTach .needle.hot{background:#1fd1b2}
+.chTach span{position:absolute;right:6px;top:0;font:400 14px Bungee,sans-serif;color:#fff;line-height:16px}
+.chBtns{display:flex;gap:18px}
+.chBtn{width:min(38vw,150px);aspect-ratio:1;border-radius:50%;border:5px solid var(--ink);color:#fff;font:400 22px Bungee,sans-serif;text-shadow:0 3px 0 var(--ink);box-shadow:0 7px 0 var(--ink);touch-action:manipulation;opacity:.72;line-height:1.05;padding:6px}
+.chBtn.jump{background:radial-gradient(circle at 50% 35%,#7fb2ff,#2a6bff 60%,#1b47b0)}.chBtn.shift{background:radial-gradient(circle at 50% 35%,#ff7a6a,#e84a3c 60%,#b8322a)}
+.chBtn.ready{opacity:1;box-shadow:0 7px 0 var(--ink),0 0 0 6px #ffc53399}
+.chBtn.hit{animation:spHit .12s ease-out}
+@media (orientation:landscape) and (max-height:500px){.chBtn{width:120px}}
