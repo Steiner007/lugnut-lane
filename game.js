@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
-} from './data.js';
-import * as RP from './race.js';
+} from './data.js?v=20261216b';
+import * as RP from './race.js?v=20261216b';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -6191,7 +6191,7 @@ function applyTimeOfDay(force) {
 /* ------------------------------------------------------------------ DRAG RACE */
 const RACE = { active: false, cam: null };
 const SCALE = 1 / 1.8; // world units per metre
-const DIST = 402;
+const DIST = RP.DIST;
 function buildRaceScene() {
   const rs = new THREE.Scene();
   rs.background = new THREE.Color('#1c2547');
@@ -6220,9 +6220,9 @@ function buildRaceScene() {
     const hd = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.3, 0.6), headMat); hd.position.set(x, 7, z * 0.92); rs.add(hd);
   }
   const standMat = new THREE.MeshStandardMaterial({ color: '#5a6170' });
-  const crowdGeo = new THREE.BoxGeometry(0.4, 0.6, 0.4); const crowdN = 900; const crowd = new THREE.InstancedMesh(crowdGeo, new THREE.MeshStandardMaterial({ roughness: 0.8 }), crowdN);
+  const crowdGeo = new THREE.BoxGeometry(0.4, 0.6, 0.4); const crowdN = 2200; const crowd = new THREE.InstancedMesh(crowdGeo, new THREE.MeshStandardMaterial({ roughness: 0.8 }), crowdN);
   const ccols = ['#ff5a36', '#ffc533', '#22b89a', '#3cc8ff', '#f4f1e8', '#8b5cf6', '#ff5fa2'].map((c) => new THREE.Color(c)); let ci = 0;
-  for (let sIdx = 0; sIdx < 6; sIdx++) {
+  for (let sIdx = 0; sIdx < Math.ceil((len - 40) / 38); sIdx++) {
     const sx = -10 + sIdx * 38;
     for (let r = 0; r < 4; r++) { const st = new THREE.Mesh(new THREE.BoxGeometry(26, 0.6, 1.4), standMat); st.position.set(sx, 0.3 + r * 0.6, -9.5 - r * 1.4); rs.add(st);
       for (let q = 0; q < 34 && ci < crowdN; q++) { if (Math.random() < 0.25) continue; m4.makeTranslation(sx - 12.5 + q * 0.75 + rand(-0.1, 0.1), 0.9 + r * 0.6, -9.5 - r * 1.4); crowd.setMatrixAt(ci, m4); crowd.setColorAt(ci, pick(ccols)); ci++; } }
@@ -6292,6 +6292,7 @@ async function startRace0(tier, opts = {}) {
     oppName: bl ? `#${bl.rank} ${bl.name}` : opts.opp ? opts.opp.name : pick(RIVALS), oppPi: opi, jump: false, greenAt: 0, result: null, msgT: 0,
   };
   R.me.harder = tier.harder || 1; RP.newZone(R.me); RP.newZone(R.op);
+  raceEvents();
   R.op.react = rand(R.op.ai[0], R.op.ai[1]);
   if (RACE.smoke) RACE.smoke.forEach((p) => p.sp.material.color.set(me.smoke || '#d9dde4'));
   // build cars
@@ -6327,18 +6328,77 @@ function raceTap() {
     return;
   }
   if (R.phase === 'run' && R.me.launched && !R.me.finished) {
-    if (R.me.g >= 5) return;
+    if (R.me.g >= RP.NG) return;
     const g = doShift(R.me); if (!g) return;
     AU.shift(); if (g === 'Elite') AU.elite(); buzz(g === 'Elite' ? [15, 30, 15] : 12);
-    raceGrade(g === 'Elite' ? 'ELITE SHIFT!' : g === 'Good' ? 'Good shift' : g + ' shift', g === 'Elite' ? '#5fd4ff' : g === 'Good' ? '#7ef0cf' : '#ff8a6a');
-    if (R.me.g >= 5) setRaceBtn('5th', 'shift');
+    raceGrade(g === 'Elite' ? 'ELITE SHIFT! Big boost' : g === 'Good' ? 'Good shift' : g === 'Early' ? 'Too early! Engine bogged' : 'Too late! Lost speed', g === 'Elite' ? '#5fd4ff' : g === 'Good' ? '#7ef0cf' : '#ff8a6a');
+    if (g === 'Early' || g === 'Late') { AU.tone(150, 0.25, 'sawtooth', 0.07); buzz([40, 30, 40]); }
+    if (R.me.g >= RP.NG) setRaceBtn('8th', 'shift');
   }
 }
 $('#rBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); raceTap(); });
 // the nitrous button shows how many shots are left; tap it any time after launch for a big push
 function nosLabel() { const b = $('#rNos'); if (!R) return; const n = R.me.nitroLeft; b.innerHTML = `NOS<small>${n > 1 ? '×' + n : n === 1 ? 'tap!' : ''}</small>`; b.classList.toggle('ready', !!R.me.launched && n > 0 && R.me.nitroT <= 0); }
 $('#rNos').addEventListener('pointerdown', (e) => { e.preventDefault(); if (R && R.me.launched && R.me.nitroLeft > 0 && R.me.nitroT <= 0) { R.me.nitroLeft--; R.me.nitroT = 2.2; nosLabel(); if (R.me.nitroLeft <= 0) setTimeout(() => { if (R && R.me.nitroLeft <= 0) $('#rNos').hidden = true; }, 2200); AU.noise(1.2, 0.3, 900); buzz(25); raceGrade('NITROUS!', '#3cc8ff'); } });
-window.addEventListener('keydown', (e) => { if (!RACE.active) return; if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat) raceTap(); } if (e.code === 'KeyN') $('#rNos').dispatchEvent(new Event('pointerdown')); });
+// things happen on the way: debris to dodge, oil to hold through, boost strips to hit. Tap the big button in time.
+const EVT = {
+  debris: { txt: 'Debris ahead!', btn: 'DODGE!', ok: 'Nice dodge!', bad: 'Hit the debris!' },
+  oil: { txt: 'Oil slick!', btn: 'HOLD IT!', ok: 'Held it straight!', bad: 'Spun out on the oil!' },
+  boost: { txt: 'Boost strip!', btn: 'BOOST!', ok: 'BOOST!', bad: 'Missed the boost strip' },
+};
+function raceEvents() {
+  if (RACE.evObjs) RACE.evObjs.forEach((o) => { RACE.scene.remove(o); o.traverse((m) => { if (m.geometry) m.geometry.dispose(); }); });
+  RACE.evObjs = []; R.events = [];
+  const spans = [[0.2, 0.32], [0.42, 0.56], [0.66, 0.8]], n = randi(2, 3), use = spans.slice().sort(() => Math.random() - 0.5).slice(0, n).sort((a, b) => a[0] - b[0]);
+  const mat = { debris: new THREE.MeshStandardMaterial({ color: '#8a6a4a', roughness: 0.8 }), debris2: new THREE.MeshStandardMaterial({ color: '#6b7383', roughness: 0.6 }), oil: new THREE.MeshStandardMaterial({ color: '#0d0e12', roughness: 0.05, metalness: 0.3 }), boost: new THREE.MeshStandardMaterial({ color: '#1fd1ff', emissive: '#1fd1ff', emissiveIntensity: 1.6 }) };
+  for (const sp of use) {
+    const kind = pick(['debris', 'debris', 'oil', 'boost', 'boost']), x = DIST * rand(sp[0], sp[1]);
+    const e = { kind, x, me: null, op: null, objs: {} };
+    for (const [who, z] of [['me', 2.2], ['op', -2.2]]) {
+      const g = new THREE.Group(); g.position.set(-0.6 + x * SCALE + 1.6, 0, z);
+      if (kind === 'debris') for (let k = 0; k < 4; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(rand(0.25, 0.5), rand(0.15, 0.35), rand(0.25, 0.5)), k % 2 ? mat.debris : mat.debris2); b.position.set(rand(-0.6, 0.6), 0.12, rand(-0.8, 0.8)); b.rotation.y = rand(0, 3); g.add(b); }
+      else if (kind === 'oil') { const o = new THREE.Mesh(new THREE.CircleGeometry(1.3, 20), mat.oil); o.rotation.x = -Math.PI / 2; o.position.y = 0.02; o.scale.set(1.4, 1, 1); g.add(o); }
+      else { const o = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.2), mat.boost); o.rotation.x = -Math.PI / 2; o.position.y = 0.02; g.add(o); }
+      RACE.scene.add(g); RACE.evObjs.push(g); e.objs[who] = g;
+    }
+    R.events.push(e);
+  }
+  $('#rEvt').hidden = true; R.evOn = null;
+}
+function evApply(r, kind, ok) {
+  if (kind === 'boost') { if (ok) r.evB = 1.3; return; }
+  if (ok) { r.evB = 0.5; return; }
+  if (kind === 'debris') r.v *= 0.85; else { r.v *= 0.9; r.bog = 0.7; r.bogMul = 0.55; }
+}
+function evTick() {
+  const me = R.me, op = R.op;
+  for (const e of R.events) {
+    // you: the button shows a moment before you reach it
+    if (me.launched && !me.finished && e.me === null && e.x - me.x < Math.max(16, me.v * 1.15) && e.x > me.x) {
+      if (R.evOn !== e) { R.evOn = e; const b = $('#rEvt'); b.textContent = EVT[e.kind].btn; b.dataset.k = e.kind; b.hidden = false; raceMsg(EVT[e.kind].txt, 1.1); AU.tone(990, 0.06, 'square', 0.06); }
+    }
+    if (me.launched && e.me !== 'done' && me.x >= e.x) {
+      const ok = e.me === 'ok'; e.me = 'done'; evApply(me, e.kind, ok);
+      raceGrade(ok ? EVT[e.kind].ok : EVT[e.kind].bad, ok ? '#7ef0cf' : '#ff8a6a'); if (ok) AU.tone(1320, 0.1, 'triangle', 0.07); else { AU.noise(0.25, 0.25, 300); buzz([60, 30, 60]); }
+      if (e.kind === 'debris' && e.objs.me) e.objs.me.visible = false;
+      if (R.evOn === e) { R.evOn = null; $('#rEvt').hidden = true; }
+    }
+    // the rival rolls for it when they get there
+    if (!R.live && op.launched && e.op === null && op.x >= e.x) {
+      const p = clamp(((op.ai && op.ai[2]) || 0.5) + ((op.ai && op.ai[3]) || 0.04), 0.35, 0.9), ok = Math.random() < p;
+      e.op = ok ? 'ok' : 'bad'; evApply(op, e.kind, ok); if (e.kind === 'debris' && e.objs.op) e.objs.op.visible = false;
+    }
+  }
+  // slipstream: tuck in right behind the other car for a little extra pull
+  if (!R.live) {
+    me.draft = me.launched && !me.finished && op.x > me.x && op.x - me.x < 18;
+    op.draft = op.launched && !op.finished && me.x > op.x && me.x - op.x < 18;
+  }
+  const d = $('#rDraft'); if (d) { const on = !!me.draft; if (d.hidden === on) d.hidden = !on; }
+}
+function evTap() { if (!R || !R.evOn || R.evOn.me !== null) return; R.evOn.me = 'ok'; $('#rEvt').hidden = true; AU.click(); buzz(15); }
+$('#rEvt').addEventListener('pointerdown', (e) => { e.preventDefault(); evTap(); });
+window.addEventListener('keydown', (e) => { if (!RACE.active) return; if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat) raceTap(); } if (e.code === 'KeyN') $('#rNos').dispatchEvent(new Event('pointerdown')); if (e.code === 'KeyE' || e.code === 'ArrowDown') { e.preventDefault(); evTap(); } });
 $('#rQuit').onclick = () => { if (R && R.phase !== 'done') { R.phase = 'done'; } endRaceMode(); };
 function aiStep(r) {
   const n = r.shifts.length; RP.aiStep(r); RP.aiNos(r);
@@ -6368,21 +6428,22 @@ function updateRace(dt) {
   const h = dt / steps;
   if (R.live) { for (let i = 0; i < steps; i++) stepRacer(me, h); liveOpponent(dt); liveReport(); }
   else for (let i = 0; i < steps; i++) { stepRacer(me, h); stepRacer(op, h); aiStep(op, h); }
+  if (R.phase === 'run') evTick();
   if (R.msgT > 0) { R.msgT -= dt; if (R.msgT <= 0) $('#rMsg').textContent = ''; }
   // idle revving before launch
   if (!me.launched && R.phase !== 'done') { me.rpm = 1100 + Math.sin(R.t * 3) * 200 + (R.light >= 0 ? 1500 : 0); }
   AU.setRpm(me.rpm, me.launched ? 1 : 0.3);
   if (me.finished && $('#rBtn').style.visibility !== 'hidden') { $('#rBtn').style.visibility = 'hidden'; $('#rNos').hidden = true; }
-  if (R.phase === 'run' && me.rpm >= 6990 && me.g < 5 && me.shifting <= 0) { me.limT = (me.limT || 0) + dt; if (me.limT > 0.35 && me.limWarn !== me.g) { me.limWarn = me.g; raceGrade('SHIFT NOW!', '#ff5a3c'); AU.tone(880, 0.08, 'square', 0.08); AU.tone(880, 0.08, 'square', 0.08, 0.12); } } else if (me) me.limT = 0;
-  if (R.phase === 'run' && R.light === 3 && me.launched && me.rpm > perfectZone(me)[0] && me.g < 5 && me.shifting <= 0) $('#rBtn').classList.add('hot'); else $('#rBtn').classList.remove('hot');
+  if (R.phase === 'run' && me.rpm >= 6990 && me.g < RP.NG && me.shifting <= 0) { me.limT = (me.limT || 0) + dt; if (me.limT > 0.35 && me.limWarn !== me.g) { me.limWarn = me.g; raceGrade('SHIFT NOW!', '#ff5a3c'); AU.tone(880, 0.08, 'square', 0.08); AU.tone(880, 0.08, 'square', 0.08, 0.12); } } else if (me) me.limT = 0;
+  if (R.phase === 'run' && R.light === 3 && me.launched && me.rpm > perfectZone(me)[0] && me.g < RP.NG && me.shifting <= 0) $('#rBtn').classList.add('hot'); else $('#rBtn').classList.remove('hot');
   // finish check: once both done or me done & op far
   if (R.live) {
     if (R.phase === 'run' && me.finished) { R.live.wait = (R.live.wait || 0) + dt; if (op.finished || R.live.wait > 15 || (R.live.gone || 0) > 4) finishRace(); }
-    else if (R.phase === 'run' && (R.t - R.greenAt > 40 || (R.live.gone || 0) > 8)) finishRace();
+    else if (R.phase === 'run' && (R.t - R.greenAt > 75 || (R.live.gone || 0) > 8)) finishRace();
   } else if (R.phase === 'run' && me.finished) {
     if (me.doneAt == null) me.doneAt = R.t;
     if (op.finished || R.t - me.doneAt > 5) { if (!op.finished) R.opEt = ghostEt(op); finishRace(); }
-  } else if (R.phase === 'run' && op.finished && !me.finished && op.x >= DIST && me.x < DIST * 0.5 && R.t - R.greenAt > 30) finishRace();
+  } else if (R.phase === 'run' && op.finished && !me.finished && op.x >= DIST && me.x < DIST * 0.5 && R.t - R.greenAt > 60) finishRace();
   // visuals: past the line a car keeps rolling and brakes to a stop instead of freezing on the line
   const coast = (r) => { if (!r.finished || r.jumped) return; if (r.cx == null) { r.cx = Math.max(r.x, DIST); r.cv = r.trap || r.v; r.ft = R.t; } r.cv = Math.max(0, r.cv - (R.t - r.ft > 0.6 ? 16 : 3) * dt); r.cx = Math.min(r.cx + r.cv * dt, DIST + 130); };
   coast(me); if (!R.live) coast(op);
@@ -6446,7 +6507,7 @@ function drawTach(r) {
 }
 function zoneBar(r, z) {
   const bar = $('#zbar'); if (!bar) return;
-  const show = r.launched && !r.finished && r.g < 5; bar.style.visibility = show ? 'visible' : 'hidden'; if (!show) return;
+  const show = r.launched && !r.finished && r.g < RP.NG; bar.style.visibility = show ? 'visible' : 'hidden'; if (!show) return;
   const lo = z.lo - 450, hi = 7000, pct = (v) => clamp((v - lo) / (hi - lo) * 100, 0, 100);
   $('#zG').style.left = pct(z.lo) + '%'; $('#zG').style.width = (pct(z.hi) - pct(z.lo)) + '%';
   $('#zE').style.left = pct(z.elo) + '%'; $('#zE').style.width = (pct(z.ehi) - pct(z.elo)) + '%';
@@ -6455,7 +6516,7 @@ function zoneBar(r, z) {
 function finishRace(reason) {
   if (R.phase === 'done') return; R.phase = 'done';
   const me = R.me, op = R.op, t = R.tier;
-  setRaceBtn('', ''); $('#rBtn').style.visibility = 'hidden'; $('#rNos').hidden = true;
+  setRaceBtn('', ''); $('#rBtn').style.visibility = 'hidden'; $('#rNos').hidden = true; $('#rEvt').hidden = true; $('#rDraft').hidden = true; if (R) R.evOn = null;
   const opEt = op.finished ? op.et : R.opEt || 0;
   const win = reason !== 'jump' && me.finished && (!opEt || me.et < opEt);
   R.post = { t: 0, win, jump: reason === 'jump', fwT: 0 };
