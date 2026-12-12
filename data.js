@@ -91,7 +91,7 @@ export const PARTS = {
 };
 export const PART_COLORS = [{ id: 'body', name: 'Body color' }, { id: '#1b1d22', name: 'Carbon' }, { id: '#f5f5f5', name: 'White' }, { id: '#ffc21a', name: 'Yellow' }, { id: '#e84a3c', name: 'Red' }, { id: '#d8f0ff', name: 'Chrome' }];
 export const SMOKES = ['#d9dde4', '#ff5a5a', '#5ab4ff', '#7dff8a', '#ffd84a', '#c27dff', '#ff8ad8'];
-export const COSMETIC_COST = { paint: 150, glow: 800, ride: 300, rims: 400, custom: 400, stripe: 150, partCol: 200, smoke: 500, plate: 100 };
+export const COSMETIC_COST = { paint: 150, glow: 800, ride: 300, rims: 400, wsz: 350, custom: 400, stripe: 150, partCol: 200, smoke: 500, plate: 100 };
 
 // Performance upgrades: max level and cost factor
 export const UPGRADES = [
@@ -446,3 +446,34 @@ export const LEGEND_FACTS = [
   'Retired from the big leagues to "find peace" in a small shop.',
   'Every car they touch gets a little faster out of respect.',
 ];
+
+// Wheel sizes: how big the wheels are, separate from ride height. s scales the wheel.
+export const WHEEL_SIZES = [
+  { id: 'mini',  name: 'Tiny',  s: 0.8 },
+  { id: 'small', name: 'Small', s: 0.9 },
+  { id: 'stock', name: 'Stock', s: 1 },
+  { id: 'big',   name: 'Big',   s: 1.12 },
+  { id: 'huge',  name: 'Huge',  s: 1.24 },
+];
+// The build shop: pick a blueprint, pick parts, pay, and the shop builds it piece by piece.
+// You start with basic parts (a junk motor, tiny wheels, stock rims) and each finished build unlocks better ones.
+export const BUILD = {
+  level: 8,
+  frame: 0.45,        // a blueprint costs this share of the car's sticker price (at least $500)
+  partOff: 0.8,       // performance parts cost 80% of what the same upgrade costs in the garage
+  baseMin: 4, perPart: 1, perLook: 0.5, // build time in minutes
+  start: { engine: 0, gearbox: 0, tires: 0, nitro: 0, wheels: 1, rims: 0, spoiler: 0, bumper: 0 }, // highest tier unlocked in each part list
+  unlockPerBuild: 2,  // new parts unlocked each time a build is finished
+  parts: {
+    engine:  [{ name: 'Junkyard motor', v: 0 }, { name: 'Rebuilt motor', v: 1 }, { name: 'Street motor', v: 2 }, { name: 'Race motor', v: 3 }, { name: 'Built motor', v: 4 }, { name: 'Monster motor', v: 5 }],
+    gearbox: [{ name: 'Rusty gearbox', v: 0 }, { name: 'Close-ratio box', v: 1 }, { name: 'Sport box', v: 2 }, { name: 'Race box', v: 3 }],
+    tires:   [{ name: 'Bald tires', v: 0 }, { name: 'Street tires', v: 1 }, { name: 'Sport tires', v: 2 }, { name: 'Slicks', v: 3 }],
+    nitro:   [{ name: 'No nitrous', v: 0 }, { name: 'Nitrous kit', v: 1 }],
+    wheels:  ['mini', 'small', 'stock', 'big', 'huge'],
+    rims:    ['stock', 'black', 'white', 'chrome', 'bronze', 'blue', 'candy', 'gold', 'neon'],
+    spoiler: 'PARTS', // the garage's spoilers and bumpers, in their own order
+    bumper:  'PARTS',
+  },
+  names: { engine: 'Engine', gearbox: 'Gearbox', tires: 'Tires', nitro: 'Nitrous', wheels: 'Wheel size', rims: 'Rims', spoiler: 'Spoiler', bumper: 'Bumpers' },
+  stages: ['Frame', 'Engine', 'Body', 'Wheels', 'Paint'], // shown in this order, each takes an equal slice of the build
+};
