@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218c';
-import * as RP from './race.js?v=20261218c';
+} from './data.js?v=20261218d';
+import * as RP from './race.js?v=20261218d';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -265,7 +265,7 @@ function sanitize(s) {
   for (const c of s.cars) { for (const [k, L] of [['tint', TINTS], ['trim', TRIMS], ['hl', HEADLIGHTS], ['tl', TAILS], ['camber', CAMBERS]]) if (c[k] !== undefined && !L.some((x) => x.id === c[k])) delete c[k]; if (c.roofTone !== undefined && !ROOF_TONES.includes(c.roofTone)) delete c.roofTone; }
   for (const c of s.cars) { if (c.num !== undefined) { const nn = Math.floor(Number(c.num)); if (nn >= 0 && nn <= 99) c.num = nn; else delete c.num; } for (const k of ['hoodCol', 'decalCol']) if (c[k] !== undefined && !/^#[0-9a-f]{6}$/i.test(c[k])) delete c[k];
     if (!WHEEL_SIZES.some((w) => w.id === c.wsz) || c.wsz === 'stock') delete c.wsz; if (c.built) c.built = 1; else delete c.built; }
-  s.build = bldClean(s.build);
+  s.build = bldClean(s.build); { const bc = s.build.crew; s.build.crew = typeof bc === 'string' && (s.crew || []).includes(bc) && bc !== s.twirl && !(s.cs && (s.cs.crew === bc || (s.cs.pb || []).some((q) => q.crew === bc))) ? bc : null; }
   s.nextUid = Math.max(num(s.nextUid, 2), ...s.cars.map((c) => (c.uid || 0) + 1));
   if (!s.cars.some((c) => c.uid === s.activeCar)) s.activeCar = s.cars[0].uid;
   if (s.decorV !== 2) {
@@ -2267,6 +2267,8 @@ const PB_DX = 2.9, PB_Z = -3.4, PB_MAX = 2;
 const PB_PRICES = [{ c: 8000, l: 6 }, { c: 30000, l: 12 }];
 const pbIn = (i) => new THREE.Vector3(CS_IN.x + (i ? PB_DX : -PB_DX), 0, PB_Z);
 const pbSpot = (i) => new THREE.Vector3(CS_IN.x + (i ? 1.45 : -1.45), 0, i ? -3.6 : -1.3);
+// the build shop's assembly line (Dec 12, Jordan: a long building with an assembly line, and builds need a worker), in the building's own space
+const BL_ST_X = [-6, -3, 0, 3, 6], BL_Z = -1.3, BL_DONE = new THREE.Vector3(0, 0, 1.7);
 const FUTURE_FX = []; // paint mist and welding sparks inside the opened shops
 function futureTick(dt) {
   if (CS3D) csDoorTick(dt);
@@ -2366,9 +2368,9 @@ function buildTown() {
   }
   // future shops on each side of the block
   FUTURE.push(makeFutureShop('custom', LX(-20), -4.2, 9, 8, 0)); // set back from the street so it has its own customer lot
-  FUTURE.push(makeFutureShop('build', 32.5, -1.6, 9, 8, 0));
+  FUTURE.push(makeFutureShop('build', 36, -1.6, 16, 8, 0)); // long, for the assembly line (Dec 12)
   storeLight(-6, 16.4, 9, -1, world, 3.3); // Bun Voyage
-  storeLight(LX(-20), -0.15, 9, 1, world, 3.4); storeLight(32.5, 2.45, 9, 1, world, 3.4); // Custom and Build shops
+  storeLight(LX(-20), -0.15, 9, 1, world, 3.4); storeLight(36, 2.45, 16, 1, world, 3.4); // Custom and Build shops
   livenStreet(sideM, fenceM);
   syncFutureShops();
 }
@@ -2411,7 +2413,7 @@ function livenStreet(sideM, fenceM) {
   [[LX(-38), 6.0], [-18.5, 14.0], [12.8, 14.0]].forEach(([x, z]) => cyl(0.25, 0.22, 0.75, mat('#3f8a55'), x, 0, z, 10));
   // a hedge line and a couple of trees behind the new shops so they sit in their own plots
   const hedgeM = mat('#4f9a52', { roughness: 0.9 });
-  box(10, 0.75, 0.8, hedgeM, LX(-20), 0, -9.0, world, false); box(10, 0.75, 0.8, hedgeM, 32.5, 0, -7.0, world, false);
+  box(10, 0.75, 0.8, hedgeM, LX(-20), 0, -9.0, world, false); box(17, 0.75, 0.8, hedgeM, 36, 0, -7.0, world, false);
 }
 function makeFutureShop(kind, x, z, w, d, face) {
   const info = FUTURE_INFO[kind];
@@ -2507,15 +2509,36 @@ function makeFutureShop(kind, x, z, w, d, face) {
     const rimM = mat('#d6dbe2', { metalness: 0.9, roughness: 0.25 });
     [-0.2, 0.6, 1.4].forEach((dx) => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.1, 8, 20), rimM); r.position.set(dx, 1.6, -d / 2 + 0.28); gB.add(r); });
   } else {
-    // a frame on stands being built into a whole vehicle, an engine on a stand, and welding sparks
-    const steel = mat('#5a6170', { metalness: 0.6, roughness: 0.4 });
-    [-0.7, 0.7].forEach((dx) => box(0.16, 0.16, 3.8, steel, -1.4 + dx, 0.55, -0.6, fresh));
-    [-1.3, 0, 1.3].forEach((dz) => box(1.6, 0.12, 0.12, steel, -1.4, 0.57, -0.6 + dz, fresh, false));
-    [[-0.9, -1.6], [0.9, -1.6], [-0.9, 0.4], [0.9, 0.4]].forEach(([dx, dz]) => box(0.22, 0.55, 0.22, liftM, -1.4 + dx, 0, -0.6 + dz, fresh));
-    const eng = mat('#3a3f4a', { metalness: 0.5, roughness: 0.4 });
-    box(0.9, 0.7, 0.7, eng, 2.2, 0.6, -1.4, fresh); cyl(0.05, 0.08, 0.6, liftM, 2.2, 0, -1.4, 8, fresh);
-    putCar({ paint: info.color, finish: 'gloss' }, 2.4, 0.03, 1.2, Math.PI * 0.85);
-    for (let k = 0; k < 8; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.glow, color: '#ffd27a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); fresh.add(sp); fx.push({ sp, kind: 'spark', x0: -0.75, y0: 0.75, z0: -1.4, t: k / 8 }); }
+    // the assembly line: a belt the length of the building with five stations, and the car moves along it as it's built (Dec 12)
+    const steel = mat('#5a6170', { metalness: 0.6, roughness: 0.4 }), beltM = mat('#2a2f38', { roughness: 0.8 }), yel = mat('#ffc533', { roughness: 0.5 });
+    const L0 = BL_ST_X[0] - 1.6, L1 = BL_ST_X[4] + 1.6, LW = L1 - L0, LX0 = (L0 + L1) / 2;
+    box(LW, 0.26, 2.3, beltM, LX0, 0, BL_Z, fresh); [-1.17, 1.17].forEach((dz) => box(LW, 0.03, 0.09, yel, LX0, 0.26, BL_Z + dz, fresh, false));
+    for (let x = L0 + 0.4; x < L1; x += 0.8) box(0.06, 0.02, 2.2, steel, x, 0.26, BL_Z, fresh, false); // the belt's slats
+    BL_ST_X.forEach((sx, i) => {
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 0.5), new THREE.MeshStandardMaterial({ map: signTex(`${i + 1} ${BUILD.stages[i].toUpperCase()}`, '#1f2633', '#ffffff', 512, 120), roughness: 0.6 }));
+      pl.position.set(sx, 0.55, -d / 2 + 0.2); fresh.add(pl);
+      [-1.5, 1.5].forEach((dx) => box(0.08, 0.02, 2.5, yel, sx + dx, 0.03, BL_Z, fresh, false)); // floor lines between stations
+    });
+    { const sx = BL_ST_X[0]; [-1, 1].forEach((k) => { box(0.18, 1.0, 0.18, liftM, sx + k * 0.9, 0, BL_Z - 1.55, fresh); box(0.6, 0.1, 0.1, liftM, sx + k * 0.9, 1.0, BL_Z - 1.3, fresh, false); }); } // frame jig
+    { const sx = BL_ST_X[1]; box(0.2, 3.1, 0.2, steel, sx, 0, BL_Z - 1.7, fresh); box(0.16, 0.16, 1.9, steel, sx, 3.0, BL_Z - 0.8, fresh, false); // engine hoist
+      cyl(0.03, 0.03, 0.9, steel, sx, 2.1, BL_Z, 6, fresh); box(0.8, 0.55, 0.6, mat('#3a3f4a', { metalness: 0.5, roughness: 0.4 }), sx, 1.55, BL_Z, fresh); }
+    { const sx = BL_ST_X[2], arm = mat('#ff7a1a', { roughness: 0.5, metalness: 0.2 }); // welding robot
+      cyl(0.3, 0.38, 0.5, arm, sx - 0.4, 0, BL_Z - 1.85, 12, fresh); const a1 = box(0.2, 1.4, 0.2, arm, sx - 0.4, 0.5, BL_Z - 1.85, fresh); a1.rotation.x = 0.35;
+      const a2 = box(0.16, 1.1, 0.16, arm, sx - 0.4, 1.65, BL_Z - 1.4, fresh, false); a2.rotation.x = 1.2; }
+    { const sx = BL_ST_X[3], tire = mat('#1b1d22', { roughness: 0.9 }); // a stack of tires
+      for (let k = 0; k < 4; k++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.14, 8, 16), tire); t.rotation.x = Math.PI / 2; t.position.set(sx + 0.9, 0.14 + k * 0.28, BL_Z - 1.85); t.castShadow = true; fresh.add(t); } }
+    { const sx = BL_ST_X[4], booth = mat('#2b3240', { metalness: 0.4, roughness: 0.5 }); // paint booth over the end of the belt
+      [[-1.4, -1.35], [1.4, -1.35], [-1.4, 1.35], [1.4, 1.35]].forEach(([dx, dz]) => box(0.14, 2.9, 0.14, booth, sx + dx, 0, BL_Z + dz, fresh));
+      [-1.35, 1.35].forEach((dz) => box(2.95, 0.14, 0.14, booth, sx, 2.9, BL_Z + dz, fresh, false));
+      const strip = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.9 }); lamps.push({ m: strip, on: 1.4, off: 0.9 });
+      box(2.7, 0.06, 0.16, strip, sx, 2.84, BL_Z, fresh, false); }
+    // where the finished car waits by the door
+    const doneM = new THREE.MeshBasicMaterial({ color: info.color, transparent: true, opacity: 0.35 }); const dp = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 4.2), doneM); dp.rotation.x = -Math.PI / 2; dp.position.set(BL_DONE.x, 0.03, BL_DONE.z); fresh.add(dp);
+    for (let k = 0; k < 8; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.glow, color: '#ffd27a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); fresh.add(sp); fx.push({ sp, kind: 'spark', x0: BL_ST_X[0], y0: 0.95, z0: BL_Z - 0.9, t: k / 8 }); }
+    FUTURE_FX.push({ fresh, fx, on: () => !!(S && S.build && S.build.job && now() < S.build.job.end), bld: true });
+    const pl2 = new THREE.PointLight('#ffe6c0', 0, 14, 1.6); pl2.position.set(0, 3.6, 0); fresh.add(pl2); shopLights.push(pl2);
+    const hb2 = hitbox(w, 4.2, d, new THREE.Vector3(x, 0, z), { type: 'future', kind });
+    return { kind, old, fresh, hb: hb2, x, z, lotOpen: lotG.userData.open || null };
   }
   FUTURE_FX.push({ fresh, fx });
   const pl = new THREE.PointLight('#ffe6c0', 0, 12, 1.6); pl.position.set(0, 3.6, 0); fresh.add(pl); shopLights.push(pl);
@@ -2754,6 +2777,14 @@ function driveAlong(obj, pts, { speed = 6, reverse = false, car = null, onDone =
 function walkTo(ch, to, onDone) {
   const from0 = ch.obj.position;
   if (ch.gag) endGag2(ch);
+  if (sceneOf(from0) === 'shop' && sceneOf(to) === 'shop' && (from0.x > 20) !== (to.x > 20) && Math.min(from0.z, to.z) < 4.6 && Math.max(from0.x, to.x) > 20) { // in or out of the build shop: along the sidewalk, not through the main shop's side wall
+    const goal = to.clone(), mine = () => ch.route === goal; ch.route = goal;
+    const fin = () => { if (mine()) { ch.route = null; onDone && onDone(); } };
+    if (from0.x > 20) walkStraight(ch, new THREE.Vector3(from0.x, 0, 5.4), () => { if (mine()) walkStraight(ch, new THREE.Vector3(14.5, 0, 5.4), () => { if (mine()) { ch.route = null; walkTo(ch, goal, onDone); } }, { through: true, carry: true }); }, { through: true });
+    else { const side = () => { if (mine()) walkStraight(ch, new THREE.Vector3(goal.x, 0, 5.4), () => { if (mine()) walkStraight(ch, goal, fin, { carry: true }); }, { through: true, carry: true }); };
+      if (from0.z > 4.6 || from0.x > 16.4) side(); else { walkTo(ch, new THREE.Vector3(14.5, 0, 5.4), () => { ch.route = goal; side(); }); ch.route = goal; } }
+    return;
+  }
   if (sceneOf(from0) === 'shop' && sceneOf(to) === 'shop' && Math.abs(to.x - from0.x) > 1.2 && Math.min(from0.x, to.x) < 7.9 && Math.max(from0.x, to.x) > -10.4) {
     const AISLE = 2.6, inRow = (p) => p.z < 1.2 && p.z > -6.5, back = (p) => p.z <= -6.5;
     if ((inRow(from0) && (inRow(to) || back(to))) || (back(from0) && inRow(to))) {
@@ -2852,8 +2883,10 @@ function crewBusy(id) {
   if (S.twirl === id) return 'twirl';
   if (S.cs && S.cs.crew === id) return 'custom';
   if (pbOf(id) >= 0) return 'custom';
+  if (bsOf(id)) return 'custom';
   return null;
 }
+const bsOf = (id) => !!(id && S && S.build && S.build.crew === id);
 const pbOf = (id) => (id && S && S.cs && Array.isArray(S.cs.pb) ? S.cs.pb.findIndex((b) => b.crew === id) : -1);
 // idle workers jump in on running jobs by themselves; they drop off the moment they're needed somewhere else
 const isAuto = (id) => S.bays.some((b) => b.job && (b.job.auto || []).includes(id));
@@ -2902,6 +2935,7 @@ function crewActivity(id) {
   if (S.twirl === id) return ['Twirling the sign', '#e0479e'];
   if (S.cs && S.cs.crew === id) return [S.cs.job && now() < S.cs.job.end ? 'Custom shop: building' : 'Custom shop', '#7c3aed'];
   if (pbOf(id) >= 0) { const b = S.cs.pb[pbOf(id)]; return [b.job && now() < b.job.end ? `Paint booth ${pbOf(id) + 1}: painting` : `Paint booth ${pbOf(id) + 1}`, '#7c3aed']; }
+  if (bsOf(id)) return [S.build.job && now() < S.build.job.end ? 'Build shop: building' : 'Build shop', '#2d6cdf'];
   if (d.raceCd > now()) return ['Resting after a race', '#8b5cf6'];
   if (d.type === 'desk') return ['At the front desk', '#16a383'];
   return ['Nothing', '#9aa3b2'];
@@ -3189,7 +3223,7 @@ function collectJob(i) {
 /* ---- every bay has its own worker. Bay 1 is the best bay and takes the first customer; later cars go to bays 2, 3... */
 const workerScore = (id) => { const d = crewDef(id); if (!d || !d.st) return 0; return d.st.wrench + d.st.style * 0.7 + d.st.speed * 0.6 + (d.leg ? 25 : 0); };
 const isLoaf = (id) => { const d = S && S.staff && S.staff[id]; return !!(d && d.loaf); };
-const bayCrewPool = () => S.crew.filter((id) => { const d = crewDef(id); return d && d.type !== 'desk' && !d.loaf && id !== S.twirl && !(S.cs && S.cs.crew === id) && pbOf(id) < 0; });
+const bayCrewPool = () => S.crew.filter((id) => { const d = crewDef(id); return d && d.type !== 'desk' && !d.loaf && id !== S.twirl && !(S.cs && S.cs.crew === id) && pbOf(id) < 0 && !bsOf(id); });
 const bayOf = (id) => (S && S.bays ? S.bays.findIndex((b) => b.crew === id) : -1);
 function autoAssign(force) {
   if (!S.autoSort && !force) return false;
@@ -3214,7 +3248,7 @@ function assignBay(i, id) { // put a worker in a bay by hand, swapping with whoe
 // the best free bay for a job: the lowest numbered bay whose worker is free and able to lead it
 // a bay's own worker who is only lending a hand in another bay comes straight back when a car is waiting for their bay
 // (Dec 12: hurrying a job with extra hands used to leave their own bays open and stuck)
-const helpOnly = (id) => !S.bays.some((b) => b.job && b.job.crew === id) && S.bays.some((b) => b.job && (b.job.helpers || []).includes(id)) && !S.trips.some((t) => t.crew.includes(id)) && S.twirl !== id && !(S.cs && S.cs.crew === id) && pbOf(id) < 0;
+const helpOnly = (id) => !S.bays.some((b) => b.job && b.job.crew === id) && S.bays.some((b) => b.job && (b.job.helpers || []).includes(id)) && !S.trips.some((t) => t.crew.includes(id)) && S.twirl !== id && !(S.cs && S.cs.crew === id) && pbOf(id) < 0 && !bsOf(id);
 const bayReady = (b) => !b.job && b.crew && (!busyFor(b.crew) || helpOnly(b.crew));
 function bestBayFor(job) {
   for (let i = 0; i < S.bays.length; i++) { const b = S.bays[i]; if (bayReady(b) && canLead(b.crew, job)) return i; }
@@ -3447,6 +3481,7 @@ function crewHomeSpot(id) {
   if (S.twirl === id) return TWIRL_SPOT;
   if (S.cs && S.cs.crew === id && S.level >= ORDER_LEVEL) return CS_DOOR;
   if (pbOf(id) >= 0 && S.level >= ORDER_LEVEL) return pbSpot(pbOf(id));
+  if (bsOf(id) && S.level >= BUILD.level && bsSpot()) return bsSpot();
   const bi = bayOf(id); if (bi >= 0 && BAYS3D[bi]) return new THREE.Vector3(BAYS3D[bi].x + 1.6, 0, BAY_Z + 2.3);
   if (isDeskCrew(id)) return DESK_HELP;
   const ch = crewChars[id]; const st = ch && ch.station != null ? ch.station : freeStation(id); if (ch) ch.station = st;
@@ -3456,7 +3491,8 @@ function crewHomeSpot(id) {
 function arriveHome(ch, id, emote, instant) {
   if (isLoaf(id) && ch.atBay === -1 && ch.obj.position.distanceTo(LOAF_SPOT) < 0.5) { ch.obj.rotation.y = LOAF_FACE; ch.play('sit'); ch.loafSit = true; return; }
   if (S.cs && S.cs.crew === id && ch.atBay === -1 && ch.obj.position.distanceTo(CS_DOOR) < 0.5) { ch.obj.visible = true; ch.station = null; return; }
-  if (pbOf(id) >= 0 && ch.atBay === -1 && ch.obj.position.distanceTo(pbSpot(pbOf(id))) < 0.5) { ch.obj.visible = true; ch.station = null; return; } // inside the custom shop, in view now the roof is off (csWorkTick picks the pose)
+  if (pbOf(id) >= 0 && ch.atBay === -1 && ch.obj.position.distanceTo(pbSpot(pbOf(id))) < 0.5) { ch.obj.visible = true; ch.station = null; return; }
+  if (bsOf(id) && ch.atBay === -1 && bsSpot() && ch.obj.position.distanceTo(bsSpot()) < 0.5) { ch.obj.visible = true; ch.station = null; return; } // on the assembly line (bsWorkTick picks the pose) // inside the custom shop, in view now the roof is off (csWorkTick picks the pose)
   if (S.twirl === id && ch.atBay === -1 && ch.obj.position.distanceTo(TWIRL_SPOT) < 0.5) { if (instant) ch.obj.rotation.y = 0.5; else turnTo(ch, 0.5); startIdleGag(ch, 'twirl'); return; }
   const st = ch.station != null ? STATIONS[ch.station] : null;
   const face = (y) => { if (instant) ch.obj.rotation.y = y; else turnTo(ch, y); };
@@ -3557,12 +3593,21 @@ function sendCrewHome(id) {
   const ch = crewChars[id]; if (!ch) return; ch.atBay = -1; ch.helper = false;
   const home = crewHomeSpot(id), p = ch.obj.position, out = (q) => q.z > 4.6 || q.x > 16.4;
   const atCs = (q) => q.x < LX(-14.5) && q.z < 5.0;
+  const atBs = (q) => q.x > 20 && q.z < 4.6;
   if (atCs(home) !== atCs(p) && sceneOf(p) === 'shop') { // to or from the custom shop: out the front, along the sidewalk and in its door
     ch.obj.visible = true; ch.station = null; endGag2(ch);
     const tok = (ch.homeTok = {}), ok = () => ch.atBay === -1 && ch.homeTok === tok;
     const A = new THREE.Vector3(LX(-18.4), 0, 5.6), B = new THREE.Vector3(LX(-18.4), 0, 0.7), done = () => { ch.play('idle'); arriveHome(ch, id, false); };
     if (atCs(home)) { const gate = new THREE.Vector3(clamp(p.x, LX(-12), 14.5), 0, 5.6); const leg2 = () => { if (ok()) walkStraight(ch, A, () => { if (ok()) walkStraight(ch, B, () => { if (ok()) walkStraight(ch, home, done); }); }); }; if (out(p) || p.x < -12) leg2(); else walkTo(ch, gate, leg2); }
-    else walkStraight(ch, B, () => { if (ok()) walkStraight(ch, A, () => { if (ok()) walkStraight(ch, new THREE.Vector3(LX(-12), 0, 5.6), () => { if (ok()) walkTo(ch, home, done); }); }); });
+    else walkStraight(ch, B, () => { if (ok()) walkStraight(ch, A, () => { if (ok()) walkStraight(ch, new THREE.Vector3(LX(-12), 0, 5.6), () => { if (!ok()) return; if (atBs(home)) walkStraight(ch, new THREE.Vector3(home.x, 0, 5.6), () => { if (ok()) walkStraight(ch, home, done); }); else walkTo(ch, home, done); }); }); });
+    return;
+  }
+  if (atBs(home) !== atBs(p) && sceneOf(p) === 'shop') { // to or from the build shop: along the sidewalk, never through the shop's side wall
+    ch.obj.visible = true; ch.station = null; endGag2(ch);
+    const tok = (ch.homeTok = {}), ok = () => ch.atBay === -1 && ch.homeTok === tok;
+    if (atBs(p)) { walkStraight(ch, new THREE.Vector3(p.x, 0, 5.4), () => { if (ok()) sendCrewHome(id); }); return; }
+    const leg = () => { if (ok()) walkStraight(ch, new THREE.Vector3(home.x, 0, 5.4), () => { if (ok()) walkStraight(ch, home, () => { ch.play('idle'); arriveHome(ch, id, false); }); }); };
+    if (out(p)) leg(); else walkTo(ch, new THREE.Vector3(14.5, 0, 5.4), leg);
     return;
   }
   if (!ch.obj.visible && crewBusy(id) !== 'trip') ch.obj.visible = true;
@@ -4035,15 +4080,16 @@ function bldName(cat, i) {
 }
 const bldBlueprints = () => CARS.filter((d) => !d.special && d.rarity !== 'legendary' && d.l <= Math.max(S.level, 1));
 function bldClean(b) {
-  const out = { unl: { ...BUILD.start }, n: 0, job: null };
+  const out = { unl: { ...BUILD.start }, n: 0, job: null, crew: null };
   if (!b || typeof b !== 'object') return out;
+  out.crew = typeof b.crew === 'string' ? b.crew.slice(0, 40) : null;
   for (const k of BLD_CATS) out.unl[k] = clamp(Math.floor(Number(b.unl && b.unl[k]) || BUILD.start[k] || 0), BUILD.start[k] || 0, bldList(k).length - 1);
   out.n = Math.max(0, Math.floor(Number(b.n) || 0));
   const j = b.job;
   if (j && typeof j === 'object' && j.b && carDef(j.b.id) && Number.isFinite(j.st) && Number.isFinite(j.end)) {
     const d = { id: j.b.id, paint: /^#[0-9a-f]{6}$/i.test(j.b.paint) ? j.b.paint.toLowerCase() : carDef(j.b.id).paint, finish: FINISHES.some((f) => f.id === j.b.finish) ? j.b.finish : 'gloss' };
     for (const k of BLD_CATS) d[k] = clamp(Math.floor(Number(j.b[k]) || 0), 0, bldList(k).length - 1);
-    out.job = { b: d, st: j.st, end: j.end, cost: Math.max(0, Number(j.cost) || 0), told: !!j.told };
+    out.job = { b: d, st: j.st, end: j.end, cost: Math.max(0, Number(j.cost) || 0), told: !!j.told, by: typeof j.by === 'string' ? j.by.slice(0, 40) : null };
   }
   return out;
 }
@@ -4109,7 +4155,7 @@ function buildModal() {
       <div class="bldPrev">${shot ? `<img src="${shot}" alt="Your ${esc(d.name)}">` : '<div class="ph">Loading…</div>'}</div>
       <p class="bldSub"><b>${esc(d.name)}</b> · PI ${carStats(c).pi} · ${Math.round(carStats(c).hp)} hp</p>
       <ul class="bldSteps">${steps}</ul>
-      ${st.done ? '' : `<div class="bldBar"><i style="width:${Math.round(st.k * 100)}%"></i></div><p class="note">${BUILD.stages[st.i]} · ${fmtT((j.end - now()) / 1000)} left</p>`}
+      ${st.done ? '' : `<div class="bldBar"><i style="width:${Math.round(st.k * 100)}%"></i></div><p class="note">${BUILD.stages[st.i]} · ${fmtT((j.end - now()) / 1000)} left${j.by && crewDef(j.by) ? ` · ${esc(csFirst(j.by))} is building it` : ''}</p>`}
       <div class="acts">${st.done ? `<button class="btn gold" data-act="bldCollect">Drive it home</button>` : '<button class="btn" data-act="closeModal">Done</button>'}</div></div>`);
     return;
   }
@@ -4136,8 +4182,8 @@ function buildModal() {
       ${BLD_CATS.slice(4).map(row).join('')}
       <p class="note">🔒 parts unlock as you finish builds. You've finished ${S.build.n}.</p>
     </div>
-    <p class="bldSub">Takes about ${fmtT(pr.secs)} · the shop builds it piece by piece</p>
-    <div class="acts"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn gold" data-act="bldGo">Build it · $${fmt(pr.cost)}</button></div></div>`,
+    ${bsRow(pr.secs)}
+    <div class="acts"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn gold" data-act="bldGo" ${bsCrew() ? '' : 'disabled'}>Build it · $${fmt(pr.cost)}</button></div></div>`,
   { onBind: (el) => { const sc = el.querySelector('.bldScroll'); if (sc && bldDraft.scroll) sc.scrollTop = bldDraft.scroll; if (sc) sc.addEventListener('scroll', () => { bldDraft.scroll = sc.scrollTop; }); const bp = el.querySelector('.opts.bp'), on = bp && bp.querySelector('.on'); if (on) bp.scrollLeft = on.offsetLeft - bp.clientWidth / 2 + on.offsetWidth / 2; } });
 }
 ACTS.bldBp = (id) => { const d = bldBlueprints().find((x) => x.id === id); if (!d || !BLD) return; BLD.id = id; BLD.paint = d.paint; AU.click(); buildModal(); };
@@ -4145,9 +4191,12 @@ ACTS.bldPick = (cat, i) => { if (!BLD || !BLD_CATS.includes(cat)) return; const 
 ACTS.bldPaint = (p) => { if (!BLD || !PAINTS.includes(p)) return; BLD.paint = p; AU.click(); buildModal(); };
 ACTS.bldFinish = (f) => { const x = FINISHES.find((q) => q.id === f); if (!BLD || !x || x.rare || x.l > S.level) return; BLD.finish = f; AU.click(); buildModal(); };
 ACTS.bldGo = () => {
-  if (S.build.job) return; const b = bldDraft(), pr = bldPrice(b);
+  if (S.build.job) return; const b = bldDraft(), pr = bldPrice(b), w = bsCrew();
+  if (!w) { toast('Pick a builder first. Builds need a worker on the line.', 'bad'); AU.error(); return; }
   if (!spend(pr.cost)) return;
-  S.build.job = { b: { ...b }, st: now(), end: now() + pr.secs * 1000, cost: pr.cost, told: false };
+  const secs = bsSecs(pr.secs, w);
+  S.build.job = { b: { ...b }, st: now(), end: now() + secs * 1000, cost: pr.cost, told: false, by: w };
+  if (crewChars[w]) sendCrewHome(w);
   bldDraft.scroll = 0; AU.buy(); closeModal(); saveSoon();
   const f = FUTURE.find((x) => x.kind === 'build'); if (f) camFocus(new THREE.Vector3(f.x, 0, f.z + 0.6), innerWidth / innerHeight < 0.8 ? 2.0 : 1.8);
   toast(`The build shop started on your ${carDef(b.id).name}`, 'good');
@@ -4184,8 +4233,10 @@ function syncBuild3D() {
   if (i <= 2) { look.paint = i <= 1 ? '#8a919c' : '#b9bcc2'; look.finish = 'matte'; }
   if (i <= 1) { delete look.spoiler; delete look.bumper; }
   const car = makeCar(d.model, look); car.wheels.forEach((w) => { w.visible = i >= 3; }); car.root.visible = i >= 1;
-  if (i >= 5) { car.root.position.set(-0.3, 0.03, 1.7); car.root.rotation.y = 0.12; } else { car.root.position.set(-1.4, 0.7, -0.6); car.root.rotation.y = 0; } // finished: rolled off the frame, ready to drive home if (car.shadow) car.shadow.visible = i >= 5;
-  f.fresh.add(car.root); BLD3D.car = car; BLD3D.key = key;
+  if (i >= 5) { car.root.position.copy(BL_DONE).setY(0.03); car.root.rotation.y = 0; } else { car.root.position.set(BLD3D.px != null && BLD3D.px < BL_ST_X[i] ? BLD3D.px : BL_ST_X[i], 0.3, BL_Z); car.root.rotation.y = Math.PI / 2; } // on the belt, nose toward the next station // finished: rolled off the frame, ready to drive home if (car.shadow) car.shadow.visible = i >= 5;
+  f.fresh.add(car.root); BLD3D.car = car; BLD3D.key = key; BLD3D.stI = i;
+  if (car.shadow) car.shadow.visible = i >= 5;
+  const bw = S.build.crew; if (bw && crewChars[bw]) sendCrewHome(bw); // the builder walks to the car's new station
   if (i === 3 || i === 4) AU.ratchet(3);
 }
 function bldTick() {
@@ -4198,7 +4249,53 @@ function bldTick() {
   if (st.done && !j.told) { j.told = true; saveSoon(); if (GFX.booted && !RACE.active) toast(`Your ${carDef(j.b.id).name} is built! Tap the build shop to drive it home.`, 'good'); }
   BLD3D.L.set(st.done ? `<div class="bubble cash">★ <b>Your car is ready</b></div>` : `<div class="sign sm">Building · ${BUILD.stages[st.i]} · ${fmtT((j.end - now()) / 1000)}</div>`);
   BLD3D.L.show = camState.scene === 'shop' && !NET.visit;
+  // slide the car along the belt to its station, and keep the sparks on it
+  const c3 = BLD3D.car;
+  if (c3 && BLD3D.stI < 5) { const tx = BL_ST_X[BLD3D.stI]; c3.root.position.x += (tx - c3.root.position.x) * 0.04; if (Math.abs(tx - c3.root.position.x) > 0.02) c3.spin += 0.05; BLD3D.px = c3.root.position.x;
+    const F = FUTURE_FX.find((q) => q.bld); if (F) F.fx.forEach((p) => { p.x0 = c3.root.position.x + (BLD3D.stI === 4 ? 0 : -0.6); }); }
+  else if (!c3 || BLD3D.stI >= 5) BLD3D.px = null;
+  bsWorkTick();
 }
+/* ---- the builder on the line */
+const bsCrew = () => (S.build && S.build.crew && S.crew.includes(S.build.crew) ? S.build.crew : null);
+function bsSpot() {
+  const f = FUTURE.find((x) => x.kind === 'build'); if (!f) return null;
+  const j = S.build && S.build.job, i = j ? Math.min(4, bldStage(j).i) : 0;
+  return new THREE.Vector3(f.x + BL_ST_X[i] - 0.4, 0, f.z + BL_Z + 1.85);
+}
+function bsMult(id) { return id && crewDef(id) ? (1.3 - 0.6 * Math.min(100, statOf(id, 'wrench')) / 100) * (1.1 - 0.2 * Math.min(100, statOf(id, 'speed')) / 100) : 1; }
+const bsSecs = (secs, id) => Math.max(60, Math.round(secs * bsMult(id)));
+function bsWorkTick() {
+  const id = bsCrew(), ch = id && crewChars[id]; if (!ch || ch.atBay !== -1 || !ch.obj.visible) return;
+  const sp = bsSpot(); if (!sp || ch.obj.position.distanceTo(sp) > 0.5 || [...movers].some((m) => m.ch === ch || m.obj === ch.obj)) return;
+  const j = S.build.job, busy = !!(j && now() < j.end && BLD3D && BLD3D.car), want = busy ? 'interact-right' : 'idle';
+  if (ch.cur !== want) { endGag2(ch); ch.play(want); }
+  const face = Math.atan2(0, -1); ch.obj.rotation.y = lerpAngle(ch.obj.rotation.y, face, 0.15); // toward the belt
+}
+function bsRow(secs) {
+  const w = bsCrew(), pool = S.crew.filter((id) => { const d = crewDef(id); return d && d.type !== 'desk' && !d.loaf; });
+  const chips = pool.map((id) => { const d = crewDef(id), bz = busyFor(id), bad = (bz && bz !== 'custom' && bz !== 'twirl') || S.cs.crew === id || pbOf(id) >= 0; return `<button class="chip ${w === id ? 'on' : ''}" data-act="bsSet" data-a="${esc(id)}" ${bad ? 'disabled' : ''}><span class="av" style="background:${d.color}">${esc(d.name[0])}</span>${esc(csFirst(id))} <small>${gradeOf(statOf(id, 'wrench'))}</small></button>`; }).join('');
+  return `<div class="sec">Builder</div><p class="note">${w ? `${esc(csFirst(w))} builds it in about <b>${fmtT(bsSecs(secs, w))}</b>. Better Wrench and Speed build faster. The builder skips bay jobs.` : 'Builds need a worker on the line. Pick one to start.'}</p><div class="seat">${chips}${w ? '<button class="chip" data-act="bsSet" data-a="">Nobody</button>' : ''}</div>`;
+}
+ACTS.bsSet = (id) => {
+  const old = bsCrew();
+  if (!id || id === old) S.build.crew = null;
+  else {
+    const d = crewDef(id); if (!S.crew.includes(id) || !d || d.type === 'desk' || d.loaf) return;
+    takeCrew(id); const bz = crewBusy(id);
+    if (bz === 'bay') { toast(`${csFirst(id)} is in the middle of a job. Try again when it's done.`, 'bad'); AU.error(); return; }
+    if (bz === 'trip') { toast(`${csFirst(id)} is on a road trip`, 'bad'); AU.error(); return; }
+    if (S.twirl === id) { S.twirl = null; if (crewChars[id]) endGag2(crewChars[id]); }
+    if (S.cs.crew === id) S.cs.crew = null;
+    const oi = pbOf(id); if (oi >= 0) S.cs.pb[oi].crew = null;
+    const bi = bayOf(id); if (bi >= 0) S.bays[bi].crew = null;
+    S.build.crew = id; if (S.build.job && now() < S.build.job.end) S.build.job.by = id;
+    if (S.autoSort) autoAssign(true);
+  }
+  if (old && old !== S.build.crew && crewChars[old]) sendCrewHome(old);
+  if (S.build.crew && S.build.crew !== old && crewChars[S.build.crew]) sendCrewHome(S.build.crew);
+  AU.click(); saveSoon(); buildModal();
+};
 
 ACTS_LATE.forEach((f) => f());
 // waiting customer card: its two buttons (defined here because ACTS must exist first)
@@ -5945,7 +6042,7 @@ function staffNow(manual) {
   if (S.level >= ORDER_LEVEL && S.cs && !(S.cs.job && now() < S.cs.job.end)) {
     const sc = (id) => statOf(id, 'style') + (crewDef(id).type === 'custom' ? 10 : 0);
     const spare = nd.length > S.bays.length;
-    const cands = nd.filter((id) => !away(id) && crewBusy(id) !== 'bay' && pbOf(id) < 0 && (spare || statOf(id, 'style') >= 50 || crewDef(id).type === 'custom')).sort((a, z) => sc(z) - sc(a));
+    const cands = nd.filter((id) => !away(id) && crewBusy(id) !== 'bay' && pbOf(id) < 0 && !bsOf(id) && (spare || statOf(id, 'style') >= 50 || crewDef(id).type === 'custom')).sort((a, z) => sc(z) - sc(a));
     const best = cands[0], cur = S.cs.crew;
     if (best && best !== cur && (!cur || !S.crew.includes(cur) || sc(best) > sc(cur) + 8)) { if (csAssign(best, true)) moved++; }
   }
@@ -6053,6 +6150,7 @@ ACTS.fireYes = (id) => {
   if (S.cs && S.cs.crew === id) S.cs.crew = null;
   if (S.cs && S.cs.job && S.cs.job.by === id) S.cs.job.by = 'you';
   if (pbOf(id) >= 0) S.cs.pb[pbOf(id)].crew = null;
+  if (bsOf(id)) S.build.crew = null;
   const d = crewDef(id); if (S.twirl === id) S.twirl = null; S.crew = S.crew.filter((x) => x !== id); S.bays.forEach((b) => { if (b.crew === id) b.crew = null; }); delete S.staff[id]; autoAssign(); if (S.driver === id) S.driver = 'you';
   const ch = crewChars[id]; if (ch) { delete crewChars[id]; if (ch.label) ch.label.remove && ch.label.remove(); ch.play('walk'); walkTo(ch, new THREE.Vector3(13.8, 0, 9.5), () => freeChar(ch)); }
   closeModal(); AU.click(); toast(`${d.name} packed up their toolbox.`); renderSheet(); saveSoon();
@@ -6806,7 +6904,7 @@ function prestigeReset() {
   return {
     level: 1, xp: 0, upg: {}, wz: 0, garage: 0, lounge: { seat: 0, add: {} }, recep: { model: S.recep && S.recep.model, lv: 0 }, decor: [], style: undefined, ads: {}, wUp: 0,
     crew: ['dex'], staff: { dex: legacyStaff(CREW.find((c) => c.id === 'dex')) }, apps: [], appNext: now() + 90000, driver: 'you', pay: { last: now() }, twirl: null,
-    bays: [{ job: null }], trips: [], curb: [], nextCurb: now() + 8000, order: null, orderNext: now() + 45000, cs: { crew: null, job: null, pb: [] }, build: { unl: { ...BUILD.start }, n: 0, job: null },
+    bays: [{ job: null }], trips: [], curb: [], nextCurb: now() + 8000, order: null, orderNext: now() + 45000, cs: { crew: null, job: null, pb: [] }, build: { unl: { ...BUILD.start }, n: 0, job: null, crew: null },
   };
 }
 // a shop moved into before moves started over gets asked once whether to start it fresh at level 1
@@ -7265,6 +7363,7 @@ function pbAssign(i, id) {
     if (S.twirl === id) { S.twirl = null; if (crewChars[id]) endGag2(crewChars[id]); }
     if (S.cs.crew === id) S.cs.crew = null;
     const oi = pbOf(id); if (oi >= 0) S.cs.pb[oi].crew = null;
+    if (bsOf(id)) S.build.crew = null;
     b.crew = id; if (b.job && now() < b.job.end) b.job.by = id;
     const bi = bayOf(id); if (bi >= 0) S.bays[bi].crew = null;
     if (!b.job) b.next = Math.min(b.next || 0, now() + 4000);
@@ -7292,7 +7391,7 @@ function pbSection() {
     else if (j) { const pc = clamp(Math.round((t - j.st) / Math.max(1, j.end - j.st) * 100), 0, 100);
       st = `<div class="row"><span class="ic">${ICON.person}</span><span class="mid"><b>Booth ${i + 1}: painting a ${carNameFor(j.model)}</b><small>${w ? esc(csFirst(w)) : 'Nobody'} · ready in ${fmtT((j.end - t) / 1000)} · $${fmt(j.pay)}</small><span class="bar" style="display:block;height:6px;border-radius:3px;background:#e6e8ee;margin-top:6px;overflow:hidden"><i style="display:block;height:100%;width:${pc}%;background:#7c3aed"></i></span></span></div>`; }
     else st = `<div class="row"><span class="ic">${ICON.person}</span><span class="mid"><b>Booth ${i + 1}: ${w ? 'waiting for the next car' : 'needs a worker'}</b><small>${w ? `${esc(csFirst(w))} is ready. A car pulls in soon.` : 'Pick a worker below to start taking paint jobs.'}</small></span></div>`;
-    const chips = pool.map((id) => { const d = crewDef(id), bz = busyFor(id), bad = (bz && bz !== 'custom' && bz !== 'twirl') || S.cs.crew === id || (pbOf(id) >= 0 && pbOf(id) !== i); return `<button class="chip ${w === id ? 'on' : ''}" data-act="pbSet" data-a="${i}|${esc(id)}" ${bad ? 'disabled' : ''}><span class="av" style="background:${d.color}">${esc(d.name[0])}</span>${esc(csFirst(id))} <small>${gradeOf(statOf(id, 'style'))}</small></button>`; }).join('');
+    const chips = pool.map((id) => { const d = crewDef(id), bz = busyFor(id), bad = (bz && bz !== 'custom' && bz !== 'twirl') || S.cs.crew === id || (pbOf(id) >= 0 && pbOf(id) !== i) || bsOf(id); return `<button class="chip ${w === id ? 'on' : ''}" data-act="pbSet" data-a="${i}|${esc(id)}" ${bad ? 'disabled' : ''}><span class="av" style="background:${d.color}">${esc(d.name[0])}</span>${esc(csFirst(id))} <small>${gradeOf(statOf(id, 'style'))}</small></button>`; }).join('');
     return `${st}<div class="seat">${chips}<button class="chip ${w ? '' : 'on'}" data-act="pbSet" data-a="${i}|">Nobody</button></div>`;
   }).join('');
   const nx = PB_PRICES[S.cs.pb.length];
@@ -7638,6 +7737,7 @@ function csAssign(id, quiet) {
     if (b === 'trip') { if (!quiet) { toast(`${csFirst(id)} is on a road trip`, 'bad'); AU.error(); } return false; }
     if (S.twirl === id) { S.twirl = null; if (crewChars[id]) endGag2(crewChars[id]); }
     if (pbOf(id) >= 0) S.cs.pb[pbOf(id)].crew = null;
+    if (bsOf(id)) S.build.crew = null;
     S.cs.crew = id; const bi = bayOf(id); if (bi >= 0) S.bays[bi].crew = null;
     if (S.autoSort) autoAssign(true);
   }
@@ -8349,7 +8449,7 @@ function panBy(dx, dy) {
 /* scenes: the shop lot, the My Cars garage and the reception office are separate places in the same world, far apart.
    The bottom tabs jump between them (with a quick fade), so nothing in one blocks the view of another. */
 const SCENES = {
-  shop: { x0: -27, x1: 37, z0: -10, z1: 14, home: () => HOME(), zoom: 1 },
+  shop: { x0: -27, x1: 41, z0: -10, z1: 14, home: () => HOME(), zoom: 1 },
   cars: { get x0() { return CARS_X - garageW() / 2; }, get x1() { return CARS_X + garageW() / 2; }, get z0() { return -garageD() / 2 + 0.8; }, get z1() { return garageD() / 2 - 0.8; }, home: () => new THREE.Vector3(CARS_X, 0, 0.2), zoom: () => (phoneish() ? 1.0 : 1.05) * Math.min(1, 16.4 / garageW()) },
   reception: { x0: RECEPT_X - 6, x1: RECEPT_X + 6, z0: -5, z1: 5, home: () => new THREE.Vector3(RECEPT_X, 0, 0), zoom: () => (phoneish() ? 1.15 : 1.2) },
 };
@@ -10377,6 +10477,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261218d', name: 'Build Shop Update', d: 'Dec 12', items: ['The build shop is bigger now, with a real assembly line: frame jig, engine hoist, welding robot, tire stack and paint booth.', 'Your car rides the belt from station to station as it gets built.', 'Pick a builder to start a build. Better Wrench and Speed build faster, and the builder skips bay jobs while on the line.'] },
   { v: '20261218c', name: 'Road Trip Update', d: 'Dec 12', items: ['Faster cars get back from road trips sooner. A top car takes about half the time.', 'Each car shows its trip time when you pick one.', 'Sean might not be useless?'] },
   { v: '20261218a', name: 'Custom Shop Update', d: 'Dec 12', items: ['Lugnut Customs can build up to 2 paint booths beside the main lift, each with its own worker.', 'While a booth has a worker, Paint Touch-up customers drive straight into Customs and get painted there instead of waiting for a bay.', 'Tap the cash over a booth car to get paid. Booths start over when you prestige.'] },
   { v: '20261217z', name: 'Car Binder Update', d: 'Dec 12', items: ['New Binder tab in My Cars: Classic, Muscle, Drift, Street and Off-road', 'Fill a page to get paid: Common $15,000, up to Legendary $250,000 and 40 gems', 'Finish a whole section for 50 more gems', '54 new cars, including S-tier and S+ off-road trucks', 'Cars you sold still count in your binder', 'New S+ tier for the fastest cars'] },
