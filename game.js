@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
-} from './data.js?v=20261216v';
-import * as RP from './race.js?v=20261216v';
+} from './data.js?v=20261216w';
+import * as RP from './race.js?v=20261216w';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -1100,7 +1100,7 @@ function workPose(ch, dt) {
     arm('arm-right', -1.35, 0, 0.05); arm('arm-left', -0.3, 0, -0.1);
   }
   // an impact gun throws a few small sparks while it runs
-  if (gun && sw && (k === 'wheel' || k === 'under' || k === 'up') && ch.tool && Math.random() < dt * 2.5 && ch.obj.parent) { ch.tool.getWorldPosition(_pv); emit(_pv.clone(), 'spark'); }
+  if (gun && sw && (k === 'wheel' || k === 'under' || k === 'up') && ch.tool && Math.random() < dt * 2.5 && ch.obj.parent && !ch.noFx) { ch.tool.getWorldPosition(_pv); emit(_pv.clone(), 'spark'); }
 }
 function makeKChar(model, scale, look) {
   const want = model, have = ASSETS['chr:' + want] ? want : ASSETS['chr:character-male-a'] ? 'character-male-a' : null; if (!have) return null;
@@ -1126,8 +1126,172 @@ function makeKChar(model, scale, look) {
   mechs.add(ch);
   return ch;
 }
+/* ---- cartoon workers: a hand-built figure with real joints (hips, knees, elbows, neck), drawn in the same
+   cel-shaded style as the cars, and moved by smooth hand-made animation instead of the old blocky mini figures */
+const TOON_LOOKS = {
+  'character-male-a': { skin: '#f1c7a1', hair: 'short', hc: '#3b2a1e' },
+  'character-male-b': { skin: '#c98d63', hair: 'spiky', hc: '#1f1a17' },
+  'character-male-c': { skin: '#8d5b3e', hair: 'buzz', hc: '#18120f' },
+  'character-male-d': { skin: '#f3d3b5', hair: 'curly', hc: '#a8582b' },
+  'character-male-e': { skin: '#e0ac84', hair: 'short', hc: '#d9b45a', beard: true },
+  'character-male-f': { skin: '#6b4430', hair: 'curly', hc: '#121010' },
+  'character-female-a': { skin: '#f3cfb0', hair: 'ponytail', hc: '#6b3d22', fem: true },
+  'character-female-b': { skin: '#a96f4b', hair: 'bun', hc: '#1d1614', fem: true },
+  'character-female-c': { skin: '#e8b58e', hair: 'bob', hc: '#c43d2f', fem: true },
+  'character-female-d': { skin: '#7a4b33', hair: 'curlyLong', hc: '#1a1210', fem: true },
+  'character-female-e': { skin: '#f5d9c0', hair: 'long', hc: '#e3c26a', fem: true },
+  'character-female-f': { skin: '#d79a72', hair: 'ponytail', hc: '#2c1f3a', fem: true },
+};
+function makeToonChar(model, scale = 2, color = '#2d6cdf', look = null) {
+  const L = TOON_LOOKS[model] || TOON_LOOKS['character-male-a'], fem = !!L.fem;
+  const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, ...o });
+  const suit = M(color), suitD = M(new THREE.Color(color).multiplyScalar(0.62).getStyle()), skin = M(L.skin), skinD = M(new THREE.Color(L.skin).multiplyScalar(0.85).getStyle());
+  const hairM = M(L.hc, { roughness: 0.8 }), glove = M('#3a3f4a'), boot = M('#2a2420'), white = M('#ffffff', { roughness: 0.5 }), ink = M('#1f2633', { roughness: 0.4 });
+  const add = (geo, m, x, y, z, par, sx = 1, sy = 1, sz = 1) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.scale.set(sx, sy, sz); me.castShadow = true; par.add(me); return me; };
+  const G = (name, x, y, z, par) => { const g = new THREE.Group(); g.name = name; g.position.set(x, y, z); par.add(g); return g; };
+  const cap = (r, len) => new THREE.CapsuleGeometry(r, len, 5, 12);
+  const obj = new THREE.Group(), root = G('root', 0, 0, 0, obj);
+  const sw = fem ? 0.9 : 1; // shoulder width
+  // hips and legs
+  const hips = G('hips', 0, 0.84, 0, root);
+  add(cap(0.14, 0.05), suit, 0, 0, 0, hips, 1.18 * sw, 1, 0.86);
+  add(new THREE.CylinderGeometry(0.168 * sw, 0.168 * sw, 0.05, 18), suitD, 0, 0.08, 0, hips, 1, 1, 0.82);
+  add(new THREE.BoxGeometry(0.06, 0.045, 0.02), M('#ffd23f', { metalness: 0.4, roughness: 0.35 }), 0, 0.08, 0.14, hips);
+  const leg = (sd) => {
+    const th = G(sd < 0 ? 'thigh-left' : 'thigh-right', sd * 0.088, -0.03, 0, hips);
+    add(cap(0.074, 0.22), suit, 0, -0.17, 0, th);
+    const kn = G('knee', 0, -0.37, 0, th);
+    add(cap(0.066, 0.22), suit, 0, -0.16, 0, kn);
+    add(cap(0.07, 0.1), boot, 0, -0.33, 0.045, kn, 1.05, 0.62, 1.35);
+    return { th, kn };
+  };
+  const lg = leg(-1), rg = leg(1);
+  // body
+  const torso = G('torso', 0, 0.1, 0, hips);
+  add(cap(0.165, 0.17), suit, 0, 0.19, 0, torso, 1.2 * sw, 1, 0.82);
+  add(new THREE.BoxGeometry(0.2 * sw, 0.15, 0.03), suitD, 0, 0.2, 0.13, torso); // bib pocket
+  add(new THREE.BoxGeometry(0.08, 0.035, 0.012), white, 0.07, 0.3, 0.135, torso); // name patch
+  add(new THREE.CylinderGeometry(0.075, 0.095, 0.05, 14), white, 0, 0.36, 0, torso); // t-shirt collar
+  add(new THREE.CylinderGeometry(0.05, 0.055, 0.09, 12), skin, 0, 0.41, 0, torso); // neck
+  const arm = (sd) => {
+    const sh = G(sd < 0 ? 'arm-left' : 'arm-right', sd * 0.215 * sw, 0.33, 0, torso);
+    add(new THREE.SphereGeometry(0.072, 14, 10), suit, 0, 0, 0, sh);
+    add(cap(0.06, 0.16), suit, 0, -0.13, 0, sh);
+    const el = G('elbow', 0, -0.26, 0, sh);
+    add(cap(0.052, 0.14), skin, 0, -0.1, 0, el); // rolled-up sleeves
+    add(new THREE.CylinderGeometry(0.064, 0.064, 0.05, 12), suit, 0, -0.005, 0, el); // the cuff
+    add(new THREE.SphereGeometry(0.06, 12, 10), glove, 0, -0.235, 0.005, el, 1, 1.1, 0.9);
+    const hand = G('hand', 0, -0.25, 0.02, el);
+    return { sh, el, hand };
+  };
+  const la = arm(-1), ra = arm(1);
+  // head
+  const head = G('head', 0, 0.44, 0, torso);
+  add(new THREE.SphereGeometry(0.15, 24, 18), skin, 0, 0.12, 0, head, 1, 1.07, 0.98);
+  for (const x of [-0.148, 0.148]) add(new THREE.SphereGeometry(0.035, 10, 8), skinD, x, 0.11, -0.005, head, 0.6, 1, 1);
+  for (const x of [-0.052, 0.052]) { add(new THREE.SphereGeometry(0.024, 12, 10), ink, x, 0.135, 0.135, head, 0.85, 1.35, 0.6); add(new THREE.SphereGeometry(0.008, 8, 6), white, x + 0.008, 0.147, 0.147, head); }
+  for (const x of [-0.055, 0.055]) { const b = add(new THREE.BoxGeometry(0.05, 0.012, 0.012), hairM, x, 0.185, 0.137, head); b.rotation.z = x < 0 ? 0.12 : -0.12; }
+  add(new THREE.SphereGeometry(0.022, 10, 8), skinD, 0, 0.1, 0.152, head);
+  const mouth = add(new THREE.TorusGeometry(0.03, 0.0075, 6, 14, Math.PI), M('#7a2f2a'), 0, 0.065, 0.135, head); mouth.rotation.z = Math.PI;
+  if (fem) { for (const x of [-0.08, 0.08]) add(new THREE.SphereGeometry(0.022, 10, 8), M('#ff9aa2', { transparent: true, opacity: 0.55 }), x, 0.09, 0.13, head, 1, 0.6, 0.4); }
+  // hair
+  const H = (geo, x, y, z, sx = 1, sy = 1, sz = 1) => add(geo, hairM, x, y, z, head, sx, sy, sz);
+  const top = (t = 0.46, r = 0.158) => H(new THREE.SphereGeometry(r, 22, 12, 0, Math.PI * 2, 0, Math.PI * t), 0, 0.13, -0.005, 1, 1.07, 1);
+  const back = (len) => H(new THREE.SphereGeometry(0.162, 20, 14, Math.PI * 0.5 + 0.95, Math.PI * 2 - 1.9, 0, Math.PI * len), 0, 0.13, -0.006, 1, 1.07, 1);
+  if (L.hair === 'short') { top(0.4); back(0.55); }
+  else if (L.hair === 'buzz') top(0.36, 0.153);
+  else if (L.hair === 'spiky') { top(0.38); back(0.5); for (let k = 0; k < 6; k++) { const c = H(new THREE.ConeGeometry(0.04, 0.09, 6), Math.sin(k * 1.05) * 0.08, 0.28, Math.cos(k * 1.05) * 0.07); c.rotation.set(Math.cos(k * 1.05) * 0.5, 0, -Math.sin(k * 1.05) * 0.5); } }
+  else if (L.hair === 'curly') { top(0.4); for (let k = 0; k < 11; k++) { const a = k * 0.57; H(new THREE.SphereGeometry(0.055, 10, 8), Math.cos(a) * 0.12, 0.24 + Math.sin(k) * 0.02, Math.sin(a) * 0.1 - 0.02); } }
+  else if (L.hair === 'bob') { top(0.42, 0.162); back(0.66); }
+  else if (L.hair === 'long') { top(0.42, 0.162); back(0.7); H(cap(0.13, 0.14), 0, -0.02, -0.07, 1.15, 1, 0.6); }
+  else if (L.hair === 'curlyLong') { top(0.42, 0.162); back(0.64); for (let k = 0; k < 9; k++) H(new THREE.SphereGeometry(0.06, 10, 8), Math.cos(k * 0.7 + 3.6) * 0.15, 0.02 + (k % 3) * 0.06, Math.sin(k * 0.7 + 3.6) * 0.12 - 0.02); }
+  else if (L.hair === 'ponytail') { top(0.42, 0.16); back(0.56); const pt = H(cap(0.045, 0.16), 0, 0.12, -0.2, 1, 1, 1); pt.rotation.x = 0.5; add(new THREE.TorusGeometry(0.045, 0.012, 6, 12), suit, 0, 0.21, -0.165, head).rotation.x = 1.1; }
+  else if (L.hair === 'bun') { top(0.42, 0.16); back(0.55); H(new THREE.SphereGeometry(0.07, 12, 10), 0, 0.27, -0.09); }
+  if (L.beard) H(new THREE.SphereGeometry(0.152, 18, 10, Math.PI * 0.15, Math.PI * 0.7, Math.PI * 0.55, Math.PI * 0.3), 0, 0.12, 0.004, 1, 1.07, 1);
+  // a hat in the worker's own color
+  if (look && look.hat && look.hat !== 'none') {
+    const hm = M(look.c || color), hd = M(new THREE.Color(look.c || color).multiplyScalar(0.7).getStyle());
+    if (look.hat === 'cap') { add(new THREE.SphereGeometry(0.168, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.42), hm, 0, 0.135, -0.005, head, 1, 0.95, 1.02); const br = add(new THREE.CylinderGeometry(0.12, 0.12, 0.014, 18, 1, false, -Math.PI / 2, Math.PI), hd, 0, 0.205, 0.12, head, 1, 1, 0.9); br.rotation.x = 0.12; }
+    else if (look.hat === 'beanie') { add(new THREE.SphereGeometry(0.17, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), hm, 0, 0.13, -0.005, head, 1, 1.05, 1); add(new THREE.TorusGeometry(0.166, 0.025, 6, 22), hd, 0, 0.14, -0.005, head).rotation.x = Math.PI / 2; add(new THREE.SphereGeometry(0.035, 8, 6), hd, 0, 0.31, -0.01, head); }
+    else if (look.hat === 'band') { add(new THREE.TorusGeometry(0.158, 0.02, 6, 24), hm, 0, 0.19, -0.005, head, 1, 1, 0.98).rotation.x = Math.PI / 2 - 0.12; }
+  }
+  obj.scale.setScalar(scale / 2.25);
+  const ch = { obj, root, toon: true, hips, torso, head, la, ra, lg, rg, hand: ra.hand, mouth, tool: null, toolLv: -1, cur: 'idle', t: Math.random() * 10, ph: Math.random() * 6, work: { swing: 0, pump: 0 }, yesT: 0, look, model, P: null, lookYaw: 0, lookT: 0 };
+  ch.play = (name) => { const n = name === 'work' ? 'interact-right' : name; if (n === 'emote-yes') ch.yesT = 1.4; ch.cur = ['idle', 'walk', 'interact-right', 'emote-yes', 'sit'].includes(n) ? n : 'idle'; };
+  ch.setTool = (lv) => { if (ch.toolLv === lv) return; if (ch.tool) { ch.hand.remove(ch.tool); freeOwned(ch.tool); } ch.tool = makeTool(lv); ch.hand.add(ch.tool); ch.toolLv = lv; };
+  ch.setTool(toolLevel());
+  toonAnim(ch, 0, true);
+  mechs.add(ch);
+  return ch;
+}
+// leg angles that keep the foot on the floor under the hip, for a hip lowered by d
+const LEG = 0.37;
+function squat(d) { const c = clamp((2 * LEG - d) / (2 * LEG), 0.2, 1), a = Math.acos(c); return [-a, 2 * a]; }
+function toonPose(ch, t) {
+  const P = { hy: 0, hx: 0, hz: 0, hyaw: 0, tx: 0.03, tyaw: 0, tz: 0, nx: 0, ny: 0, lsx: 0.06, lsz: 0.09, le: -0.18, rsx: 0.06, rsz: -0.09, re: -0.18, ltx: 0, ltz: 0.02, lk: 0.04, rtx: 0, rtz: -0.02, rk: 0.04, sm: 0 };
+  const cur = ch.cur, k = cur === 'interact-right' ? poseKind(ch) : null, sw = ch.work.swing || 0, pump = ch.work.pump || 0;
+  if (cur === 'walk') {
+    const p = ch.ph, s = Math.sin(p), c = Math.cos(p);
+    P.ltx = -0.48 * s; P.rtx = 0.48 * s; P.lk = 0.1 + 0.85 * Math.max(0, c) ** 2; P.rk = 0.1 + 0.85 * Math.max(0, -c) ** 2;
+    P.hy = 0.018 * Math.cos(2 * p) - 0.012; P.hyaw = -0.09 * s; P.tyaw = 0.14 * s; P.tx = 0.07; P.hz = 0.03 * s;
+    P.lsx = 0.42 * s; P.rsx = -0.42 * s; P.le = -0.28 - 0.18 * Math.max(0, -s); P.re = -0.28 - 0.18 * Math.max(0, s); P.lsz = 0.08; P.rsz = -0.08; P.nx = -0.03;
+  } else if (cur === 'sit') {
+    P.hy = -0.38; P.ltx = P.rtx = -1.5; P.lk = P.rk = 1.5; P.tx = -0.06; P.lsx = P.rsx = -0.55; P.le = P.re = -0.75; P.ltz = 0.08; P.rtz = -0.08;
+  } else if (cur === 'emote-yes') {
+    const e = 1.4 - Math.max(0, ch.yesT);
+    P.rsx = -2.75 + Math.sin(e * 14) * 0.22; P.rsz = -0.2; P.re = -0.35; P.lsx = 0.1; P.lsz = 0.25; P.le = -0.4;
+    P.hy = Math.max(0, Math.sin(e * 9)) * 0.045; P.nx = -0.18; P.sm = 1;
+  } else if (k === 'wheel' || k === 'under') { // down on one knee at the wheel
+    const low = k === 'under';
+    P.hy = -0.39; P.ltx = -1.42; P.lk = 1.42; P.rtx = 0.12; P.rk = 1.72; P.ltz = 0.05; P.rtz = -0.06; P.hyaw = 0.1;
+    P.tx = low ? 0.5 : 0.26; P.nx = low ? 0.05 : 0.15;
+    if (pump) { const q = 0.5 + 0.5 * Math.sin(t * 5); P.rsx = -0.75 - q * 0.5; P.re = -0.9 + q * 0.5; }
+    else if (sw) { P.rsx = (low ? -1.4 : -1.2) + Math.sin(t * 7) * 0.13; P.rsz = Math.cos(t * 7) * 0.12; P.re = -0.35; }
+    else { P.rsx = low ? -1.35 : -1.2; P.rsz = 0.14; P.re = -0.42; } // both hands on the tire
+    P.lsx = low ? -1.25 : (sw || pump ? -1.0 : -1.2); P.lsz = sw || pump ? 0.12 : -0.1; P.le = -0.45;
+  } else if (k === 'up') { // under a raised car: both hands overhead
+    P.nx = -0.45; P.tx = -0.06; P.rsx = -2.7 + (sw ? Math.sin(t * 7) * 0.1 : 0); P.rsz = sw ? Math.cos(t * 7) * 0.08 : 0; P.re = -0.25; P.lsx = -2.6; P.le = -0.3; P.lsz = 0.1;
+    const [a, b] = squat(0.04); P.hy = -0.04; P.ltx = P.rtx = a; P.lk = P.rk = b; P.ltz = 0.12; P.rtz = -0.12;
+  } else if (k === 'hood') { // leaning in over the engine
+    P.hx = 0.28; P.tx = 0.38; P.nx = 0.2; const [a, b] = squat(0.05); P.hy = -0.05; P.ltx = P.rtx = a - 0.28; P.lk = P.rk = b;
+    P.rsx = -1.15 + (sw ? Math.sin(t * 6.5) * 0.12 : 0); P.rsz = sw ? Math.cos(t * 6.5) * 0.12 : 0; P.re = -0.35; P.lsx = -1.0; P.le = -0.45; P.lsz = 0.1;
+  } else if (k === 'wipe') { // slow circles with a cloth
+    P.tx = 0.16; P.rsx = -1.05 + Math.sin(t * 3.6) * 0.25; P.rsz = -0.05 + Math.cos(t * 3.6) * 0.28; P.re = -0.45; P.lsx = -0.2; P.lsz = 0.15; P.le = -0.5; P.tyaw = Math.sin(t * 1.8) * 0.12;
+  } else if (k === 'spray') { // spray gun held out, sweeping side to side
+    P.tyaw = Math.sin(t * 1.6) * 0.38; P.rsx = -1.4; P.re = -0.12; P.lsx = -0.55; P.le = -0.9; P.lsz = 0.25; P.nx = 0.05;
+  } else { // idle: breathing, a little weight shift, looking around now and then
+    P.tx = 0.03 + Math.sin(t * 1.8) * 0.015; P.hz = Math.sin(t * 0.6) * 0.025; P.ltz = 0.02 + P.hz; P.rtz = -0.02 + P.hz; P.lk = 0.04 + Math.max(0, Math.sin(t * 0.6)) * 0.08; P.rk = 0.04 + Math.max(0, -Math.sin(t * 0.6)) * 0.08;
+    P.ny = ch.lookYaw; P.lsx = 0.05 + Math.sin(t * 1.8 + 1) * 0.03; P.rsx = 0.05 + Math.sin(t * 1.8 + 2) * 0.03;
+  }
+  return P;
+}
+function toonAnim(ch, dt, snap) {
+  ch.t += dt; const t = ch.t;
+  if (ch.cur === 'walk') ch.ph += dt * Math.PI * 2 * 1.75;
+  if (ch.yesT > 0) { ch.yesT -= dt; if (ch.yesT <= 0 && ch.cur === 'emote-yes') ch.cur = 'idle'; }
+  if ((ch.lookT -= dt) <= 0) { ch.lookT = rand(2, 5); ch.lookYaw = Math.random() < 0.4 ? 0 : rand(-0.55, 0.55); }
+  const T = toonPose(ch, t), P = ch.P || (ch.P = { ...T }), kk = snap ? 1 : 1 - Math.exp(-dt * (ch.cur === 'walk' ? 16 : 9));
+  for (const n in T) P[n] += (T[n] - P[n]) * kk;
+  const { hips, torso, head, la, ra, lg, rg } = ch;
+  hips.position.y = 0.84 + P.hy; hips.rotation.set(P.hx, P.hyaw, P.hz);
+  torso.rotation.set(P.tx, P.tyaw, P.tz); head.rotation.set(P.nx, P.ny, 0);
+  la.sh.rotation.set(P.lsx, 0, P.lsz); la.el.rotation.x = P.le; ra.sh.rotation.set(P.rsx, 0, P.rsz); ra.el.rotation.x = P.re;
+  lg.th.rotation.set(P.ltx - P.hx, 0, P.ltz - P.hz); lg.kn.rotation.x = P.lk; rg.th.rotation.set(P.rtx - P.hx, 0, P.rtz - P.hz); rg.kn.rotation.x = P.rk;
+  ch.mouth.scale.set(1 + P.sm * 0.4, 1 + P.sm * 0.8, 1);
+  const k = ch.cur === 'interact-right' ? poseKind(ch) : '';
+  if (ch.tool && !ch.gag) ch.tool.visible = !!k && k !== 'wipe' && k !== 'spray';
+  if ((k === 'spray' || k === 'wipe') && !ch.props) { // a spray gun and a rag, made the first time they're needed
+    const g = new THREE.Group(), y = new THREE.MeshStandardMaterial({ color: '#2d6cdf', roughness: 0.45 }), st = new THREE.MeshStandardMaterial({ color: '#c3cad3', metalness: 0.6, roughness: 0.3 });
+    const gun = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.07, 0.16), y); b.position.z = 0.05; gun.add(b);
+    const n = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.08, 8), st); n.rotation.x = Math.PI / 2; n.position.z = 0.16; gun.add(n);
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.08, 10), st); cup.position.set(0, 0.07, 0.03); gun.add(cup); gun.rotation.x = -Math.PI / 2; g.add(gun);
+    const rag = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.03, 0.13), new THREE.MeshStandardMaterial({ color: '#ffcf3a', roughness: 0.9 })); rag.position.set(0, -0.02, 0.02); g.add(rag);
+    ch.hand.add(g); ch.props = { gun, rag };
+  }
+  if (ch.props) { ch.props.gun.visible = k === 'spray'; ch.props.rag.visible = k === 'wipe'; }
+}
 function makeChar(model, scale = 2, color = '#2d6cdf', look = null) {
-  const k = makeKChar(CHAR_MODELS.includes(model) ? model : 'character-male-a', scale, look); if (k) return k;
+  return makeToonChar(CHAR_MODELS.includes(model) ? model : 'character-male-a', scale, color, look);
   return makeHomeChar(model, scale, color);
 }
 function makeHomeChar(model, scale = 2, color = '#2d6cdf') { // fallback if the character files haven't loaded
@@ -1170,6 +1334,7 @@ function makeHomeChar(model, scale = 2, color = '#2d6cdf') { // fallback if the 
   return ch;
 }
 function updateMech(ch, dt) {
+  if (ch.toon) { toonAnim(ch, dt * (ch.cur === 'walk' ? 1 : 1)); if (ch.gag) gagTick(ch, dt); return; }
   if (ch.kenney) { if (ch.posed && ch.cur !== 'interact-right') unpose(ch); else if (ch.posed) untilt(ch); ch.mixer.update(dt * (ch.cur === 'walk' ? 1.25 : 1)); if (ch.cur === 'interact-right' && !ch.gag) workPose(ch, dt); if (ch.yesT > 0) { ch.yesT -= dt; if (ch.yesT <= 0) ch.play('idle'); } if (ch.gag) gagTick(ch, dt); return; }
   ch.t += dt; const t = ch.t, L = (a, b, k) => a + (b - a) * Math.min(1, k);
   let bodyY = 0.78, legA = 0, armLA = 0.05, armRA = -0.05, armRX = 0, headY = 0, crouch = 0;
@@ -2120,7 +2285,7 @@ function tapFuture(kind) {
   const info = FUTURE_INFO[kind]; AU.click();
   if (S.level < info.level) { modal(`<h3>${kind === 'custom' ? 'Your future Custom shop' : 'Your future Build shop'}</h3><p>This old building becomes ${esc(info.name.replace('LUGNUT', 'Lugnut').replace('CUSTOMS', 'Customs').replace('BUILDS', 'Builds'))} at level ${info.level}. That's when ${info.what} starts coming in.</p><p class="note">You're level ${S.level}.</p><div class="acts"><button class="btn" data-act="closeModal">Got it</button></div>`); return; }
   const f = FUTURE.find((x) => x.kind === kind); if (f) camFocus(new THREE.Vector3(f.x, 0, f.z + 0.6), innerWidth / innerHeight < 0.8 ? 2.0 : 1.8);
-  if (kind === 'custom') { customsModal(); return; }
+  if (kind === 'custom') { if (S.level >= ORDER_LEVEL) csinEnter(); else customsModal(); return; }
   toast(kind === 'custom' ? 'Lugnut Customs: custom orders park out front. Tap the car to build what they want.' : 'Lugnut Builds: build convoys are under Trips, Convoys.');
 }
 
@@ -2248,7 +2413,7 @@ function bayWork(dt) {
       else { if (hit(1.5)) AU.tool(lv, 'loosen'); if (hit(3.3)) AU.clank(); if (hit(4.7)) AU.tool(lv, 'tighten'); if ((kind === 'exhaust' || kind === 'turbo' || kind === 'rebuild' || kind === 'jet' || kind === 'hybrid' || kind === 'biturbo' || kind === 'rocket') && hit(7.7)) AU.rev(); }
     }
     (job.helpers || []).forEach((h) => { const hc = crewChars[h]; if (hc && hc !== ch) { hc.jobKind = ch.jobKind; hc.workUp = lift; hc.work.swing = ch.work.swing; hc.work.pump = 0; } });
-    if (!ch.kenney && near && hit(CYCLE - 0.2) && !B.gag && now() > gagNext && Math.random() < 0.16) startGag(B, i, ch, car, lift);
+    if (!ch.kenney && !ch.toon && near && hit(CYCLE - 0.2) && !B.gag && now() > gagNext && Math.random() < 0.16) startGag(B, i, ch, car, lift);
 
   });
 }
@@ -2907,7 +3072,7 @@ function arriveHome(ch, id, emote, instant) {
 const GAG_M = {};
 function gagMat(k, c) { return GAG_M[k] || (GAG_M[k] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: k === 'steel' ? 0.6 : 0 })); }
 function startIdleGag(ch, kind) {
-  endGag2(ch); if (!ch.kenney || !ch.root) return;
+  endGag2(ch); if (!(ch.kenney || ch.toon) || !ch.root) return;
   const g = { kind, t: rand(0, 2), props: [], since: now() }; ch.gag = g;
   const inHand = (mesh) => { if (ch.tool) ch.tool.visible = false; ch.hand.add(mesh); g.props.push(mesh); return mesh; };
   if (kind === 'twirl') {
@@ -4294,8 +4459,8 @@ function workSyncCar(force) {
   WORK.key = key;
 }
 // where the camera sits for each part, in the car's own frame (front is +z, the near side is -x)
-function workShot(f) {
-  const car = WORK.car; if (!car) return null;
+function workShot(f, car = WORK.car) {
+  if (!car) return null;
   const bb = new THREE.Box3().setFromObject(car.holder), sz = bb.getSize(new THREE.Vector3());
   const k = Math.max(0.9, sz.z / 3.2), L = sz.z / 2, H = sz.y, tall = innerWidth / innerHeight < 0.8, far = tall ? 1.6 : 1.15;
   const wheel = (front) => { const ws = car.wheels.map((w) => w.getWorldPosition(new THREE.Vector3())).map((p) => car.root.worldToLocal(p)); const pick = ws.filter((p) => (front ? p.z > 0 : p.z < 0)).sort((a, b) => a.x - b.x)[0]; return pick || new THREE.Vector3(-sz.x / 2, 0.4, front ? L * 0.6 : -L * 0.6); };
@@ -4852,7 +5017,7 @@ function staffModal(tab = 'hire') {
       <div class="idmain"><img class="idpic" src="${portraitOf(d)}" alt="" style="background:${d.color}"><div class="idinfo"><b>${d.leg ? '★ ' : ''}${esc(d.name)}</b><small>${STAFF_TYPES[d.type].name}</small><small>${d.free ? 'Works for a share' : `$${fmt(d.wage)} a day`}</small>${actTag(d.id)}</div></div>
       ${statLine(d, false)}${d.perk !== 'none' && d.v ? `<small class="perk">+${Math.round(d.v * 100)}% ${PERK_TXT[d.perk]}</small>` : ''}<p class="bio">"${esc(d.fact)}"</p></div>` : ''}
     ${d && d.type !== 'desk' && S.level >= ORDER_LEVEL ? (S.cs.crew === d.id ? `<button class="btn sm ghost" data-act="csSet" data-a="|staff">Bring ${esc(csFirst(d.id))} back from the custom shop</button>` : `<button class="btn sm" data-act="csSet" data-a="${esc(d.id)}|staff" ${busy === 'bay' || busy === 'trip' ? 'disabled' : ''}>Put ${esc(csFirst(d.id))} in the custom shop</button>${busy === 'bay' || busy === 'trip' ? '<p class="note">Free once their current job is done.</p>' : ''}`) : ''}
-    ${d && S.crew.length > 1 && !busy ? `<button class="btn sm ghost letgo" data-act="fireAsk" data-a="${esc(d.id)}">Let ${esc(d.name.split(' ')[0])} go</button>` : ''}`;
+    ${d && S.crew.length > 1 ? (busy === 'trip' ? `<p class="note">${esc(d.name.split(' ')[0])} is on a road trip. You can let them go when they're back.</p>` : `<button class="btn sm ghost letgo" data-act="fireAsk" data-a="${esc(d.id)}">Let ${esc(d.name.split(' ')[0])} go</button>`) : ''}`;
   }
   modal(`<div class="staffwin"><h3>Staff</h3>${seg}${body}<div class="acts"><button class="btn" data-act="closeModal">Done</button></div></div>`, { onBind: (el) => { const sel = el.querySelector('#staffSel'); if (sel) sel.onchange = () => { staffPick = sel.value; AU.click(); staffModal('crew'); }; } });
   setNav(sceneTab());
@@ -4995,8 +5160,21 @@ ACTS.hireApp = async (id) => {
 ACTS.passApp = (id) => { S.apps = S.apps.filter((x) => x.id !== id); AU.click(); syncApps(); renderSheet(); refreshNavDots(); saveSoon(); };
 ACTS.fireAsk = (id) => { const d = crewDef(id); if (!d) return; modal(`<h3>Let ${esc(d.name)} go?</h3><p>They leave today and you stop paying their $${fmt(d.wage)} a day. You don't get the signing fee back.</p><div class="acts"><button class="btn ghost" data-act="closeModal">Keep them</button><button class="btn red" data-act="fireYes" data-a="${id}">Let go</button></div>`); };
 ACTS.fireYes = (id) => {
-  if (!S.crew.includes(id) || S.crew.length < 2 || busyFor(id)) { closeModal(); return; }
+  if (!S.crew.includes(id) || S.crew.length < 2) { closeModal(); return; }
+  if (crewBusy(id) === 'trip') { closeModal(); toast(`${crewDef(id).name.split(' ')[0]} is on a road trip. Let them go when they're back.`, 'bad'); return; }
   takeCrew(id);
+  // a job they were leading goes to a helper on it, or to someone free; it keeps its progress
+  for (const b of S.bays) {
+    const j = b.job; if (!j) continue;
+    if ((j.helpers || []).includes(id)) { j.helpers = j.helpers.filter((h) => h !== id); j.auto = (j.auto || []).filter((h) => h !== id); }
+    if (j.crew !== id) continue;
+    const next = (j.helpers || [])[0] || S.crew.find((x) => x !== id && !crewBusy(x) && (crewDef(x) || {}).type !== 'desk' && !isDeskCrew(x));
+    if (!next) { closeModal(); toast(`Nobody is free to take over ${crewDef(id).name.split(' ')[0]}'s job. Try again when it's done.`, 'bad'); AU.error(); return; }
+    j.crew = next; j.helpers = (j.helpers || []).filter((h) => h !== next); j.auto = (j.auto || []).filter((h) => h !== next); b.crew = next;
+    if (GFX.booted && crewChars[next]) placeCrewNow(next);
+  }
+  if (S.cs && S.cs.crew === id) S.cs.crew = null;
+  if (S.cs && S.cs.job && S.cs.job.by === id) S.cs.job.by = 'you';
   const d = crewDef(id); if (S.twirl === id) S.twirl = null; S.crew = S.crew.filter((x) => x !== id); S.bays.forEach((b) => { if (b.crew === id) b.crew = null; }); delete S.staff[id]; autoAssign(); if (S.driver === id) S.driver = 'you';
   const ch = crewChars[id]; if (ch) { delete crewChars[id]; if (ch.label) ch.label.remove && ch.label.remove(); ch.play('walk'); walkTo(ch, new THREE.Vector3(13.8, 0, 9.5), () => freeChar(ch)); }
   closeModal(); AU.click(); toast(`${d.name} packed up their toolbox.`); renderSheet(); saveSoon();
@@ -5821,7 +5999,7 @@ function csPay(j) {
   if (j.cv) return j.sc >= 60 ? Math.round(orderPay(j.sc) * 0.4 / 10) * 10 : 0;
   return Math.round(orderPay(j.sc) * (j.by && j.by !== 'you' ? 1 + crewBonus('coin', [j.by]) : 1) / 10) * 10;
 }
-function tapCustomsTag() { AU.click(); if (S.cs.job && now() >= S.cs.job.end) ACTS.csCollect(); else customsModal(); }
+function tapCustomsTag() { AU.click(); if (S.cs.job && now() >= S.cs.job.end) ACTS.csCollect(); else csinEnter(); }
 ACTS.csCollect = () => {
   const j = S.cs.job; if (!j || now() < j.end) return; const o = ORDERS[j.k];
   const score = j.sc, by = j.by && j.by !== 'you' && crewDef(j.by) ? j.by : null;
@@ -5859,6 +6037,210 @@ function customsModal() {
   <div class="acts"><button class="btn" data-act="closeModal">Done</button></div>`);
 }
 ACTS.csDesign = () => { closeModal(); if (S.order) { if (S.order.cv) tapOrderCar(); else ACTS.orderOpen(); } };
+
+/* ---- inside Lugnut Customs: tap the shop to walk in and watch the custom car being built */
+const CSIN = { on: false, scene: null, cam: null, car: null, carKey: '', look: '', ch: null, chKey: '', pos: null, at: null, t: 0, yaw: 0, drag: null, idleT: 9, puffs: [], rails: null, lift: 0, html: '', stage: '', bb: null };
+const csinOn = () => CSIN.on && !RACE.active && !MG.active && !UI.view && !NET.visit;
+function csinBuild() {
+  if (CSIN.scene) return;
+  const sc = new THREE.Scene(); sc.background = new THREE.Color('#2b2540'); sc.fog = new THREE.Fog('#2b2540', 22, 46);
+  sc.environment = scene.environment; sc.environmentIntensity = 0.45;
+  sc.add(new THREE.HemisphereLight('#fff6ee', '#5b5170', 1.25));
+  const key = new THREE.DirectionalLight('#ffffff', 2.1); key.position.set(-5, 11, 7); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
+  Object.assign(key.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 34 }); key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03; sc.add(key);
+  const warm = new THREE.PointLight('#ffb36b', 16, 16); warm.position.set(5.5, 4, -6.5); sc.add(warm);
+  const cool = new THREE.PointLight('#9f7bff', 14, 16); cool.position.set(-6, 4, -7); sc.add(cool);
+  const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, ...o });
+  const box = (w, h, d, m, x, y, z, par = sc) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.position.set(x, y, z); me.castShadow = true; me.receiveShadow = true; par.add(me); return me; };
+  const PURPLE = FUTURE_INFO.custom.color;
+  // floor: light tiles with a painted bay box around the car
+  const tile = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#e4dff0'; g.fillRect(0, 0, w, h); g.strokeStyle = '#c9c2dc'; g.lineWidth = 4; g.strokeRect(0, 0, w, h); }, [12, 12]);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), M('#ffffff', { map: tile, roughness: 0.55 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
+  const lineM = M('#ffcf3a', { roughness: 0.6 });
+  [[0, 3.9, 5.6, 0.14], [0, -3.9, 5.6, 0.14], [2.8, 0, 0.14, 7.8], [-2.8, 0, 0.14, 7.8]].forEach(([x, z, w, d]) => { const l = new THREE.Mesh(new THREE.PlaneGeometry(w, d), lineM); l.rotation.x = -Math.PI / 2; l.position.set(x, 0.012, z); sc.add(l); });
+  // two walls (the camera side stays open, like a doll house), a purple stripe, the sign
+  const wallM = M('#f1edf8', { roughness: 0.85 }), stripeM = M(PURPLE, { roughness: 0.6 }), baseM = M('#3b3550');
+  box(22, 6.5, 0.3, wallM, 0, 3.25, -9.2); box(0.3, 6.5, 19, wallM, 9.2, 3.25, 0.2);
+  box(22, 0.5, 0.34, stripeM, 0, 2.2, -9.05); box(0.34, 0.5, 19, stripeM, 9.05, 2.2, 0.2);
+  box(22, 0.4, 0.36, baseM, 0, 0.2, -9.0); box(0.36, 0.4, 19, baseM, 9.0, 0.2, 0.2);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 1.4), new THREE.MeshStandardMaterial({ map: signTex('LUGNUT CUSTOMS', PURPLE, '#ffffff', 1024, 200), roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.15 }));
+  sign.position.set(0, 4.6, -9.03); sc.add(sign);
+  // windows on the side wall
+  const glassM = M('#9fd8ff', { roughness: 0.2, metalness: 0.1, emissive: '#6fb8f0', emissiveIntensity: 0.25 });
+  [-4, 3].forEach((z) => { box(0.1, 1.5, 2.6, glassM, 9.02, 3.9, z); box(0.16, 0.12, 2.8, baseM, 9.0, 3.1, z); box(0.16, 0.12, 2.8, baseM, 9.0, 4.7, z); });
+  // overhead booth lights over the bay
+  const lampM = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fffbe8', emissiveIntensity: 1.1 });
+  [-1.4, 1.4].forEach((x) => { box(0.3, 0.12, 6.2, lampM, x, 5.6, 0); box(0.04, 0.9, 0.04, baseM, x, 6.1, -2.6); box(0.04, 0.9, 0.04, baseM, x, 6.1, 2.6); });
+  // tool chest, a rolling cart, a compressor and a stack of tires
+  box(2.2, 1.5, 0.8, M('#e0312b', { roughness: 0.45 }), -4.6, 0.75, -8.4); for (let k = 0; k < 5; k++) box(2.0, 0.04, 0.02, M('#9a1d18'), -4.6, 0.35 + k * 0.26, -7.99);
+  box(1.0, 0.9, 0.6, M('#2d6cdf', { roughness: 0.45 }), -6.6, 0.45, -7.6);
+  const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.4, 20), M('#ff8a3d', { roughness: 0.45 })); tank.rotation.z = Math.PI / 2; tank.position.set(7.4, 0.62, -7.6); tank.castShadow = true; sc.add(tank);
+  for (let k = 0; k < 4; k++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.21, 10, 22), M('#1d2027', { roughness: 0.9 })); t.rotation.x = Math.PI / 2; t.position.set(7.6, 0.21 + k * 0.4, -4.6); t.castShadow = true; sc.add(t); }
+  // paint shelf with a can of every color
+  box(4.6, 0.12, 0.7, baseM, 3.2, 1.3, -8.7); box(4.6, 0.12, 0.7, baseM, 3.2, 2.6, -8.7);
+  PAINTS.slice(0, 14).forEach((p, i) => { const can = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.38, 14), M(p, { roughness: 0.35 })); can.position.set(1.3 + (i % 7) * 0.62, i < 7 ? 1.55 : 2.85, -8.6); can.castShadow = true; sc.add(can); });
+  // wheel rack on the side wall
+  RIMS.slice(0, 6).forEach((r, i) => { const g = new THREE.Group(); g.position.set(8.75, 1.4 + Math.floor(i / 3) * 1.5, 6.2 - (i % 3) * 1.25); g.rotation.y = -Math.PI / 2;
+    const tire = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.16, 10, 22), M('#1d2027', { roughness: 0.9 })); g.add(tire);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.12, 18), M(r.tint || '#c9ced6', { roughness: 0.3, metalness: 0.6 })); rim.rotation.x = Math.PI / 2; g.add(rim); sc.add(g); });
+  // a scissor lift under the car
+  const rails = new THREE.Group(), railM = M('#3a3f4a', { roughness: 0.5, metalness: 0.3 }), padM = M('#ffcf3a');
+  [-0.75, 0.75].forEach((x) => { box(0.4, 0.12, 3.6, railM, x, 0.06, 0, rails); box(0.42, 0.03, 0.4, padM, x, 0.135, 1.6, rails); box(0.42, 0.03, 0.4, padM, x, 0.135, -1.6, rails); });
+  sc.add(rails); CSIN.rails = rails;
+  const legs = new THREE.Group(); [-0.6, 0.6].forEach((x) => { box(0.08, 0.08, 2.6, railM, x - 0.05, 0, 0, legs); box(0.08, 0.08, 2.6, railM, x + 0.05, 0, 0, legs); }); sc.add(legs); CSIN.legs = legs;
+  // spray mist
+  for (let k = 0; k < 22; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.glow, color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })); sp.visible = false; sc.add(sp); CSIN.puffs.push({ sp, life: 0, v: new THREE.Vector3() }); }
+  CSIN.scene = sc;
+  CSIN.cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 90);
+}
+// the build steps the customer asked for, in the order a shop would do them
+function csinSteps(j) {
+  const d = j.d, fin = FINISHES.find((f) => f.id === d.finish), out = [];
+  if (d.paint !== CS_BASE) out.push({ k: 'paint', pose: 'spray', shot: 'side', say: 'painting the body', tag: 'Paint' });
+  if (d.finish !== 'gloss') out.push({ k: 'finish', pose: 'wipe', shot: 'front', say: `laying on the ${(fin ? fin.name : d.finish).toLowerCase()} finish`, tag: 'Finish' });
+  if (d.rims !== 'stock') out.push({ k: 'rims', pose: 'wheel', shot: 'wheel', say: 'fitting the new wheels', tag: 'Wheels' });
+  if (d.spoiler !== 'none') out.push({ k: 'spoiler', pose: 'hood', shot: 'spoiler', say: 'mounting the spoiler', tag: 'Spoiler' });
+  if (d.ride !== 'stock') out.push({ k: 'ride', pose: 'under', up: true, shot: 'lift', say: 'setting the ride height', tag: 'Ride' });
+  if (!out.length) out.push({ k: 'detail', pose: 'wipe', shot: 'front', say: 'cleaning it up', tag: 'Detail' });
+  return out;
+}
+function csinState() { // where the job is right now: which step, how far into it, what the car looks like
+  const j = S.cs && S.cs.job; if (!j) return null;
+  const steps = csinSteps(j), t = now(), done = t >= j.end, p = done ? 1 : clamp((t - j.st) / Math.max(1, j.end - j.st), 0, 0.9999);
+  const i = Math.min(steps.length - 1, Math.floor(p * steps.length)), f = p * steps.length - i;
+  const look = { paint: CS_BASE, finish: 'gloss', rims: 'stock', spoiler: 'none', ride: 'stock' };
+  steps.forEach((s, k) => { if (s.k !== 'detail' && (done || k < i || (k === i && f > 0.55))) look[s.k] = j.d[s.k]; });
+  return { j, steps, i, f, p, done, look };
+}
+async function csinEnter() {
+  if (S.level < ORDER_LEVEL || NET.visit || RACE.active) return;
+  csinBuild(); closeSheet(); closeModal();
+  CSIN.on = true; CSIN.yaw = 0; CSIN.idleT = 9; CSIN.t = 0; CSIN.html = ''; document.body.classList.add('csin');
+  if (!CSIN.pos) { CSIN.pos = new THREE.Vector3(-8, 4, 8); CSIN.at = new THREE.Vector3(0, 0.6, 0); }
+  csinPanel(true); csinSync();
+}
+function csinLeave() {
+  if (!CSIN.on) return;
+  CSIN.on = false; document.body.classList.remove('csin'); const p = $('#csIn'); if (p) p.hidden = true;
+  if (CSIN.car) { CSIN.scene.remove(CSIN.car.root); disposeCar(CSIN.car); CSIN.car = null; CSIN.carKey = ''; CSIN.look = ''; }
+  if (CSIN.ch) { freeChar(CSIN.ch); CSIN.ch = null; CSIN.chKey = ''; }
+}
+ACTS.csinBack = () => { AU.click(); csinLeave(); };
+ACTS.csinWorker = () => { AU.click(); customsModal(); };
+function csinWho() { const j = S.cs && S.cs.job; const id = j ? j.by : csCrew(); return id && id !== 'you' && crewDef(id) ? id : j ? 'you' : null; }
+function csinSync() {
+  const st = csinState(), j = st && st.j;
+  // the car on the lift
+  const key = j ? j.st + '|' + j.model : '';
+  if (key !== CSIN.carKey) {
+    if (CSIN.car) { CSIN.scene.remove(CSIN.car.root); disposeCar(CSIN.car); CSIN.car = null; }
+    CSIN.carKey = key; CSIN.look = '';
+    if (j) { if (!ASSETS['car:' + j.model]) { CSIN.carKey = ''; need(['car:' + j.model]).then(() => { if (CSIN.on) csinSync(); }); }
+      else { CSIN.car = makeCar(j.model, st.look); CSIN.car.root.traverse((m) => { if (m.isMesh) m.castShadow = true; }); CSIN.scene.add(CSIN.car.root); CSIN.look = JSON.stringify(st.look); CSIN.bb = new THREE.Box3().setFromObject(CSIN.car.holder); CSIN.pop = 0; } }
+  }
+  if (CSIN.car && st) { const lk = JSON.stringify(st.look); if (lk !== CSIN.look) { CSIN.look = lk; styleCar(CSIN.car, st.look); csinPuff(CSIN.car.root.position.clone().setY(0.8), j.d.paint, 10, 1.6); AU.click(); } }
+  // the worker
+  const who = csinWho(), ck = who || '';
+  if (ck !== CSIN.chKey) {
+    if (CSIN.ch) { freeChar(CSIN.ch); CSIN.ch = null; }
+    CSIN.chKey = ck;
+    if (who) { const d = who === 'you' ? null : crewDef(who);
+      const ch = makeChar(d ? d.model : 'character-male-a', 2.25, d ? d.color : PURPLE_OF(), d ? lookFor(d) : { hat: 'cap', c: FUTURE_INFO.custom.color });
+      ch.noFx = true; if (ch.setTool) ch.setTool(Math.min(1, toolLevel())); ch.obj.position.set(-3.2, 0, 2.6); ch.play('idle'); CSIN.scene.add(ch.obj); CSIN.ch = ch; CSIN.spot = null; }
+  }
+}
+const PURPLE_OF = () => FUTURE_INFO.custom.color;
+// where the worker stands for each step, next to the part they're working on
+function csinDims() { const bb = CSIN.bb; return bb ? { W: Math.max(0.6, -bb.min.x), L: Math.max(1, bb.max.z), H: Math.max(0.8, bb.max.y) } : { W: 0.9, L: 1.8, H: 1.2 }; }
+function csinWheel() { const car = CSIN.car, { W, L } = csinDims(); const w = car && car.wheels.map((q) => q.getWorldPosition(new THREE.Vector3())).filter((q) => q.z > 0).sort((a, b) => a.x - b.x)[0]; return w ? w.setY(0.45) : new THREE.Vector3(-W * 0.9, 0.45, L * 0.6); }
+function csinSpot(st) {
+  const { W, L } = csinDims();
+  if (!CSIN.car) return { p: new THREE.Vector3(-3.4, 0, 2.2), ry: Math.PI * 0.75 };
+  if (!st || st.done) return { p: new THREE.Vector3(-W - 0.8, 0, L + 0.3), ry: -Math.PI * 0.75 };
+  const s = st.steps[st.i];
+  if (s.k === 'paint') return { p: new THREE.Vector3(-W - 1.15, 0, L * 0.5), ry: Math.PI * 0.6 };
+  if (s.k === 'rims') { const w = csinWheel(); return { p: new THREE.Vector3(w.x - 0.62, 0, w.z - 0.55), ry: Math.PI * 0.32 }; }
+  if (s.k === 'spoiler') return { p: new THREE.Vector3(W * 0.35, 0, -L - 0.5), ry: 0 };
+  if (s.k === 'ride') return { p: new THREE.Vector3(-W * 0.15, 0, 0.1), ry: Math.PI / 2 };
+  return { p: new THREE.Vector3(-W - 0.5, 0, -L * 0.3), ry: Math.PI / 2 };
+}
+// where the camera looks from for each step, in the car's frame (front is +z, the open side of the shop is -x)
+function csinShot(st, wide) {
+  const { W, L, H } = csinDims(), tall = innerWidth / innerHeight < 0.8, f = tall ? 1.4 : 1, V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const s = st && !st.done ? st.steps[st.i] : null;
+  if (!CSIN.car) return [V(0, 0.8, -2), V(-8.5 * f, 5.2, 8.5 * f)];
+  if (wide || !s) return [V(0, H * 0.45, 0), V((-W - 4.6) * f, H + 2.6, (L + 3.6) * f)];
+  if (s.k === 'paint') return [V(-W * 0.6, H * 0.5, L * 0.1), V((-W - 3.6) * f, H + 1.4, (-L - 1.6) * f)];
+  if (s.k === 'rims') { const w = csinWheel(); return [V(w.x - 0.25, 0.55, w.z - 0.1), V(w.x - 2.4 * f, 1.35, w.z + 2.1 * f)]; }
+  if (s.k === 'spoiler') return [V(0, H * 0.85, -L * 0.75), V((-W - 2.2) * f, H + 1.7, (-L - 2.4) * f)];
+  if (s.k === 'ride') return [V(0, 1.0, 0), V((-W - 4.2) * f, 1.1, 1.8 * f)];
+  return [V(-W * 0.6, H * 0.55, -L * 0.2), V((-W - 2.8) * f, H + 1.1, (L + 2.4) * f)];
+}
+function csinPuff(at, col, n, sp) {
+  for (let k = 0; k < n; k++) { const q = CSIN.puffs.find((x) => x.life <= 0); if (!q) return;
+    q.life = 1; q.sp.visible = true; q.sp.material.color.set(col || '#ffffff'); q.sp.position.copy(at).add(new THREE.Vector3(rand(-0.3, 0.3), rand(-0.2, 0.3), rand(-0.3, 0.3)));
+    q.v.set(rand(-1, 1) * sp * 0.4, rand(0.1, 0.6), rand(-1, 1) * sp * 0.4); q.sp.scale.setScalar(0.3); }
+}
+const _cv = new THREE.Vector3(), _cl = new THREE.Vector3();
+function csinTick(dt) {
+  CSIN.t += dt; csinSync();
+  const st = csinState(), car = CSIN.car, ch = CSIN.ch;
+  // the lift raises the car for the ride-height step
+  const s = st && !st.done ? st.steps[st.i] : null, upNow = !!(s && s.up);
+  CSIN.lift = lerp(CSIN.lift, upNow ? 1.25 : 0, 1 - Math.pow(0.08, dt));
+  CSIN.rails.position.y = CSIN.lift; CSIN.legs.position.y = CSIN.lift * 0.5; CSIN.legs.rotation.x = 0; CSIN.legs.scale.y = 1; CSIN.legs.children.forEach((a, k) => { a.rotation.x = (k % 2 ? -1 : 1) * Math.asin(clamp(CSIN.lift / 2.6, 0, 0.6)); });
+  if (car) { car.root.position.y = CSIN.lift + 0.15; if (CSIN.pop !== undefined && CSIN.pop < 1) { CSIN.pop = Math.min(1, CSIN.pop + dt * 3); car.root.scale.setScalar(0.88 + 0.12 * Math.sin(CSIN.pop * Math.PI / 2)); } }
+  // the worker walks to the part, then gets to work on it
+  if (ch) {
+    const key = st ? (st.done ? 'done' : st.i + '|' + s.k) : 'idle';
+    if (key !== CSIN.stage || !CSIN.spot) { CSIN.stage = key; CSIN.spot = csinSpot(st); CSIN.working = false; }
+    const sp = CSIN.spot, d = _cv.copy(sp.p).sub(ch.obj.position).setY(0), dist = d.length();
+    if (dist > 0.08) { ch.play('walk'); const step = Math.min(dist, dt * 1.9); ch.obj.position.addScaledVector(d.normalize(), step); ch.obj.rotation.y = lerpAngle(ch.obj.rotation.y, Math.atan2(d.x, d.z), 1 - Math.pow(0.001, dt)); CSIN.working = false; }
+    else {
+      ch.obj.rotation.y = lerpAngle(ch.obj.rotation.y, sp.ry, 1 - Math.pow(0.01, dt));
+      if (!CSIN.working) { CSIN.working = true;
+        if (s) { ch.jobKind = s.pose; ch.workUp = !!s.up; ch.work.swing = s.pose === 'wheel' || s.pose === 'hood' || s.up ? 1 : 0; ch.cur = ''; ch.play('interact-right'); }
+        else if (st && st.done) { ch.workUp = false; ch.play('emote-yes'); }
+        else ch.play('idle'); }
+    }
+    // paint mist from the spray gun
+    if (s && s.k === 'paint' && CSIN.working && Math.random() < dt * 14) { const hp = (ch.hand || ch.obj).getWorldPosition(new THREE.Vector3()); csinPuff(hp.add(new THREE.Vector3(0.35, 0, 0)), st.j.d.paint, 1, 1.2); }
+    if (s && s.k === 'finish' && CSIN.working && Math.random() < dt * 3) { const hp = (ch.hand || ch.obj).getWorldPosition(new THREE.Vector3()); csinPuff(hp, '#ffffff', 1, 0.5); }
+  }
+  for (const q of CSIN.puffs) { if (q.life <= 0) continue; q.life -= dt * 0.9; q.sp.position.addScaledVector(q.v, dt); q.v.multiplyScalar(1 - dt * 1.5); q.sp.scale.setScalar(0.3 + (1 - q.life) * 0.9); q.sp.material.opacity = Math.max(0, q.life) * 0.55; if (q.life <= 0) q.sp.visible = false; }
+  // camera: a close look at the part being worked on, with a step back now and then to see the shop
+  const P = csinPanelH(), W = innerWidth, H = innerHeight;
+  CSIN.cam.aspect = W / (H + P); CSIN.cam.setViewOffset(W, H + P, 0, P, W, H); CSIN.cam.updateProjectionMatrix();
+  const wide = !s || !CSIN.working || (CSIN.t % 12) >= 8.5;
+  const [look, eye] = csinShot(st, wide); look.y += CSIN.lift * (s && s.up ? 0.3 : 1); eye.y += s && s.up ? 0 : CSIN.lift * 0.6;
+  if (!CSIN.drag) { CSIN.idleT += dt; if (CSIN.idleT > 6) CSIN.yaw *= Math.pow(0.6, dt); }
+  const rel = eye.sub(look); rel.applyAxisAngle(THREE.Object3D.DEFAULT_UP, CSIN.yaw + (wide ? Math.sin(CSIN.t * 0.15) * 0.25 : 0));
+  _cv.copy(look).add(rel); _cl.copy(look);
+  const kk = 1 - Math.pow(0.04, dt); CSIN.pos.lerp(_cv, kk); CSIN.at.lerp(_cl, kk);
+  CSIN.cam.position.copy(CSIN.pos); CSIN.cam.lookAt(CSIN.at);
+  if ((CSIN.pt = (CSIN.pt || 0) + dt) > 0.4) { CSIN.pt = 0; csinPanel(); }
+}
+function csinPanelH() { const p = $('#csIn'); return p && !p.hidden ? Math.min(innerHeight * 0.45, p.offsetHeight + 16) : 0; }
+function csinPanel(force) {
+  let p = $('#csIn'); if (!p) { p = document.createElement('div'); p.id = 'csIn'; $('#app').appendChild(p); }
+  const st = csinState(), w = csCrew(), t = now();
+  const who = (id) => (id && id !== 'you' && crewDef(id) ? esc(csFirst(id)) : 'You');
+  let head, line = '', bar = '', acts = '';
+  if (st) { const j = st.j, name = `${esc(j.who)}'s ${carNameFor(j.model)}`;
+    if (st.done) { head = `${name} is done`; line = `Match ${j.sc}%. Hand it over to get paid.`; acts = `<button class="btn sm gold" data-act="csCollect">Collect $${fmt(csPay(j))}</button>`; }
+    else { const s = st.steps[st.i]; head = `Building ${name}`; line = `${who(j.by)} ${j.by && j.by !== 'you' && crewDef(j.by) ? 'is' : 'are'} ${s.say} · ready in ${fmtT((j.end - t) / 1000)}`; }
+    bar = `<div class="csSteps">${st.steps.map((s, k) => `<span class="${st.done || k < st.i ? 'ok' : k === st.i ? 'now' : ''}">${s.k === 'paint' ? `<i style="background:${esc(j.d.paint)}"></i>` : ''}${s.tag}</span>`).join('')}</div><div class="csBar"><i style="width:${Math.round(st.p * 100)}%"></i></div>`;
+  } else if (S.order) { head = `${esc(S.order.who)} is waiting out front`; line = w ? `${esc(csFirst(w))} will bring it in shortly, or you can build it yourself.` : 'Build it yourself to bring it in, or put a worker in the shop.'; acts = `<button class="btn sm" data-act="csDesign">Build it</button>`; }
+  else { head = 'The shop is empty'; line = `The next custom order pulls up in about ${fmtT(Math.max(20, ((S.orderNext || 0) - t) / 1000))}.`; }
+  const html = `<div class="csTop"><b>Lugnut Customs</b><button class="btn ghost sm" data-act="csinBack">Back</button></div><div class="csHead">${head}</div><div class="csLine">${line}</div>${bar}<div class="acts">${acts}<button class="btn ghost sm" data-act="csinWorker">${w ? 'Worker: ' + esc(csFirst(w)) : 'Pick a worker'}</button></div>`;
+  if (html !== CSIN.html || force) { CSIN.html = html; p.innerHTML = html; bindActions(p); }
+  p.hidden = !CSIN.on;
+}
+canvas.addEventListener('pointerdown', (e) => { if (!csinOn()) return; e.stopImmediatePropagation(); try { canvas.setPointerCapture(e.pointerId); } catch (_) {} CSIN.drag = { x: e.clientX, y0: CSIN.yaw }; CSIN.idleT = 0; }, { capture: true });
+canvas.addEventListener('pointermove', (e) => { if (!csinOn() || !CSIN.drag) return; e.stopImmediatePropagation(); CSIN.yaw = clamp(CSIN.drag.y0 - (e.clientX - CSIN.drag.x) * 0.01, -1.4, 1.4); CSIN.idleT = 0; }, { capture: true });
+const csinUp = (e) => { if (!CSIN.drag) return; CSIN.drag = null; if (csinOn()) e.stopImmediatePropagation(); };
+canvas.addEventListener('pointerup', csinUp, { capture: true }); canvas.addEventListener('pointercancel', csinUp, { capture: true });
+canvas.addEventListener('wheel', (e) => { if (csinOn()) e.stopImmediatePropagation(); }, { capture: true });
 function csAssign(id) {
   const old = csCrew();
   if (!id || id === old) S.cs.crew = null;
@@ -6534,7 +6916,7 @@ canvas.addEventListener('pointerup', endPointer);
 // Pinch with two fingers anywhere over the game, even when a finger lands on a name tag or timer bubble
 // (those take the pointer for themselves, so the canvas alone would only ever see one finger and drag).
 const PINCH = { on: false, d0: 0, z0: 1 };
-const pinchSpot = (e) => !RACE.active && !MG.active && !workOn() && camState.scene && ![...e.touches].some((t) => t.target && t.target.closest && t.target.closest('#sheet, #modal, #nav, #diy, #mg, #hud, input'));
+const pinchSpot = (e) => !RACE.active && !MG.active && !workOn() && !csinOn() && camState.scene && ![...e.touches].some((t) => t.target && t.target.closest && t.target.closest('#sheet, #modal, #nav, #diy, #mg, #hud, input'));
 const touchGap = (e) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
 window.addEventListener('touchstart', (e) => {
   if (e.touches.length !== 2 || !pinchSpot(e)) return;
@@ -8242,7 +8624,7 @@ function frame() {
   // shadows only need refreshing every few frames (and every frame while cars drive)
   shadowF++; if (movers.size > 0 || FB.on || TRAF.length || shadowF % 2 === 0) renderer.shadowMap.needsUpdate = true; // every frame while cars drive, so their shadows never stutter
   if (!WORK.on && !WORK.entering && UI.view && UI.view.title === 'My Cars' && /^(style|parts|perf)$/.test(UI.view.tab)) workEnter();
-  if (workOn()) { workTick(dt); draw(WORK.scene, WORK.cam); } else { if (WORK.on && !(UI.view && UI.view.title === 'My Cars')) workLeave(); draw(scene, cam); }
+  if (workOn()) { workTick(dt); draw(WORK.scene, WORK.cam); } else if (csinOn()) { csinTick(dt); draw(CSIN.scene, CSIN.cam); } else { if (WORK.on && !(UI.view && UI.view.title === 'My Cars')) workLeave(); if (CSIN.on) csinLeave(); draw(scene, cam); }
   fpsWatch(dt);
 }
 

@@ -894,3 +894,22 @@ body.previewing #sheet,body.previewing #nav,body.previewing #hud,body.previewing
 .ic.casIc{font:24px/1 system-ui,sans-serif}
 .bjHand.bjDone{margin:2px 0;opacity:.85}.bjHand.bjDone .bjCards{min-height:52px}
 .bjDone .bjc{width:36px;height:50px;animation:none;border-width:2px;box-shadow:0 2px 0 var(--ink)}.bjDone .bjc b{font-size:14px}.bjDone .bjc i{font-size:15px}
+/* inside Lugnut Customs */
+body.csin #labels,body.csin #hint,body.csin #waitBtn,body.csin #allBtn,body.csin #overviewBtn,body.csin #nav,body.csin #pvBar{display:none!important}
+#csIn{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 10px);z-index:7;width:min(96vw,460px);background:#fff;border:3px solid #1f2633;border-radius:18px;box-shadow:0 4px 0 #1f2633;padding:10px 12px 12px}
+#csIn[hidden]{display:none}
+#csIn .csTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#csIn .csTop b{font:400 15px Bungee,Impact,sans-serif;color:#7c3aed;letter-spacing:.5px}
+#csIn .csHead{font-weight:900;font-size:16px;margin-top:4px}
+#csIn .csLine{font-weight:700;font-size:13px;color:#555d6e;margin-top:2px}
+#csIn .csSteps{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+#csIn .csSteps span{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:900;padding:3px 8px;border-radius:10px;background:#eef0f5;color:#8a91a0;border:2px solid transparent}
+#csIn .csSteps span.now{background:#f1e9ff;color:#5b21b6;border-color:#7c3aed}
+#csIn .csSteps span.ok{background:#e3f6ea;color:#1d7a43}
+#csIn .csSteps span.ok::before{content:'✓'}
+#csIn .csSteps i{width:10px;height:10px;border-radius:50%;border:1.5px solid #1f2633;display:inline-block}
+#csIn .csBar{height:8px;border-radius:4px;background:#e6e8ee;margin-top:8px;overflow:hidden}
+#csIn .csBar i{display:block;height:100%;background:#7c3aed;transition:width .4s}
+#csIn .acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+#csIn .acts .btn{flex:1}
+@media (orientation:landscape) and (min-aspect-ratio:4/5){#csIn{left:auto;right:12px;transform:none;width:min(44vw,420px)}}
