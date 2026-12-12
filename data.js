@@ -399,6 +399,21 @@ export const STAFF_TYPES = {
   desk:   { name: 'Hiring specialist', stat: 'scout',  color: '#22b89a', does: 'Sits at the front desk and shows you more about each applicant' },
 };
 export const STAT_NAMES = { wrench: 'Wrench', style: 'Style', drive: 'Driving', speed: 'Hustle', scout: 'Scouting' };
+// worker rarity: the tier sets the stat ranges a new hire rolls, so the tier and the stats always match
+export const WRARITY = [
+  { id: 'common',    name: 'Common',    col: '#8f98a3', spec: [15, 34], rest: [5, 25],  speed: [15, 45], w: 45 },
+  { id: 'uncommon',  name: 'Uncommon',  col: '#3fae49', spec: [35, 49], rest: [10, 35], speed: [25, 55], w: 30 },
+  { id: 'rare',      name: 'Rare',      col: '#3d8bff', spec: [50, 64], rest: [20, 45], speed: [35, 65], w: 16 },
+  { id: 'epic',      name: 'Epic',      col: '#a35cff', spec: [65, 84], rest: [30, 55], speed: [50, 80], w: 6 },
+  { id: 'legendary', name: 'Legendary', col: '#ff9d1a', spec: [85, 100], rest: [45, 70], speed: [70, 95], w: 3 },
+];
+export const STAT_HELP = {
+  wrench: 'Leads service jobs: oil, tires, brakes, exhaust, turbo, rebuild and jet. Higher Wrench makes those jobs up to about twice as fast. The hard ones need a grade to lead: brakes C, exhaust B, turbo 60, rebuild A, jet S. Mechanics also earn you bonus XP.',
+  style: 'Leads washes, air fresheners, details and paint, up to about twice as fast. Details need C and paint needs B. Custom specialists make customers tip more, and in the custom shop better Style builds faster.',
+  drive: 'Racers with Driving C or better can drive your races for up to 10% more power, then they need a rest. Racers also make road trips pay more.',
+  speed: 'Hustle makes every job a little faster, up to about 20%, whatever the job.',
+  scout: 'Only matters for the hiring specialist at the front desk. Higher Scouting shows you more of each applicant\'s stats before you hire, and finds legendary workers a bit more often.',
+};
 export const GRADES = [['F', 0], ['D', 20], ['C', 35], ['B', 50], ['A', 65], ['S', 80]];
 // which stat a repair uses, the grade a lead worker needs, and how many helpers fit
 export const JOB_SKILL = {

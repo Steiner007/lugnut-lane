@@ -963,3 +963,20 @@ body.csin #labels,body.csin #hint,body.csin #waitBtn,body.csin #allBtn,body.csin
 .bldScroll .opts.bp{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
 .bldScroll .opts.bp .opt{flex:0 0 auto}
 .chip .ptime{font-size:10px;opacity:.7;margin-left:2px}
+/* worker tiers */
+.rar{display:inline-block;font:700 10px/1 system-ui,sans-serif;letter-spacing:.02em;text-transform:uppercase;color:#fff;background:var(--rc);border:2px solid var(--ink);border-radius:6px;padding:2px 5px;vertical-align:middle;margin-right:3px}
+.hirecard{border-left:7px solid var(--rc,#9aa3ad)!important}
+.hirecard.t-legendary,.hirecard.t-epic{box-shadow:0 0 0 2px var(--rc) inset}
+.caRow{border-left:6px solid var(--rc,#9aa3ad)!important}
+.stbl tr[class*="t-"] th.nm{box-shadow:inset 5px 0 0 var(--rc)}
+.stbl td.tier{color:var(--rc);font-weight:800;filter:brightness(.85)}
+.stbl tr.t-legendary th.nm,.stbl tr.t-legendary td{background:#fff1d6}
+.stbl tr.t-legendary th.nm{color:#a85f00}
+.stbl tr.t-epic th.nm,.stbl tr.t-epic td{background:#f3eaff}
+.rkey{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:2px 0 6px}
+.infob{font:800 12px/1 system-ui,sans-serif;border:2px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);min-width:22px;height:22px;padding:0 6px;cursor:pointer;vertical-align:middle}
+.infob.wide{margin-left:auto;height:26px;padding:0 10px}
+.shelp p{margin:6px 0;font-size:14px;line-height:1.35}
+.shelp p b{display:block}
+.shelp p.on{background:#fff6dc;border-radius:8px;padding:4px 6px}
+.shelp p{text-align:left;font-weight:500}.shelp p b{font-weight:800}.shelp .sec{text-align:left}
