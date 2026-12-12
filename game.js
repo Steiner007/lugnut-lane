@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
-} from './data.js?v=20261216m';
-import * as RP from './race.js?v=20261216m';
+} from './data.js?v=20261216n';
+import * as RP from './race.js?v=20261216n';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -1817,6 +1817,7 @@ function futureTick(dt) {
     }
   }
 }
+let CASINO_BULBS = null;
 function buildTown() {
   const sideM = mat('#d8d2c6'), curbM = mat('#e9e4da'), fenceM = mat('#3a4150', { roughness: 0.6, metalness: 0.3 });
   // sidewalks that wrap the shop's block, so the town sits outside them
@@ -1852,7 +1853,7 @@ function buildTown() {
     { x: -30, w: 7, c: '#f08a7e', name: 'BOLT HARDWARE', sc: '#2d6cdf' },
     { x: -21.5, w: 6, c: '#9ad1d4', name: 'SUDS LAUNDRY', sc: '#22b89a' },
     { x: 15.5, w: 6.5, c: '#f4e3b1', name: 'PEARL DINER', sc: '#d8312a' },
-    { x: 24, w: 6, c: '#c6a4e0', name: 'GEAR & GIFT', sc: '#7c3aed' },
+    { x: 24, w: 6, c: '#2a2140', name: 'LUCKY LUG CASINO', sc: '#d4a017', casino: 1 },
   ];
   shops.forEach((o) => {
     const z = 18.5, h = 3.2;
@@ -1862,6 +1863,18 @@ function buildTown() {
     box(o.w - 1.6, 1.3, 0.05, mat('#cfe8ff', { roughness: 0.1 }), o.x, 0.5, z - 2.02, world, false);
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(o.w - 1, 0.7), new THREE.MeshStandardMaterial({ map: signTex(o.name, '#f4f1e8', o.sc, 1024, 180), roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0 })); sg.material.emissiveMap = sg.material.map; lamps.push({ m: sg.material, on: 0.6, off: 0, street: true }); sg.position.set(o.x, 2.75, z - 2.03); sg.rotation.y = Math.PI; world.add(sg);
     storeLight(o.x, z - 2.05, o.w, -1, world, 3.05);
+    if (o.casino) {
+      hitbox(o.w, h + 2, 4, new THREE.Vector3(o.x, 0, z), { type: 'casino' });
+      // a rooftop marquee that faces the shop's camera, with bulbs that chase around it
+      const mq = new THREE.Group(); mq.position.set(o.x, h + 0.25, z + 0.6); world.add(mq);
+      const bm = new THREE.Mesh(new THREE.PlaneGeometry(o.w - 0.8, 1.5), new THREE.MeshStandardMaterial({ map: signTex('LUCKY LUG', '#2a2140', '#ffcf3d', 1024, 260), roughness: 0.5, emissive: '#ffcf3d', emissiveIntensity: 0.25, side: THREE.DoubleSide }));
+      bm.position.y = 1.15; mq.add(bm);
+      [-1, 1].forEach((k) => box(0.12, 1.2, 0.12, mat('#5a5f6b'), k * (o.w / 2 - 0.9), 0, 0, mq, false));
+      const bulbs = [], bw = o.w - 0.7;
+      for (let i = 0; i < 14; i++) { const t = i / 14, top = i < 7, bx = -bw / 2 + (top ? t * 2 : (t - 0.5) * 2) * bw, by = top ? 1.95 : 0.36;
+        const b = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: '#fff3b0' })); b.position.set(bx, by, 0.04); mq.add(b); bulbs.push(b); }
+      CASINO_BULBS = bulbs;
+    }
   });
   // Bun Voyage: the burger place up the road, with its own tall sign
   { const x = -6, z = 19;
@@ -5192,13 +5205,23 @@ function casNote(won) { S.casino.plays++; S.casino.net += won; saveSoon(); }
 function casinoRows(away) {
   if (S.level < CASINO_LEVEL) return `<div class="row lock rcRow"><span class="rcType" style="--rt:#d4a017">${ICON.star}</span><span class="mid"><b>Lugnut Casino</b><small>Opens at level ${CASINO_LEVEL}</small></span><span class="end"><span class="tag t">Lv ${CASINO_LEVEL}</span></span></div>`;
   const spun = S.casino.day === todayStr();
-  return `<div class="sec">Lugnut Casino</div><p class="note">Play for in-game cash. Bets go up to $${fmt(casMaxBet())} at your level.</p><div class="list">
+  return `<div class="sec">Lugnut Casino</div><p class="note">Play for in-game cash. Bets go up to $${fmt(casMaxBet())} at your level.${S.casino.plays ? ` So far you're ${S.casino.net >= 0 ? 'up' : 'down'} $${fmt(Math.abs(S.casino.net))} over ${fmt(S.casino.plays)} game${S.casino.plays === 1 ? '' : 's'}.` : ''}</p><div class="list">
     <div class="row rcRow"><span class="rcType casIc" style="--rt:#d4a017">🎰</span><span class="mid"><b>Parts Slots</b><small>Line up three of a kind. Three gems pays 400 times your bet.</small></span><span class="end"><button class="btn sm gold" data-act="casSlots">Play</button></span></div>
     <div class="row rcRow"><span class="rcType casIc" style="--rt:#2f9e57">🃏</span><span class="mid"><b>Blackjack</b><small>Beat the dealer to 21. Blackjack pays 3 to 2.</small></span><span class="end"><button class="btn sm gold" data-act="casBj">Play</button></span></div>
     <div class="row rcRow ${spun ? 'done' : ''}"><span class="rcType casIc" style="--rt:#e2483d">🎡</span><span class="mid"><b>Prize Wheel</b><small>${spun ? `Spun today · next free spin tomorrow` : 'One free spin a day for cash or gems.'}</small></span><span class="end">${spun ? '<span class="tag x">Done</span>' : '<button class="btn sm gold" data-act="casWheel">Spin</button>'}</span></div>
   </div>`;
 }
 
+function casinoMenu() {
+  AU.click(); if (UI.view) closeSheet();
+  if (S.level < CASINO_LEVEL) { modal(`<h3>Lucky Lug Casino</h3><p>The casino across the street lets you in at level ${CASINO_LEVEL}. It's for in-game cash only.</p><p class="note">You're level ${S.level}.</p><div class="acts"><button class="btn" data-act="closeModal">Got it</button></div>`); return; }
+  const spun = S.casino.day === todayStr();
+  modal(`<h3>Lucky Lug Casino</h3><p class="note">In-game cash only. Bets go up to $${fmt(casMaxBet())} at your level.</p><div class="list">
+    <button class="row" data-act="casSlots"><span class="ic casIc">🎰</span><span class="mid"><b>Parts Slots</b><small>Three of a kind pays up to 400 times your bet</small></span></button>
+    <button class="row" data-act="casBj"><span class="ic casIc">🃏</span><span class="mid"><b>Blackjack</b><small>Beat the dealer to 21</small></span></button>
+    <button class="row" data-act="casWheel" ${spun ? 'disabled' : ''}><span class="ic casIc">🎡</span><span class="mid"><b>Prize Wheel</b><small>${spun ? 'Spun today. Next free spin tomorrow' : 'Your free spin for today is ready'}</small></span></button>
+  </div><div class="acts"><button class="btn ghost" data-act="closeModal">Leave</button></div>`);
+}
 /* slots */
 const SLOT_SYM = [['🔩', 7, 6], ['🔧', 5, 12], ['🛞', 4, 18], ['⛽', 2.5, 35], ['🏁', 1.2, 90], ['💎', 0.3, 400]];
 const SLOT_W = SLOT_SYM.reduce((a, s) => a + s[1], 0);
@@ -6597,6 +6620,7 @@ function tapAt(x, y) {
   else if (d.type === 'curb') { const c = S.curb.find((k) => k.spot === d.i); if (c) tapCurb(c.key); }
   else if (d.type === 'future') tapFuture(d.kind);
   else if (d.type === 'order') tapOrderCar();
+  else if (d.type === 'casino') casinoMenu();
   else if (d.type === 'prank') cleanPranks();
   else if (d.type === 'mini') collectMini();
 }
@@ -8135,6 +8159,7 @@ function frame() {
   if (UI.view && UI.view.title === 'My Cars') { const e = lotCars.get(carSel); if (e && !e.car.driving) e.car.root.rotation.y += dt * 0.5; }
   else lotCars.forEach((e) => { if (!e.car.driving && Math.abs(e.car.root.rotation.y) > 0.001) e.car.root.rotation.y = lerpAngle(e.car.root.rotation.y, 0, 0.08); });
   // crew name tags
+  if (CASINO_BULBS && camState.scene === 'shop') { const ph = Math.floor(performance.now() / 180); CASINO_BULBS.forEach((b, i) => b.material.color.set((i + ph) % 3 ? '#fff3b0' : '#ff5a3d')); }
   Object.values(crewChars).forEach((ch) => { if (ch.label) { ch.label.pos.set(ch.obj.position.x, 1.75, ch.obj.position.z); ch.label.show = ch.obj.visible && camState.zoom > 1.3; } });
   trafficT -= dt;
   if (trafficT <= 0) { trafficT = rand(2.2, 6); spawnTraffic(); }
