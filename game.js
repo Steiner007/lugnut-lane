@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218g';
-import * as RP from './race.js?v=20261218g';
+} from './data.js?v=20261218h';
+import * as RP from './race.js?v=20261218h';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -4235,7 +4235,7 @@ function bldWizard() {
     ${step.note ? `<p class="note bnote">${step.note}${b.step < 10 && b.step !== 1 && b.step !== 7 && b.step !== 8 && b.step !== 9 ? ' Green helps, red hurts.' : ''}</p>` : ''}
     <div class="bldScroll">${bldStepBody(b, step)}</div>
     <div class="acts">${b.step ? '<button class="btn ghost" data-act="bldStep" data-a="-1">Back</button>' : '<button class="btn ghost" data-act="closeModal">Cancel</button>'}${last ? `<button class="btn gold" data-act="bldGo" ${bsCrew() ? '' : 'disabled'}>Build it · $${fmt(pr.cost)}</button>` : '<button class="btn" data-act="bldStep" data-a="+1">Next</button>'}</div></div>`,
-  { onBind: (el) => { const sc = el.querySelector('.bldScroll'); if (sc && bldDraft.scroll && bldDraft.scrollStep === b.step) sc.scrollTop = bldDraft.scroll; if (sc) sc.addEventListener('scroll', () => { bldDraft.scroll = sc.scrollTop; bldDraft.scrollStep = b.step; }); } });
+  { onBind: (el) => { el.classList.add('wizcard'); const sc = el.querySelector('.bldScroll'); if (sc && bldDraft.scroll && bldDraft.scrollStep === b.step) sc.scrollTop = bldDraft.scroll; if (sc) sc.addEventListener('scroll', () => { bldDraft.scroll = sc.scrollTop; bldDraft.scrollStep = b.step; }); } });
 }
 ACTS.bldStep = (a) => { if (!BLD) return; const n = a === '+1' ? BLD.step + 1 : a === '-1' ? BLD.step - 1 : Math.floor(Number(a)); if (!(n >= 0 && n < BSTEPS.length)) return; BLD.step = n; bldDraft.scroll = 0; AU.click(); buildModal(); };
 ACTS.bldTt = (k) => { if (!BLD || !TTYPES[k]) return; BLD.ttype = k; AU.click(); buildModal(); };
@@ -4410,7 +4410,7 @@ function bindActions(root) {
   });
 }
 function modal(html, { onBind } = {}) {
-  const m = $('#modal'); $('#modalCard').classList.toggle('stcard', false); $('#modalCard').innerHTML = html; m.hidden = false;
+  const m = $('#modal'); $('#modalCard').classList.toggle('stcard', false); $('#modalCard').classList.toggle('wizcard', false); $('#modalCard').innerHTML = html; m.hidden = false;
   bindActions($('#modalCard'));
   onBind && onBind($('#modalCard'));
   const card = $('#modalCard'); requestAnimationFrame(() => card.classList.toggle('scrolls', card.scrollHeight > card.clientHeight + 2)); card.onscroll = () => card.classList.add('scrolls');
@@ -10661,6 +10661,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261218h', name: 'Build Shop Fix', d: 'Dec 12', items: ['Building a car part by part: the list of options now scrolls all the way down, and the Back and Next buttons stay in place.'] },
   { v: '20261218g', name: 'Car Parts Update', d: 'Dec 12', items: ['Build a car one part at a time in the build shop: tires first, then the body, tire size, grip, engine, gearbox, nitrous and looks.', 'Tires pick what the car is for: street, drift or off-road. Big tires help off-road, little tires help on pavement.', 'Every part shows its price and what it helps in green and hurts in red. The more you put on, the more it costs.'] },
   { v: '20261218f', name: 'Inbox Update', d: 'Dec 12', items: ['A bell next to the camera button opens your inbox, with a dot when something new happened.', 'It keeps your good news, like unlocks, finished builds and Santa visits, so you can read anything you missed.', 'Your convoys show at the top with how far along they are and how much time is left.'] },
   { v: '20261218e', name: 'Santa Update', d: 'Dec 12', items: ['Santa flies over your shop a few times a day in the holiday season and drops a present.', 'Tap the present to open it for cash, gems or XP.'] },
