@@ -6530,6 +6530,8 @@ function miniSpot() {
     const h = _mRay.intersectObject(world, true).find(solid); if (!h) continue;
     const high = h.point.y > 1.1; if (!high && Math.random() < 0.75) continue; // mostly up on things
     if (h.face && h.face.normal && h.object.matrixWorld) { const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (n.y < 0.85) continue; } // a flat place to park
+    if (Array.from({ length: wzSpots() }, (_, k) => spotPos(k)).some((q) => Math.abs(q.y - h.point.y) < 1.2 && Math.hypot(q.x - h.point.x, q.z - h.point.z) < 2.2)) continue; // not where a customer will park
+    if (h.point.y < 0.6 && h.point.x > bayX(0) - 1.6 && h.point.x < bayX(5) + 1.6 && Math.abs(h.point.z - (BAY_Z + 1.2)) < 4) continue; // nor in a bay
     return h.point.clone();
   }
   return null;
