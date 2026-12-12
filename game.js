@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
-} from './data.js?v=20261216r';
-import * as RP from './race.js?v=20261216r';
+} from './data.js?v=20261216s';
+import * as RP from './race.js?v=20261216s';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -1817,7 +1817,7 @@ function futureTick(dt) {
     }
   }
 }
-let CASINO_BULBS = null, CASINO_POS = null, CAS_FLASH = 0, CASINO_TAG = null;
+let CASINO_BULBS = null, CASINO_POS = null, CAS_FLASH = 0, CASINO_TAG = null; const casBulbCol = new THREE.Color();
 function buildTown() {
   const sideM = mat('#d8d2c6'), curbM = mat('#e9e4da'), fenceM = mat('#3a4150', { roughness: 0.6, metalness: 0.3 });
   // sidewalks that wrap the shop's block, so the town sits outside them
@@ -1870,9 +1870,11 @@ function buildTown() {
       const bm = new THREE.Mesh(new THREE.PlaneGeometry(o.w - 0.8, 1.5), new THREE.MeshStandardMaterial({ map: signTex('LUCKY LUG', '#2a2140', '#ffcf3d', 1024, 260), roughness: 0.5, emissive: '#ffcf3d', emissiveIntensity: 0.25, side: THREE.DoubleSide }));
       bm.position.y = 1.15; mq.add(bm); bm.material.emissive.set('#ffffff'); bm.material.emissiveMap = bm.material.map; lamps.push({ m: bm.material, on: 0.55, off: 0.12, street: true }); // glows brighter after dark
       [-1, 1].forEach((k) => box(0.12, 1.2, 0.12, mat('#5a5f6b'), k * (o.w / 2 - 0.9), 0, 0, mq, false));
-      const bulbs = [], bw = o.w - 0.7;
+      // one instanced mesh for all 14 bulbs (one draw call); each bulb's color is set per frame
+      const bw = o.w - 0.7, bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' }), 14), bm4 = new THREE.Matrix4(), bc = new THREE.Color('#fff3b0');
       for (let i = 0; i < 14; i++) { const t = i / 14, top = i < 7, bx = -bw / 2 + (top ? t * 2 : (t - 0.5) * 2) * bw, by = top ? 1.95 : 0.36;
-        const b = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: '#fff3b0' })); b.position.set(bx, by, 0.04); mq.add(b); bulbs.push(b); }
+        bulbs.setMatrixAt(i, bm4.makeTranslation(bx, by, 0.04)); bulbs.setColorAt(i, bc); }
+      bulbs.userData.ph = -1; mq.add(bulbs);
       CASINO_BULBS = bulbs; CASINO_POS = new THREE.Vector3(o.x, 0, z);
     }
   });
@@ -8185,7 +8187,10 @@ function frame() {
     const tn = performance.now(); if (tn - (CASINO_TAG.t || 0) > 1000) { CASINO_TAG.t = tn; CASINO_TAG.free = S.level >= CASINO_LEVEL && !!S.casino && S.casino.day !== todayStr(); }
     CASINO_TAG.show = CASINO_TAG.free && camState.scene === 'shop' && !NET.visit;
   }
-  if (CASINO_BULBS && camState.scene === 'shop') { const nw = performance.now(), fl = nw < CAS_FLASH, ph = Math.floor(nw / (fl ? 90 : 180)); CASINO_BULBS.forEach((b, i) => b.material.color.set(fl ? (ph % 2 ? ['#ffcf3d', '#ff5a3d', '#4cc276', '#3da0ff'][(i + ph) % 4] : '#2a2140') : (i + ph) % 3 ? '#fff3b0' : '#ff5a3d')); }
+  if (CASINO_BULBS && camState.scene === 'shop') { const nw = performance.now(), fl = nw < CAS_FLASH, a = Math.floor(nw / (fl ? 90 : 180)), key = (fl ? 'f' : 'n') + a;
+    if (key !== CASINO_BULBS.userData.ph) { CASINO_BULBS.userData.ph = key; const c = casBulbCol; // only when the pattern steps, not every frame
+      for (let i = 0; i < 14; i++) CASINO_BULBS.setColorAt(i, c.set(fl ? (a % 2 ? ['#ffcf3d', '#ff5a3d', '#4cc276', '#3da0ff'][(i + a) % 4] : '#2a2140') : (i + a) % 3 ? '#fff3b0' : '#ff5a3d'));
+      CASINO_BULBS.instanceColor.needsUpdate = true; } }
   Object.values(crewChars).forEach((ch) => { if (ch.label) { ch.label.pos.set(ch.obj.position.x, 1.75, ch.obj.position.z); ch.label.show = ch.obj.visible && camState.zoom > 1.3; } });
   trafficT -= dt;
   if (trafficT <= 0) { trafficT = rand(2.2, 6); spawnTraffic(); }
