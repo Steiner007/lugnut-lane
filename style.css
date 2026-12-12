@@ -962,3 +962,4 @@ body.csin #labels,body.csin #hint,body.csin #waitBtn,body.csin #allBtn,body.csin
 .tag.built{background:#2d6cdf;color:#fff;font-size:10px;padding:2px 6px;border-radius:6px;vertical-align:middle}
 .bldScroll .opts.bp{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
 .bldScroll .opts.bp .opt{flex:0 0 auto}
+.chip .ptime{font-size:10px;opacity:.7;margin-left:2px}

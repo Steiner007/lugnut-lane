@@ -88,6 +88,9 @@ export const PARTS = {
   roof:    [{ id: 'none', name: 'None', price: 0, l: 1 }, { id: 'rack', name: 'Roof rack', price: 600, l: 2 }, { id: 'box', name: 'Cargo box', price: 1200, l: 3 }, { id: 'lights', name: 'Light bar', price: 2200, l: 5 }, { id: 'scoop', name: 'Roof scoop', price: 3000, l: 7 }],
   exhaust: [{ id: 'none', name: 'Stock', price: 0, l: 1 }, { id: 'dual', name: 'Dual tips', price: 500, l: 1 }, { id: 'quad', name: 'Quad tips', price: 1400, l: 4 }, { id: 'cannon', name: 'Cannon', price: 2500, l: 6 }],
   bumper:  [{ id: 'none', name: 'Stock', price: 0, l: 1 }, { id: 'splitter', name: 'Front splitter', price: 900, l: 3 }, { id: 'bull', name: 'Bull bar', price: 1300, l: 4 }, { id: 'skirts', name: 'Side skirts', price: 1600, l: 5 }],
+  hood:    [{ id: 'none', name: 'Stock', price: 0, l: 1 }, { id: 'vents', name: 'Hood vents', price: 600, l: 2 }, { id: 'scoop', name: 'Hood scoop', price: 900, l: 3 }, { id: 'bulge', name: 'Power bulge', price: 1100, l: 4 }, { id: 'blower', name: 'Supercharger', price: 3500, l: 7 }],
+  decal:   [{ id: 'none', name: 'None', price: 0, l: 1 }, { id: 'num', name: 'Race number', price: 500, l: 1 }, { id: 'flames', name: 'Flames', price: 900, l: 2 }, { id: 'checker', name: 'Checkered band', price: 800, l: 3 }, { id: 'bolt', name: 'Lightning bolt', price: 900, l: 4 }],
+  lights:  [{ id: 'none', name: 'Stock', price: 0, l: 1 }, { id: 'fog', name: 'Fog lights', price: 500, l: 2 }, { id: 'halo', name: 'Halo lights', price: 900, l: 3 }, { id: 'led', name: 'LED grille bar', price: 1200, l: 5 }],
 };
 export const PART_COLORS = [{ id: 'body', name: 'Body color' }, { id: '#1b1d22', name: 'Carbon' }, { id: '#f5f5f5', name: 'White' }, { id: '#ffc21a', name: 'Yellow' }, { id: '#e84a3c', name: 'Red' }, { id: '#d8f0ff', name: 'Chrome' }];
 export const SMOKES = ['#d9dde4', '#ff5a5a', '#5ab4ff', '#7dff8a', '#ffd84a', '#c27dff', '#ff8ad8'];

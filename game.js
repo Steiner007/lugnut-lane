@@ -9,10 +9,10 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
-  CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
+  CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD,
-} from './data.js?v=20261216y';
-import * as RP from './race.js?v=20261216y';
+} from './data.js?v=20261216z';
+import * as RP from './race.js?v=20261216z';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -223,7 +223,8 @@ function sanitize(s) {
   s.cars = Array.isArray(s.cars) ? s.cars.filter((c) => c && carDef(c.id)) : [];
   if (!s.cars.length) s.cars = f.cars;
   for (const c of s.cars) for (const k of ['eng', 'tires', 'gear', 'nitro']) c[k] = clamp(Math.floor(num(c[k], 0)), 0, 5);
-  for (const c of s.cars) { if (!WHEEL_SIZES.some((w) => w.id === c.wsz) || c.wsz === 'stock') delete c.wsz; if (c.built) c.built = 1; else delete c.built; }
+  for (const c of s.cars) { if (c.num !== undefined) { const nn = Math.floor(Number(c.num)); if (nn >= 0 && nn <= 99) c.num = nn; else delete c.num; } for (const k of ['hoodCol', 'decalCol']) if (c[k] !== undefined && !/^#[0-9a-f]{6}$/i.test(c[k])) delete c[k];
+    if (!WHEEL_SIZES.some((w) => w.id === c.wsz) || c.wsz === 'stock') delete c.wsz; if (c.built) c.built = 1; else delete c.built; }
   s.build = bldClean(s.build);
   s.nextUid = Math.max(num(s.nextUid, 2), ...s.cars.map((c) => (c.uid || 0) + 1));
   if (!s.cars.some((c) => c.uid === s.activeCar)) s.activeCar = s.cars[0].uid;
@@ -867,7 +868,7 @@ function styleCar(car, o) {
   car.wheels.forEach((w) => { w.scale.copy(w.userData.s0).multiplyScalar(ws); w.position.y = w.userData.y0 * ws; });
   const lift = ride.y + (car.wheels[0] ? car.wheels[0].userData.y0 * (ws - 1) : 0);
   car.bodyParts.forEach((p) => { p.position.y = p.userData.y0 + lift; });
-  const pk = [o.paint, o.livery, o.stripeCol, o.spoiler, o.spoilerCol, o.roof, o.roofCol, o.exhaust, o.bumper, o.bumperCol, o.plate].join('|');
+  const pk = [o.paint, o.livery, o.stripeCol, o.spoiler, o.spoilerCol, o.roof, o.roofCol, o.exhaust, o.bumper, o.bumperCol, o.plate, o.hood, o.hoodCol, o.decal, o.decalCol, o.num, o.lights].join('|');
   if (car.partsKey !== pk) { car.partsKey = pk; try { buildParts(car, o); } catch (e) { console.warn('parts', e); } }
   if (car.parts) car.parts.position.y = lift;
   if (o.glow) {
@@ -891,13 +892,14 @@ function carShape(model) {
   const topAt = (x, z) => { o.set(x, box.max.y + 2, z); _ray.set(o, down); const h = _ray.intersectObjects(meshes, false)[0]; return h ? h.point.y : null; };
   const back = new THREE.Vector3(0, 0, 1), side = new THREE.Vector3(1, 0, 0);
   const rearAt = (y) => { o.set(0, y, box.min.z - 2); _ray.set(o, back); const h = _ray.intersectObjects(meshes, false)[0]; return h ? h.point.z : box.min.z; };
+  const fwd = new THREE.Vector3(0, 0, -1), frontAt = (x, y) => { o.set(x, y, box.max.z + 2); _ray.set(o, fwd); const h = _ray.intersectObjects(meshes, false)[0]; return h ? h.point.z : box.max.z; };
   const sideAt = (y, z) => { o.set(box.min.x - 2, y, z); _ray.set(o, side); const h = _ray.intersectObjects(meshes, false)[0]; return h ? h.point.x : box.min.x; };
   const N = 30, zs = [], tops = [];
   for (let i = 0; i <= N; i++) { const z = box.min.z + 0.03 + (box.max.z - box.min.z - 0.06) * (i / N); zs.push(z); tops.push(topAt(0, z)); }
   let peak = 0; tops.forEach((y, i) => { if (y !== null && y > (tops[peak] ?? -9)) peak = i; });
   // roof: the run of samples near the peak height
   let r0 = peak, r1 = peak; while (r0 > 0 && tops[r0 - 1] !== null && tops[r0 - 1] > tops[peak] - 0.06) r0--; while (r1 < N && tops[r1 + 1] !== null && tops[r1 + 1] > tops[peak] - 0.06) r1++;
-  const s = { box, topAt, rearAt, sideAt, zs, tops, roofY: tops[peak], roofZ0: zs[r0], roofZ1: zs[r1], W: box.max.x - box.min.x, L: box.max.z - box.min.z, H: box.max.y - box.min.y };
+  const s = { box, topAt, rearAt, frontAt, sideAt, zs, tops, roofY: tops[peak], roofZ0: zs[r0], roofZ1: zs[r1], W: box.max.x - box.min.x, L: box.max.z - box.min.z, H: box.max.y - box.min.y };
   s.trunkY = topAt(0, box.min.z + 0.18) ?? box.min.y + s.H * 0.5;
   s.rearZ = rearAt(box.min.y + s.H * 0.3);
   s.frontY = topAt(0, box.max.z - 0.15) ?? box.min.y + s.H * 0.4;
@@ -909,6 +911,7 @@ function partMat(hex, kind = 'plain') {
   if (!partMatCache.has(key)) {
     const chrome = hex === '#d8f0ff', carbon = hex === '#1b1d22';
     partMatCache.set(key, kind === 'light' ? new THREE.MeshStandardMaterial({ color: '#fff7d6', emissive: '#fff1b0', emissiveIntensity: 2.2 })
+      : kind === 'lamp' ? new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 2.4, side: THREE.DoubleSide })
       : new THREE.MeshStandardMaterial({ color: hex, roughness: chrome ? 0.12 : carbon ? 0.45 : 0.38, metalness: chrome ? 1 : carbon ? 0.3 : 0.1, envMapIntensity: chrome ? 1.8 : 1 }));
   }
   return partMatCache.get(key);
@@ -946,9 +949,37 @@ function plateTex(text) {
   });
   plateTexCache.set(text, t); return t;
 }
+// side decals: painted textures on a ribbon that follows the car's side
+const decalTexCache = new Map(), decalMatCache = new Map();
+function decalTex(kind, col, txt = '') {
+  const key = kind + col + txt; if (decalTexCache.has(key)) return decalTexCache.get(key);
+  const sq = kind === 'num', t = canvasTex(sq ? 256 : 1024, sq ? 256 : 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    if (kind === 'num') { g.fillStyle = col; g.beginPath(); g.arc(w / 2, h / 2, w * 0.46, 0, Math.PI * 2); g.fill(); g.lineWidth = 12; g.strokeStyle = '#1b1d22'; g.stroke(); g.fillStyle = '#1b1d22'; g.font = '400 132px Bungee, Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, w / 2, h / 2 + 8, w * 0.8); }
+    if (kind === 'checker') { const n = 24, c2 = Math.round(h / 2); for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? '#1b1d22' : col; g.fillRect(i * w / n, j * c2, w / n + 1, c2 + 1); } }
+    if (kind === 'flames') { // tongues of flame that start at the front (right edge) and lick back
+      const grd = g.createLinearGradient(w, 0, 0, 0); grd.addColorStop(0, '#ffe066'); grd.addColorStop(0.35, col); grd.addColorStop(1, col); g.fillStyle = grd;
+      for (let k = 0; k < 5; k++) { const y = h * (0.2 + k * 0.15), len = w * (0.55 + 0.4 * Math.sin(k * 2.1 + 1) ** 2), th = h * 0.2; g.beginPath(); g.moveTo(w, y - th); g.bezierCurveTo(w - len * 0.4, y - th * 1.3, w - len * 0.7, y + th * 0.2, w - len, y - th * 0.4); g.bezierCurveTo(w - len * 0.6, y + th * 0.9, w - len * 0.3, y + th * 0.6, w, y + th); g.closePath(); g.fill(); }
+      g.lineWidth = 6; g.strokeStyle = 'rgba(27,29,34,.6)'; g.stroke();
+    }
+    if (kind === 'bolt') { g.fillStyle = col; g.strokeStyle = '#1b1d22'; g.lineWidth = 10; g.beginPath(); g.moveTo(w * 0.02, h * 0.62); g.lineTo(w * 0.5, h * 0.3); g.lineTo(w * 0.48, h * 0.52); g.lineTo(w * 0.98, h * 0.18); g.lineTo(w * 0.55, h * 0.75); g.lineTo(w * 0.57, h * 0.5); g.closePath(); g.fill(); g.stroke(); }
+  });
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; decalTexCache.set(key, t); return t;
+}
+function decalMat(tex) { let m = decalMatCache.get(tex); if (!m) { m = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.05, roughness: 0.45, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, depthWrite: false }); decalMatCache.set(tex, m); } return m; }
+function decalGeo(s, sideSign, y, h, z0, z1) {
+  const pos = [], uv = [], idx = []; let n = 0; const N = 24;
+  for (let i = 0; i <= N; i++) {
+    const z = z0 + (z1 - z0) * (i / N), u = i / N;
+    for (const [dy, v] of [[-h / 2, 0], [h / 2, 1]]) { const xs = s.sideAt(y + dy, z); pos.push(sideSign < 0 ? xs - 0.014 : -xs + 0.014, y + dy, z); uv.push(u, v); }
+    if (n > 0) { const a = (n - 1) * 2; if (sideSign < 0) idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); else idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    n++;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
 function buildParts(car, o) {
   if (car.parts) { car.holder.remove(car.parts); car.parts.traverse((m) => { if (m.isMesh && m.geometry) { m.geometry.dispose(); if (m.userData.own) m.material.dispose(); } }); car.parts = null; }
-  const want = ['livery', 'spoiler', 'roof', 'exhaust', 'bumper'].some((k) => o[k] && o[k] !== 'none') || o.plate;
+  const want = ['livery', 'spoiler', 'roof', 'exhaust', 'bumper', 'hood', 'decal', 'lights'].some((k) => o[k] && o[k] !== 'none') || o.plate;
   if (!want) return;
   const s = carShape(car.model), grp = new THREE.Group(); car.parts = grp; car.holder.add(grp);
   const paint = o.paint || '#5b8def', pc = (k) => (o[k] && o[k] !== 'body' ? o[k] : paint);
@@ -995,6 +1026,41 @@ function buildParts(car, o) {
   if (o.bumper === 'splitter') add(B(W * 0.98, 0.03, 0.16), partMat('#1b1d22'), 0, bx.min.y + 0.1, fz - 0.02);
   if (o.bumper === 'bull') { const bb = partMat('#2b2f38'); for (const x of [-W * 0.25, W * 0.25]) add(B(0.05, s.H * 0.35, 0.05), bb, x, bx.min.y + s.H * 0.3, fz + 0.06); add(B(W * 0.62, 0.05, 0.05), bb, 0, bx.min.y + s.H * 0.45, fz + 0.06); add(B(W * 0.62, 0.05, 0.05), bb, 0, bx.min.y + s.H * 0.22, fz + 0.06); }
   if (o.bumper === 'skirts') for (const sg of [-1, 1]) add(B(0.05, 0.08, L * 0.5), bm, sg * (W / 2 + 0.005), bx.min.y + 0.12, (bx.min.z + bx.max.z) / 2);
+  // hood: a group laid along the hood's slope, between the windshield and the nose
+  if (o.hood && o.hood !== 'none') {
+    const zF1 = bx.max.z - 0.14, zF0 = s.roofZ1 + (zF1 - s.roofZ1) * 0.42, y0 = s.topAt(0, zF0), y1 = s.topAt(0, zF1);
+    if (y0 !== null && y1 !== null) {
+      const hl = zF1 - zF0, hg = new THREE.Group(); hg.position.set(0, (y0 + y1) / 2, (zF0 + zF1) / 2); hg.rotation.x = Math.atan2(y0 - y1, hl); grp.add(hg);
+      const hm = partMat(pc('hoodCol')), dk = partMat('#1b1d22'), ch = partMat('#d8f0ff');
+      const h = (geo, m, x, y, z) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.castShadow = true; hg.add(q); return q; };
+      if (o.hood === 'vents') for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) h(B(W * 0.16, 0.025, 0.05), dk, sx * W * 0.2, 0.012, -hl * 0.12 + k * 0.09);
+      if (o.hood === 'scoop') { h(B(W * 0.3, 0.1, hl * 0.42), hm, 0, 0.05, -hl * 0.05); h(B(W * 0.24, 0.065, 0.02), dk, 0, 0.055, hl * 0.165); }
+      if (o.hood === 'bulge') { h(B(W * 0.42, 0.06, hl * 0.82), hm, 0, 0.03, 0); h(B(W * 0.3, 0.035, hl * 0.6), hm, 0, 0.07, -hl * 0.05); }
+      if (o.hood === 'blower') {
+        h(B(W * 0.3, 0.16, hl * 0.36), ch, 0, 0.08, -hl * 0.1);
+        for (let k = 0; k < 5; k++) h(B(W * 0.31, 0.015, 0.012), dk, 0, 0.165, -hl * 0.24 + k * hl * 0.07);
+        h(B(W * 0.22, 0.12, 0.16), dk, 0, 0.22, -hl * 0.14); h(B(W * 0.2, 0.06, 0.02), partMat('#ff5a36'), 0, 0.25, -hl * 0.06);
+      }
+    }
+  }
+  // decals on the sides: a ribbon that hugs each side, with a painted texture
+  if (o.decal && o.decal !== 'none') {
+    const dc = o.decalCol || (o.decal === 'flames' ? '#ff8a2b' : '#f5f5f5'), sideY = bx.min.y + s.H * 0.4;
+    if (o.decal === 'num') {
+      const tex = decalTex('num', dc, String(o.num || 7)), sz = Math.min(s.H * 0.36, 0.42), z = (s.roofZ0 + s.roofZ1) / 2;
+      for (const sg of [-1, 1]) { const x = sg < 0 ? s.sideAt(sideY, z) - 0.014 : -s.sideAt(sideY, z) + 0.014; const m = add(new THREE.PlaneGeometry(sz, sz), decalMat(tex), x, sideY, z); m.rotation.y = sg < 0 ? -Math.PI / 2 : Math.PI / 2; }
+    } else {
+      const tex = decalTex(o.decal, dc), z0 = o.decal === 'checker' ? bx.min.z + L * 0.12 : o.decal === 'flames' ? bx.min.z + L * 0.3 : bx.min.z + L * 0.38, z1 = bx.max.z - L * 0.08, h0 = o.decal === 'checker' ? s.H * 0.11 : o.decal === 'flames' ? s.H * 0.3 : s.H * 0.24;
+      for (const sg of [-1, 1]) add(decalGeo(s, sg, sideY, h0, z0, z1), decalMat(tex), 0, 0, 0);
+    }
+  }
+  // light kits on the nose, set on the actual front surface at their height
+  if (o.lights && o.lights !== 'none') {
+    const fz = (x, y) => s.frontAt(x, y) + 0.012;
+    if (o.lights === 'fog') for (const sx of [-1, 1]) { const y = bx.min.y + Math.min(0.2, s.H * 0.2); add(new THREE.CircleGeometry(0.055, 14), partMat('#ffd84a', 'lamp'), sx * W * 0.3, y, fz(sx * W * 0.3, y)); }
+    if (o.lights === 'halo') for (const sx of [-1, 1]) { const y = bx.min.y + s.H * 0.42; add(new THREE.TorusGeometry(0.07, 0.014, 8, 20), partMat('#e8f6ff', 'lamp'), sx * W * 0.31, y, fz(sx * W * 0.31, y)); }
+    if (o.lights === 'led') { const y = bx.min.y + s.H * 0.3, z = Math.max(fz(-W * 0.28, y), fz(0, y), fz(W * 0.28, y)); add(B(W * 0.6, 0.03, 0.025), partMat('#3fa8ff', 'lamp'), 0, y, z); }
+  }
   // plate
   if (o.plate) { const pl = add(new THREE.PlaneGeometry(0.34, 0.17), new THREE.MeshStandardMaterial({ map: plateTex(o.plate), roughness: 0.5 }), 0, bx.min.y + s.H * 0.3, s.rearZ - 0.012, true); pl.rotation.y = Math.PI; pl.castShadow = false; }
 }
@@ -3204,7 +3270,7 @@ function sendCrewHome(id) {
 /* ------------------------------------------------------------------ lot (owned cars) */
 const lotCars = new Map(); // uid -> {car, key}
 const lotLabels = new Map();
-function lotKey(c) { return [c.id, c.paint, c.glow, c.ride, c.rims, c.wsz, c.finish, c.livery, c.stripeCol, c.spoiler, c.spoilerCol, c.roof, c.roofCol, c.exhaust, c.bumper, c.bumperCol, c.plate].join('|'); }
+function lotKey(c) { return [c.id, c.paint, c.glow, c.ride, c.rims, c.wsz, c.hood, c.hoodCol, c.decal, c.decalCol, c.num, c.lights, c.finish, c.livery, c.stripeCol, c.spoiler, c.spoilerCol, c.roof, c.roofCol, c.exhaust, c.bumper, c.bumperCol, c.plate].join('|'); }
 function restyleAllCars() { for (const [uid, e] of lotCars) { const c = S.cars.find((x) => x.uid === uid); if (c) styleCar(e.car, c); } }
 function syncLot() {
   if (NET.visit) return;
@@ -4573,6 +4639,9 @@ function carsView(tab) {
       <div class="sec">Roof</div>${opts('roof')}${cols('roofCol', 'roof')}
       <div class="sec">Bumpers</div>${opts('bumper')}${cols('bumperCol', 'bumper')}
       <div class="sec">Exhaust</div>${opts('exhaust')}
+      <div class="sec">Hood</div>${opts('hood')}${c.hood && c.hood !== 'none' && c.hood !== 'vents' && c.hood !== 'blower' ? cols('hoodCol', 'hood') : ''}
+      <div class="sec">Decals</div>${opts('decal')}${c.decal && c.decal !== 'none' ? `<div class="pcols">${['#f5f5f5', '#1b1d22', '#ffc21a', '#ff8a2b', '#e84a3c', '#1fd1b2', '#5b8def', '#ff5fa2'].map((h) => `<button class="sw ${(c.decalCol || (c.decal === 'flames' ? '#ff8a2b' : '#f5f5f5')) === h ? 'on' : ''}" style="background:${h}" data-act="decalCol" data-a="${h}" aria-label="Decal color ${h}"></button>`).join('')}</div>` : ''}${c.decal === 'num' ? `<div class="custom"><input id="numIn" class="plate" maxlength="2" inputmode="numeric" value="${c.num ?? 7}" aria-label="Race number"><button class="btn sm" data-act="carNum">Set number</button></div>` : ''}
+      <div class="sec">Light kit</div>${opts('lights')}
       <div class="sec">License plate <span class="tag c">${cs.plate}</span></div>
       <div class="custom"><input id="plateIn" class="plate" maxlength="7" value="${esc(c.plate || '')}" placeholder="YOUR TXT" autocomplete="off" spellcheck="false"><button class="btn sm" data-act="plate">Set</button>${c.plate ? '<button class="btn sm ghost" data-act="plateOff">Remove</button>' : ''}</div>
       `;
@@ -5015,6 +5084,8 @@ ACTS.plate = () => {
   if (!v) { toast('Type up to 7 letters or numbers'); return; } if (v === c.plate) return;
   pvStart(c, { plate: v }, COSMETIC_COST.plate, 'Plate ' + v);
 };
+ACTS.decalCol = (val) => { const c = curCar(); if (!/^#[0-9a-f]{6}$/i.test(val) || (c.decalCol || '') === val) return; pvStart(c, { decalCol: val }, COSMETIC_COST.stripe, 'Decal color'); };
+ACTS.carNum = () => { const c = curCar(), n = Math.floor(Number((($('#numIn') || {}).value || '').replace(/\D/g, ''))); if (!(n >= 0 && n <= 99)) { toast('Pick a number from 0 to 99'); return; } if (n === (c.num ?? 7)) return; pvStart(c, { num: n }, COSMETIC_COST.plate, 'Number ' + n); };
 ACTS.plateOff = () => { const c = curCar(); c.plate = undefined; restyled(c, 'Removed'); };
 ACTS.cos = (kind, val) => {
   const c = S.cars.find((x) => x.uid === carSel);
@@ -6089,7 +6160,7 @@ async function syncOrderCar(fresh) {
     else { car.root.position.copy(ORDER_SPOT); car.root.rotation.y = Math.PI; }
   }
   orderWait.root.visible = true;
-  orderLabel.set(`<div class="sign sm">${S.order.cv ? 'Convoy order' : 'Custom order'}${S.cs && S.cs.crew && !S.cs.job && S.crew.includes(S.cs.crew) ? ` · ${esc(csFirst(S.cs.crew))} is on it` : ''}</div>`); orderLabel.show = true;
+  orderLabel.set(`<div class="sign sm">${S.order.cv ? 'Convoy order' : 'Custom order'} · tap to pick the look</div>`); orderLabel.show = true;
 }
 // back out of the Customs spot, then pull away down the eastbound lane
 function leaveCustoms(c) {
@@ -6129,17 +6200,20 @@ ACTS.orderOpen = async () => {
 let orderCtx = null; // set while building a car for a custom convoy
 function orderView() {
   const o = ORDERS[orderCtx ? orderCtx.k : S.order ? S.order.k : 0], d = orderDraft;
-  const chips = (key, list, label) => `<div class="sec">${label}</div><div class="seat">${list.map(([id, name, sw]) => `<button class="chip ${d[key] === id ? 'on' : ''}" data-act="od" data-a="${key}:${id}">${sw ? `<span class="sw" style="width:16px;height:16px;border-radius:5px;background:${sw};display:inline-block;vertical-align:middle"></span>` : esc(name)}</button>`).join('')}</div>`;
+  const chips = (key, list, label) => `<div class="sec">${label}</div><div class="seat">${list.map(([id, name, sw]) => `<button class="chip ${d[key] === id ? 'on' : ''}" data-act="od" data-a="${key}:${id}">${sw ? `<span class="sw" style="width:16px;height:16px;border-radius:5px;background:${sw};display:inline-block;vertical-align:middle"></span>` : esc(name)}${key !== 'paint' && csPartSecs(key, id) ? ` <small class="ptime">+${csPartSecs(key, id)}s</small>` : ''}</button>`).join('')}</div>`;
   return `<div class="row sel"><span class="ic">${ICON.person}</span><span class="mid"><b>${esc(o.who)}</b><small>"${esc(o.text)}"</small></span></div>
+  ${(() => { const w = csCrew(), secs = csSecs(d, w || 'you'); return `<div class="row sel"><span class="ic">${ICON.person}</span><span class="mid"><b>Build time ${fmtT(secs)}</b><small>${w ? `${esc(csFirst(w))} builds it (Style ${gradeOf(statOf(w, 'style'))}). Their speed is counted in.` : 'You build it yourself, which is slower. Put a worker in the custom shop to go faster.'}</small></span><span class="end"><button class="btn sm ghost" data-act="csPickCrew">${w ? 'Change' : 'Pick worker'}</button></span></div>`; })()}
   ${chips('paint', PAINTS.map((p) => [p, p, p]), 'Paint')}
   ${chips('finish', FINISHES.filter((f) => !f.rare && f.id !== 'chrome').map((f) => [f.id, f.name]), 'Finish')}
   ${chips('rims', RIMS.map((r) => [r.id, r.name]), 'Wheels')}
   ${chips('spoiler', PARTS.spoiler.map((p) => [p.id, p.name]), 'Spoiler')}
   ${chips('ride', RIDES.map((r) => [r.id, r.name]), 'Ride height')}
-  <p class="note">Customers pay more the closer you get. Parts and paint for orders are free.</p>
+  <p class="note">Customers pay more the closer you get. Parts and paint for orders are free. Fancier parts take longer to put on.</p>
   ${orderCtx ? `<p class="note">A 60% match or better counts toward the ${esc(cvTpl(orderCtx.id).who)} convoy.</p>` : ''}
-  <button class="btn wide gold" data-act="orderDeliver">${orderCtx ? `Send to ${esc(cvTpl(orderCtx.id).who)}` : `Deliver to ${esc(o.who)}`}</button>`;
+  <button class="btn wide gold" data-act="orderDeliver">Start the build</button>`;
 }
+ACTS.csPickCrew = () => { AU.click(); const pool = S.crew.filter((id) => { const q = crewDef(id); return q && q.type !== 'desk'; }), w = csCrew();
+  modal(`<h3>Who builds it?</h3><p class="note">Better Style and Speed build faster.</p><div class="seat">${pool.map((id) => { const q = crewDef(id), b = busyFor(id), bad = b && b !== 'custom' && b !== 'twirl'; return `<button class="chip ${w === id ? 'on' : ''}" data-act="csSet" data-a="${esc(id)}|order" ${bad ? 'disabled' : ''}><span class="av" style="background:${q.color}">${esc(q.name[0])}</span>${esc(csFirst(id))} <small>${gradeOf(statOf(id, 'style'))}</small></button>`; }).join('')}<button class="chip ${w ? '' : 'on'}" data-act="csSet" data-a="|order">Me</button></div><div class="acts"><button class="btn" data-act="closeModal">Done</button></div>`); };
 ACTS.od = (a) => { const [k, v] = a.split(':'); orderDraft[k] = v; if (orderCar) styleCar(orderCar, orderDraft); AU.click(); renderSheet(); };
 function orderScore(o, d) {
   const W = { paint: 35, finish: 15, rims: 15, spoiler: 20, ride: 15 }; let s = 0;
@@ -6154,7 +6228,7 @@ ACTS.orderDeliver = () => {
   closeSheet();
   const car = orderCar; orderCar = null; if (orderWait) { disposeCar(orderWait); orderWait = null; } syncOrderCar();
   const secs = csStart({ k: o.k, who: o.who, model: o.model, d: orderDraft, by: csCrew() || 'you', h: true, car });
-  AU.click(); toast(`${esc(o.who)}'s ${carNameFor(o.model)} went into the shop. Ready in ${fmtT(secs)}.`, 'good');
+  AU.click(); toast(`${csCrew() ? esc(csFirst(csCrew())) + ' is' : "You're"} building ${esc(o.who)}'s ${carNameFor(o.model)}. Ready in ${fmtT(secs)}.`, 'good');
 };
 function orderFace(score) {
   const mouth = score >= 60 ? 'M14 30 Q24 40 34 30' : score >= 35 ? 'M15 33 H33' : 'M14 36 Q24 27 34 36';
@@ -6164,19 +6238,20 @@ function orderFace(score) {
 const CS_BASE = '#9aa3ad';
 const csCrew = () => (S.cs && S.cs.crew && S.crew.includes(S.cs.crew) ? S.cs.crew : null);
 const csFirst = (id) => (crewDef(id) ? crewDef(id).name.replace(/ ".*?"/, '').split(' ')[0] : 'Your worker');
-function csSecs(d, id) {
-  const n = (d.paint !== CS_BASE) + (d.finish !== 'gloss') + (d.rims !== 'stock') + (d.spoiler !== 'none') + (d.ride !== 'stock');
-  let t = 60 + n * 30;
-  if (id && id !== 'you' && crewDef(id)) t *= (1.3 - 0.6 * Math.min(100, statOf(id, 'style')) / 100) * (1.1 - 0.2 * Math.min(100, statOf(id, 'speed')) / 100);
-  else t *= 1.35;
-  return Math.max(30, Math.round(t * speedMult()));
+// each pick adds build time, and fancier picks add more (seconds, before the worker's speed)
+const CS_TIME = { base: 40, paint: 40, finish: { matte: 35, metal: 50, pearl: 75 }, rims: { black: 25, white: 25, blue: 30, bronze: 35, chrome: 40, gold: 40, candy: 45, neon: 45 }, spoiler: { lip: 30, gt: 55, big: 85 }, ride: { lowered: 35, lifted: 50, slammed: 55 } };
+function csPartSecs(k, v) {
+  if (k === 'paint') return v && v !== CS_BASE ? CS_TIME.paint : 0;
+  const def = { finish: 'gloss', rims: 'stock', spoiler: 'none', ride: 'stock' }[k];
+  return !v || v === def ? 0 : (CS_TIME[k] && CS_TIME[k][v]) || 30;
 }
-function csAutoDraft(o, id) { // the worker reads the note and picks parts; better Style picks right more often
-  const p = 0.35 + 0.6 * Math.min(100, statOf(id, 'style')) / 100;
-  const opts = { paint: PAINTS, finish: FINISHES.filter((f) => !f.rare && f.id !== 'chrome').map((f) => f.id), rims: RIMS.map((r) => r.id), spoiler: PARTS.spoiler.map((q) => q.id), ride: RIDES.map((r) => r.id) };
-  const d = {};
-  for (const k of Object.keys(opts)) { const good = opts[k].filter((v) => o.want[k].includes(v)), bad = opts[k].filter((v) => !o.want[k].includes(v)); d[k] = good.length && (Math.random() < p || !bad.length) ? pick(good) : pick(bad.length ? bad : opts[k]); }
-  return d;
+function csWorkMult(id) {
+  if (id && id !== 'you' && crewDef(id)) return (1.3 - 0.6 * Math.min(100, statOf(id, 'style')) / 100) * (1.1 - 0.2 * Math.min(100, statOf(id, 'speed')) / 100) * speedMult();
+  return 1.35 * speedMult();
+}
+function csSecs(d, id) {
+  let t = CS_TIME.base; for (const k of ['paint', 'finish', 'rims', 'spoiler', 'ride']) t += csPartSecs(k, d[k]);
+  return Math.max(30, Math.round(t * csWorkMult(id)));
 }
 function csStart(src) {
   const o = ORDERS[src.k], secs = csSecs(src.d, src.by);
@@ -6186,7 +6261,8 @@ function csStart(src) {
 }
 function csCarIn(car) {
   if (CS3D.car && CS3D.car !== car) disposeCar(CS3D.car);
-  CS3D.car = car; CS3D.carKey = S.cs.job ? S.cs.job.st + '' : ''; if (!car.root.parent) world.add(car.root);
+  CS3D.car = car; CS3D.carKey = S.cs.job ? S.cs.job.st + '' : ''; CS3D.look = ''; if (!car.root.parent) world.add(car.root);
+  if (S.cs.job && now() < S.cs.job.end) styleCar(car, { paint: CS_BASE }); // the customer's car goes in plain; the look goes on step by step
   const p = car.root.position.clone(); CS3D.moving++;
   setTimeout(() => {
     if (CS3D.car !== car) { CS3D.moving = Math.max(0, CS3D.moving - 1); return; }
@@ -6202,8 +6278,8 @@ async function syncCsCar() {
   try { await need(['car:' + j.model]); } catch (e) { CS3D.loading = ''; return; }
   CS3D.loading = '';
   if (!S.cs.job || S.cs.job.st + '' !== key || CS3D.car) return;
-  const car = makeCar(j.model, now() >= j.end || j.h ? j.d : { paint: CS_BASE }); car.root.position.copy(CS_IN); car.root.rotation.y = Math.PI; world.add(car.root);
-  CS3D.car = car; CS3D.carKey = key;
+  const st = csinState(), car = makeCar(j.model, now() >= j.end ? j.d : st ? st.look : { paint: CS_BASE }); car.root.position.copy(CS_IN); car.root.rotation.y = Math.PI; world.add(car.root);
+  CS3D.car = car; CS3D.carKey = key; CS3D.look = st && now() < j.end ? JSON.stringify(st.look) : '';
 }
 function csDoorTick(dt) {
   const D = CS3D; if (!D.fresh.visible) return;
@@ -6216,6 +6292,13 @@ function csDoorTick(dt) {
   csWorkTick();
 }
 // the custom shop worker stays in view now that the shop has no roof: working the car while a job runs, waiting beside the lift when it doesn't
+// the car in the shop changes as each step is done: paint first, then the finish, wheels, spoiler and ride
+function csStageTick(j, t) {
+  const st = csinState(); if (!st) return; const key = JSON.stringify(st.look);
+  if (CS3D.look === key) { if (!st.done && Math.random() < 0.25) { const sp = st.steps[st.i]; if (sp.k === 'paint' || sp.k === 'finish') emit(CS3D.car.root.position.clone().add(new THREE.Vector3(rand(-0.9, 0.9), rand(0.4, 1.3), rand(-1.4, 1.4))), 'mist', j.d.paint); else if (Math.random() < 0.3) emit(CS3D.car.root.position.clone().add(new THREE.Vector3(rand(-0.9, 0.9), 0.4, rand(-1.3, 1.3))), 'spark'); } return; }
+  const first = !CS3D.look; CS3D.look = key; styleCar(CS3D.car, st.look);
+  if (!first && GFX.booted && camState.scene === 'shop' && !RACE.active) { AU.ratchet(2); const sp = st.steps[Math.max(0, st.i - (st.f > 0.55 ? 0 : 1))]; if (sp) floatText(CS3D.car.root.position.clone().setY(2.2), sp.tag + ' done', '#e3d4ff'); }
+}
 function csWorkTick() {
   const id = csCrew(), ch = id && crewChars[id]; if (!ch || ch.atBay !== -1 || !ch.obj.visible) return;
   if (ch.obj.position.distanceTo(CS_DOOR) > 0.5 || [...movers].some((m) => m.ch === ch || m.obj === ch.obj)) return;
@@ -6225,17 +6308,10 @@ function csWorkTick() {
 }
 function csTick() {
   if (!CS3D || !S.cs || S.level < ORDER_LEVEL || NET.visit) { if (CS3D) CS3D.L.show = false; return; }
-  const t = now(), j = S.cs.job, w = csCrew();
-  // a worker in the shop takes the waiting car once it has parked, unless you're building it yourself
-  if (!j && w && S.order && t - (S.order.arrived || 0) > 8000 && orderWait && !orderCar && !orderCtx && !RACE.active && (t - (S.order.arrived || 0) > 30000 || ![...movers].some((m) => m.obj === orderWait.root))) {
-    const o = S.order, x = o.cv ? S.cv.list.find((q) => q.code === o.cv) : null;
-    if (o.cv && (!x || !cvLive(x))) { S.order = null; S.orderNext = t + 60000; syncOrderCar(); }
-    else {
-      const car = orderWait; orderWait = null; S.order = null; S.orderNext = t + (o.cv ? 90000 : 150000); syncOrderCar();
-      const secs = csStart({ k: o.k, who: o.who, model: o.model, cv: o.cv, d: csAutoDraft(ORDERS[o.k], w), by: w, car });
-      if (GFX.booted) toast(`${csFirst(w)} started on ${esc(o.who)}'s ${carNameFor(o.model)}. Ready in ${fmtT(secs)}.`, 'good');
-    }
-  }
+  const t = now(), j = S.cs.job, jj0 = j;
+  // a convoy car whose convoy ended drives off; other cars wait for you to pick the look
+  if (!j && S.order && S.order.cv && !orderCar && !orderCtx) { const x = S.cv.list.find((q) => q.code === S.order.cv); if (!x || !cvLive(x)) { S.order = null; S.orderNext = t + 60000; syncOrderCar(); } }
+  if (jj0 && CS3D.car && !CS3D.moving && jj0.st + '' === CS3D.carKey) csStageTick(jj0, t);
   const jj = S.cs.job;
   if (jj && t >= jj.end && !jj.told) { jj.told = true; if (CS3D.car && !jj.h) styleCar(CS3D.car, jj.d); if (GFX.booted && !RACE.active) toast(`${esc(jj.who)}'s ${carNameFor(jj.model)} is done. Tap the cash at Lugnut Customs.`, 'good'); saveSoon(); }
   if (jj && !CS3D.car) syncCsCar();
@@ -6274,13 +6350,13 @@ function customsModal() {
   if (j && t >= j.end) st = `<div class="row sel"><span class="ic">${ICON.coin}</span><span class="mid"><b>${esc(j.who)}'s ${carNameFor(j.model)} is done</b><small>Match ${j.sc}%. Hand it over to get paid and make room.</small></span><span class="end"><button class="btn sm gold" data-act="csCollect">Collect</button></span></div>`;
   else if (j) { const pc = clamp(Math.round((t - j.st) / Math.max(1, j.end - j.st) * 100), 0, 100);
     st = `<div class="row sel"><span class="ic">${ICON.person}</span><span class="mid"><b>Building ${esc(j.who)}'s ${carNameFor(j.model)}</b><small>${j.by !== 'you' && crewDef(j.by) ? esc(csFirst(j.by)) : 'You'} · ready in ${fmtT((j.end - t) / 1000)}</small><span class="bar" style="display:block;height:6px;border-radius:3px;background:#e6e8ee;margin-top:6px;overflow:hidden"><i style="display:block;height:100%;width:${pc}%;background:#7c3aed"></i></span></span></div>`; }
-  else if (S.order) st = `<div class="row"><span class="ic">${ICON.person}</span><span class="mid"><b>${esc(S.order.who)} is waiting out front</b><small>${w ? `${esc(csFirst(w))} will start on it in a moment, or you can build it yourself.` : 'Pick the parts to match their note.'}</small></span><span class="end"><button class="btn sm" data-act="csDesign">Build it</button></span></div>`;
+  else if (S.order) st = `<div class="row"><span class="ic">${ICON.person}</span><span class="mid"><b>${esc(S.order.who)} is waiting out front</b><small>${w ? `Pick the look to match their note, then ${esc(csFirst(w))} builds it.` : 'Pick the parts to match their note.'}</small></span><span class="end"><button class="btn sm" data-act="csDesign">Build it</button></span></div>`;
   else st = `<p class="note">The shop is empty. The next custom order pulls up in about ${fmtT(Math.max(20, ((S.orderNext || 0) - t) / 1000))}.</p>`;
   const pool = S.crew.filter((id) => { const d = crewDef(id); return d && d.type !== 'desk'; });
   const chips = pool.map((id) => { const d = crewDef(id), b = busyFor(id), bad = b && b !== 'custom' && b !== 'twirl'; return `<button class="chip ${w === id ? 'on' : ''}" data-act="csSet" data-a="${esc(id)}|shop" ${bad ? 'disabled' : ''}><span class="av" style="background:${d.color}">${esc(d.name[0])}</span>${esc(csFirst(id))} <small>${gradeOf(statOf(id, 'style'))}</small></button>`; }).join('');
-  modal(`<h3>Lugnut Customs</h3><p>Customers leave their car with a note about the look they want. Match the paint, finish, wheels, spoiler and ride height, and it goes inside for a few minutes to be built. A closer match pays more.</p>
+  modal(`<h3>Lugnut Customs</h3><p>Customers leave their car with a note about the look they want. You pick the paint, finish, wheels, spoiler and ride height, then your worker builds it inside. Every pick adds build time. A closer match pays more.</p>
   ${st}
-  <div class="sec">Shop worker</div><p class="note">${w ? `${esc(csFirst(w))} builds every custom order on their own` : 'A worker here builds every custom order on their own'} and skips bay jobs. Better Style, closer matches.</p>
+  <div class="sec">Shop worker</div><p class="note">${w ? `${esc(csFirst(w))} builds` : 'A worker here builds'} the looks you pick and skips bay jobs. Better Style and Speed build faster.</p>
   <div class="seat">${chips}<button class="chip ${w ? '' : 'on'}" data-act="csSet" data-a="|shop">Nobody</button></div>
   <div class="acts"><button class="btn" data-act="closeModal">Done</button></div>`);
 }
@@ -6355,7 +6431,10 @@ function csinSteps(j) {
 function csinState() { // where the job is right now: which step, how far into it, what the car looks like
   const j = S.cs && S.cs.job; if (!j) return null;
   const steps = csinSteps(j), t = now(), done = t >= j.end, p = done ? 1 : clamp((t - j.st) / Math.max(1, j.end - j.st), 0, 0.9999);
-  const i = Math.min(steps.length - 1, Math.floor(p * steps.length)), f = p * steps.length - i;
+  // each step takes its share of the time: a big wing takes longer than black wheels
+  const w = steps.map((q) => Math.max(15, csPartSecs(q.k, j.d[q.k]))), tot = w.reduce((a, b) => a + b, 0);
+  let i = 0, acc = 0; while (i < steps.length - 1 && p * tot >= acc + w[i]) { acc += w[i]; i++; }
+  const f = clamp((p * tot - acc) / w[i], 0, 1);
   const look = { paint: CS_BASE, finish: 'gloss', rims: 'stock', spoiler: 'none', ride: 'stock' };
   steps.forEach((s, k) => { if (s.k !== 'detail' && (done || k < i || (k === i && f > 0.55))) look[s.k] = j.d[s.k]; });
   return { j, steps, i, f, p, done, look };
@@ -6507,7 +6586,7 @@ function csAssign(id) {
   AU.click(); toast(S.cs.crew ? `${csFirst(S.cs.crew)} is working the custom shop now` : old ? `${csFirst(old)} is back in the main shop` : 'Nobody is in the custom shop', 'good');
   saveSoon(); return true;
 }
-ACTS.csSet = (a) => { const [id, from] = String(a).split('|'); csAssign(id); if (from === 'staff') staffModal('crew'); else customsModal(); };
+ACTS.csSet = (a) => { const [id, from] = String(a).split('|'); csAssign(id); if (from === 'staff') staffModal('crew'); else if (from === 'order') { closeModal(); renderSheet(); } else customsModal(); };
 /* ------------------------------------------------------------------ convoys (team goals)
    Start one from the board (Trips > Convoys) and share its code. Everyone who helps gets the reward.
    Shared progress lives in the page's database: convoys/<code> and convoys/<code>/parts/<player>.
@@ -6578,27 +6657,28 @@ function cvRow(x) {
 function cvView() {
   if (S.cv.seen !== todayStr()) { S.cv.seen = todayStr(); saveSoon(); setTimeout(refreshNavDots, 0); }
   const mine = S.cv.list.filter((x) => !x.claimed);
-  const running = mine.filter((x) => now() < x.end || cvFull(x)).length;
+  const running = cvOwnRunning();
   const offers = cvOffers();
   const offer = (t) => {
     const lock = cvLevel(t) > S.level, have = mine.some((x) => x.id === t.id && cvLive(x));
     const what = t.kind === 'build' ? `${t.goal} vehicles (${[...new Set(t.models)].map((m) => carNameFor(m)).join(', ')})` : t.kind === 'repair' ? `${t.goal} bay jobs` : `${t.goal} custom ${carNameFor(ORDERS[t.order].model)}s`;
     return `<div class="row ${lock ? 'lock' : ''}"><span class="ic">${ICON.car}</span><span class="mid"><b>${esc(t.who)}</b>${lock ? `<small>Opens at level ${cvLevel(t)}</small>` : `<small>${esc(t.ask)}: ${what} in ${t.days === 1 ? '1 day' : t.days + ' days'}</small><small>Pays $${fmt(t.coins)} + ${esc(cvPerkText(t.perk))}</small>`}</span>
-      <span class="end">${lock ? `<span class="tag t">Lv ${cvLevel(t)}</span>` : have ? `<span class="tag">Running</span>` : `<button class="btn sm red" data-act="cvStart" data-a="${t.id}" ${running >= CONVOY_MAX ? 'disabled' : ''}>Start</button>`}</span></div>`;
+      <span class="end">${lock ? `<span class="tag t">Lv ${cvLevel(t)}</span>` : have ? `<span class="tag">Running</span>` : `<button class="btn sm red" data-act="cvStart" data-a="${t.id}" ${running ? 'disabled' : ''}>Start</button>`}</span></div>`;
   };
   const inv = (S.cvInv || []).filter((x) => !S.cv.list.some((c) => c.code === x.code));
   if (inv.length) resolveNames(inv.map((x) => x.from));
   const invHtml = inv.length && NET.ready ? `<div class="sec">Invites</div><div class="list">${inv.map((x) => `<div class="row sel"><span class="ic">${ICON.flag}</span><span class="mid"><b>${esc(nameOf(x.from))} wants your help</b><small>Convoy code ${x.code}</small></span><span class="end"><button class="btn sm gold" data-act="cvAccept" data-a="${x.code}">Join</button><button class="btn sm ghost" data-act="cvDecline" data-a="${x.code}">No thanks</button></span></div>`).join('')}</div>` : '';
   return `${invHtml}${mine.length ? `<div class="sec">Your convoys</div><div class="list">${mine.map(cvRow).join('')}</div>` : ''}
   <div class="sec">Convoy board · today</div>
-  <p class="note">Big jobs with a deadline. Run up to ${CONVOY_MAX} at once${NET.ready ? ', and share the code so friends can help' : ''}.</p>
+  <p class="note">Big jobs with a deadline. You can start one at a time${NET.ready ? ', and join as many of your friends\' convoys as you like. Share your code so friends can help' : ''}.</p>
   <div class="list">${[...offers].sort((a, b) => (cvLevel(a) > S.level) - (cvLevel(b) > S.level) || (cvLevel(a) > S.level ? cvLevel(a) - cvLevel(b) : 0)).map(offer).join('')}</div>
   ${NET.ready ? `<div class="sec">Team up</div><button class="btn wide ghost" data-act="cvJoinAsk">Join a friend's convoy with a code</button>` : ''}`;
 }
+// you start one convoy at a time; convoys you joined from a friend's code don't count
+const cvOwnRunning = () => S.cv.list.filter((x) => x.owner !== false && !x.claimed && (now() < x.end || cvFull(x))).length;
 ACTS.cvStart = async (id) => {
   const t = cvTpl(id); if (!t || cvLevel(t) > S.level) return;
-  const running = S.cv.list.filter((x) => !x.claimed && (now() < x.end || cvFull(x))).length;
-  if (running >= CONVOY_MAX) { toast(`You can run ${CONVOY_MAX} convoys at once.`, 'bad'); AU.error(); return; }
+  if (cvOwnRunning()) { toast('Finish or collect your convoy first. You can start one at a time, and still join friends\' convoys.', 'bad'); AU.error(); return; }
   const x = { code: cvCodeNew(), id, start: now(), end: now() + t.days * 86400000, mine: 0, claimed: false, owner: true };
   if (NET.ready) {
     try { await NET.db.doc(`convoys/${x.code}`).set({ id, start: x.start, end: x.end, by: NET.me }); } catch (e) { x.solo = true; }
@@ -7201,7 +7281,7 @@ function panBy(dx, dy) {
 /* scenes: the shop lot, the My Cars garage and the reception office are separate places in the same world, far apart.
    The bottom tabs jump between them (with a quick fade), so nothing in one blocks the view of another. */
 const SCENES = {
-  shop: { x0: -24, x1: 26, z0: -10, z1: 14, home: () => HOME(), zoom: 1 },
+  shop: { x0: -27, x1: 37, z0: -10, z1: 14, home: () => HOME(), zoom: 1 },
   cars: { get x0() { return CARS_X - garageW() / 2; }, get x1() { return CARS_X + garageW() / 2; }, get z0() { return -garageD() / 2 + 0.8; }, get z1() { return garageD() / 2 - 0.8; }, home: () => new THREE.Vector3(CARS_X, 0, 0.2), zoom: () => (phoneish() ? 1.0 : 1.05) * Math.min(1, 16.4 / garageW()) },
   reception: { x0: RECEPT_X - 6, x1: RECEPT_X + 6, z0: -5, z1: 5, home: () => new THREE.Vector3(RECEPT_X, 0, 0), zoom: () => (phoneish() ? 1.15 : 1.2) },
 };
@@ -7980,8 +8060,9 @@ let fxI = 0;
 function initFx() {
   for (let i = 0; i < 70; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.glow, transparent: true, depthWrite: false, opacity: 0 })); sp.visible = false; world.add(sp); FX.push({ sp, life: 0, v: new THREE.Vector3() }); }
 }
-function emit(pos, kind) {
+function emit(pos, kind, col) {
   const p = FX[fxI++ % FX.length]; p.life = 1; p.kind = kind; p.sp.visible = true; p.sp.position.copy(pos);
+  if (kind === 'mist') { p.sp.material.color.set(col || '#ffffff'); p.sp.scale.setScalar(rand(0.3, 0.55)); p.v.set(rand(-0.6, 0.6), rand(0.2, 0.7), rand(-0.6, 0.6)); p.decay = 0.9; return; }
   if (kind === 'suds') { p.sp.material.color.set(Math.random() < 0.5 ? '#ffffff' : '#bfe9ff'); p.sp.scale.setScalar(rand(0.25, 0.45)); p.v.set(rand(-0.3, 0.3), rand(0.4, 0.9), rand(-0.3, 0.3)); p.decay = 0.6; }
   else { p.sp.material.color.set(Math.random() < 0.5 ? '#ffb347' : '#fff1a0'); p.sp.scale.setScalar(rand(0.1, 0.18)); p.v.set(rand(-1.6, 1.6), rand(1, 2.4), rand(-1.6, 1.6)); p.decay = 2.2; }
 }
@@ -8313,7 +8394,7 @@ async function startSprint(k) {
 const NET = { db: null, user: null, room: null, me: null, myPeer: null, players: [], gifts: [], names: {}, ready: false, roomReady: false, lastPub: '', seenChal: new Set(), visit: null };
 const GHOST_TIER = { id: 'ghost', name: 'Friend ghost race', pi: [0, 9999], ai: [0.18, 0.3, 0.6], purse: 0, xp: 30, gems: 0 };
 const LIVE_TIER = { id: 'live', name: 'Live race', pi: [0, 9999], ai: [0.2, 0.3, 0.6], purse: 0, xp: 45, gems: 1 };
-const lookOf = (c) => { const o = {}; for (const k of ['id', 'paint', 'finish', 'glow', 'ride', 'rims', 'wsz', 'livery', 'stripeCol', 'spoiler', 'spoilerCol', 'roof', 'roofCol', 'exhaust', 'bumper', 'bumperCol', 'plate', 'smoke', 'eng', 'tires', 'gear', 'nitro']) if (c[k] !== undefined && c[k] !== null) o[k] = c[k]; return o; };
+const lookOf = (c) => { const o = {}; for (const k of ['id', 'paint', 'finish', 'glow', 'ride', 'rims', 'wsz', 'livery', 'stripeCol', 'spoiler', 'spoilerCol', 'roof', 'roofCol', 'exhaust', 'bumper', 'bumperCol', 'plate', 'smoke', 'hood', 'hoodCol', 'decal', 'decalCol', 'num', 'lights', 'eng', 'tires', 'gear', 'nitro']) if (c[k] !== undefined && c[k] !== null) o[k] = c[k]; return o; };
 // anything from another player is untrusted: rebuild it from known values only
 function cleanCar(x) {
   if (!x || typeof x !== 'object' || !carDef(x.id)) return null;
@@ -8322,7 +8403,8 @@ function cleanCar(x) {
   const c = { id: x.id, paint: hex(x.paint) || carDef(x.id).paint, finish: inList(x.finish, FINISHES) || 'gloss', glow: hex(x.glow) || null, ride: inList(x.ride, RIDES) || 'stock', rims: inList(x.rims, RIMS) || 'stock' };
   { const v = inList(x.wsz, WHEEL_SIZES); if (v && v !== 'stock') c.wsz = v; }
   for (const k of Object.keys(PARTS)) { const v = inList(x[k], PARTS[k]); if (v && v !== 'none') c[k] = v; }
-  for (const k of ['stripeCol', 'spoilerCol', 'roofCol', 'bumperCol', 'smoke']) { const v = x[k] === 'body' ? undefined : hex(x[k]); if (v) c[k] = v; }
+  for (const k of ['stripeCol', 'spoilerCol', 'roofCol', 'bumperCol', 'smoke', 'hoodCol', 'decalCol']) { const v = x[k] === 'body' ? undefined : hex(x[k]); if (v) c[k] = v; }
+  { const nn = Math.floor(Number(x.num)); if (nn >= 0 && nn <= 99) c.num = nn; }
   if (typeof x.plate === 'string') { const p = x.plate.toUpperCase().replace(/[^A-Z0-9 -]/g, '').slice(0, 7); if (p) c.plate = p; }
   for (const k of ['eng', 'tires', 'gear', 'nitro']) c[k] = clamp(Math.floor(Number(x[k]) || 0), 0, 5);
   return c;
@@ -8737,7 +8819,7 @@ ACTS.copyLook = (id) => {
   const mine = S.cars.find((c) => c.id === id) || S.cars.find((c) => carDef(c.id).model === carDef(id).model);
   if (!mine) { toast(`You need a ${carDef(id).name} to copy this look`, 'bad'); return; }
   if (!spend(copyCost())) return;
-  for (const k of ['paint', 'finish', 'glow', 'ride', 'rims', 'wsz', 'livery', 'stripeCol', 'spoiler', 'spoilerCol', 'roof', 'roofCol', 'exhaust', 'bumper', 'bumperCol', 'smoke']) mine[k] = src[k];
+  for (const k of ['paint', 'finish', 'glow', 'ride', 'rims', 'wsz', 'livery', 'stripeCol', 'spoiler', 'spoilerCol', 'roof', 'roofCol', 'exhaust', 'bumper', 'bumperCol', 'smoke', 'hood', 'hoodCol', 'decal', 'decalCol', 'num', 'lights']) mine[k] = src[k];
   if (FINISHES.find((f) => f.id === mine.finish)?.rare && carDef(mine.id).finish !== mine.finish) mine.finish = 'metal'; // rare finishes stay rare
   closeModal(); AU.buy(); toast(`Look copied onto your ${carDef(mine.id).name}!`, 'good'); saveSoon();
 };
