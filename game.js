@@ -5036,12 +5036,20 @@ const blTier = (b) => ({ id: 'bl', type: b.type || 'street', name: BL_NAME, purs
 const blOpen = () => S.level >= BL_UNLOCK.level && S.stats.wins >= BL_UNLOCK.wins;
 const blNext = () => BL_ALL.find((b) => !S.bl.beaten[b.rank]);
 function blBest() { const r = BL_ALL.filter((b) => S.bl.beaten[b.rank]).map((b) => b.rank); return r.length ? Math.min(...r) : null; } // best (lowest) Redline number beaten
-const blPi = (b) => Math.round(carDef(b.car).hp * (1 + 0.12 * b.eng) * (BM_POWER[b.bm] || 1) * 0.9 + 80 + b.tires * 20 + b.gear * 15 + b.nitro * 30);
+const blHp0 = (b) => carDef(b.car).hp * (1 + 0.12 * b.eng) * (BM_POWER[b.bm] || 1);
+const blRest = (b) => 80 + b.tires * 20 + b.gear * 15 + b.nitro * 30;
+// each tier's racers get tougher as the number drops: the tier keeps its spread of power, handed out in rank order (bosses stay on top)
+for (const T of BL_TIERS.slice(1)) { const hps = T.map(blHp0).sort((x, y) => x - y); [...T].sort((x, y) => y.rank - x.rank).forEach((b, i) => { b.hpMul = hps[i] / blHp0(b); }); }
+const blHp = (b) => Math.round(blHp0(b) * (b.hpMul || 1));
+const blPi = (b) => Math.round(blHp(b) * 0.9 + blRest(b));
 let blShowOld = false;
 ACTS.blOld = () => { blShowOld = !blShowOld; AU.click(); renderSheet(); };
 function blRow(b, kind) {
-  const d = carDef(b.car), tier = tierOf(b.car);
-  return `<div class="row ${kind === 'next' ? 'sel' : ''}"><span class="ic"><span class="rank">#${b.rank}</span></span><span class="mid"><b>${esc(b.name)}${b.boss ? ' <span class="tag" style="color:var(--red2)">Boss</span>' : ''}</b><small>${typeTag(b.type || 'street')} ${esc(d.name)} · ${tier.t}-tier · PI ${blPi(b)}</small>${kind === 'next' ? `<small>${fitTag(S.cars.find((c) => c.uid === S.activeCar) || S.cars[0], b.type || 'street')}</small>` : ''}${kind === 'next' ? '' : `<small>Beaten${(S.bl.wins[b.rank] || 0) > 1 ? ` ${S.bl.wins[b.rank]}x` : ''}${S.bl.slip[b.rank] ? ' · slip won' : ''}</small>`}</span><span class="end"><button class="btn sm ${kind === 'next' ? 'red' : 'ghost'}" data-act="blGo" data-a="${b.rank}" ${carBusy(S.activeCar) ? 'disabled' : ''}>${kind === 'next' ? 'Race' : 'Rematch'}</button></span></div>`;
+  const d = carDef(b.car), me = S.cars.find((c) => c.uid === S.activeCar) || S.cars[0], myHp = carStats(me).hp, hp = blHp(b);
+  const cmp = hp > myHp * 1.15 ? 'hi' : hp < myHp * 0.95 ? 'lo' : 'eq'; // red when they out-power you, green when you out-power them
+  const btn = kind === 'soon' ? `<span class="tag">Locked</span>` : `<button class="btn sm ${kind === 'next' ? 'red' : 'ghost'}" data-act="blGo" data-a="${b.rank}" ${carBusy(S.activeCar) ? 'disabled' : ''}>${kind === 'next' ? 'Race' : 'Rematch'}</button>`;
+  const sub = kind === 'next' ? `<small>${fitTag(me, b.type || 'street')}</small>` : kind === 'old' ? `<small>Beaten${(S.bl.wins[b.rank] || 0) > 1 ? ` ${S.bl.wins[b.rank]}x` : ''}${S.bl.slip[b.rank] ? ' · slip won' : ''}</small>` : '';
+  return `<div class="row blrow ${kind === 'next' ? 'sel' : kind === 'soon' ? 'soon' : ''}"><span class="ic"><span class="rank">#${b.rank}</span></span><span class="mid"><b>${esc(b.name)}${b.boss ? ' <span class="tag" style="color:var(--red2)">Boss</span>' : ''}</b><small class="blcar">${typeTag(b.type || 'street')} ${esc(d.name)}</small><small class="blhp"><b class="hpv ${cmp}">${fmt(hp)} hp</b> · you have ${fmt(myHp)}</small>${sub}</span><span class="end">${btn}</span></div>`;
 }
 function blSection() {
   if (!blOpen()) {
@@ -5058,7 +5066,7 @@ function blSection() {
     : !blReady(nx) ? `<div class="rcLock"><span class="rcLockTop">${ICON.flag}<b>Tier ${tn} opens at level ${lk.level}</b></span><p>${lk.text}</p><div class="stat"><span>Level</span><i><b style="width:${Math.round(100 * Math.min(S.level, lk.level) / lk.level)}%"></b></i><span>${Math.min(S.level, lk.level)}/${lk.level}</span></div></div>`
     : blRow(nx, 'next');
   return `<div class="sec">${BL_NAME} · Tier ${tn}</div>${beaten.length ? '' : `<p class="note">${tierNotes[tn]}${Object.keys(S.bl.beaten).length ? '' : ' Beat one and flip a card: their pink slip, a black market part or cash. Uses 1 fuel.'}</p>`}
-  <div class="list">${head}${beaten.slice().reverse().map((b) => blRow(b, 'old')).join('')}${tDone}</div>`;
+  <div class="list">${head}${nx && blReady(nx) ? here.filter((b) => b.rank < nx.rank && !S.bl.beaten[b.rank]).sort((x, y) => y.rank - x.rank).map((b) => blRow(b, 'soon')).join('') : ''}${beaten.slice().reverse().map((b) => blRow(b, 'old')).join('')}${tDone}</div>`;
 }
 ACTS.blGo = (rank) => {
   if (raceBusy) return;
@@ -6054,7 +6062,7 @@ async function startRace0(tier, opts = {}) {
   const look = opts.opp && opts.opp.look;
   if (look) { oppDef = carDef(look.id); const os = carStats(look); ohp = os.hp; opi = opts.opp.pi || os.pi; }
   const bl = opts.bl || null;
-  if (bl) { oppDef = carDef(bl.car); ohp = carDef(bl.car).hp * (1 + 0.12 * bl.eng) * (BM_POWER[bl.bm] || 1); opi = Math.round(ohp * 0.9 + 80 + bl.tires * 20 + bl.gear * 15 + bl.nitro * 30); }
+  if (bl) { oppDef = carDef(bl.car); ohp = blHp(bl); opi = blPi(bl); }
   await need(['car:' + md.model, 'car:' + oppDef.model]);
   R = {
     tier, phase: 'pre', t: 0, light: -1, me: makeRacer(ms.hp * myFit.mult * dMult, me.tires, me.gear, me.nitro, null, bmOf(me)), op: bl ? makeRacer(ohp * FIT[fitFor(oppDef.model, rtype)].mult, bl.tires, bl.gear, bl.nitro, bl.ai, bl.bm) : makeRacer(ohp, look ? look.tires : otires, look ? look.gear : ogear, look ? look.nitro || 0 : onitro, tier.ai), bl,

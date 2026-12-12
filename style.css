@@ -817,3 +817,7 @@ body.previewing #sheet,body.previewing #nav,body.previewing #hud,body.previewing
 .actTag{flex:none;max-width:55%;background:var(--ac);color:#fff;font:800 11px Nunito,sans-serif;padding:4px 9px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 0 rgba(0,0,0,.18)}
 .idinfo .actTag{display:inline-block;margin-top:4px;max-width:100%}
 #pvBar .btn.short{background:#c9cfd9;color:#3b4250;box-shadow:0 3px 0 #1f2633}
+/* Redline rows: horsepower next to yours */
+.blrow .blcar,.blrow .blhp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hpv{font-weight:900}.hpv.hi{color:#d8312a}.hpv.lo{color:#119a72}.hpv.eq{color:#b07a00}
+.blrow.soon{opacity:.62}
