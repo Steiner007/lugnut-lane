@@ -823,3 +823,16 @@ body.previewing #sheet,body.previewing #nav,body.previewing #hud,body.previewing
 .blrow.soon{opacity:.62}
 .showFit span.ok{color:#2f9e44;font-weight:700}
 .showFit span.no{color:#9aa3b2}
+.revChip{position:absolute;left:10px;top:calc(var(--st) + 62px);z-index:5;display:flex;align-items:center;gap:4px;background:#fffdf4;border:2.5px solid var(--ink);border-radius:999px;padding:3px 10px 3px 8px;font-weight:900;font-size:15px;box-shadow:0 3px 0 rgba(0,0,0,.25);color:var(--ink);pointer-events:auto}
+.revChip i{font-style:normal;color:#f2b01e;font-size:16px}
+.racing .revChip,body.previewing .revChip{display:none}
+.stars{display:inline-flex;gap:1px;font-size:14px;letter-spacing:0}
+.stars i{font-style:normal;color:#d5d9e0}.stars i.on{color:#f2b01e}
+.revTop{display:flex;flex-direction:column;align-items:center;gap:2px;margin:4px 0 10px}
+.revTop>b{font-size:40px;line-height:1;font-weight:900}.revTop .stars{font-size:24px}.revTop small{color:#6b7383;font-weight:700;text-align:center}
+.row.rev .revHead{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.row.rev small{white-space:normal}
+.prow .pmood{display:flex;align-items:center;gap:5px;color:var(--pc);font-weight:800;font-size:13px;margin-top:3px;flex-wrap:wrap}
+.prow .pmood i{font-style:normal}.prow .pmood small{color:#8a92a0;font-weight:700}
+.pset{display:flex;align-items:center;gap:6px}.pset b{min-width:62px;text-align:center;font-size:16px}.pset b.hi{color:#e5372b}.pset b.lo{color:#2f9e44}
+.prow .end.pset{flex-direction:row!important;flex-wrap:nowrap}.pset .btn.sm{min-width:36px;padding-left:0;padding-right:0;font-size:20px}

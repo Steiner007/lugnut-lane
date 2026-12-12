@@ -22,6 +22,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(rand(a, b + 1));
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const PSTEPS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5, 7, 10, 12];
 const lerp = (a, b, t) => a + (b - a) * t;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
@@ -167,6 +168,10 @@ function sanitize(s) {
   s.wz = clamp(Math.floor(Number(s.wz) || 0), 0, 3);
   s.minis = Math.max(0, Math.floor(Number(s.minis) || 0));
   s.showBlk = Number.isFinite(s.showBlk) ? s.showBlk : 0;
+  { const pr = {}; if (s.prices && typeof s.prices === 'object') for (const j of JOBS) { const v = Number(s.prices[j.id]); if (PSTEPS.includes(v) && v !== 1) pr[j.id] = v; } s.prices = pr; }
+  { const fb = {}; if (s.pfb && typeof s.pfb === 'object') for (const j of JOBS) { const f = s.pfb[j.id]; if (f && PSTEPS.includes(Number(f.m))) fb[j.id] = { m: Number(f.m), n: Math.max(0, Math.floor(Number(f.n) || 0)), c: Math.max(0, Math.floor(Number(f.c) || 0)) }; } s.pfb = fb; }
+  s.reviews = Array.isArray(s.reviews) ? s.reviews.filter((r) => r && typeof r.x === 'string').slice(-30).map((r) => ({ t: Number(r.t) || 0, s: clamp(Math.round(Number(r.s) || 3), 1, 5), n: String(r.n || 'A customer').slice(0, 40), x: r.x.slice(0, 220), j: String(r.j || '').slice(0, 20) })) : [];
+  s.revN = Math.max(0, Math.floor(Number(s.revN) || 0));
   s.ads = s.ads && typeof s.ads === 'object' && !Array.isArray(s.ads) ? Object.fromEntries(['flyers', 'radio', 'billboard'].filter((k) => Number.isFinite(s.ads[k])).map((k) => [k, s.ads[k]])) : {};
   s.twirl = typeof s.twirl === 'string' && (s.crew || []).includes(s.twirl) ? s.twirl : null;
   s.dms = (Array.isArray(s.dms) ? s.dms : []).filter((x) => typeof x === 'string' && x.length < 80).slice(-20);
@@ -2260,7 +2265,7 @@ function jobDuration(job, crewId, helpers = []) {
   for (const a of helpers) k *= 1 - (0.12 + 0.12 * Math.min(100, statOf(a, sk.stat)) / 100);
   return Math.max(5, Math.round(job.t * k * speedMult()));
 }
-function jobPay(job, crewId, bonus = 0) { return Math.round(job.c * (1 + crewBonus('coin', [crewId]) + bonus) * moneyMult()); }
+function jobPay(job, crewId, bonus = 0, pm) { return Math.round(job.c * (1 + crewBonus('coin', [crewId]) + bonus) * moneyMult() * (typeof pm === "number" && pm > 0 ? pm : priceMult(job.id))); }
 function jobXp(job, crewId) { return Math.round(job.x * (1 + crewBonus('xp', [crewId]))); }
 function onTimeWindow(t) { return clamp(t * 0.1, 20, 360) * (perk(1) ? 2 : 1); }
 function crewBusy(id) {
@@ -2521,7 +2526,7 @@ function startJob(i, job, opts = {}) {
   const helpers = diy ? [] : (opts.helpers || []).filter((h) => h !== crew && !busyFor(h)).slice(0, jobSkill(job).help); helpers.forEach(takeCrew);
   const dur = diy ? 1e8 : jobDuration(job, crew, helpers);
   bay.job = {
-    id: job.id, start: now(), end: now() + dur * 1000, crew, helpers, diy: diy ? 0 : undefined, bonus: opts.bonus || 0,
+    id: job.id, start: now(), end: now() + dur * 1000, crew, helpers, diy: diy ? 0 : undefined, bonus: opts.bonus || 0, pm: PSTEPS.includes(opts.pm) ? opts.pm : priceMult(job.id), w: Number(opts.w) || 0,
     model: opts.model || pick(CUSTOMER_MODELS), paint: opts.paint || pick(PAINTS), rims: pick(['stock', 'stock', 'black', 'chrome']),
   };
   AU.open();
@@ -2537,7 +2542,7 @@ function collectJob(i) {
   const job = jobById(j.id);
   const late = (now() - j.end) / 1000;
   const onTime = late <= onTimeWindow(job.t);
-  let pay = jobPay(job, j.crew, j.bonus); if (onTime) pay = Math.round(pay * 1.1);
+  let pay = jobPay(job, j.crew, j.bonus, j.pm); if (onTime) pay = Math.round(pay * 1.1);
   const xp = Math.round(jobXp(job, j.crew) * (onTime ? 1.25 : 1)); // picking up on time also pays extra XP, so shop play levels as fast as racing
   const at = new THREE.Vector3(BAYS3D[i].x, 2.2, BAY_Z);
   addCoins(pay, at);
@@ -2591,7 +2596,7 @@ function startCurbInBay(key, i, how) { // a waiting customer pulls into bay i an
   const c = S.curb.find((x) => x.key === key); if (!c || !S.bays[i] || S.bays[i].job) return false;
   const job = jobById(c.job), crew = S.bays[i].crew; if (!crew) return false;
   nextBayFrom = spotFrom(c.spot);
-  const ok = startJob(i, job, { crew, bonus: c.bonus, model: c.model, paint: c.paint }); nextBayFrom = null;
+  const ok = startJob(i, job, { crew, bonus: c.bonus, model: c.model, paint: c.paint, pm: c.pm, w: now() - c.arrived }); nextBayFrom = null;
   if (ok) { const from = spotFrom(c.spot); setTimeout(() => guestArrives(i, from), 2600); takeCurb(key); if (how) toast(how.replace('{bay}', `Bay ${i + 1}`).replace('{who}', crewDef(crew).name.replace(/ ".*?"/, '').split(' ')[0]).replace('{job}', job.name), 'good'); else floatText(new THREE.Vector3(BAYS3D[i].x, 3.2, BAY_Z), `Bay ${i + 1}: ${job.name}`, '#ffe08a'); }
   return ok;
 }
@@ -2603,11 +2608,12 @@ function finishJobs(quiet) {
     if (!j.crew && j.diy !== 1 && j.diy !== undefined) return; // still being done by hand
     if (j.diy === 1 && !quiet && t - j.end < 1800) return; // let the finished car sit a moment
     const job = jobById(j.id); if (!job) { b.job = null; return; }
-    const base = Math.round(jobPay(job, j.crew, j.bonus) * 1.1), tip = j.crew ? Math.round(base * loungeTip()) : 0, pay = base + tip, xp = jobXp(job, j.crew);
+    const base = Math.round(jobPay(job, j.crew, j.bonus, j.pm) * 1.1), tip = j.crew ? Math.round(base * loungeTip()) : 0, pay = base + tip, xp = jobXp(job, j.crew);
     if (!quiet) guestLeaves(i, tip);
     b.cash = b.cash ? { c: b.cash.c + pay, x: b.cash.x + xp, n: b.cash.n + 1 } : { c: pay, x: xp, n: 1 };
     S.stats.jobs++; cvOnJob();
     const crew = j.crew, helpers = j.helpers || [];
+    if (Math.random() < (quiet ? 0.25 : 0.6) && (!quiet || (finishJobs.qn = (finishJobs.qn || 0) + 1) <= 5)) addReview('done', { job, crew, helpers: helpers.slice(), w: j.w || 0, pm: j.pm === undefined ? 1 : j.pm });
     b.job = null; any = true;
     if (BAYS3D[i] && !quiet) syncBay(i, true);
     if (!quiet) { if (crew) sendCrewHome(crew); helpers.forEach(sendCrewHome); AU.tone(1175, 0.12, 'triangle', 0.08); AU.tone(1568, 0.16, 'triangle', 0.06, 0.1); }
@@ -3020,7 +3026,7 @@ function updateCurb() {
   const t = now();
   if (!S.order && t >= (S.orderNext || 0) && S.level >= ORDER_LEVEL && !RACE.active) newOrder();
   const gone = S.curb.filter((c) => c.expires <= t);
-  if (gone.length) { S.curb = S.curb.filter((c) => c.expires > t); if (GFX.booted && !RACE.active && t - (updateCurb.toldGone || 0) > 30e3) { updateCurb.toldGone = t; toast(`A customer who wanted ${gone.length > 1 ? 'work done' : 'a ' + jobById(gone[0].job).name.toLowerCase()} got tired of waiting and drove off`); } }
+  if (gone.length) { gone.slice(0, 3).forEach((c) => { if (Math.random() < 0.5) addReview('gaveUp', { job: jobById(c.job) }); }); S.curb = S.curb.filter((c) => c.expires > t); if (GFX.booted && !RACE.active && t - (updateCurb.toldGone || 0) > 30e3) { updateCurb.toldGone = t; toast(`A customer who wanted ${gone.length > 1 ? 'work done' : 'a ' + jobById(gone[0].job).name.toLowerCase()} got tired of waiting and drove off`); } }
   if (t - S.nextCurb > 3600e3) S.nextCurb = t - 600e3;
   let guard = 0;
   while (t >= S.nextCurb && guard++ < 20) {
@@ -3032,11 +3038,14 @@ function updateCurb() {
       let r = Math.random() * weights.reduce((a, b) => a + b, 0), job = avail[0];
       for (let k = 0; k < avail.length; k++) { r -= weights[k]; if (r <= 0) { job = avail[k]; break; } }
       const arr = t - S.nextCurb < 30000 ? t : S.nextCurb;
-      if (free.length) S.curb.push({ key: S.nextCurb + '' + Math.random().toString(36).slice(2, 6), spot: pick(free), job: job.id, bonus: 0.3, expires: Math.max(arr + wzTier().wait * 60e3, t + 120e3), model: pick(CUSTOMER_MODELS), paint: pick(PAINTS), arrived: arr, q: arr });
+      const pmNow = priceMult(job.id), keeps = Math.random() < Math.min(1, priceDemand(pmNow));
+      pfbSee(job.id, keeps);
+      if (!keeps) { if (Math.random() < 0.4) addReview('walk', { job, pm: pmNow }); if (GFX.booted && !RACE.active && t - (updateCurb.toldPrice || 0) > 45e3) { updateCurb.toldPrice = t; toast(`A car slowed down, saw $${fmt(Math.round(fairPrice(job) * pmNow))} for ${job.name} and kept driving`); } }
+      else if (free.length) S.curb.push({ pm: pmNow, key: S.nextCurb + '' + Math.random().toString(36).slice(2, 6), spot: pick(free), job: job.id, bonus: 0.3, expires: Math.max(arr + wzTier().wait * 60e3, t + 120e3), model: pick(CUSTOMER_MODELS), paint: pick(PAINTS), arrived: arr, q: arr });
     }
-    S.nextCurb += (rand(55, 120) * (perk(2) ? 500 : 1000)) / adBoost();
+    S.nextCurb += (rand(55, 120) * (perk(2) ? 500 : 1000)) / adBoost() / starBoost() / cheapBoost();
   }
-  syncWaitBtn();
+  syncWaitBtn(); syncRevBtn();
   // sync visuals
   const keys = new Set(S.curb.map((c) => c.key));
   for (const [k, e] of curbCars) if (!keys.has(k)) { if (!e.taken) driveOff(e.car, e.spot); e.label.remove(); curbCars.delete(k); }
@@ -3343,7 +3352,7 @@ ACTS.curbDiy = (key) => {
   const free = frees.find((k) => !S.bays[k].crew) ?? frees.find((k) => busyFor(S.bays[k].crew)) ?? frees[frees.length - 1];
   const job = jobById(c.job);
   nextBayFrom = spotFrom(c.spot);
-  if (startJob(free, job, { diy: true, bonus: c.bonus, model: c.model, paint: c.paint })) { takeCurb(key); closeModal(); closeSheet(); diyOpen(free); }
+  if (startJob(free, job, { diy: true, bonus: c.bonus, model: c.model, paint: c.paint, pm: c.pm, w: now() - c.arrived })) { takeCurb(key); closeModal(); closeSheet(); diyOpen(free); }
   nextBayFrom = null;
 };
 ACTS.curbCrew = (key) => {
@@ -4550,7 +4559,8 @@ const UPG_LOOK = { money: ['a loyalty board out front', 'a five-star sign on the
 function upgView() {
   const bi = S.bays.length, bp = BAY_PRICES[bi]; // the next work bay to buy, if any
   const bay = bp ? `<div class="list"><div class="row ${S.level >= bp.l ? '' : 'lock'}"><span class="ic">${ICON.bay}</span><span class="mid"><b>Bay ${bi + 1}</b><small>${S.level >= bp.l ? `One more car at a time · you have ${bi}` : `Opens at level ${bp.l}`}</small></span><span class="end">${S.level >= bp.l ? `<button class="btn sm" data-act="buyBayShop" data-a="${bi}"><span class="tag c">${fmt(bp.c)}</span></button>` : `<span class="tag t">Lv ${bp.l}</span>`}</span></div></div>` : '';
-  return `${bay}${SHOP_TREE.map((br) => {
+  const prices = `<div class="list"><div class="row"><span class="ic">${ICON.star}</span><span class="mid"><b>Prices and reviews</b><small>Set what each job costs and see what customers say${S.reviews.length ? ` · ${revAvg().toFixed(1)} stars` : ''}</small></span><span class="end"><button class="btn sm" data-act="openPrices">Open</button></span></div></div>`;
+  return `${prices}${bay}${SHOP_TREE.map((br) => {
     const n = upg(br.id);
     return `<div class="tree"><div class="treeHead"><span class="ic">${ICON[br.icon] || ICON.star}</span><span class="mid"><b>${esc(br.name)}</b><small>${esc(upgSummary(br))}</small></span><span class="tag x">${n}/${br.tiers.length}</span></div>${br.tiers.map((t, k) => {
       if (k < n || k > n + 1) return ''; // owned tiers sum up in the header; only the next two show
@@ -5606,6 +5616,113 @@ async function cvParade(t) {
   camFocus(new THREE.Vector3(0, 0, 8.75), 1.0);
 }
 
+/* ------------------------------------------------------------------ prices and reviews */
+// you set what each job costs; the farther above a fair price, the fewer customers pull in
+const priceMult = (id) => (S && S.prices && S.prices[id]) || 1;
+const fairPrice = (job) => Math.round(job.c * moneyMult());
+const priceDemand = (pm) => (pm <= 1 ? 1 + (1 - pm) * 1.25 : Math.max(0.005, Math.exp(-(pm - 1) * 1.6)));
+function pfbSee(id, came) {
+  const pm = priceMult(id); let f = S.pfb[id];
+  if (!f || f.m !== pm) f = S.pfb[id] = { m: pm, n: 0, c: 0 };
+  f.n++; if (came) f.c++;
+}
+function priceMood(id) { // what customers think of the price, once a couple of them have seen it
+  const pm = priceMult(id), f = S.pfb[id];
+  if (!f || f.m !== pm || f.n < 2) return { t: 'No feedback yet', c: '#9aa3b2', face: '?', sub: `${f && f.m === pm ? f.n : 0} of 2 customers seen at this price` };
+  const sub = `${f.c} of ${f.n} came in`;
+  if (pm <= 0.85) return { t: 'Customers love the deal', c: '#2f9e44', face: '😄', sub };
+  if (pm <= 1.1) return { t: 'Happy', c: '#2f9e44', face: '🙂', sub };
+  if (pm <= 1.4) return { t: 'Okay, some grumbling', c: '#c9a10a', face: '😐', sub };
+  if (pm <= 2) return { t: 'Upset, fewer cars', c: '#f08a1c', face: '😠', sub };
+  return { t: "Way too expensive, no one's coming", c: '#e5372b', face: '😡', sub };
+}
+function cheapBoost() { const av = JOBS.filter((j) => j.l <= S.level); if (!av.length) return 1; const d = av.reduce((a, j) => a + Math.min(1.6, priceDemand(priceMult(j.id))), 0) / av.length; return 1 + Math.max(0, d - 1) * 0.6; }
+const revAvg = () => (S.reviews.length ? S.reviews.reduce((a, r) => a + r.s, 0) / S.reviews.length : 0);
+const starBoost = () => (S.reviews.length >= 3 ? 0.75 + (revAvg() - 1) * 0.125 : 1);
+const CUST_FIRST = ['Gary', 'Linda', 'Big Mo', 'Tammy', 'Dwayne', 'Priya', 'Hector', 'Gladys', 'Chet', 'Rosa', 'Kev', 'Marjorie', 'Trevor', 'Yolanda', 'Doug', 'Fern', 'Ozzie', 'Bettina', 'Sal', 'Wendell', 'Kimmy', 'Abe', 'Lorraine', 'Mitch', 'Dolores', 'Rocco', 'Nell', 'Jasper', 'Wanda', 'Bud'];
+const CUST_LAST = ['B.', 'T.', 'K.', 'M.', 'R.', 'S.', 'P.', 'D.', 'W.', 'L.', 'G.', 'H.'];
+const firstName = (id) => { const d = crewDef(id); return d ? d.name.replace(/ ".*?"/, '').split(' ')[0] : 'the mechanic'; };
+const RV = {
+  priceHi: ['{p} for {j}? I wanted my car fixed, not to buy the shop.', 'Paid {p} for {j}. My wallet is filing a complaint too.', 'Great work, but {p} for {j} is wild. Bring that price down and I will be back.', 'At {p} I expected {w} to wash the car and sing to it. Neither happened.', 'Good job on the {j}. The price made my eye twitch though.'],
+  priceLo: ['Only {p} for {j}? Telling everyone I know.', 'Cheapest {j} in town and it still came out great. Do not tell them I said that.', '{p} for {j}. I checked the receipt twice. Love this place.', 'Prices this low feel illegal. Five stars before they change it.'],
+  wait: ['Waited forever out front. You need another bay or more crew.', 'Sat in the lot so long I learned the names of every pigeon. Open another bay!', 'Fine work, but the line out front was long. More workers would help.', 'I aged a year in that waiting zone. Good {j} though.'],
+  slow: ['{w} took ages on my {j}. Maybe get {w} better tools?', '{w} was friendly but slow. I watched a whole movie on my phone. Train that one up.', 'I think {w} was moving in slow motion. The car came out fine eventually.', '{w} stared at my engine like it was a puzzle box. Might need more practice.'],
+  pro: ['{w} is a wizard. In and out, car runs like new.', 'Ask for {w}. Fast, friendly and did not judge the fries under my seat.', '{w} explained everything and fixed it quick. Hire more like {w}.', '{w} fixed my {j} before I finished my coffee. Legend.'],
+  team: ['{w} and {h} swarmed my car like a pit crew. Done in no time.', 'Three people worked on my car at once. Felt like a race team.', '{h} jumped in to help {w}. Teamwork makes the {j} work.'],
+  twirl: ['That sign spinner out front got me to pull in. Worth it.', 'Came in because of the guy spinning the sign. Stayed for the {j}.', 'The sign twirler is the real MVP of this shop.'],
+  ad: ['Saw the billboard and figured I would try it. Not bad at all.', 'Your ad got me here. The {j} kept me happy.'],
+  lounge: ['The lounge is comfy. I almost did not want my car back.', 'Nice lounge. I napped. No regrets.'],
+  diy: ['The owner did my {j} by hand. Personal touch, love it.', 'The boss rolled up their sleeves and did it themselves. Respect.'],
+  good: ['Solid {j}. No complaints.', 'Friendly crew, fair work. Will be back.', 'My car smells like {w} cared. That is a compliment.', 'Did the {j} right the first time. Rare these days.', 'Quick and easy. The air freshener was a nice touch.'],
+  meh: ['It was fine. The {j} got done.', '{w} hummed the whole time. The car is okay though.', 'Not bad, not great. The coffee machine ate my dollar.', 'They got it done. I think {w} kept my pen.'],
+  bad: ['{w} called my car "the little guy". Rude. Also the {j} took forever.', 'Found a wrench in my cupholder. {w}, is this yours?', 'My radio is now stuck on polka. Thanks, {w}.', 'I asked {w} for an update and got a thumbs up. Then nothing for an hour.'],
+  walk: ['Slowed down, saw {p} for {j}, kept driving.', '{p} for {j}?! I am not made of money.', 'I would rather change my own oil in the rain than pay {p} for {j}.', 'Looked at the price board and laughed. {p} for {j}? Nope.'],
+  gaveUp: ['Waited and waited. Nobody took my car, so I left. You need more bays or crew.', 'Gave up and went home. The waiting zone is where hope goes to nap.', 'Nobody came out to get my car. Open another bay, please.'],
+};
+function addReview(kind, ctx = {}) {
+  if (!S.reviews) S.reviews = [];
+  const job = ctx.job, pm = ctx.pm || (job ? priceMult(job.id) : 1);
+  let s = 4, topic = 'good';
+  const cand = [];
+  if (kind === 'walk') { s = Math.random() < 0.6 ? 1 : 2; topic = 'walk'; }
+  else if (kind === 'gaveUp') { s = Math.random() < 0.5 ? 1 : 2; topic = 'gaveUp'; }
+  else {
+    const lead = ctx.crew, sk = job ? jobSkill(job) : null, st = lead && sk ? statOf(lead, sk.stat) : 50, hs = ctx.helpers || [];
+    if (pm <= 0.85) { s += 1; cand.push(['priceLo', 3]); }
+    if (pm >= 1.25) { s -= 1; cand.push(['priceHi', 3]); } if (pm >= 1.6) s -= 1; if (pm >= 2.2) s -= 1;
+    if ((ctx.w || 0) > 240e3) { s -= 1; cand.push(['wait', 2.5]); }
+    if (lead && st < 40) { s -= 1; cand.push(['slow', 2.5]); } else if (lead && st >= 70) { s += 0.5; cand.push(['pro', 2]); }
+    if (hs.length) { s += 0.5; cand.push(['team', 1.5]); }
+    if (!lead) { s += 0.5; cand.push(['diy', 2]); }
+    if (S.twirl) cand.push(['twirl', 0.8]);
+    if (typeof adLeft === 'function' && adLeft('billboard') > 0) cand.push(['ad', 0.6]);
+    if (S.decor && S.decor.length) cand.push(['lounge', 0.4]);
+    s += (Math.random() - 0.5) * 1.2;
+    s = Math.round(clamp(s, 1, 5));
+    cand.push([s >= 4 ? 'good' : s === 3 ? 'meh' : 'bad', 1.2]);
+    // pick a topic that matches the stars
+    const fit = cand.filter(([k]) => (s >= 4 ? !['priceHi', 'wait', 'slow', 'bad', 'meh'].includes(k) : s <= 2 ? !['priceLo', 'pro', 'good', 'team', 'diy'].includes(k) : true));
+    const pool = fit.length ? fit : cand; let r = Math.random() * pool.reduce((a, c) => a + c[1], 0); topic = pool[0][0];
+    for (const [k, wgt] of pool) { r -= wgt; if (r <= 0) { topic = k; break; } }
+  }
+  const w = ctx.crew ? firstName(ctx.crew) : 'the owner', h = (ctx.helpers || [])[0] ? firstName(ctx.helpers[0]) : 'a coworker';
+  const p = job ? '$' + fmt(Math.round(fairPrice(job) * pm)) : 'that price';
+  const lines = RV[topic] || RV.good, used = new Set(S.reviews.slice(-8).map((x) => x.x));
+  let line = pick(lines); for (let k = 0; k < 4 && used.has(line); k++) line = pick(lines);
+  const txt = line.replace(/\{w\}/g, w).replace(/\{h\}/g, h).replace(/\{j\}/g, job ? job.name.toLowerCase() : 'job').replace(/\{p\}/g, p);
+  S.reviews.push({ t: now(), s, n: `${pick(CUST_FIRST)} ${pick(CUST_LAST)}`, x: txt, j: job ? job.id : '' });
+  if (S.reviews.length > 30) S.reviews.splice(0, S.reviews.length - 30);
+  S.revN = (S.revN || 0) + 1; syncRevBtn();
+}
+function syncRevBtn() {
+  const b = $('#revBtn'); if (!b) return;
+  const n = S.reviews.length, hn = $('#hint'); b.hidden = !n || RACE.active || !!(hn && !hn.hidden);
+  const v = n ? revAvg().toFixed(1) : '–'; const el = $('#revAvg'); if (el && el.textContent !== v) el.textContent = v;
+}
+const starsHtml = (s) => `<span class="stars">${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= Math.round(s) ? 'on' : ''}">★</i>`).join('')}</span>`;
+function reviewsView(tab) {
+  if (tab === 'prices') return pricesView();
+  const n = S.reviews.length, avg = revAvg();
+  if (!n) return '<p class="note">No reviews yet. Customers leave one after their car is done.</p>';
+  const nudge = S.reviews.length >= 3 ? Math.round((starBoost() - 1) * 100) : 0;
+  return `<div class="revTop"><b>${avg.toFixed(1)}</b>${starsHtml(avg)}<small>from the last ${n} review${n === 1 ? '' : 's'}${nudge ? ` · ${nudge > 0 ? `${nudge}% more` : `${-nudge}% fewer`} customers because of it` : ''}</small></div>
+  <div class="list revList">${S.reviews.slice().reverse().map((r) => `<div class="row rev"><span class="mid"><span class="revHead"><b>${esc(r.n)}</b>${starsHtml(r.s)}</span><small>${esc(r.x)}</small></span></div>`).join('')}</div>`;
+}
+function pricesView() {
+  const av = JOBS.filter((j) => j.l <= S.level);
+  return `<p class="note">Set what each job costs. Cheaper brings more cars, pricier brings fewer. Customers show how they feel after a couple of them see a new price.</p>
+  <div class="list">${av.map((j) => { const pm = priceMult(j.id), fair = fairPrice(j), m = priceMood(j.id), k = PSTEPS.indexOf(pm);
+    return `<div class="row prow"><span class="mid"><b>${esc(j.name)}</b><small>Fair price $${fmt(fair)}</small><span class="pmood" style="--pc:${m.c}"><i>${m.face}</i>${esc(m.t)} <small>${esc(m.sub)}</small></span></span><span class="end pset"><button class="btn sm ghost" data-act="priceDn" data-a="${j.id}" ${k <= 0 ? 'disabled' : ''}>−</button><b class="${pm > 1 ? 'hi' : pm < 1 ? 'lo' : ''}">$${fmt(Math.round(fair * pm))}</b><button class="btn sm ghost" data-act="priceUp" data-a="${j.id}" ${k >= PSTEPS.length - 1 ? 'disabled' : ''}>+</button></span></div>`; }).join('')}</div>
+  <div class="acts"><button class="btn ghost wide sm" data-act="priceReset">Set all back to fair</button></div>`;
+}
+function priceStep(id, d) { const pm = priceMult(id); let k = PSTEPS.indexOf(pm); if (k < 0) k = PSTEPS.indexOf(1); k = clamp(k + d, 0, PSTEPS.length - 1); if (PSTEPS[k] === 1) delete S.prices[id]; else S.prices[id] = PSTEPS[k]; AU.click(); renderSheet(); saveSoon(); }
+ACTS.priceUp = (id) => priceStep(id, 1);
+ACTS.priceDn = (id) => priceStep(id, -1);
+ACTS.priceReset = () => { S.prices = {}; AU.click(); renderSheet(); saveSoon(); };
+function openReviews(tab = 'rev') { openSheet('Reviews', (t) => reviewsView(t), { tabs: [['rev', 'Reviews'], ['prices', 'Prices']], tab, tall: true }); }
+ACTS.openReviews = () => openReviews('rev');
+ACTS.openPrices = () => openReviews('prices');
+
 /* ------------------------------------------------------------------ car show */
 // each show has a theme the judges are looking for; a new one rolls in every 2 hours and you get one entry per show
 const SHOW_EVERY = 2 * 3600e3;
@@ -5781,6 +5898,7 @@ ACTS.claimGoal = (id) => {
   refreshGoalDot(); renderSheet(); saveSoon();
 };
 $('#friendsBtn').onclick = () => { AU.init(); AU.click(); openFriends(); };
+$('#revBtn').onclick = () => { AU.init(); AU.click(); openReviews('rev'); };
 bindActions($('#visitBar'));
 $('#goalBtn').onclick = () => { AU.init(); AU.click(); openGoals(); };
 

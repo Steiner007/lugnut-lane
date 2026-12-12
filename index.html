@@ -38,7 +38,7 @@
   window.addEventListener('orientationchange', function () { setTimeout(apply, 300); });
 })();
 </script>
-<link rel="stylesheet" href="style.css?v=20261215z">
+<link rel="stylesheet" href="style.css?v=20261216a">
 </head>
 <body>
 <div id="app">
@@ -57,6 +57,7 @@
     <button id="menuBtn" class="iconbtn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
   </header>
 
+  <button id="revBtn" class="revChip" hidden aria-label="Reviews"><i>★</i><b id="revAvg">–</b></button>
   <div id="hint" hidden></div>
 
   <nav id="nav">
@@ -133,7 +134,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.182.0/examples/jsm/"}}</script>
 <script src="firebase-config.js"></script>
 <script src="net-shim.js?v=20261210"></script>
-<script type="module" src="game.js?v=20261215z"></script>
+<script type="module" src="game.js?v=20261216a"></script>
 <script src="pwa.js?v=20261210"></script>
 </body>
 </html>
