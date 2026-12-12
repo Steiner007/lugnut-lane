@@ -859,3 +859,30 @@ body.previewing #sheet,body.previewing #nav,body.previewing #hud,body.previewing
 .tag.vip{background:#d4a017;color:#3a2a00}
 .vipMini{background:#d4a017;color:#3a2a00;border-radius:99px;padding:1px 5px;font:900 9px/1.3 system-ui,sans-serif;margin-right:4px;letter-spacing:.05em}
 #verBtn{position:absolute;left:50%;bottom:calc(var(--sb,0px) + 150px);transform:translateX(-50%);z-index:40;white-space:nowrap;animation:vipBob 1.6s ease-in-out infinite;box-shadow:0 4px 0 var(--ink),0 0 18px #ffd34d88}
+/* Lugnut Casino */
+.rcType.casIc{font:22px/1 system-ui,sans-serif;text-shadow:none}
+.casChips{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.casChip{min-width:52px;padding:7px 8px;border-radius:999px;border:2.5px dashed #fff;background:#2f9e57;color:#fff;font:400 13px Bungee,sans-serif;box-shadow:0 0 0 2.5px var(--ink),0 3px 0 2px var(--ink)}
+.casChip.on{background:#e2483d;transform:translateY(-2px) scale(1.06)}
+.casChip:disabled{opacity:.5}
+.casMsg{text-align:center;font-weight:800;margin:8px 0 2px;min-height:1.4em}
+.casMsg.good{color:#2f9e57}.casMsg.bad{color:#c43a2f}
+.slotBox{position:relative;display:flex;gap:8px;justify-content:center;padding:12px;border-radius:18px;background:linear-gradient(#ffcf3d,#e8a317);border:3px solid var(--ink);box-shadow:inset 0 3px 0 rgba(255,255,255,.5),0 5px 0 var(--ink)}
+.reel{width:min(22vw,84px);height:min(22vw,84px);overflow:hidden;border-radius:12px;background:#fff;border:3px solid var(--ink);box-shadow:inset 0 6px 8px rgba(0,0,0,.18),inset 0 -6px 8px rgba(0,0,0,.18)}
+.reel .strip{display:flex;flex-direction:column}
+.reel .strip span{height:min(22vw,84px);flex:none;display:grid;place-items:center;font:min(12vw,46px)/1 system-ui,sans-serif}
+.slotBox.cwin{animation:slotWin .5s ease 3}
+.slotBox.cbig{animation:slotWin .35s ease 8;background:linear-gradient(#fff07a,#ffb800)}
+@keyframes slotWin{50%{transform:scale(1.04);box-shadow:inset 0 3px 0 rgba(255,255,255,.5),0 5px 0 var(--ink),0 0 26px 6px #ffe36b}}
+.slotPays{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:center;font-size:12px;opacity:.85;margin:4px 0}
+.slotPays b{font-weight:900}
+.bjHand{margin:6px 0}.bjHand small{display:block;font-weight:800;opacity:.7;margin-bottom:3px}
+.bjHand .bjCards{display:flex;gap:6px;min-height:76px}
+.bjc{width:52px;height:74px;border-radius:9px;background:#fff;border:2.5px solid var(--ink);box-shadow:0 3px 0 var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#1c2433;animation:dealIn .32s cubic-bezier(.2,.8,.3,1.2) both;animation-delay:calc(var(--i) * 60ms)}
+.bjc b{font:400 20px Bungee,sans-serif;line-height:1}.bjc i{font-style:normal;font-size:22px;line-height:1}
+.bjc.cred{color:#d12f2f}
+.bjc.cback{background:repeating-linear-gradient(45deg,#e2483d 0 6px,#c43a2f 6px 12px)}
+@keyframes dealIn{from{transform:translate(40px,-30px) rotate(12deg);opacity:0}}
+.cwheelBox{position:relative;width:min(72vw,280px);aspect-ratio:1;margin:6px auto}
+.cwheel{width:100%;height:100%}.cwheel svg{width:100%;height:100%;display:block;filter:drop-shadow(0 5px 0 var(--ink))}
+.cwheelPin{position:absolute;left:50%;top:-8px;width:0;height:0;margin-left:-13px;border:13px solid transparent;border-top:24px solid #e2483d;z-index:2;filter:drop-shadow(0 2px 0 var(--ink))}

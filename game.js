@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
-} from './data.js?v=20261216j';
-import * as RP from './race.js?v=20261216j';
+} from './data.js?v=20261216k';
+import * as RP from './race.js?v=20261216k';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -190,6 +190,7 @@ function sanitize(s) {
   s.stats = Object.assign(f.stats, s.stats || {}); s.fuel = Object.assign(f.fuel, s.fuel || {}); s.daily = Object.assign(f.daily, s.daily || {});
   s.stats.half = Number(s.stats.half) > 5 && Number(s.stats.half) < 90 ? Number(s.stats.half) : null;
   if (typeof s.vipNext !== 'number' || !isFinite(s.vipNext)) s.vipNext = 0;
+  s.casino = { day: s.casino && typeof s.casino.day === 'string' ? s.casino.day.slice(0, 12) : '', plays: Math.max(0, Math.floor(num(s.casino && s.casino.plays, 0))), net: num(s.casino && s.casino.net, 0) };
   if (!Array.isArray(s.bays) || !s.bays.length) s.bays = f.bays;
   s.bays = s.bays.slice(0, BAY_PRICES.length + 2).map((b) => {
     const o = { job: b && b.job && jobById(b.job.id) && Number.isFinite(b.job.end) ? b.job : null, crew: b && typeof b.crew === 'string' ? b.crew : null, repeat: b && typeof b.repeat === 'string' && jobById(b.repeat) ? b.repeat : null, cash: null };
@@ -5153,7 +5154,7 @@ function raceView(tab) {
   if (tab === 'games') return `${top}<div class="sec">Mini games</div><div class="list">
     <div class="row rcRow"><span class="rcType" style="--rt:var(--red)">${ICON.flag}</span><span class="mid"><b>Tap Sprint</b><small>Tap fast to beat two rivals. Uses 1 fuel.</small></span><span class="end"><button class="btn sm gold" data-act="sprintPick" ${away ? 'disabled' : ''}>Play</button></span></div>
     ${showRow(away)}
-    </div>${cashSection(car, away)}`;
+    </div>${casinoRows(away)}${cashSection(car, away)}`;
   const open = RACE_TIERS.filter((t) => t.l <= S.level), locked = RACE_TIERS.filter((t) => t.l > S.level);
   const nextLock = locked[0];
   return `${top}
@@ -5171,6 +5172,158 @@ function friendRaceSection() {
   const ghosts = gh.length ? `<div class="list">${gh.sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 20).map((p) => { const car = cleanCar(p.cars[0]); const cd = carDef(car.id); return `<div class="row"><span class="ic"><span class="sw" style="width:30px;height:30px;border-radius:9px;background:${car.paint}"></span></span><span class="mid"><b>${esc(nameOf(p.uid))}</b><small>${esc(cd.name)} · PI ${carStats(car).pi}</small></span><span class="end"><button class="btn sm red" data-act="ghost" data-a="${esc(p.uid)}">Race</button></span></div>`; }).join('')}</div>` : `<div class="empty">No friends' cars to race yet.</div>`;
   return `<div class="sec">Playing now</div><p class="note">Live drag race. No fuel needed, the winner takes the purse.</p>${live}<div class="sec">Race a friend's car</div><p class="note">The computer drives their race car. Uses 1 fuel.</p>${ghosts}`;
 }
+/* ---- Lugnut Casino: slots, blackjack and a daily prize wheel. In-game cash and gems only, never real money. */
+const $$q = (s) => [...document.querySelectorAll(s)];
+const CASINO_LEVEL = 3;
+const CAS = { bet: 0, busy: false, bj: null };
+const casMaxBet = () => Math.max(100, S.level * 250);
+const CAS_CHIPS = [25, 100, 500, 2500, 10000, 50000];
+const casChips = () => CAS_CHIPS.filter((c) => c <= casMaxBet());
+function casBet() { const ch = casChips(); if (!CAS.bet || !ch.includes(CAS.bet)) CAS.bet = ch[Math.min(1, ch.length - 1)]; return CAS.bet; }
+function casChipRow(act) {
+  return `<div class="casChips">${casChips().map((c) => `<button class="casChip ${c === casBet() ? 'on' : ''}" data-act="${act}" data-a="${c}" ${CAS.busy ? 'disabled' : ''}>$${c >= 1000 ? c / 1000 + 'k' : c}</button>`).join('')}</div>`;
+}
+function casNote(won) { S.casino.plays++; S.casino.net += won; saveSoon(); }
+function casinoRows(away) {
+  if (S.level < CASINO_LEVEL) return `<div class="row lock rcRow"><span class="rcType" style="--rt:#d4a017">${ICON.star}</span><span class="mid"><b>Lugnut Casino</b><small>Opens at level ${CASINO_LEVEL}</small></span><span class="end"><span class="tag t">Lv ${CASINO_LEVEL}</span></span></div>`;
+  const spun = S.casino.day === todayStr();
+  return `<div class="sec">Lugnut Casino</div><p class="note">Play for in-game cash. Bets go up to $${fmt(casMaxBet())} at your level.</p><div class="list">
+    <div class="row rcRow"><span class="rcType casIc" style="--rt:#d4a017">🎰</span><span class="mid"><b>Parts Slots</b><small>Line up three of a kind. Three gems pays 400 times your bet.</small></span><span class="end"><button class="btn sm gold" data-act="casSlots">Play</button></span></div>
+    <div class="row rcRow"><span class="rcType casIc" style="--rt:#2f9e57">🃏</span><span class="mid"><b>Blackjack</b><small>Beat the dealer to 21. Blackjack pays 3 to 2.</small></span><span class="end"><button class="btn sm gold" data-act="casBj">Play</button></span></div>
+    <div class="row rcRow ${spun ? 'done' : ''}"><span class="rcType casIc" style="--rt:#e2483d">🎡</span><span class="mid"><b>Prize Wheel</b><small>${spun ? `Spun today · next free spin tomorrow` : 'One free spin a day for cash or gems.'}</small></span><span class="end">${spun ? '<span class="tag x">Done</span>' : '<button class="btn sm gold" data-act="casWheel">Spin</button>'}</span></div>
+  </div>`;
+}
+
+/* slots */
+const SLOT_SYM = [['🔩', 7, 6], ['🔧', 5, 12], ['🛞', 4, 18], ['⛽', 2.5, 35], ['🏁', 1.2, 90], ['💎', 0.3, 400]];
+const SLOT_W = SLOT_SYM.reduce((a, s) => a + s[1], 0);
+function slotRoll() { let r = Math.random() * SLOT_W; for (let i = 0; i < SLOT_SYM.length; i++) { r -= SLOT_SYM[i][1]; if (r <= 0) return i; } return 0; }
+function slotPay(a, b, c) { // multiplier of the bet: 3 of a kind, first two match, or two gems
+  if (a === b && b === c) return SLOT_SYM[a][2];
+  if (a === b) return 1.2;
+  if ([a, b, c].filter((x) => x === 5).length === 2) return 5;
+  return 0;
+}
+function slotsModal(msg = 'Pick a bet and pull.') {
+  const st = CAS.slots || (CAS.slots = [0, 1, 2]);
+  modal(`<h3>Parts Slots</h3><div class="slotBox"><div class="slotWin"></div>${st.map((s, i) => `<div class="reel" data-r="${i}"><div class="strip"><span>${SLOT_SYM[s][0]}</span></div></div>`).join('')}</div>
+    <p class="casMsg">${esc(msg)}</p>${casChipRow('casSlotBet')}
+    <div class="slotPays">${SLOT_SYM.slice().reverse().map((s) => `<span>${s[0]}${s[0]}${s[0]} <b>×${s[2]}</b></span>`).join('')}<span>💎💎 <b>×5</b></span><span>first two match <b>×1.2</b></span></div>
+    <div class="acts"><button class="btn ghost" data-act="closeModal" ${CAS.busy ? 'disabled' : ''}>Leave</button><button class="btn gold" data-act="casPull" ${CAS.busy ? 'disabled' : ''}>Pull · $${fmt(casBet())}</button></div>`);
+}
+ACTS.casSlots = () => { AU.click(); CAS.busy = false; slotsModal(); };
+ACTS.casSlotBet = (a) => { CAS.bet = Number(a) || CAS.bet; AU.click(); slotsModal(); };
+ACTS.casPull = async () => {
+  if (CAS.busy) return; const bet = casBet(); if (!spend(bet)) return;
+  CAS.busy = true; $('#modal').dataset.lock = '1';
+  const res = [slotRoll(), slotRoll(), slotRoll()];
+  $$q('#modalCard .acts button, #modalCard .casChip').forEach((b) => { b.disabled = true; });
+  $('#modalCard .casMsg').textContent = 'Spinning…';
+  const reels = $$q('#modalCard .reel');
+  reels.forEach((rl, i) => {
+    const strip = rl.querySelector('.strip'), n = 14 + i * 5, cur = CAS.slots[i];
+    let h = `<span>${SLOT_SYM[cur][0]}</span>`; for (let k = 0; k < n; k++) h += `<span>${SLOT_SYM[k === n - 1 ? res[i] : slotRoll()][0]}</span>`;
+    strip.innerHTML = h; strip.style.transition = 'none'; strip.style.transform = 'translateY(0)';
+    strip.getBoundingClientRect();
+    strip.style.transition = `transform ${0.9 + i * 0.45}s cubic-bezier(.2,.7,.25,1.08)`; strip.style.transform = `translateY(-${n * 100 / (n + 1)}%)`;
+    setTimeout(() => { AU.ratchet(1); buzz(8); }, (0.9 + i * 0.45) * 1000);
+  });
+  AU.ratchet(6);
+  await sleep(2000);
+  CAS.slots = res; const m = slotPay(...res), won = Math.round(bet * m);
+  if (won) addCoins(won, { x: innerWidth / 2, y: innerHeight * 0.4 });
+  casNote(won - bet); CAS.busy = false; delete $('#modal').dataset.lock;
+  if ($('#modal').hidden || !$('#modalCard .slotBox')) return;
+  const big = m >= 30;
+  slotsModal(won ? (big ? `JACKPOT! You won $${fmt(won)}` : `You won $${fmt(won)}`) : 'No match. Pull again?');
+  if (won) { $('#modalCard .slotBox').classList.add(big ? 'cbig' : 'cwin'); if (big) { AU.levelUp(); confetti(60); } else AU.bigCoin(); } else AU.error();
+};
+
+/* blackjack: dealer stands on all 17s, blackjack pays 3:2, double on the first two cards */
+const BJ_SUITS = ['♠', '♥', '♦', '♣'], BJ_RANK = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+function bjDraw() { return { r: BJ_RANK[Math.floor(Math.random() * 13)], s: BJ_SUITS[Math.floor(Math.random() * 4)] }; }
+function bjVal(h) { let t = 0, a = 0; for (const c of h) { if (c.r === 'A') { a++; t += 11; } else t += 'JQK'.includes(c.r) || c.r === '10' ? 10 : Number(c.r); } while (t > 21 && a) { t -= 10; a--; } return t; }
+const bjCard = (c, i, hide) => hide ? `<span class="bjc cback" style="--i:${i}"></span>` : `<span class="bjc ${'♥♦'.includes(c.s) ? 'cred' : ''}" style="--i:${i}"><b>${c.r}</b><i>${c.s}</i></span>`;
+function bjModal(msg) {
+  const g = CAS.bj;
+  if (!g) {
+    modal(`<h3>Blackjack</h3><p class="casMsg">${esc(msg || 'Pick a bet and deal.')}</p>${casChipRow('casBjBet')}<p class="note">Dealer stands on 17. You can double on your first two cards.</p>
+      <div class="acts"><button class="btn ghost" data-act="closeModal">Leave</button><button class="btn gold" data-act="casDeal">Deal · $${fmt(casBet())}</button></div>`);
+    return;
+  }
+  const hide = !g.done;
+  modal(`<h3>Blackjack · $${fmt(g.bet)}</h3>
+    <div class="bjHand"><small>Dealer${hide ? '' : ` · ${bjVal(g.d)}`}</small><div class="bjCards">${g.d.map((c, i) => bjCard(c, i, hide && i === 1)).join('')}</div></div>
+    <div class="bjHand"><small>You · ${bjVal(g.p)}</small><div class="bjCards">${g.p.map((c, i) => bjCard(c, i)).join('')}</div></div>
+    <p class="casMsg ${g.res || ''}">${esc(msg || 'Hit or stand?')}</p>
+    ${g.done ? `${casChipRow('casBjBet')}<div class="acts"><button class="btn ghost" data-act="casBjLeave">Leave</button><button class="btn gold" data-act="casDeal">Deal again · $${fmt(casBet())}</button></div>`
+      : `<div class="acts"><button class="btn ghost" data-act="casStand">Stand</button>${g.p.length === 2 && S.coins >= g.bet ? `<button class="btn" data-act="casDouble">Double</button>` : ''}<button class="btn gold" data-act="casHit">Hit</button></div>`}`);
+  $('#modal').dataset.lock = g.done ? '' : '1'; if (g.done) delete $('#modal').dataset.lock;
+}
+ACTS.casBj = () => { AU.click(); CAS.bj = null; bjModal(); };
+ACTS.casBjBet = (a) => { CAS.bet = Number(a) || CAS.bet; AU.click(); if (CAS.bj && CAS.bj.done) CAS.bj = null; bjModal(); };
+ACTS.casBjLeave = () => { CAS.bj = null; closeModal(); };
+ACTS.casDeal = () => {
+  if (CAS.bj && !CAS.bj.done) return; const bet = casBet(); if (!spend(bet)) return;
+  AU.click(); CAS.bj = { bet, p: [bjDraw(), bjDraw()], d: [bjDraw(), bjDraw()], done: false };
+  const g = CAS.bj, pb = bjVal(g.p) === 21, db = bjVal(g.d) === 21;
+  if (pb || db) return bjEnd(pb && db ? 'push' : pb ? 'bj' : 'lose');
+  bjModal();
+};
+ACTS.casHit = () => { const g = CAS.bj; if (!g || g.done) return; AU.click(); g.p.push(bjDraw()); const v = bjVal(g.p); if (v > 21) return bjEnd('bust'); if (v === 21) return bjDealer(); bjModal(); };
+ACTS.casStand = () => { if (CAS.bj && !CAS.bj.done) bjDealer(); };
+ACTS.casDouble = () => { const g = CAS.bj; if (!g || g.done || g.p.length !== 2 || !spend(g.bet)) return; g.bet *= 2; g.p.push(bjDraw()); if (bjVal(g.p) > 21) return bjEnd('bust'); bjDealer(); };
+function bjDealer() { const g = CAS.bj; while (bjVal(g.d) < 17) g.d.push(bjDraw()); const p = bjVal(g.p), d = bjVal(g.d); bjEnd(d > 21 || p > d ? 'win' : p === d ? 'push' : 'lose'); }
+function bjEnd(r) {
+  const g = CAS.bj; g.done = true; const pay = { bj: 2.5, win: 2, push: 1 }[r] || 0, won = Math.round(g.bet * pay);
+  if (won) addCoins(won, { x: innerWidth / 2, y: innerHeight * 0.45 }); casNote(won - g.bet);
+  g.res = won > g.bet ? 'good' : won === g.bet ? '' : 'bad';
+  const msg = { bj: `Blackjack! You won $${fmt(won)}`, win: bjVal(g.d) > 21 ? `Dealer busts! You won $${fmt(won)}` : `You win $${fmt(won)}`, push: 'Push. Your bet comes back.', lose: bjVal(g.d) === 21 && g.d.length === 2 ? 'Dealer has blackjack.' : 'Dealer wins.', bust: 'Bust! Over 21.' }[r];
+  if (r === 'bj') { AU.levelUp(); confetti(40); } else if (r === 'win') AU.bigCoin(); else if (r !== 'push') AU.error();
+  bjModal(msg);
+}
+
+/* daily prize wheel */
+function wheelSegs() {
+  const b = Math.round((150 + S.level * 60) / 10) * 10;
+  return [{ t: '$' + fmt(b), c: b, w: 3, col: '#4cc276' }, { t: '2 💎', g: 2, w: 2, col: '#3cc8ff' }, { t: '$' + fmt(b * 2), c: b * 2, w: 2.2, col: '#ffcf3d' }, { t: '$' + fmt(b * 1.5), c: b * 1.5, w: 2.6, col: '#ff8a3d' },
+    { t: '5 💎', g: 5, w: 1, col: '#a35bd6' }, { t: '$' + fmt(b * 3), c: b * 3, w: 1.4, col: '#e2483d' }, { t: '$' + fmt(b), c: b, w: 3, col: '#4cc276' }, { t: 'JACKPOT $' + fmt(b * 10), c: b * 10, w: 0.4, col: '#1c2433', big: 1 }];
+}
+function wheelSvg(segs) {
+  const tot = segs.reduce((a, s) => a + s.w, 0); let a0 = -Math.PI / 2, out = '';
+  segs.forEach((s) => { const a1 = a0 + (s.w / tot) * Math.PI * 2, lg = a1 - a0 > Math.PI ? 1 : 0, p = (a) => `${(100 + 96 * Math.cos(a)).toFixed(1)} ${(100 + 96 * Math.sin(a)).toFixed(1)}`, mid = (a0 + a1) / 2;
+    out += `<path d="M100 100 L${p(a0)} A96 96 0 ${lg} 1 ${p(a1)}Z" fill="${s.col}" stroke="#1c2433" stroke-width="2.5"/>`;
+    out += `<text x="${(100 + 62 * Math.cos(mid)).toFixed(1)}" y="${(100 + 62 * Math.sin(mid)).toFixed(1)}" transform="rotate(${(mid * 180 / Math.PI + (Math.cos(mid) < -0.01 ? 180 : 0)).toFixed(1)} ${(100 + 62 * Math.cos(mid)).toFixed(1)} ${(100 + 62 * Math.sin(mid)).toFixed(1)})" font-size="${s.big ? 8.5 : 12}" fill="#fff" stroke="#1c2433" stroke-width="2.6" paint-order="stroke" text-anchor="middle" dominant-baseline="middle" font-family="Bungee,sans-serif">${s.t}</text>`;
+    s.a0 = a0; s.a1 = a1; a0 = a1; });
+  return `<svg viewBox="0 0 200 200">${out}<circle cx="100" cy="100" r="13" fill="#fff" stroke="#1c2433" stroke-width="3"/></svg>`;
+}
+ACTS.casWheel = () => {
+  if (S.casino.day === todayStr()) { toast('You already spun today. Come back tomorrow.'); return; }
+  AU.click(); const segs = wheelSegs();
+  modal(`<h3>Prize Wheel</h3><div class="cwheelBox"><div class="cwheelPin"></div><div class="cwheel">${wheelSvg(segs)}</div></div><p class="casMsg">One free spin a day.</p><div class="acts"><button class="btn ghost" data-act="closeModal">Later</button><button class="btn gold" data-act="casSpin">Spin!</button></div>`);
+  CAS.segs = segs;
+};
+ACTS.casSpin = async () => {
+  if (CAS.busy || S.casino.day === todayStr()) return; const segs = CAS.segs; if (!segs) return;
+  CAS.busy = true; S.casino.day = todayStr(); saveSoon(); $('#modal').dataset.lock = '1';
+  $$q('#modalCard .acts button').forEach((b) => { b.disabled = true; });
+  const tot = segs.reduce((a, s) => a + s.w, 0); let r = Math.random() * tot, pick = segs[0];
+  for (const s of segs) { r -= s.w; if (r <= 0) { pick = s; break; } }
+  const at = pick.a0 + (pick.a1 - pick.a0) * (0.2 + Math.random() * 0.6); // land inside the slice, under the pin at the top
+  const deg = 360 * 6 + (-90 - (at * 180) / Math.PI);
+  const wh = $('#modalCard .cwheel'); wh.style.transition = 'transform 4.2s cubic-bezier(.12,.75,.18,1)'; wh.style.transform = `rotate(${deg}deg)`;
+  for (let i = 0; i < 22; i++) setTimeout(() => AU.tone && AU.tone(1400, 0.02, 'square', 0.03), i * i * 8.5);
+  await sleep(4400);
+  CAS.busy = false; delete $('#modal').dataset.lock;
+  if (pick.c) addCoins(pick.c, { x: innerWidth / 2, y: innerHeight * 0.4 }); if (pick.g) { S.gems += pick.g; bumpHud(); }
+  if (pick.big) { AU.levelUp(); confetti(70); } else AU.bigCoin();
+  saveSoon();
+  if ($('#modal').hidden || !$('#modalCard .cwheelBox')) { toast(`Prize Wheel: ${pick.c ? '$' + fmt(pick.c) : pick.g + ' gems'}`, 'good'); return; }
+  $('#modalCard .casMsg').textContent = pick.big ? `JACKPOT! $${fmt(pick.c)}` : `You won ${pick.c ? '$' + fmt(pick.c) : pick.g + ' gems'}!`;
+  $('#modalCard .acts').innerHTML = '<button class="btn gold" data-act="closeModal">Sweet!</button>'; bindActions($('#modalCard .acts'));
+  if (!$('#sheet').hidden && raceTab === 'games') renderSheet();
+};
+
 /* ---- cash runs: race again and again for coins. No fuel, no entry fee, a win pays CASH_CUT of the purse */
 const CASH_CUT = 0.6;
 const cashPay = (t) => Math.round(t.purse * CASH_CUT / 10) * 10;
