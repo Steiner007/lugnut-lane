@@ -886,3 +886,5 @@ body.previewing #sheet,body.previewing #nav,body.previewing #hud,body.previewing
 .cwheelBox{position:relative;width:min(72vw,280px);aspect-ratio:1;margin:6px auto}
 .cwheel{width:100%;height:100%}.cwheel svg{width:100%;height:100%;display:block;filter:drop-shadow(0 5px 0 var(--ink))}
 .cwheelPin{position:absolute;left:50%;top:-8px;width:0;height:0;margin-left:-13px;border:13px solid transparent;border-top:24px solid #e2483d;z-index:2;filter:drop-shadow(0 2px 0 var(--ink))}
+.reel.tease{animation:tease .25s ease-in-out infinite alternate;border-color:#e2483d}
+@keyframes tease{to{box-shadow:inset 0 6px 8px rgba(0,0,0,.18),inset 0 -6px 8px rgba(0,0,0,.18),0 0 14px 4px #ffe36b}}

@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
-} from './data.js?v=20261216l';
-import * as RP from './race.js?v=20261216l';
+} from './data.js?v=20261216m';
+import * as RP from './race.js?v=20261216m';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -5224,17 +5224,19 @@ ACTS.casPull = async () => {
   const res = [slotRoll(), slotRoll(), slotRoll()];
   $$q('#modalCard .acts button, #modalCard .casChip').forEach((b) => { b.disabled = true; });
   $('#modalCard .casMsg').textContent = 'Spinning…';
-  const reels = $$q('#modalCard .reel');
+  const reels = $$q('#modalCard .reel'), tease = res[0] === res[1]; // first two match: the last reel takes its time
+  const dur = (i) => 0.9 + i * 0.45 + (tease && i === 2 ? 1.1 : 0);
+  if (tease) { setTimeout(() => { reels[2] && reels[2].classList.add('tease'); for (let k = 0; k < 8; k++) AU.tone(440 + k * 70, 0.09, 'triangle', 0.06, k * 0.13); }, 1400); }
   reels.forEach((rl, i) => {
-    const strip = rl.querySelector('.strip'), n = 14 + i * 5, cur = CAS.slots[i];
+    const strip = rl.querySelector('.strip'), n = 14 + i * 5 + (tease && i === 2 ? 10 : 0), cur = CAS.slots[i];
     let h = `<span>${SLOT_SYM[cur][0]}</span>`; for (let k = 0; k < n; k++) h += `<span>${SLOT_SYM[k === n - 1 ? res[i] : slotRoll()][0]}</span>`;
     strip.innerHTML = h; strip.style.transition = 'none'; strip.style.transform = 'translateY(0)';
     strip.getBoundingClientRect();
-    strip.style.transition = `transform ${0.9 + i * 0.45}s cubic-bezier(.2,.7,.25,1.08)`; strip.style.transform = `translateY(-${n * 100 / (n + 1)}%)`;
-    setTimeout(() => { AU.ratchet(1); buzz(8); }, (0.9 + i * 0.45) * 1000);
+    strip.style.transition = `transform ${dur(i)}s cubic-bezier(.2,.7,.25,1.08)`; strip.style.transform = `translateY(-${n * 100 / (n + 1)}%)`;
+    setTimeout(() => { AU.ratchet(1); buzz(8); }, dur(i) * 1000);
   });
   AU.ratchet(6);
-  await sleep(2000);
+  await sleep(dur(2) * 1000 + 200);
   CAS.slots = res; const m = slotPay(...res), won = Math.round(bet * m);
   if (won) addCoins(won, { x: innerWidth / 2, y: innerHeight * 0.4 });
   casNote(won - bet); CAS.busy = false; delete $('#modal').dataset.lock;
