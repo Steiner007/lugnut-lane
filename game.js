@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217q';
-import * as RP from './race.js?v=20261217q';
+} from './data.js?v=20261217r';
+import * as RP from './race.js?v=20261217r';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -7367,7 +7367,7 @@ function cvOffers() { // the same three offers for everyone on a given day: one 
 const cvTotal = (x) => Math.max(x.mine, CV.totals[x.code] || 0);
 const cvFull = (x) => cvTotal(x) >= cvTpl(x.id).goal;
 const cvLive = (x) => !x.claimed && now() < x.end && !cvFull(x);
-function cvReady() { return S && S.cv ? S.cv.list.filter((x) => !x.claimed && cvFull(x) && x.mine > 0).length + (NET.ready ? (S.cvInv || []).length : 0) : 0; }
+function cvReady() { return S && S.cv ? S.cv.list.filter((x) => !x.claimed && cvFull(x)).length + (NET.ready ? (S.cvInv || []).length : 0) : 0; }
 function cvPerkText(p) { return p.car ? `a free ${carDef(p.car).name}` : p.gems ? `${p.gems} gems` : p.part ? `the ${BLACK_MARKET[p.part].name} part` : ''; }
 function cvRefresh() { refreshNavDots(); if (UI.view && UI.view.title === 'Road Trips' && UI.view.tab === 'convoy' && !UI.pressing) renderSheet(); }
 function cvWatch(x) {
@@ -7378,7 +7378,7 @@ function cvWatch(x) {
       snap.docs.forEach((d) => { const v = d.data(); const n = clamp(Math.floor(Number(v && v.n) || 0), 0, 99999); total += n; parts.push({ uid: d.id, n }); });
       const was = cvFull(x); CV.totals[x.code] = total; CV.roster[x.code] = parts.sort((a, b) => b.n - a.n);
       resolveNames(parts.map((q) => q.uid));
-      if (!was && cvFull(x) && x.mine > 0 && !x.claimed) cvFilled(x);
+      if (!was && cvFull(x) && !x.claimed && GFX.booted) cvFilled(x);
       cvRefresh();
     }, () => { delete CV.subs[x.code]; });
   } catch (e) { /* bad path or no db */ }
@@ -7406,18 +7406,20 @@ function cvOnJob() {
 function cvRow(x) {
   const t = cvTpl(x.id), total = cvTotal(x), full = total >= t.goal, ended = !full && now() >= x.end;
   const left = Math.max(0, (x.end - now()) / 1000);
-  const roster = (CV.roster[x.code] || []).filter((q) => q.n > 0).slice(0, 4).map((q) => `${esc(q.uid === NET.me ? 'You' : nameOf(q.uid))} ${q.n}`).join(' · ');
+  const team = (CV.roster[x.code] || []).slice(); if (!team.some((q) => q.uid === NET.me)) team.push({ uid: NET.me, n: x.mine });
+  const roster = team.sort((a, b) => b.n - a.n).slice(0, 6).map((q) => `${esc(q.uid === NET.me ? 'You' : nameOf(q.uid))} ${q.n}`).join(' · ');
   let act = '';
   if (x.claimed) act = `<span class="tag">Collected</span>`;
-  else if (full) act = x.mine > 0 ? `<button class="btn sm gold" data-act="cvClaim" data-a="${x.code}">Collect</button>` : `<span class="tag">Filled by friends</span>`;
+  else if (full) act = `<button class="btn sm gold" data-act="cvClaim" data-a="${x.code}">Collect</button>`;
   else if (ended) act = `<button class="btn sm ghost" data-act="cvDrop" data-a="${x.code}">Remove</button>`;
   else if (t.kind === 'build') act = `<button class="btn sm" data-act="cvSend" data-a="${x.code}">Send a car</button>`;
   else if (t.kind === 'custom') act = S.order && S.order.cv === x.code ? `<button class="btn sm" data-act="cvBuild" data-a="${x.code}">Build it</button>` : `<span class="tag">Cars arrive out front</span>`;
   const how = t.kind === 'build' ? `Send: ${[...new Set(t.models)].map((m) => carNameFor(m)).join(', ')}. You get 80% of each car's dealer price back.` : t.kind === 'repair' ? 'Every bay job you finish counts.' : `Their cars pull up out front now and then. Build "${ORDERS[t.order].text}" Parts are free.`;
-  return `<div class="row ${full && !x.claimed ? 'sel' : ''}"><span class="ic">${ICON.car}</span><span class="mid"><b>${esc(t.who)}</b><small>${total} / ${t.goal} · ${full ? 'Full!' : ended ? 'Time ran out' : `${fmtT(left)} left`} · you sent ${x.mine}</small>
+  return `<div class="row ${full && !x.claimed ? 'sel' : ''}"><span class="ic">${ICON.car}</span><span class="mid"><b>${esc(t.who)}</b><small>${full ? `<b class="cvDone">Full! Tap Collect for your reward</b>` : ended ? 'Time ran out' : `${total} of ${t.goal} · ${t.goal - total} more needed · ${fmtT(left)} left`}</small>
     <div class="progress"><b style="width:${clamp((total / t.goal) * 100, 0, 100)}%"></b></div>
-    <small>${esc(how)}</small>${roster ? `<small>Team: ${roster}</small>` : ''}
-    ${!x.claimed && !ended && NET.ready && !x.solo ? `<small>Code <b class="cvcode">${x.code}</b> <button class="btn sm ghost" data-act="cvInvite" data-a="${x.code}">Invite friends</button> <button class="btn sm ghost" data-act="chatCv" data-a="${x.code}">Chat</button></small>` : ''}</span>
+    <small class="cvPay">Pays everyone $${fmt(Math.round(t.coins * moneyMult()))} + ${esc(cvPerkText(t.perk))}</small>
+    ${full ? '' : `<small>${esc(how)}</small>`}${!x.solo && NET.ready ? `<small>Sent so far: ${roster}</small>` : ''}
+    ${!x.claimed && !ended && !full && NET.ready && !x.solo ? `<small>Code <b class="cvcode">${x.code}</b> <button class="btn sm ghost" data-act="cvInvite" data-a="${x.code}">Invite friends</button> <button class="btn sm ghost" data-act="chatCv" data-a="${x.code}">Chat</button></small>` : ''}</span>
     <span class="end">${act}</span></div>`;
 }
 function cvView() {
@@ -7429,14 +7431,14 @@ function cvView() {
     const lock = cvLevel(t) > S.level, have = mine.some((x) => x.id === t.id && cvLive(x));
     const what = t.kind === 'build' ? `${t.goal} vehicles (${[...new Set(t.models)].map((m) => carNameFor(m)).join(', ')})` : t.kind === 'repair' ? `${t.goal} bay jobs` : `${t.goal} custom ${carNameFor(ORDERS[t.order].model)}s`;
     return `<div class="row ${lock ? 'lock' : ''}"><span class="ic">${ICON.car}</span><span class="mid"><b>${esc(t.who)}</b>${lock ? `<small>Opens at level ${cvLevel(t)}</small>` : `<small>${esc(t.ask)}: ${what} in ${t.days === 1 ? '1 day' : t.days + ' days'}</small><small>Pays $${fmt(t.coins)} + ${esc(cvPerkText(t.perk))}</small>`}</span>
-      <span class="end">${lock ? `<span class="tag t">Lv ${cvLevel(t)}</span>` : have ? `<span class="tag">Running</span>` : `<button class="btn sm red" data-act="cvStart" data-a="${t.id}" ${running ? 'disabled' : ''}>Start</button>`}</span></div>`;
+      <span class="end">${lock ? `<span class="tag t">Lv ${cvLevel(t)}</span>` : have ? `<span class="tag">Running</span>` : running ? `<span class="tag">1 at a time</span>` : `<button class="btn sm red" data-act="cvStart" data-a="${t.id}">Start</button>`}</span></div>`;
   };
   const inv = (S.cvInv || []).filter((x) => !S.cv.list.some((c) => c.code === x.code));
   if (inv.length) resolveNames(inv.map((x) => x.from));
   const invHtml = inv.length && NET.ready ? `<div class="sec">Invites</div><div class="list">${inv.map((x) => `<div class="row sel"><span class="ic">${ICON.flag}</span><span class="mid"><b>${esc(nameOf(x.from))} wants your help</b><small>Convoy code ${x.code}</small></span><span class="end"><button class="btn sm gold" data-act="cvAccept" data-a="${x.code}">Join</button><button class="btn sm ghost" data-act="cvDecline" data-a="${x.code}">No thanks</button></span></div>`).join('')}</div>` : '';
   return `${invHtml}${mine.length ? `<div class="sec">Your convoys</div><div class="list">${mine.map(cvRow).join('')}</div>` : ''}
   <div class="sec">Convoy board · today</div>
-  <p class="note">Big jobs with a deadline. You can start one at a time${NET.ready ? ', and join as many of your friends\' convoys as you like. Share your code so friends can help' : ''}.</p>
+  <p class="note">Big jobs with a deadline. You can run one convoy of your own at a time${NET.ready ? ', and join as many of your friends\' convoys as you like. When a convoy fills up, everyone on the team collects the same reward' : ''}.</p>
   <div class="list">${[...offers].sort((a, b) => (cvLevel(a) > S.level) - (cvLevel(b) > S.level) || (cvLevel(a) > S.level ? cvLevel(a) - cvLevel(b) : 0)).map(offer).join('')}</div>
   ${NET.ready ? `<div class="sec">Team up</div><button class="btn wide ghost" data-act="cvJoinAsk">Join a friend's convoy with a code</button>` : ''}`;
 }
@@ -7477,8 +7479,10 @@ async function cvJoinCode(code) {
   const t = d && cvTpl(d.id);
   if (!t || !Number.isFinite(d.end)) { toast('No convoy with that code', 'bad'); AU.error(); return; }
   if (now() >= d.end) { toast('That convoy has ended', 'bad'); return; }
+  let got = 0; try { const ps = await NET.db.collection(`convoys/${code}/parts`).get(); ps.docs.forEach((q) => { got += clamp(Math.floor(Number(q.data().n) || 0), 0, 99999); }); } catch (e) { got = 0; }
+  if (got >= t.goal) { toast('That convoy is already full', 'bad'); AU.error(); return; }
   const x = { code, id: t.id, start: Number(d.start) || now(), end: d.end, mine: 0, claimed: false, owner: false };
-  S.cv.list.push(x); saveSoon(); closeModal(); cvWatch(x); AU.buy(); cvRefresh();
+  S.cv.list.push(x); saveSoon(); closeModal(); cvWatch(x); cvPush(x); AU.buy(); cvRefresh();
   toast(`You joined the ${t.who} convoy!`, 'good');
 }
 ACTS.cvDrop = (code) => { S.cv.list = S.cv.list.filter((x) => x.code !== code); if (CV.subs[code]) { CV.subs[code](); delete CV.subs[code]; } saveSoon(); cvRefresh(); };
@@ -7528,7 +7532,7 @@ function cvDeliverCustom() {
 }
 ACTS.cvBuildAgain = (code) => { closeModal(); ACTS.cvBuild(code); };
 ACTS.cvClaim = async (code) => {
-  const x = S.cv.list.find((q) => q.code === code); if (!x || x.claimed || !cvFull(x) || x.mine < 1) return; const t = cvTpl(x.id);
+  const x = S.cv.list.find((q) => q.code === code); if (!x || x.claimed || !cvFull(x)) return; const t = cvTpl(x.id);
   x.claimed = true; S.cv.done.push(code); S.cv.list = S.cv.list.filter((q) => q !== x); if (CV.subs[code]) { CV.subs[code](); delete CV.subs[code]; }
   S.stats.convoys = (S.stats.convoys || 0) + 1;
   const coins = Math.round(t.coins * moneyMult());
@@ -7538,7 +7542,7 @@ ACTS.cvClaim = async (code) => {
   if (t.perk.part) { if (S.bm.owned.includes(t.perk.part)) { addCoins(1500); extra = `1,500 coins (you already had the ${BLACK_MARKET[t.perk.part].name})`; } else { S.bm.owned.push(t.perk.part); extra = `the ${BLACK_MARKET[t.perk.part].name} part (fit it in My Cars, Tune)`; } }
   saveSoon(); closeSheet(); cvParade(t);
   if (t.perk.car) { extra = `a free ${carDef(t.perk.car).name}`; setTimeout(() => grantCar(t.perk.car, `Reward from the ${t.who} convoy`), 2600); }
-  modal(`<div class="burst">★</div><h3>${esc(t.who)} convoy done!</h3><p>Everyone who helped gets paid. You got $${fmt(coins)}${extra ? ` and ${esc(extra)}` : ''}.</p><div class="acts"><button class="btn" data-act="closeModal">Nice</button></div>`);
+  modal(`<div class="burst">★</div><h3>${esc(t.who)} convoy done!</h3><p>Everyone on the team gets paid. You got $${fmt(coins)}${extra ? ` and ${esc(extra)}` : ''}.</p><div class="acts"><button class="btn" data-act="closeModal">Nice</button></div>`);
   refreshNavDots();
 };
 // a line of trucks rolls past the shop when a convoy pays out
@@ -9949,6 +9953,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261217r', items: ['Convoys: everyone on a full convoy can collect', 'Convoy cards show the reward and who sent what', 'No invites on a full convoy, and full ones can\'t be joined', 'One convoy of your own at a time'] },
   { v: '20261217q', items: ['What\'s new list after each update', 'Prestige badge by your level. Tap it', 'Friends rank by prestige, then level', 'Leaderboard: Collection and Most taps', 'Front desk is gone. Its cost came back as cash', 'Worker stats count right, helpers get credit'] },
   { v: '20261217p', items: ['Fix my level button for old prestige runs', 'Idle workers help busy bays', 'Cleaner menu', 'New car looks: tint, trim, lights, camber', 'Two-tone roofs and 26 paints'] },
 ];

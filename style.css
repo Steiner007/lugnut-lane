@@ -1196,3 +1196,4 @@ body.vshop #ovBtn,body.vshop #rotBtn,body.vshop #labels,body.vshop #hint,body.vs
 .prRow .ic,.prNext .ic{width:40px;display:grid;place-items:center;background:none!important}
 .prNext{opacity:.55}
 .prB{display:block}
+.cvDone{color:#16907a}.cvPay{font-weight:800;color:var(--ink)}
