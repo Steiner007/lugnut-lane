@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
-} from './data.js?v=20261216s';
-import * as RP from './race.js?v=20261216s';
+} from './data.js?v=20261216t';
+import * as RP from './race.js?v=20261216t';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -190,7 +190,7 @@ function sanitize(s) {
   s.stats = Object.assign(f.stats, s.stats || {}); s.fuel = Object.assign(f.fuel, s.fuel || {}); s.daily = Object.assign(f.daily, s.daily || {});
   s.stats.half = Number(s.stats.half) > 5 && Number(s.stats.half) < 90 ? Number(s.stats.half) : null;
   if (typeof s.vipNext !== 'number' || !isFinite(s.vipNext)) s.vipNext = 0;
-  s.casino = { day: s.casino && typeof s.casino.day === 'string' ? s.casino.day.slice(0, 12) : '', plays: Math.max(0, Math.floor(num(s.casino && s.casino.plays, 0))), net: num(s.casino && s.casino.net, 0) };
+  s.casino = { day: s.casino && typeof s.casino.day === 'string' ? s.casino.day.slice(0, 12) : '', plays: Math.max(0, Math.floor(num(s.casino && s.casino.plays, 0))), net: num(s.casino && s.casino.net, 0), best: Math.max(0, num(s.casino && s.casino.best, 0)) };
   if (!Array.isArray(s.bays) || !s.bays.length) s.bays = f.bays;
   s.bays = s.bays.slice(0, BAY_PRICES.length + 2).map((b) => {
     const o = { job: b && b.job && jobById(b.job.id) && Number.isFinite(b.job.end) ? b.job : null, crew: b && typeof b.crew === 'string' ? b.crew : null, repeat: b && typeof b.repeat === 'string' && jobById(b.repeat) ? b.repeat : null, cash: null };
@@ -5203,11 +5203,11 @@ function casBet() { const ch = casChips(); if (!CAS.bet || !ch.includes(CAS.bet)
 function casChipRow(act) {
   return `<div class="casChips">${casChips().map((c) => `<button class="casChip ${c === casBet() ? 'on' : ''}" data-act="${act}" data-a="${c}" ${CAS.busy ? 'disabled' : ''}>$${c >= 1000 ? c / 1000 + 'k' : c}</button>`).join('')}</div>`;
 }
-function casNote(won) { S.casino.plays++; S.casino.net += won; saveSoon(); }
+function casNote(won) { S.casino.plays++; S.casino.net += won; if (won > (S.casino.best || 0)) S.casino.best = won; saveSoon(); }
 function casinoRows(away) {
-  if (S.level < CASINO_LEVEL) return `<div class="row lock rcRow"><span class="rcType" style="--rt:#d4a017">${ICON.star}</span><span class="mid"><b>Lugnut Casino</b><small>Opens at level ${CASINO_LEVEL}</small></span><span class="end"><span class="tag t">Lv ${CASINO_LEVEL}</span></span></div>`;
+  if (S.level < CASINO_LEVEL) return `<div class="row lock rcRow"><span class="rcType" style="--rt:#d4a017">${ICON.star}</span><span class="mid"><b>Lucky Lug Casino</b><small>Opens at level ${CASINO_LEVEL}</small></span><span class="end"><span class="tag t">Lv ${CASINO_LEVEL}</span></span></div>`;
   const spun = S.casino.day === todayStr();
-  return `<div class="sec">Lugnut Casino</div><p class="note">Play for in-game cash. Bets go up to $${fmt(casMaxBet())} at your level.${S.casino.plays ? ` So far you're ${S.casino.net >= 0 ? 'up' : 'down'} $${fmt(Math.abs(S.casino.net))} over ${fmt(S.casino.plays)} game${S.casino.plays === 1 ? '' : 's'}.` : ''}</p><div class="list">
+  return `<div class="sec">Lucky Lug Casino</div><p class="note">Play for in-game cash. Bets go up to $${fmt(casMaxBet())} at your level.${S.casino.plays ? ` So far you're ${S.casino.net >= 0 ? 'up' : 'down'} $${fmt(Math.abs(S.casino.net))} over ${fmt(S.casino.plays)} game${S.casino.plays === 1 ? '' : 's'}.${S.casino.best ? ` Your biggest win is $${fmt(S.casino.best)}.` : ''}` : ''}</p><div class="list">
     <div class="row rcRow"><span class="rcType casIc" style="--rt:#d4a017">🎰</span><span class="mid"><b>Parts Slots</b><small>Line up three of a kind. Three gems pays 400 times your bet.</small></span><span class="end"><button class="btn sm gold" data-act="casSlots">Play</button></span></div>
     <div class="row rcRow"><span class="rcType casIc" style="--rt:#2f9e57">🃏</span><span class="mid"><b>Blackjack</b><small>Beat the dealer to 21. Blackjack pays 3 to 2.</small></span><span class="end"><button class="btn sm gold" data-act="casBj">Play</button></span></div>
     <div class="row rcRow ${spun ? 'done' : ''}"><span class="rcType casIc" style="--rt:#e2483d">🎡</span><span class="mid"><b>Prize Wheel</b><small>${spun ? `Spun today · next free spin tomorrow` : 'One free spin a day for cash or gems.'}</small></span><span class="end">${spun ? '<span class="tag x">Done</span>' : '<button class="btn sm gold" data-act="casWheel">Spin</button>'}</span></div>
