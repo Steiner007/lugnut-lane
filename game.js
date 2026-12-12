@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217m';
-import * as RP from './race.js?v=20261217m';
+} from './data.js?v=20261217n';
+import * as RP from './race.js?v=20261217n';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -1263,7 +1263,7 @@ function rollBody(id) {
   const r = () => { h = (Math.imul(h, 1103515245) + 12345) >>> 0; return (h >>> 8) / 16777216; };
   const tri = (a, b) => a + (b - a) * (r() + r()) / 2;
   const a = r(); let ht;
-  if (a < 0.05) ht = tri(36, 50); else if (a < 0.15) ht = tri(50, 63); else if (a < 0.85) ht = tri(62, 77); else if (a < 0.95) ht = tri(76, 88); else ht = tri(86, 106);
+  if (a < 0.08) ht = tri(36, 50); else if (a < 0.25) ht = tri(50, 62); else if (a < 0.68) ht = tri(62, 76); else if (a < 0.88) ht = tri(76, 88); else ht = tri(86, 106);
   ht = Math.round(ht);
   const b = r(); let wt;
   if (b < 0.05) wt = tri(330, 400); // the big guys
@@ -1384,17 +1384,18 @@ function makeToonChar(model, scale = 2, color = '#2d6cdf', look = null) {
   const obj = new THREE.Group(), root = G('root', 0, 0, 0, obj);
   const sw = fem ? 0.9 : 1; // shoulder width
   const f = look && look.f ? look.f : 1, hs = look && look.hs ? look.hs : 1, fa = Math.sqrt(f), fo = 1 + (f - 1) * 0.8; // build: f is how wide, hs how tall
+  const u = Math.pow(hs, 0.6), kH = Math.pow(hs, 0.3) / u, kL = clamp((hs * 1.61 / u - 0.44 - 0.33 * kH) / 0.84, 0.45, 1.7), kA = Math.pow(kL, 0.6); // whole-body scale, head, legs, arms
   // hips and legs
-  const hips = G('hips', 0, 0.84, 0, root);
+  const hips = G('hips', 0, 0.14 + 0.7 * kL, 0, root);
   add(cap(0.14, 0.05), suit, 0, 0, 0, hips, 1.18 * sw * f, 1, 0.86 * f);
   add(new THREE.CylinderGeometry(0.168 * sw, 0.168 * sw, 0.05, 18), suitD, 0, 0.08, 0, hips, f, 1, 0.82 * f);
   add(new THREE.BoxGeometry(0.06, 0.045, 0.02), M('#ffd23f', { metalness: 0.4, roughness: 0.35 }), 0, 0.08, 0.14 * f, hips);
   const leg = (sd) => {
     const th = G(sd < 0 ? 'thigh-left' : 'thigh-right', sd * 0.088 * (1 + (f - 1) * 0.7), -0.03, 0, hips);
-    add(cap(0.074, 0.22), suit, 0, -0.17, 0, th, f ** 0.75, 1, f ** 0.75);
-    const kn = G('knee', 0, -0.37, 0, th);
-    add(cap(0.066, 0.22), suit, 0, -0.16, 0, kn, fa, 1, fa);
-    add(cap(0.07, 0.1), boot, 0, -0.33, 0.045, kn, 1.05, 0.62, 1.35);
+    add(cap(0.074, 0.22), suit, 0, -0.17 * kL, 0, th, f ** 0.75, kL, f ** 0.75);
+    const kn = G('knee', 0, -0.37 * kL, 0, th);
+    add(cap(0.066, 0.22), suit, 0, -0.16 * kL, 0, kn, fa, kL, fa);
+    add(cap(0.07, 0.1), boot, 0, -0.33 * kL, 0.045, kn, 1.05, 0.62, 1.35);
     return { th, kn };
   };
   const lg = leg(-1), rg = leg(1);
@@ -1409,12 +1410,12 @@ function makeToonChar(model, scale = 2, color = '#2d6cdf', look = null) {
   const arm = (sd) => {
     const sh = G(sd < 0 ? 'arm-left' : 'arm-right', sd * 0.215 * sw * fo, 0.33, 0, torso);
     add(new THREE.SphereGeometry(0.072, 14, 10), suit, 0, 0, 0, sh, fa, fa, fa);
-    add(cap(0.06, 0.16), suit, 0, -0.13, 0, sh, fa, 1, fa);
-    const el = G('elbow', 0, -0.26, 0, sh);
-    add(cap(0.052, 0.14), skin, 0, -0.1, 0, el); // rolled-up sleeves
+    add(cap(0.06, 0.16), suit, 0, -0.13 * kA, 0, sh, fa, kA, fa);
+    const el = G('elbow', 0, -0.26 * kA, 0, sh);
+    add(cap(0.052, 0.14), skin, 0, -0.1 * kA, 0, el, 1, kA, 1); // rolled-up sleeves
     add(new THREE.CylinderGeometry(0.064, 0.064, 0.05, 12), suit, 0, -0.005, 0, el); // the cuff
-    add(new THREE.SphereGeometry(0.06, 12, 10), glove, 0, -0.235, 0.005, el, 1, 1.1, 0.9);
-    const hand = G('hand', 0, -0.25, 0.02, el);
+    add(new THREE.SphereGeometry(0.06, 12, 10), glove, 0, -0.235 * kA, 0.005, el, 1, 1.1, 0.9);
+    const hand = G('hand', 0, -0.25 * kA, 0.02, el);
     return { sh, el, hand };
   };
   const la = arm(-1), ra = arm(1);
@@ -1448,8 +1449,9 @@ function makeToonChar(model, scale = 2, color = '#2d6cdf', look = null) {
     else if (look.hat === 'beanie') { add(new THREE.SphereGeometry(0.17, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), hm, 0, 0.13, -0.005, head, 1, 1.05, 1); add(new THREE.TorusGeometry(0.166, 0.025, 6, 22), hd, 0, 0.14, -0.005, head).rotation.x = Math.PI / 2; add(new THREE.SphereGeometry(0.035, 8, 6), hd, 0, 0.31, -0.01, head); }
     else if (look.hat === 'band') { add(new THREE.TorusGeometry(0.158, 0.02, 6, 24), hm, 0, 0.19, -0.005, head, 1, 1, 0.98).rotation.x = Math.PI / 2 - 0.12; }
   }
-  obj.scale.setScalar(scale / 2.25 * hs);
-  const ch = { s0: scale / 2.25 * hs, obj, root, toon: true, hips, torso, head, la, ra, lg, rg, hand: ra.hand, mouth, tool: null, toolLv: -1, cur: 'idle', t: Math.random() * 10, ph: Math.random() * 6, work: { swing: 0, pump: 0 }, yesT: 0, look, model, P: null, lookYaw: 0, lookT: 0 };
+  head.scale.setScalar(kH);
+  obj.scale.setScalar(scale / 2.25 * u);
+  const ch = { s0: scale / 2.25 * hs, sc: scale / 2.25 * u, kL, obj, root, toon: true, hips, torso, head, la, ra, lg, rg, hand: ra.hand, mouth, tool: null, toolLv: -1, cur: 'idle', t: Math.random() * 10, ph: Math.random() * 6, work: { swing: 0, pump: 0 }, yesT: 0, look, model, P: null, lookYaw: 0, lookT: 0 };
   ch.play = (name) => { const n = name === 'work' ? 'interact-right' : name; if (n === 'emote-yes') ch.yesT = 1.4; ch.cur = ['idle', 'walk', 'interact-right', 'emote-yes', 'sit'].includes(n) ? n : 'idle'; };
   ch.setTool = (lv) => { if (ch.toolLv === lv) return; if (ch.tool) { ch.hand.remove(ch.tool); freeOwned(ch.tool); } ch.tool = makeTool(lv); ch.hand.add(ch.tool); ch.toolLv = lv; };
   ch.setTool(toolLevel());
@@ -1506,7 +1508,7 @@ function toonAnim(ch, dt, snap) {
   const T = toonPose(ch, t), P = ch.P || (ch.P = { ...T }), kk = snap ? 1 : 1 - Math.exp(-dt * (ch.cur === 'walk' ? 16 : 9));
   for (const n in T) P[n] += (T[n] - P[n]) * kk;
   const { hips, torso, head, la, ra, lg, rg } = ch;
-  hips.position.y = 0.84 + P.hy; hips.rotation.set(P.hx, P.hyaw, P.hz);
+  hips.position.y = 0.14 + 0.7 * (ch.kL || 1) + P.hy * (ch.kL || 1); hips.rotation.set(P.hx, P.hyaw, P.hz);
   torso.rotation.set(P.tx, P.tyaw, P.tz); head.rotation.set(P.nx, P.ny, 0);
   la.sh.rotation.set(P.lsx, 0, P.lsz); la.el.rotation.x = P.le; ra.sh.rotation.set(P.rsx, 0, P.rsz); ra.el.rotation.x = P.re;
   lg.th.rotation.set(P.ltx - P.hx, 0, P.ltz - P.hz); lg.kn.rotation.x = P.lk; rg.th.rotation.set(P.rtx - P.hx, 0, P.rtz - P.hz); rg.kn.rotation.x = P.rk;
@@ -2573,7 +2575,7 @@ function startGag(B, i, ch, car, lift) {
   gagNext = now() + rand(35, 70) * 1000;
 }
 function endGag(B, ch, car) {
-  ch.obj.scale.setScalar(ch.s0 || 1); ch.obj.rotation.z = 0; if (B.gag.home) ch.obj.position.copy(B.gag.home);
+  ch.obj.scale.setScalar(ch.sc || ch.s0 || 1); ch.obj.rotation.z = 0; if (B.gag.home) ch.obj.position.copy(B.gag.home);
   const w = car && car.swapWheel; if (w) { w.position.x = w.userData.x1; w.rotation.z = 0; w.position.y = w.userData.y1 != null ? w.userData.y1 : w.position.y; }
   B.gag = null; ch.play('interact-right');
 }
@@ -2585,7 +2587,7 @@ function runGag(B, ch, car, dt) {
     else car.holder.position.y = Math.max(-0.04, 0.14 - (t - 0.5) * 1.6);
     if (once('drop', 0.55)) { AU.thud(); AU.oof(0.05); buzz(25); }
     const sq = t < 0.6 ? 1 : t < 2.4 ? 0.28 : t < 2.7 ? 0.28 + (t - 2.4) * 4 : Math.max(1, 1.5 - (t - 2.7) * 3);
-    { const k0 = ch.s0 || 1; ch.obj.scale.set(k0 * (1 + (1 - Math.min(1, sq)) * 0.7), k0 * sq, k0 * (1 + (1 - Math.min(1, sq)) * 0.7)); }
+    { const k0 = ch.sc || ch.s0 || 1; ch.obj.scale.set(k0 * (1 + (1 - Math.min(1, sq)) * 0.7), k0 * sq, k0 * (1 + (1 - Math.min(1, sq)) * 0.7)); }
     if (once('pop', 2.4)) { AU.boing(); for (let k = 0; k < 6; k++) emit(head(), 'spark'); floatText(head(), 'Oof!', '#ffcf3a'); }
     if (t > 2.4 && t < 3.6 && Math.random() < dt * 8) emit(head(), 'spark');
     if (t > 3.6) endGag(B, ch, car);
