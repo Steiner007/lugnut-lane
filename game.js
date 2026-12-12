@@ -11,9 +11,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217c';
-import * as RP from './race.js?v=20261217c';
-import * as CC from './chase.js?v=20261217c';
+} from './data.js?v=20261217d';
+import * as RP from './race.js?v=20261217d';
+import * as CC from './chase.js?v=20261217d';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -258,6 +258,7 @@ function sanitize(s) {
   { const c = s.chase && typeof s.chase === 'object' ? s.chase : {}; const n = (v, hi) => clamp(Math.floor(Number(v) || 0), 0, hi); s.chase = { heat: n(c.heat, 5), at: Number(c.at) > 0 ? Number(c.at) : 0, esc: n(c.esc, 1e6), caught: n(c.caught, 1e6), best: n(c.best, 5) }; }
   s.rlx = Array.isArray(s.rlx) ? [...new Set(s.rlx.filter((x) => typeof x === 'string' && x.length < 30))] : [];
   s.wUp = Number.isFinite(s.wUp) ? clamp(Math.floor(s.wUp), 0, 99) : 0;
+  { const m = s.mgr && typeof s.mgr === 'object' ? s.mgr : {}; s.mgr = { staff: Number.isFinite(m.staff) ? m.staff : 0, hire: Number.isFinite(m.hire) ? m.hire : 0, staffOff: !!m.staffOff, staffTold: !!m.staffTold, hireTold: !!m.hireTold }; }
   s.bm = s.bm && Array.isArray(s.bm.owned) ? { owned: [...new Set(s.bm.owned.filter((id) => BLACK_MARKET[id]))], fit: s.bm.fit && typeof s.bm.fit === 'object' ? s.bm.fit : {} } : f.bm;
   const cv = s.cv && typeof s.cv === 'object' ? s.cv : {};
   s.cv = { list: Array.isArray(cv.list) ? cv.list.filter((x) => x && typeof x.code === 'string' && /^[A-Z0-9]{6}$/.test(x.code) && CONVOYS.some((t) => t.id === x.id) && Number.isFinite(x.end)).map((x) => ({ ...x, mine: clamp(Math.floor(num(x.mine, 0)), 0, 99999) })).slice(0, 12) : [], done: Array.isArray(cv.done) ? cv.done.filter((c) => typeof c === 'string').slice(-60) : [], seen: typeof cv.seen === 'string' ? cv.seen : '' };
@@ -3098,6 +3099,7 @@ function autoTick() {
   }
   autoHelpTick();
   csTick();
+  mgrTick();
 }
 function openBayInfo(i) {
   camFocus(new THREE.Vector3(BAYS3D[i].x, 0, BAY_Z + 0.6), 1.5);
@@ -5319,12 +5321,13 @@ function portraitOf(w) {
 let staffPick = null;
 function staffModal(tab = 'hire') {
   const full = S.crew.length >= CREW_MAX;
-  const seg = `<div class="seg"><button class="${tab === 'hire' ? 'on' : ''}" data-act="staffTab" data-a="hire">Hire${S.apps.length ? ` (${S.apps.length})` : ''}</button><button class="${tab === 'crew' ? 'on' : ''}" data-act="staffTab" data-a="crew">My crew (${S.crew.length})</button><button class="${tab === 'table' ? 'on' : ''}" data-act="staffTab" data-a="table">Stats</button></div>`;
+  const seg = `<div class="seg"><button class="${tab === 'hire' ? 'on' : ''}" data-act="staffTab" data-a="hire">Hire${S.apps.length ? ` (${S.apps.length})` : ''}</button><button class="${tab === 'crew' ? 'on' : ''}" data-act="staffTab" data-a="crew">Crew (${S.crew.length})</button><button class="${tab === 'table' ? 'on' : ''}" data-act="staffTab" data-a="table">Stats</button><button class="${tab === 'mgr' ? 'on' : ''} ${mgrOn('staff') || mgrOn('hire') ? 'live' : ''}" data-act="staffTab" data-a="mgr">Managers</button></div>`;
   let body = '';
   if (tab === 'table') body = staffTable();
+  else if (tab === 'mgr') body = mgrView();
   else if (tab === 'hire') { S.appsSeen = S.apps.map((a) => a.id); refreshNavDots();
-    body = `<p class="note">${full ? `Your crew is full (${CREW_MAX}). Let someone go to hire.` : `New faces in ${fmtT(Math.max(60, (S.appNext - now()) / 1000))}.`}</p>
-    ${S.apps.length ? `<div class="hirelist">${S.apps.slice(0, HIRE_N).map((a) => `<div class="hirecard ${a.leg ? 'legend' : ''} t-${wTier(a).id}" style="--rc:${wTier(a).col}"><img class="av pic" src="${portraitOf(a)}" alt="" style="background:${a.color}"><span class="mid"><b>${a.leg ? '★ ' : ''}${esc(a.name)}</b><small>${tierTag(a)} ${STAFF_TYPES[a.type].name} · $${fmt(a.wage)}/day</small>${statLine(a, true)}</span><button class="btn sm gold" data-act="hireApp" data-a="${a.id}" ${full ? 'disabled' : ''}><span>Hire</span><span class="tag c">${fmt(fee(a))}</span></button></div>`).join('')}</div>` : '<div class="empty">Nobody is looking for work right now.</div>'}`;
+    body = `<p class="note">${full ? `Your crew is full (${CREW_MAX}). Let someone go to hire.` : `New faces in ${fmtT(Math.max(60, (S.appNext - now()) / 1000))}.`}</p>${mgrOn('hire') ? `<p class="note mgrnote">🔍 Your hiring manager shows real stats for ${fmtT(mgrLeft('hire') / 1000)} more.</p>` : S.apps.length ? '<button class="mgrhint" data-act="staffTab" data-a="mgr">🔍 Rent a hiring manager to see every stat up close and get a best pick</button>' : ''}
+    ${S.apps.length ? `<div class="hirelist">${S.apps.slice(0, HIRE_N).map((a) => `<div class="hirecard ${a.leg ? 'legend' : ''} t-${wTier(a).id}" style="--rc:${wTier(a).col}"><img class="av pic" src="${portraitOf(a)}" alt="" style="background:${a.color}"><span class="mid"><b>${a.leg ? '★ ' : ''}${esc(a.name)}</b><small>${tierTag(a)} ${STAFF_TYPES[a.type].name} · $${fmt(a.wage)}/day</small>${statLine(a, true)}${hireExtra(a)}</span><button class="btn sm gold" data-act="hireApp" data-a="${a.id}" ${full ? 'disabled' : ''}><span>Hire</span><span class="tag c">${fmt(fee(a))}</span></button></div>`).join('')}</div>` : '<div class="empty">Nobody is looking for work right now.</div>'}`;
   } else {
     if (!S.crew.includes(staffPick)) staffPick = S.crew[0];
     const d = crewDef(staffPick), busy = crewBusy(staffPick), cd = d && d.raceCd > now(), total = wagesTotal();
@@ -5392,7 +5395,7 @@ function fillApps() { // keep three people at the desk; a new one walks in for e
 function hireModal() {
   const full = S.crew.length >= CREW_MAX;
   modal(`<h3>Hire</h3><p class="note">${full ? `Your crew is full (${CREW_MAX}). Let someone go to hire.` : S.apps.length ? `New faces in ${fmtT(Math.max(60, (S.appNext - now()) / 1000))}.` : `Nobody right now. New faces in ${fmtT(Math.max(60, (S.appNext - now()) / 1000))}.`}</p>
-  <div class="hirelist">${S.apps.slice(0, HIRE_N).map((a) => `<div class="hirecard ${a.leg ? 'legend' : ''} t-${wTier(a).id}" style="--rc:${wTier(a).col}"><span class="av" style="background:${a.color}">${esc(a.name[0])}</span><span class="mid"><b>${a.leg ? '★ ' : ''}${esc(a.name)}</b><small>${tierTag(a)} ${STAFF_TYPES[a.type].name} · $${fmt(a.wage)}/day</small>${statLine(a, true)}</span><button class="btn sm gold" data-act="hireApp" data-a="${a.id}" ${full ? 'disabled' : ''}><span>Hire</span><span class="tag c">${fmt(fee(a))}</span></button></div>`).join('')}</div>
+  <div class="hirelist">${S.apps.slice(0, HIRE_N).map((a) => `<div class="hirecard ${a.leg ? 'legend' : ''} t-${wTier(a).id}" style="--rc:${wTier(a).col}"><span class="av" style="background:${a.color}">${esc(a.name[0])}</span><span class="mid"><b>${a.leg ? '★ ' : ''}${esc(a.name)}</b><small>${tierTag(a)} ${STAFF_TYPES[a.type].name} · $${fmt(a.wage)}/day</small>${statLine(a, true)}${hireExtra(a)}</span><button class="btn sm gold" data-act="hireApp" data-a="${a.id}" ${full ? 'disabled' : ''}><span>Hire</span><span class="tag c">${fmt(fee(a))}</span></button></div>`).join('')}</div>
   <div class="acts"><button class="btn ghost" data-act="myCrew">My crew (${S.crew.length})</button><button class="btn" data-act="closeModal">Done</button></div>`);
 }
 ACTS.myCrew = () => { AU.click(); staffModal('crew'); };
@@ -5453,7 +5456,7 @@ function genApplicant() {
   let roll = Math.random() * pool.reduce((a, b) => a + b[1], 0), type = 'mech';
   for (const [k, w] of pool) { roll -= w; if (roll <= 0) { type = k; break; } }
   // roll the tier first, then stats inside its ranges; a higher level and a good scout tilt the odds up
-  const L = S.level, ws = WRARITY.map((t, i) => [t, i === 0 ? Math.max(12, t.w - L * 1.4) : i === 1 ? t.w : i === 2 ? t.w + L * 0.5 : i === 3 ? t.w + L * 0.3 : (deskScout() >= 65 ? 5 : 3)]);
+  const L = S.level, ws = WRARITY.map((t, i) => [t, i === 0 ? Math.max(12, t.w - L * 1.4) : i === 1 ? t.w : i === 2 ? t.w + L * 0.5 : i === 3 ? t.w + L * 0.3 : (deskScout() >= 65 || mgrOn('hire') ? 5 : 3)]);
   let roll2 = Math.random() * ws.reduce((a, b) => a + b[1], 0), tier = WRARITY[0];
   for (const [t, w] of ws) { roll2 -= w; if (roll2 <= 0) { tier = t; break; } }
   const leg = tier.id === 'legendary';
@@ -5466,6 +5469,7 @@ function genApplicant() {
 }
 // what you can see before hiring depends on your hiring specialist
 function seenStat(a, k) {
+  if (mgrOn('hire')) return gradeOf(a.st[k]);
   const sc = deskScout(), spec = STAFF_TYPES[a.type].stat, g = gradeIdx(a.st[k]);
   let w;
   if (k === spec) w = sc < 0 ? (a.r < 0.3 ? 0 : 3) : sc < 50 ? 2 : 1;
@@ -5493,7 +5497,7 @@ function appTick() {
   const t = now(); let changed = false;
   const before = S.apps.length; S.apps = S.apps.filter((a) => a.leaves > t); if (S.apps.length !== before) changed = true;
   if (t >= S.appNext) {
-    S.appNext = t + rand(45, 75) * 60e3 / (deskScout() >= 0 ? 1.3 : 1); // about one an hour (was every 5 to 9 minutes)
+    S.appNext = t + rand(45, 75) * 60e3 / (deskScout() >= 0 || mgrOn('hire') ? 1.3 : 1); // about one an hour (was every 5 to 9 minutes)
     if (S.apps.length < HIRE_N) { let a = null; while (S.apps.length < HIRE_N) { a = genApplicant(); S.apps.push(a); } changed = true; toast(a.leg ? `A legendary ${STAFF_TYPES[a.type].name.toLowerCase()} just walked in!` : 'New people are at the front desk looking for work.', a.leg ? 'good' : ''); AU.tone(880, 0.1, 'triangle', 0.08); AU.tone(660, 0.14, 'triangle', 0.08, 0.12); }
   }
   if (changed) { syncApps(true); saveSoon(); refreshNavDots(); if (UI.view && UI.view.title === 'Store' && !UI.pressing) renderSheet(); }
@@ -5509,6 +5513,105 @@ function payTick() {
   saveSoon();
 }
 let hiring = false;
+/* ---- managers you rent for a few hours: a staffing manager who puts everyone in the right spot, and a hiring manager who shows applicants up close */
+const MGR_RENT = 4 * 3600e3, MGR_CAP = 12 * 3600e3;
+const MGRS = {
+  staff: { name: 'Staffing manager', icon: '📋', does: 'Puts every worker where their stats fit best: your best mechanics in the bays, your best stylist in the custom shop and your best driver behind the wheel. Keeps it that way as jobs finish.', cash: () => Math.round((2000 + S.level * 300) / 100) * 100, gems: 6 },
+  hire: { name: 'Hiring manager', icon: '🔍', does: 'Shows every applicant\'s real stats and rarity up close, points out the best pick for your crew, and brings in better people a little more often.', cash: () => Math.round((1200 + S.level * 200) / 100) * 100, gems: 4 },
+};
+const mgrLeft = (k) => Math.max(0, ((S.mgr && S.mgr[k]) || 0) - now());
+const mgrOn = (k) => !!(S && S.mgr && mgrLeft(k) > 0 && !(k === 'staff' && S.mgr.staffOff));
+const mgrFirst = (id) => crewDef(id).name.replace(/ ".*?"/, '').split(' ')[0];
+// who goes where; a quiet pass every few seconds while the staffing manager is on, or one tap from the Managers tab
+function staffNow(manual) {
+  if (!S || !S.crew) return 0;
+  let moved = 0;
+  const nd = S.crew.filter((id) => { const d = crewDef(id); return d && d.type !== 'desk'; });
+  const away = (id) => crewBusy(id) === 'trip';
+  // driver: the best driver who is rested
+  if (!RACE.active) {
+    const drv = nd.filter((id) => statOf(id, 'drive') >= 35 && !(crewDef(id).raceCd > now()) && !away(id)).sort((a, z) => statOf(z, 'drive') - statOf(a, 'drive'))[0];
+    const cur = S.driver, curOk = cur !== 'you' && crewDef(cur) && !(crewDef(cur).raceCd > now()) && !away(cur);
+    if (drv && drv !== cur && (!curOk || statOf(drv, 'drive') > statOf(cur, 'drive') + 4)) { S.driver = drv; moved++; }
+  }
+  // custom shop: the best stylist, when the shop isn't in the middle of a build
+  if (S.level >= ORDER_LEVEL && S.cs && !(S.cs.job && now() < S.cs.job.end)) {
+    const sc = (id) => statOf(id, 'style') + (crewDef(id).type === 'custom' ? 10 : 0);
+    const spare = nd.length > S.bays.length;
+    const cands = nd.filter((id) => !away(id) && crewBusy(id) !== 'bay' && (spare || statOf(id, 'style') >= 50 || crewDef(id).type === 'custom')).sort((a, z) => sc(z) - sc(a));
+    const best = cands[0], cur = S.cs.crew;
+    if (best && best !== cur && (!cur || !S.crew.includes(cur) || sc(best) > sc(cur) + 8)) { if (csAssign(best, true)) moved++; }
+  }
+  // the sign twirler comes back in when a bay has nobody
+  if (S.twirl && S.bays.some((b) => !b.crew)) {
+    const old = S.twirl; S.twirl = null; if (crewChars[old]) { endGag2(crewChars[old]); sendCrewHome(old); } moved++;
+  }
+  if (!S.autoSort) { S.autoSort = true; moved++; }
+  if (autoAssign(true)) moved++;
+  if (moved) saveSoon();
+  if (manual) { AU.click(); toast(moved ? 'Everyone is in their best spot' : 'Everyone is already in their best spot', 'good'); }
+  return moved;
+}
+let mgrT = 0;
+function mgrTick() {
+  if (!S || !S.mgr) return;
+  for (const k of ['staff', 'hire']) {
+    if (S.mgr[k] && now() >= S.mgr[k] && !S.mgr[k + 'Told']) { S.mgr[k + 'Told'] = true; toast(`Your ${MGRS[k].name.toLowerCase()}'s time is up. You can rent again in Staff > Managers.`); saveSoon(); }
+  }
+  if (mgrOn('staff') && now() - mgrT > 5000 && !(MG && MG.kind)) { mgrT = now(); staffNow(false); }
+}
+ACTS.mgrRent = (k, how) => {
+  const m = MGRS[k]; if (!m) return;
+  const base = Math.max(now(), S.mgr[k] || 0);
+  if (base - now() + MGR_RENT > MGR_CAP) { toast('You can rent up to 12 hours at a time', 'bad'); AU.error(); return; }
+  if (how === 'gems' ? !spendGems(m.gems) : !spend(m.cash())) return;
+  S.mgr[k] = base + MGR_RENT; S.mgr[k + 'Told'] = false; if (k === 'staff') S.mgr.staffOff = false;
+  AU.buy(); toast(`${m.name} is on for ${fmtT(mgrLeft(k) / 1000)}`, 'good');
+  if (k === 'staff') staffNow(false);
+  saveSoon(); staffModal(k === 'hire' && S.apps.length ? 'hire' : 'mgr');
+};
+ACTS.mgrNow = () => { if (!mgrOn('staff')) return; staffNow(true); staffModal('mgr'); };
+ACTS.mgrPause = () => { if (!mgrLeft('staff')) return; S.mgr.staffOff = !S.mgr.staffOff; AU.click(); toast(S.mgr.staffOff ? 'The staffing manager stopped moving people. You place everyone yourself.' : 'The staffing manager is moving people again', 'good'); if (!S.mgr.staffOff) staffNow(false); saveSoon(); staffModal('mgr'); };
+function mgrView() {
+  const card = (k) => {
+    const m = MGRS[k], left = mgrLeft(k), on = left > 0, paused = k === 'staff' && on && S.mgr.staffOff, full = left + MGR_RENT > MGR_CAP;
+    return `<div class="mgrcard ${on ? 'on' : ''}"><div class="mgrtop"><span class="mgric">${m.icon}</span><b>${m.name}</b>${on ? `<span class="tag ${paused ? 't' : 'x'}">${paused ? 'Paused' : 'On'} · ${fmtT(left / 1000)} left</span>` : ''}</div>
+    <p>${m.does}</p>
+    ${on && k === 'staff' ? `<div class="acts"><button class="btn sm" data-act="mgrNow" ${paused ? 'disabled' : ''}>Staff everyone now</button><button class="btn sm ghost" data-act="mgrPause">${paused ? 'Resume' : 'Pause'}</button></div>` : ''}
+    ${on && k === 'hire' ? `<div class="acts"><button class="btn sm" data-act="staffTab" data-a="hire">See applicants</button></div>` : ''}
+    <div class="mgrbuy"><small>${on ? 'Add 4 hours' : 'Rent for 4 hours'}</small><button class="btn sm gold" data-act="mgrRent" data-a="${k}" data-b="cash" ${full ? 'disabled' : ''}><span class="tag c">${fmt(m.cash())}</span></button><button class="btn sm" data-act="mgrRent" data-a="${k}" data-b="gems" ${full ? 'disabled' : ''}><span class="tag g">${m.gems}</span></button></div></div>`;
+  };
+  return `<p class="note">Rent a manager for 4 hours with cash or gems. Rent again to add time, up to 12 hours.</p>${card('staff')}${card('hire')}${S.level < KIND_LEVEL.build ? '' : '<p class="note">The build shop gets staffed too once it has its own crew.</p>'}`;
+}
+// the hiring manager's pick: the applicant who adds the most to your crew
+function appFit(a) {
+  const spec = STAFF_TYPES[a.type].stat, have = S.crew.filter((id) => (crewDef(id) || {}).type === a.type).length;
+  return a.st[spec] + WRARITY.indexOf(wTier(a)) * 8 + (a.leg ? 30 : 0) + (have ? 0 : a.type === 'desk' ? 4 : 15) + a.st.speed * 0.2;
+}
+function appWhy(a) {
+  const spec = STAFF_TYPES[a.type].stat, have = S.crew.filter((id) => (crewDef(id) || {}).type === a.type).length;
+  if (a.leg) return 'A legendary worker. These are rare.';
+  if (!have && a.type !== 'desk') return `You have no ${STAFF_TYPES[a.type].name.toLowerCase()} yet, and ${STAT_NAMES[spec]} ${gradeOf(a.st[spec])} is solid.`;
+  const top = S.apps.every((x) => x === a || (x.st[spec] || 0) <= a.st[spec]);
+  return top ? `The best ${STAT_NAMES[spec]} of everyone at the desk.` : `The best mix of skill and rarity at the desk.`;
+}
+const bestApp = () => (mgrOn('hire') && S.apps.length > 1 ? [...S.apps.slice(0, HIRE_N)].sort((p, q) => appFit(q) - appFit(p))[0] : null);
+function hireExtra(a) {
+  if (!mgrOn('hire')) return '';
+  const b = bestApp();
+  return `<span class="hx">${b === a ? '<span class="tag best">Best pick</span>' : ''}<button class="btn xs ghost" data-act="appLook" data-a="${a.id}">Close look</button></span>`;
+}
+ACTS.appLook = (id) => {
+  const a = S.apps.find((x) => x.id === id); if (!a || !mgrOn('hire')) return; AU.click();
+  const t = wTier(a), spec = STAFF_TYPES[a.type].stat, full = S.crew.length >= CREW_MAX, best = bestApp() === a;
+  const bars = STAT_KEYS.filter((k) => k !== 'scout' || a.type === 'desk').map((k) => { const v = Math.round(a.st[k]); return `<div class="lkrow ${k === spec ? 'main' : ''}"><span>${STAT_NAMES[k]}</span><i><b style="width:${clamp(v, 2, 100)}%;background:${k === spec ? t.col : '#7d8796'}"></b></i><em>${gradeOf(v)} · ${v}</em></div>`; }).join('');
+  modal(`<div class="staffwin"><div class="look" style="--rc:${t.col}"><img class="lkpic" src="${portraitOf(a)}" alt="" style="background:${a.color}"><h3>${a.leg ? '★ ' : ''}${esc(a.name)}</h3>
+  <p>${tierTag(a)} ${STAFF_TYPES[a.type].name}</p>${best ? `<p class="lkbest"><span class="tag best">Best pick</span> ${esc(appWhy(a))}</p>` : ''}
+  <div class="lkstats">${bars}</div>
+  ${a.perk !== 'none' && a.v ? `<p class="perk">+${Math.round(a.v * 100)}% ${PERK_TXT[a.perk]}</p>` : ''}
+  <p class="note">${STAFF_TYPES[a.type].does}. Wage $${fmt(a.wage)} a day.</p><p class="bio">"${esc(a.fact)}"</p></div>
+  <div class="acts"><button class="btn ghost" data-act="staffTab" data-a="hire">Back</button><button class="btn gold" data-act="hireApp" data-a="${a.id}" ${full ? 'disabled' : ''}><span>Hire</span><span class="tag c">${fmt(fee(a))}</span></button></div></div>`);
+};
 ACTS.hireApp = async (id) => {
   const a = S.apps.find((x) => x.id === id); if (hiring || !a || S.crew.length >= CREW_MAX || S.crew.includes(a.id)) return;
   if (!spend(fee(a))) return;
@@ -6738,14 +6841,14 @@ canvas.addEventListener('pointermove', (e) => { if (!csinOn() || !CSIN.drag) ret
 const csinUp = (e) => { if (!CSIN.drag) return; CSIN.drag = null; if (csinOn()) e.stopImmediatePropagation(); };
 canvas.addEventListener('pointerup', csinUp, { capture: true }); canvas.addEventListener('pointercancel', csinUp, { capture: true });
 canvas.addEventListener('wheel', (e) => { if (csinOn()) e.stopImmediatePropagation(); }, { capture: true });
-function csAssign(id) {
+function csAssign(id, quiet) {
   const old = csCrew();
   if (!id || id === old) S.cs.crew = null;
   else {
     const d = crewDef(id); if (!S.crew.includes(id) || !d || d.type === 'desk') return false;
     takeCrew(id); const b = crewBusy(id);
-    if (b === 'bay') { toast(`${csFirst(id)} is in the middle of a job. Try again when it's done.`, 'bad'); AU.error(); return false; }
-    if (b === 'trip') { toast(`${csFirst(id)} is on a road trip`, 'bad'); AU.error(); return false; }
+    if (b === 'bay') { if (!quiet) { toast(`${csFirst(id)} is in the middle of a job. Try again when it's done.`, 'bad'); AU.error(); } return false; }
+    if (b === 'trip') { if (!quiet) { toast(`${csFirst(id)} is on a road trip`, 'bad'); AU.error(); } return false; }
     if (S.twirl === id) { S.twirl = null; if (crewChars[id]) endGag2(crewChars[id]); }
     S.cs.crew = id; const bi = bayOf(id); if (bi >= 0) S.bays[bi].crew = null;
     if (S.autoSort) autoAssign(true);
@@ -6753,7 +6856,7 @@ function csAssign(id) {
   if (old && old !== S.cs.crew && crewChars[old]) sendCrewHome(old);
   if (S.cs.crew && S.cs.crew !== old && crewChars[S.cs.crew]) sendCrewHome(S.cs.crew);
   if (S.order) syncOrderCar();
-  AU.click(); toast(S.cs.crew ? `${csFirst(S.cs.crew)} is working the custom shop now` : old ? `${csFirst(old)} is back in the main shop` : 'Nobody is in the custom shop', 'good');
+  if (!quiet) AU.click(); if (!quiet) toast(S.cs.crew ? `${csFirst(S.cs.crew)} is working the custom shop now` : old ? `${csFirst(old)} is back in the main shop` : 'Nobody is in the custom shop', 'good');
   saveSoon(); return true;
 }
 ACTS.csSet = (a) => { const [id, from] = String(a).split('|'); csAssign(id); if (from === 'staff') staffModal('crew'); else if (from === 'order') { closeModal(); renderSheet(); } else customsModal(); };

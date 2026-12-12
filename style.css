@@ -1018,3 +1018,26 @@ body.csin #labels,body.csin #hint,body.csin #waitBtn,body.csin #allBtn,body.csin
 .chBtn.ready{opacity:1;box-shadow:0 7px 0 var(--ink),0 0 0 6px #ffc53399}
 .chBtn.hit{animation:spHit .12s ease-out}
 @media (orientation:landscape) and (max-height:500px){.chBtn{width:120px}}
+/* rented managers */
+.mgrcard{background:var(--soft);border:3px solid var(--ink);border-radius:16px;padding:10px 12px;margin:8px 0;text-align:left}
+.mgrcard.on{background:#e9fbf5;border-color:var(--mint2)}
+.mgrcard p{margin:6px 0;font-size:13px;font-weight:700;color:#3a4252}
+.mgrtop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.mgrtop b{font:400 15px Bungee,sans-serif}.mgrtop .tag{margin-left:auto}
+.mgric{font-size:22px}
+.mgrcard .acts{justify-content:flex-start;margin:6px 0 2px;gap:6px}
+.mgrbuy{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}.mgrbuy small{flex:1 1 100%;font-weight:800;color:var(--mute)}
+.mgrhint{display:block;width:100%;margin:4px 0 8px;padding:8px 10px;border:2px dashed var(--mint2);border-radius:12px;background:#f2fcf9;color:var(--mint2);font:800 13px Nunito,sans-serif;text-align:left;cursor:pointer}
+.mgrnote{color:var(--mint2)!important}
+.hx{display:flex;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap}
+.btn.xs{min-height:26px;padding:2px 9px;font-size:12px;border-width:2px;border-radius:10px}
+.tag.best{background:var(--gold);color:var(--ink);border:2px solid var(--ink);border-radius:8px;padding:1px 6px;font:400 11px Bungee,sans-serif}
+.look{text-align:center}.look h3{margin:6px 0 2px}.look>p{margin:4px 0}
+.lkpic{width:120px;height:140px;object-fit:cover;border-radius:16px;border:4px solid var(--rc);box-shadow:0 3px 0 var(--ink)}
+.lkbest{font-size:13px;font-weight:800}
+.lkstats{margin:8px 0;text-align:left}
+.lkrow{display:grid;grid-template-columns:70px 1fr 62px;align-items:center;gap:8px;margin:5px 0;font-weight:800;font-size:13px}
+.lkrow i{display:block;height:12px;background:#e3e7ee;border:2px solid var(--ink);border-radius:8px;overflow:hidden}.lkrow i b{display:block;height:100%}
+.lkrow em{font-style:normal;text-align:right}.lkrow.main span,.lkrow.main em{color:var(--ink);font-weight:900}
+.staffwin .seg{grid-template-columns:repeat(4,1fr);gap:3px}
+.staffwin .seg button{font-size:13px;padding:8px 2px;white-space:nowrap}
+.staffwin .seg button.live{position:relative}.staffwin .seg button.live::after{content:"";position:absolute;top:3px;right:4px;width:8px;height:8px;border-radius:50%;background:var(--mint);border:1.5px solid var(--ink)}
