@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218e';
-import * as RP from './race.js?v=20261218e';
+} from './data.js?v=20261218f';
+import * as RP from './race.js?v=20261218f';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -3125,6 +3125,7 @@ function bumpHud(pulse) {
   saveSoon();
 }
 function toast(msg, kind = '') {
+  if (kind === 'good') inboxAdd(msg);
   const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = msg; $('#toasts').appendChild(el);
   document.body.classList.add('toasting'); // the tip bubble steps aside while a message shows, so the two never overlap
   setTimeout(() => { el.style.transition = 'opacity .3s'; el.style.opacity = '0'; setTimeout(() => { el.remove(); if (!$('#toasts').children.length) document.body.classList.remove('toasting'); }, 320); }, 2200);
@@ -8498,6 +8499,7 @@ function syncOverviewBtn() {
   ovBtn.hidden = !(camState.wantZoom > 1.15) || !!UI.view || RACE.active || camState.scene !== 'shop';
   if (!rotBtn) { rotBtn = document.createElement('button'); rotBtn.id = 'rotBtn'; rotBtn.className = 'btn sm'; rotBtn.title = 'Turn the camera'; rotBtn.innerHTML = '&#x21bb;'; rotBtn.onclick = (e) => { e.stopPropagation(); AU.click(); camState.wantYaw += Math.PI / 2; }; $('#app').appendChild(rotBtn); }
   rotBtn.hidden = !!UI.view || RACE.active;
+  inboxSync();
 }
 let rotBtn = null;
 const _groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _gp = new THREE.Vector3();
@@ -10342,6 +10344,41 @@ function santaOpen() {
   const left = SANTA_MAX - (st.n || 0);
   modal(`<div class="burst" style="background:#d62828">🎁</div><h3>${title}</h3><p>${text}</p><p class="note">${left > 0 ? 'Santa comes back a few more times today. Keep an eye on the sky.' : 'That was Santa’s last stop at your shop today. He comes back tomorrow.'}</p><div class="acts"><button class="btn" data-act="closeModal">Nice</button></div>`);
 }
+/* ------------------------------------------------------------------ inbox (Dec 12): good news you might have missed, plus how your convoys stand */
+function inboxAdd(msg) {
+  if (!S || typeof msg !== 'string') return;
+  if (!Array.isArray(S.inbox)) S.inbox = [];
+  const m = msg.slice(0, 160), last = S.inbox[0];
+  if (last && last.m === m && now() - last.t < 60000) return; // the same news twice in a minute is one line
+  S.inbox.unshift({ t: now(), m }); S.inbox.length = Math.min(S.inbox.length, 40);
+  inboxSync(); saveSoon();
+}
+var inboxBtn = null; // var: toast() can run before this line
+const inboxUnread = () => (S && Array.isArray(S.inbox) ? S.inbox.filter((x) => x.t > (S.inboxSeen || 0)).length : 0) + (S && S.cv ? cvReady() : 0);
+function inboxSync() {
+  if (!S || !$('#app')) return;
+  if (!inboxBtn) { inboxBtn = document.createElement('button'); inboxBtn.id = 'inboxBtn'; inboxBtn.className = 'btn sm'; inboxBtn.title = 'Inbox'; inboxBtn.onclick = (e) => { e.stopPropagation(); AU.click(); inboxOpen(); }; $('#app').appendChild(inboxBtn); }
+  const n = inboxUnread(), html = `<svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" fill="#ffc533" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2"/></svg>${n ? `<i class="ibDot">${n > 9 ? '9+' : n}</i>` : ''}`;
+  if (inboxBtn.dataset.h !== html) { inboxBtn.innerHTML = html; inboxBtn.dataset.h = html; }
+  inboxBtn.hidden = !!UI.view || RACE.active;
+  let rot = false; try { rot = !!(rotBtn && !rotBtn.hidden); } catch (e) { /* not made yet */ }
+  inboxBtn.style.right = rot ? '64px' : '12px';
+}
+function agoTxt(t) { const s = Math.max(0, (now() - t) / 1000); return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago`; }
+function inboxView() {
+  const cvs = (S.cv && S.cv.list || []).filter((x) => !x.claimed && cvTpl(x.id));
+  const cvHtml = cvs.length ? `<div class="sec">Convoys</div><div class="list">${cvs.map((x) => { const t = cvTpl(x.id), tot = Math.min(cvTotal(x), t.goal), full = tot >= t.goal, ended = !full && now() >= x.end;
+      return `<div class="row"><span class="mid"><b>${esc(t.who)}</b><small>${tot} of ${t.goal} done · ${full ? 'Full! Collect your reward' : ended ? 'Time ran out' : `${x.end - now() > 172800000 ? `${Math.floor((x.end - now()) / 86400000)} days` : fmtT((x.end - now()) / 1000)} left`}</small><i class="ibBar"><b style="width:${Math.round((tot / t.goal) * 100)}%"></b></i></span><span class="end"><button class="btn sm ${full ? 'gold' : 'ghost'}" data-act="inboxConvoys">${full ? 'Collect' : 'Open'}</button></span></div>`; }).join('')}</div>` : '';
+  const seen = S.inboxSeen || 0, list = Array.isArray(S.inbox) ? S.inbox : [];
+  const msgs = list.length ? `<div class="list">${list.map((x) => `<div class="row ${x.t > seen ? 'ibNew' : ''}"><span class="mid"><b class="ibMsg">${esc(x.m)}</b><small>${agoTxt(x.t)}</small></span></div>`).join('')}</div>` : `<p class="note">Nothing yet. Good news from your shop shows up here, like unlocks, finished builds and convoys that fill up.</p>`;
+  return `${cvHtml}<div class="sec">Recent</div>${msgs}`;
+}
+function inboxOpen() {
+  modal(`<h3>Inbox</h3><div class="ibScroll">${inboxView()}</div><div class="acts"><button class="btn" data-act="closeModal">Done</button></div>`);
+  S.inboxSeen = now(); saveSoon(); inboxSync();
+}
+ACTS.inboxConvoys = () => { closeModal(); openTrips(); if (UI.view && UI.view.tab !== 'convoy') { UI.view.tab = 'convoy'; renderSheet(); } };
+setInterval(() => { try { inboxSync(); } catch (e) { /* */ } }, 3000);
 function frame() {
   requestAnimationFrame(frame);
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05);
@@ -10570,6 +10607,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261218f', name: 'Inbox Update', d: 'Dec 12', items: ['A bell next to the camera button opens your inbox, with a dot when something new happened.', 'It keeps your good news, like unlocks, finished builds and Santa visits, so you can read anything you missed.', 'Your convoys show at the top with how far along they are and how much time is left.'] },
   { v: '20261218e', name: 'Santa Update', d: 'Dec 12', items: ['Santa flies over your shop a few times a day in the holiday season and drops a present.', 'Tap the present to open it for cash, gems or XP.'] },
   { v: '20261218d', name: 'Build Shop Update', d: 'Dec 12', items: ['The build shop is bigger now, with a real assembly line: frame jig, engine hoist, welding robot, tire stack and paint booth.', 'Your car rides the belt from station to station as it gets built.', 'Pick a builder to start a build. Better Wrench and Speed build faster, and the builder skips bay jobs while on the line.'] },
   { v: '20261218c', name: 'Road Trip Update', d: 'Dec 12', items: ['Faster cars get back from road trips sooner. A top car takes about half the time.', 'Each car shows its trip time when you pick one.', 'Sean might not be useless?'] },

@@ -1237,3 +1237,15 @@ body.vshop #ovBtn,body.vshop #rotBtn,body.vshop #labels,body.vshop #hint,body.vs
 .hwWrap { position: relative; width: min(260px, 70vw); margin: 10px auto 4px; }
 .hwWheel { width: 100%; height: auto; display: block; filter: drop-shadow(0 6px 14px rgba(0,0,0,.25)); }
 .hwPin { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); width: 0; height: 0; border-left: 13px solid transparent; border-right: 13px solid transparent; border-top: 24px solid #1f2633; z-index: 2; }
+
+/* inbox (Dec 12) */
+#inboxBtn{overflow:visible;position:absolute;right:64px;top:calc(var(--st) + 64px);z-index:7;min-width:44px;line-height:1;display:flex;align-items:center;justify-content:center;padding-left:8px;padding-right:8px}
+#inboxBtn[hidden]{display:none}
+body.racing #inboxBtn,body.working #inboxBtn,body.csin #inboxBtn,body.idv #inboxBtn{display:none}
+body.visiting #inboxBtn{top:calc(var(--st) + 168px)}
+#inboxBtn .ibDot{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;border-radius:9px;background:#ff4d4d;color:#fff;font-style:normal;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center;padding:0 4px;border:2px solid var(--ink)}
+.ibScroll{max-height:min(58vh,460px);overflow-y:auto;text-align:left;margin:4px -4px 0;padding:0 4px}
+.ibScroll .row.ibNew{background:#fff6d8}
+.ibScroll .ibMsg{font-weight:700;font-size:14px;white-space:normal;line-height:1.25}
+.ibBar{display:block;height:6px;border-radius:3px;background:#e4e8ef;margin-top:4px;overflow:hidden}
+.ibBar b{display:block;height:100%;background:#2fbf71}
