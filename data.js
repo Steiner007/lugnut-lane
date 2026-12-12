@@ -387,9 +387,9 @@ export const MAX_CARS = 10; // cars you can own in one run (one shop)
 /* ---------------- prestige: move to a bigger shop */
 export const SHOPS = [
   { name: 'Corner Garage',      startBays: 1, cost: 0,      l: 1,  pay: 1 },
-  { name: 'Main Street Motors', startBays: 6, cost: 40000,  l: 7,  pay: 1.25 },
-  { name: 'Highway Auto Works', startBays: 6, cost: 150000, l: 11, pay: 1.5 },
-  { name: 'Speedway Row',       startBays: 6, cost: 400000, l: 15, pay: 1.8 },
+  { name: 'Main Street Motors', startBays: 1, cost: 40000,  l: 7,  pay: 1.25 },
+  { name: 'Highway Auto Works', startBays: 1, cost: 150000, l: 11, pay: 1.5 },
+  { name: 'Speedway Row',       startBays: 1, cost: 400000, l: 15, pay: 1.8 },
 ];
 export const PERKS = [
   { id: 'hands', name: 'Quick Hands', desc: 'Jobs finish 15% faster, for good' },

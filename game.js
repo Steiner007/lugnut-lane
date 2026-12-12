@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217n';
-import * as RP from './race.js?v=20261217n';
+} from './data.js?v=20261217o';
+import * as RP from './race.js?v=20261217o';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -1649,6 +1649,13 @@ function place(key, x, z, s = 1.7, ry = 0, y = 0) {
 }
 
 const STYLE3D = {};
+const SHOP_LOOKS = [
+  { grass: '#a9c98f', apron: '#d6cbb8', street: '#6f747e', trim: '#22b89a', wall: '#ffffff', floor: '#ffffff', sky: null },          // Corner Garage
+  { grass: '#93b8d8', apron: '#cfd6e0', street: '#5d636e', trim: '#2d6cdf', wall: '#b9c9ff', floor: '#dfe8f6', sky: '#bfd8f2' },    // Main Street Motors: city blues, snowy-blue lawns
+  { grass: '#d3bd86', apron: '#e6d3a8', street: '#77706a', trim: '#ff7a1a', wall: '#ffcf96', floor: '#fbe9c8', sky: '#f3d6a6' },    // Highway Auto Works: dry desert road
+  { grass: '#5f9a63', apron: '#b9c0cc', street: '#3c4048', trim: '#d8312a', wall: '#9aa0ae', floor: '#cfd3dc', sky: '#c9c3e8' },    // Speedway Row: race-day reds on dark asphalt
+];
+const shopLook = () => SHOP_LOOKS[Math.min(SHOP_LOOKS.length - 1, (S && S.shop) || 0)];
 const lamps = []; // emissive materials that glow at night
 const shopLights = [];
 const lightPools = []; // soft pools of light on the ground in front of every building, brighter at night
@@ -1675,7 +1682,7 @@ function buildWorld() {
   street.rotation.x = -Math.PI / 2; street.position.set(0, 0.0, 10.1); street.receiveShadow = true; world.add(street);
 
   // zones get their own colors so the shop, car storage, customer parking and road read as separate places
-  grass.material.color.set('#a9c98f'); apron.material.color.set('#d6cbb8'); street.material.color.set('#6f747e');
+  { const lk = shopLook(); grass.material.color.set(lk.grass); apron.material.color.set(lk.apron); street.material.color.set(lk.street); floor.material.color.set(lk.floor); }
   const zoneCurb = mat('#cfc8bb'), fenceM = mat('#3a4150', { roughness: 0.6, metalness: 0.3 });
   // car storage: curb on three sides and a low fence along the back
 
@@ -1794,9 +1801,9 @@ const WALLS3D = { back: null, front: null, left: null, right: null, sides: [] };
 const SHOP_X0 = -10.75, SHOP_X1 = 15.6, SHOP_Z0 = -6.65, SHOP_Z1 = 4.4, WALL_LOW = 1.05, WALL_H = 4.6;
 const DOOR_X = 13.8; // the people door on the front wall, next to the lounge
 function buildShopWalls() {
-  const wallM = new THREE.MeshStandardMaterial({ map: TEX.brick, roughness: 0.95 }); STYLE3D.wall = wallM;
+  const wallM = new THREE.MeshStandardMaterial({ map: TEX.brick, roughness: 0.95, color: shopLook().wall }); STYLE3D.wall = wallM;
   TEX.brick.repeat.set(9, 1.4);
-  const trimM = mat('#22b89a'), capM = mat('#1f2633'), cutM = mat('#2b3240', { roughness: 0.7 });
+  const trimM = mat(shopLook().trim), capM = mat('#1f2633'), cutM = mat('#2b3240', { roughness: 0.7 });
   const mk = (name, normal) => { const g = new THREE.Group(); world.add(g); const side = { name, normal, upper: g, cut: false }; WALLS3D[name] = g; WALLS3D.sides.push(side); return side; };
   // a straight wall run from (x0,z0) to (x1,z1), with optional gaps [from,to] along it
   const run = (side, x0, z0, x1, z1, gaps = [], upperFrom = WALL_LOW) => {
@@ -2756,10 +2763,17 @@ const perk = (n) => upg('hustle') >= n; // hustle tiers 1..5
 const jobSkill = (job) => JOB_SKILL[job.id] || { stat: 'wrench', need: 0, help: 1 };
 function statOf(id, k) { const d = crewDef(id); return d && d.st ? d.st[k] || 0 : 40; }
 const canLead = (id, job) => statOf(id, jobSkill(job).stat) >= jobSkill(job).need;
+// how much of the time left one helper leaves: 0.75 for a weak helper down to 0.55 for a great one (Dec 12: helping should clearly speed a job up)
+function helpK(id, stat) { return 1 - (0.25 + 0.15 * Math.min(100, statOf(id, stat)) / 100 + 0.05 * Math.min(100, statOf(id, 'speed')) / 100); }
+// a helper just joined: the bay's timer drops, and a green "-time" floats up over it
+function showHelpCut(i, secs) {
+  if (!(secs > 0.5) || !GFX.booted || !BAYS3D[i]) return;
+  try { floatText(new THREE.Vector3(BAYS3D[i].x, 2.6, BAY_Z), '-' + fmtT(secs), '#3fe07a'); } catch (e) {}
+}
 function jobDuration(job, crewId, helpers = []) {
   const sk = jobSkill(job), s = Math.min(100, statOf(crewId, sk.stat)), h = Math.min(100, statOf(crewId, 'speed'));
   let k = (1.3 - 0.6 * s / 100) * (1.1 - 0.2 * h / 100);
-  for (const a of helpers) k *= 1 - (0.12 + 0.12 * Math.min(100, statOf(a, sk.stat)) / 100);
+  for (const a of helpers) k *= helpK(a, sk.stat);
   return Math.max(5, Math.round(job.t * k * speedMult()));
 }
 function jobPay(job, crewId, bonus = 0, pm) { return Math.round(job.c * (1 + crewBonus('coin', [crewId]) + bonus) * moneyMult() * (typeof pm === "number" && pm > 0 ? pm : priceMult(job.id))); }
@@ -2800,6 +2814,7 @@ function autoHelpTick() {
     const before = jobDuration(job, j.crew, on);
     on.push(c); (j.auto || (j.auto = [])).push(c); pool.splice(pool.indexOf(c), 1);
     j.end = now() + rem * jobDuration(job, j.crew, on) / before;
+    showHelpCut(i, (now() + rem - j.end) / 1000);
     if (GFX.booted && crewChars[c]) sendHelperToBay(c, i, on.length - 1);
     saveSoon();
   });
@@ -3772,7 +3787,8 @@ function updateBayLabels() {
       L.set(`<div class="timer">${vm}Done!</div>`); L.show = true; B.liftWant = 0; // the car drives out by itself in a moment
     } else {
       const p = ((t - j.start) / (j.end - j.start)) * 100;
-      L.set(`<div class="timer">${vm}<span class="ring" style="--p:${p.toFixed(1)}"></span>${fmtT((j.end - t) / 1000)}</div>`); L.show = true;
+      const hn = (j.helpers || []).length, hm = hn ? `<b class="hlpMini">+${hn}</b>` : '';
+      L.set(`<div class="timer">${vm}<span class="ring" style="--p:${p.toFixed(1)}"></span>${fmtT((j.end - t) / 1000)}${hm}</div>`); L.show = true;
       B.liftWant = hasLift() && !(B.car && movers.size && [...movers].some((m) => m.obj === B.car.root)) ? 1.25 : 0;
     }
   }
@@ -4178,6 +4194,7 @@ ACTS.bayHelp = (id, i) => {
   else { if (on.length >= jobSkill(job).help || busyFor(id) || !S.crew.includes(id)) return; takeCrew(id); on.push(id); sendHelperToBay(id, i, on.length - 1); }
   const after = jobDuration(job, j.crew, on);
   j.end = now() + rem * after / before;
+  if (k < 0) showHelpCut(i, (rem - rem * after / before) / 1000);
   AU.click(); if (k < 0) { AU.tone(880, 0.08, 'triangle', 0.06); toast(`${crewDef(id).name.replace(/ ".*?"/, '').split(' ')[0]} is helping in Bay ${i + 1}. ${fmtT((rem - rem * after / before) / 1000)} faster.`, 'good'); }
   renderSheet(); saveSoon();
 };
@@ -6507,8 +6524,8 @@ function moveView() {
   if (!nx) return `<div class="empty">You run ${esc(cur.name)}, the biggest shop in town. More shops are coming.</div>`;
   const ready = S.level >= nx.l && S.coins >= nx.cost;
   return `<div class="row sel"><span class="ic">${ICON.bay}</span><span class="mid"><b>Now: ${esc(cur.name)}</b><small>Shop ${S.shop + 1} · ${S.cars.length}/${maxCars()} cars${S.perks.length ? ' · perks: ' + S.perks.map((p) => PERKS.find((x) => x.id === p).name).join(', ') : ''}</small></span></div>
-  <div class="row"><span class="ic">${ICON.star}</span><span class="mid"><b>Next: ${esc(nx.name)}</b><small>All 6 bays open on day one. Customers pay ${Math.round(nx.pay * 100 - 100)}% more. You pick a new perk.</small><small>Needs level ${nx.l} and $${fmt(nx.cost)}${ready ? '.' : ` (you have level ${S.level} and $${fmt(S.coins)}).`}</small></span></div>
-  <p class="note">Moving spends all your cash. Upgrades, bays and crew start over, but Dex comes with you. You keep your level, gems, decor, ${BL_NAME} progress, black market parts and ${keepN()} of your cars. Big Lou buys the rest. Running jobs and trips are cancelled.</p>
+  <div class="row"><span class="ic">${ICON.star}</span><span class="mid"><b>Next: ${esc(nx.name)}</b><small>A new look, customers pay ${Math.round(nx.pay * 100 - 100)}% more, and you pick a new perk.</small><small>Needs level ${nx.l} and $${fmt(nx.cost)}${ready ? '.' : ` (you have level ${S.level} and $${fmt(S.coins)}).`}</small></span></div>
+  <p class="note">Moving starts you over at level 1 with one bay and Dex: cash, upgrades, lot and lounge upgrades, decor, crew, and the custom and build shops all reset. You keep your perks, gems, ${BL_NAME} wins, black market parts, Redline exclusives and ${keepN()} of your cars. Big Lou buys the rest. Running jobs and trips are cancelled.</p>
   <button class="btn wide ${ready ? 'gold' : ''}" data-act="moveStart" ${ready ? '' : 'disabled'}>Move to ${esc(nx.name)}</button>`;
 }
 ACTS.moveStart = () => {
@@ -6538,13 +6555,27 @@ ACTS.moveGo = async () => {
   const keep = S.cars.filter((c) => moveCtx.keep.includes(c.uid));
   const fit = {}; for (const c of keep) if (S.bm.fit[c.uid]) fit[c.uid] = S.bm.fit[c.uid];
   Object.assign(S, {
-    coins: 300 + boost, shop: S.shop + 1, perks: [...S.perks, moveCtx.perk], upg: {}, crew: ['dex'], staff: { dex: S.staff.dex || legacyStaff(CREW.find((c) => c.id === 'dex')) }, apps: [], driver: 'you', pay: { last: now() },
-    bays: Array.from({ length: nx.startBays }, () => ({ job: null })), cars: keep, activeCar: keep[0].uid, trips: [], curb: [],
-    moves: (S.moves || 0) + 1, justMoved: true, order: null, orderNext: now() + 45000, cs: { crew: null, job: null },
+    coins: 300 + boost, shop: S.shop + 1, perks: [...S.perks, moveCtx.perk], moves: (S.moves || 0) + 1, justMoved: true, prV: 2, cars: keep, activeCar: keep[0].uid,
+    ...prestigeReset(),
   });
   S.bm.fit = fit;
   save(); noSave = true; location.reload();
 };
+// everything a move starts over: level, cash upgrades, lot and lounge upgrades, decor, bays, crew, custom and build shops
+function prestigeReset() {
+  return {
+    level: 1, xp: 0, upg: {}, wz: 0, garage: 0, lounge: { seat: 0, add: {} }, recep: { model: S.recep && S.recep.model, lv: 0 }, decor: [], style: undefined, ads: {}, wUp: 0,
+    crew: ['dex'], staff: { dex: legacyStaff(CREW.find((c) => c.id === 'dex')) }, apps: [], appNext: now() + 90000, driver: 'you', pay: { last: now() }, twirl: null,
+    bays: [{ job: null }], trips: [], curb: [], nextCurb: now() + 8000, order: null, orderNext: now() + 45000, cs: { crew: null, job: null }, build: { unl: { ...BUILD.start }, n: 0, job: null },
+  };
+}
+// a shop moved into before moves started over gets asked once whether to start it fresh at level 1
+ACTS.prFresh = () => {
+  if (!(S.moves > 0) || S.prV === 2) return;
+  Object.assign(S, { prV: 2, coins: Math.min(S.coins, 300), ...prestigeReset() });
+  save(); noSave = true; location.reload();
+};
+ACTS.prKeep = () => { S.prV = 2; save(); closeModal(); };
 function cutLayer() { let el = $('#cut'); if (!el) { el = document.createElement('div'); el.id = 'cut'; document.body.appendChild(el); } el.hidden = false; return el; }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function runAuction(cars) {
@@ -8064,7 +8095,7 @@ function applyTimeOfDay(force) {
   let n = 0;
   if (h < 5.5 || h > 20.5) n = 1; else if (h < 7.5) n = 1 - (h - 5.5) / 2; else if (h > 18.5) n = (h - 18.5) / 2;
   const dusk = Math.max(0, 1 - Math.abs(n - 0.5) * 2);
-  const sky = new THREE.Color('#79b4dc').lerp(new THREE.Color('#ffb38a'), dusk * 0.6).lerp(new THREE.Color('#25305a'), n * 0.85);
+  const sky = new THREE.Color(shopLook().sky || '#79b4dc').lerp(new THREE.Color('#ffb38a'), dusk * 0.6).lerp(new THREE.Color('#25305a'), n * 0.85);
   scene.background = sky; document.body.style.background = '#' + sky.getHexString();
   hemi.intensity = lerp(0.82, 0.46, n); hemi.color.set('#dff1ff').lerp(new THREE.Color('#6f86e8'), n);
   sun.intensity = lerp(2.0, 0.5, n); sun.color.set('#fff3dc').lerp(new THREE.Color('#ff9a5a'), dusk * 0.7).lerp(new THREE.Color('#9fb4ff'), n * 0.8);
@@ -9797,7 +9828,8 @@ async function boot() {
   if (!checkDaily(lines) && lines.length) {
     modal(`<h3>Welcome back!</h3><p>While you were away (${fmtT(away / 1000)}):</p><ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul><div class="acts"><button class="btn" data-act="closeModal">Let's go</button></div>`);
   }
-  if (S.justMoved) { const sh = SHOPS[S.shop]; delete S.justMoved; modal(`<div class="burst">${S.shop + 1}</div><h3>Welcome to ${esc(sh.name)}</h3><p>All ${S.bays.length} bays are open and customers here pay ${Math.round(sh.pay * 100 - 100)}% more. Dex came along with the old tire iron and floor jack, so upgrades start over.</p><div class="acts"><button class="btn" data-act="closeModal">Open the doors</button></div>`); }
+  if (S.justMoved) { const sh = SHOPS[S.shop]; delete S.justMoved; modal(`<div class="burst">${S.shop + 1}</div><h3>Welcome to ${esc(sh.name)}</h3><p>A fresh start at level 1 with one bay and Dex. Customers here pay ${Math.round(sh.pay * 100 - 100)}% more, and your perks${S.perks.length ? ` (${S.perks.map((p) => PERKS.find((x) => x.id === p).name).join(', ')})` : ''} came with you.</p><div class="acts"><button class="btn" data-act="closeModal">Open the doors</button></div>`); }
+  else if (S.moves > 0 && S.prV !== 2) modal(`<div class="burst">${S.shop + 1}</div><h3>Start ${esc(SHOPS[S.shop].name)} fresh?</h3><p>Moving to a new shop now starts you over at level 1: one bay, just Dex, no upgrades, and the custom and build shops locked until you level up again, and cash back to $300. You keep your perks, the higher customer pay, your cars, gems and ${BL_NAME} wins.</p><p class="note">You moved here before this change, so it's your call.</p><div class="acts"><button class="btn ghost" data-act="prKeep">Keep my run</button><button class="btn gold" data-act="prFresh">Start fresh</button></div>`);
   else if (S.stats.jobs === 0 && S.stats.races === 0 && !S.tut && away < 1000) {
     modal(`<div class="burst">1</div><h3>Welcome to Lugnut Lane</h3><p>Your aunt left you a one-bay garage, a floor jack, a tire iron, a Plodder 4-Door and one very eager mechanic, Dex. Time to make it the best shop in town.</p><div class="acts"><button class="btn ghost" data-act="howTo">How to play</button><button class="btn" data-act="closeModal">Open the shop</button></div>`);
   }
