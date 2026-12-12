@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
-} from './data.js?v=20261216i';
-import * as RP from './race.js?v=20261216i';
+} from './data.js?v=20261216j';
+import * as RP from './race.js?v=20261216j';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -6296,6 +6296,9 @@ const panVel = { x: 0, y: 0 };
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 canvas.addEventListener('pointerdown', (e) => {
   AU.init(); try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  // The first finger of a new touch can't have company: drop any finger the phone never told us was lifted
+  // (a stuck one turned every later one-finger slide into a zoom until a reload).
+  if (e.isPrimary) { pointers.clear(); PINCH.on = false; gesture = null; }
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
   if (pointers.size === 1) { gesture = { moved: false, t: performance.now() }; panVel.x = panVel.y = 0; }
   if (pointers.size === 2) { const [a, b] = [...pointers.values()]; gesture = { pinch: Math.hypot(a.x - b.x, a.y - b.y), z0: camState.wantZoom, moved: true }; }
@@ -6337,6 +6340,17 @@ window.addEventListener('touchmove', (e) => {
 const pinchEnd = (e) => { if (PINCH.on && e.touches.length < 2) PINCH.on = false; if (!e.touches.length && !pointers.size && gesture && gesture.pinchDone) gesture = null; };
 window.addEventListener('touchend', pinchEnd, { passive: true }); window.addEventListener('touchcancel', pinchEnd, { passive: true });
 canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); gesture = null; });
+canvas.addEventListener('lostpointercapture', (e) => { if (pointers.has(e.pointerId)) { pointers.delete(e.pointerId); if (!pointers.size) gesture = null; } });
+// leaving the app (home swipe, notification, call) can swallow the finger lift: start clean when we come back
+const resetTouch = () => { pointers.clear(); gesture = null; PINCH.on = false; panVel.x = panVel.y = 0; };
+document.addEventListener('visibilitychange', resetTouch); window.addEventListener('blur', resetTouch); window.addEventListener('pagehide', resetTouch);
+window.addEventListener('touchend', (e) => { if (!e.touches.length) setTimeout(() => { if (!touchesDown && pointers.size) { pointers.clear(); gesture = null; } PINCH.on = false; }, 60); }, { passive: true });
+let touchesDown = 0;
+// iPhone browsers can still zoom the whole page on a pinch even with zoom turned off in the page settings
+['gesturestart', 'gesturechange'].forEach((t) => document.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
+window.addEventListener('touchstart', (e) => { touchesDown = e.touches.length; if (e.touches.length === 1) PINCH.on = false; }, { passive: true, capture: true });
+window.addEventListener('touchend', (e) => { touchesDown = e.touches.length; }, { passive: true, capture: true });
+window.addEventListener('touchcancel', (e) => { touchesDown = e.touches.length; if (!e.touches.length) resetTouch(); }, { passive: true, capture: true });
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); camState.wantZoom = clamp(camState.wantZoom * (e.deltaY > 0 ? 0.9 : 1.1), 0.6, 3); }, { passive: false });
 function panBy(dx, dy) {
   const upp = (cam.top - cam.bottom) / innerHeight; // world units per pixel
