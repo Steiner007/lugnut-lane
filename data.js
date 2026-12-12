@@ -117,7 +117,7 @@ export const FINISHES = [
   { id: 'gold',   name: 'Gold',     price: 0,    l: 1, r: 0.22, m: 0.62, cc: 0.8, score: 15, rare: true },
   { id: 'prism',  name: 'Prism',    price: 0,    l: 1, r: 0.12, m: 0.7,  cc: 1,   ir: 1, wide: true, score: 18, rare: true },
 ];
-export const BARN = { cost: (lvl) => 2500 + lvl * 350, cooldown: 3600e3, odds: { rare: 0.65, epic: 0.28, legendary: 0.07 }, unlock: 3 };
+export const BARN = { cost: (lvl) => 2500 + lvl * 350, cooldown: 4 * 3600e3, odds: { rare: 0.8, epic: 0.17, legendary: 0.03 }, unlock: 3 };
 
 // Garage upgrade tree: three branches, buy tiers in order. Bought with coins.
 export const SHOP_TREE = [

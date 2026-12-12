@@ -913,3 +913,35 @@ body.csin #labels,body.csin #hint,body.csin #waitBtn,body.csin #allBtn,body.csin
 #csIn .acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 #csIn .acts .btn{flex:1}
 @media (orientation:landscape) and (min-aspect-ratio:4/5){#csIn{left:auto;right:12px;transform:none;width:min(44vw,420px)}}
+
+/* GUN IT: final stretch tap button across the bottom, beside the shift button */
+#rGun{position:absolute;left:12px;right:calc(min(34vw,150px) + 26px);bottom:calc(14px + env(safe-area-inset-bottom));height:min(28vw,120px);z-index:7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:4px solid #1f2633;border-radius:24px;background:radial-gradient(circle at 36% 24%,#ffd29a 0%,#ff8a2a 50%,#d2480c 100%);box-shadow:inset 0 4px 0 rgba(255,255,255,.4),0 6px 0 #1f2633;color:#fff;font:400 34px Bungee,sans-serif;text-shadow:0 3px 0 rgba(0,0,0,.35);touch-action:none;pointer-events:auto;overflow:hidden;animation:gunIn .25s ease-out}
+#rGun[hidden]{display:none}
+#rGun b{font-weight:400;line-height:1}
+#rGun small{font:700 13px system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;opacity:.9;text-shadow:none}
+#rGun i{position:absolute;left:10px;right:10px;bottom:8px;height:8px;border-radius:5px;background:rgba(0,0,0,.28)}
+#rGun s{display:block;height:100%;width:0;border-radius:5px;background:#fff36b;text-decoration:none;transition:width .08s linear}
+#rGun.max{background:radial-gradient(circle at 36% 24%,#fff3b0 0%,#ffc533 50%,#e07800 100%);color:#1f2633;text-shadow:0 2px 0 rgba(255,255,255,.5)}
+#rGun.hit{animation:gunHit .12s ease-out}
+@keyframes gunIn{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@keyframes gunHit{0%{transform:scale(.95) translateY(3px)}100%{transform:none}}
+/* staff stats table: spreadsheet look, name column stays put while the rest scrolls sideways */
+.staffwin .seg{grid-template-columns:1fr 1fr 1fr}
+.stbl{overflow:auto;max-height:min(56vh,440px);border:2px solid #1f2633;border-radius:12px;background:#fff;margin:0 0 8px;-webkit-overflow-scrolling:touch}
+.stbl table{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%}
+.stbl th,.stbl td{padding:7px 8px;border-bottom:1px solid #e3e6ec;border-right:1px solid #eef0f4;white-space:nowrap;text-align:center;font-weight:800;color:#1f2633}
+.stbl thead th{position:sticky;top:0;background:#1f2633;z-index:2;padding:0}
+.stbl thead th button{all:unset;display:block;padding:8px 9px;color:#fff;font-weight:900;font-size:12px;cursor:pointer;text-transform:uppercase;letter-spacing:.02em}
+.stbl thead th.on button{color:#ffc533}
+.stbl .nm{position:sticky;left:0;background:#fff;text-align:left;z-index:1;max-width:120px;overflow:hidden;text-overflow:ellipsis;box-shadow:2px 0 0 #e3e6ec}
+.stbl thead th.nm{z-index:3;background:#1f2633}
+.stbl .nm i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.stbl tbody tr{cursor:pointer}
+.stbl tbody tr:nth-child(even) td,.stbl tbody tr:nth-child(even) .nm{background:#f7f8fa}
+.stbl td small{display:block;font-size:10px;color:#7a8396;font-weight:800}
+.stbl td.main{color:#2d6cdf}
+.stbl td.top{background:#fff3c4 !important;color:#8a5a00}
+.stbl td.na,.stbl td.q{color:#b4bac6}
+.stbl td.job{color:var(--jc);font-size:12px}
+.stbl tr.sep .nm,.stbl tr.sep td{background:#eef0f4 !important;font-size:11px;text-transform:uppercase;color:#5a6378;cursor:default}
+.stbl tr.app .nm{font-style:italic}

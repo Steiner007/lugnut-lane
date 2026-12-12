@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
-} from './data.js?v=20261216w';
-import * as RP from './race.js?v=20261216w';
+} from './data.js?v=20261216x';
+import * as RP from './race.js?v=20261216x';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -257,6 +257,10 @@ function sanitize(s) {
   const t = now();
   for (const b of s.bays) if (b.job && b.job.start > t) { const len = b.job.end - b.job.start; b.job.start = t; b.job.end = t + len; }
   for (const b of s.bays) if (b.job) { b.job.helpers = Array.isArray(b.job.helpers) ? b.job.helpers.filter((h) => s.crew.includes(h)) : []; b.job.auto = Array.isArray(b.job.auto) ? b.job.auto.filter((h) => b.job.helpers.includes(h)) : []; if (!Array.isArray(b.job.noAuto)) delete b.job.noAuto; if (b.job.crew && !s.crew.includes(b.job.crew)) { b.job.crew = null; b.job.diy = 0.5; b.job.end = b.job.start + 1e11; } }
+  { // repair stuck bays: a worker can't lead one job and help on another, or help twice
+    const leads = new Set(s.bays.map((b) => b.job && b.job.crew).filter(Boolean)), seen = new Set();
+    for (const b of s.bays) if (b.job) { b.job.helpers = b.job.helpers.filter((h) => !leads.has(h) && !seen.has(h) && seen.add(h)); b.job.auto = b.job.auto.filter((h) => b.job.helpers.includes(h)); }
+  }
   if (s.pay.last > t) s.pay.last = t;
   if (s.fuel.last > t) s.fuel.last = t;
   return s;
@@ -428,6 +432,14 @@ const AU = {
   cardFlip() { this.noise(0.08, 0.12, 1800); this.tone(880, 0.1, 'triangle', 0.1, 0.05); },
   truck() { this.tone(55, 2.4, 'sawtooth', 0.07, 0, 1.5); this.noise(2.2, 0.05, 260); this.tone(330, 0.5, 'square', 0.04, 2.0); },
   gavel() { this.noise(0.06, 0.3, 500); this.tone(180, 0.1, 'square', 0.1); },
+  // crossing the finish line: a whoosh past the flag, then the crowd (a roar and an air horn when you're first, a groan when you're not)
+  crowd(dur = 1.8, when = 0, hz = 1100) { this.noise(dur, 0.09, hz, when); this.noise(dur * 0.8, 0.05, hz * 2.2, when + 0.1); },
+  airHorn(when = 0) { [0, 0.42].forEach((d) => { this.tone(466, 0.34, 'sawtooth', 0.05, when + d); this.tone(587, 0.34, 'sawtooth', 0.04, when + d); this.tone(698, 0.34, 'sawtooth', 0.035, when + d); }); },
+  finishLine(first) {
+    this.noise(0.35, 0.16, 1800); this.tone(1760, 0.12, 'square', 0.06, 0.02); this.tone(2093, 0.16, 'square', 0.05, 0.12);
+    if (first) { this.crowd(2.2, 0.12, 1300); this.airHorn(0.2); [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.18, 'triangle', 0.07, 0.3 + i * 0.09)); }
+    else { this.crowd(1.2, 0.12, 600); this.tone(330, 0.5, 'triangle', 0.06, 0.2, 0.7); this.tone(247, 0.6, 'triangle', 0.05, 0.55, 0.7); }
+  },
   startEngine() {
     const c = this.ctx; if (!c || this.engine) return;
     const o1 = c.createOscillator(), o2 = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
@@ -436,8 +448,8 @@ const AU = {
     g.gain.exponentialRampToValueAtTime(0.13, c.currentTime + 0.3);
     this.engine = { o1, o2, f, g };
   },
-  setRpm(rpm, load = 1) {
-    const e = this.engine; if (!e) return; const t = this.ctx.currentTime; const hz = 28 + rpm / 60 * 1.1;
+  setRpm(rpm, load = 1, spd = 0) { // spd 0..1: the note climbs with road speed too, so each higher gear sounds a step up
+    const e = this.engine; if (!e) return; const t = this.ctx.currentTime; const hz = 28 + rpm / 60 * 1.1 + spd * 34;
     e.o1.frequency.setTargetAtTime(hz, t, 0.03); e.o2.frequency.setTargetAtTime(hz * 0.5, t, 0.03);
     e.f.frequency.setTargetAtTime(500 + rpm * 0.25 * (0.6 + 0.4 * load), t, 0.05);
   },
@@ -2537,9 +2549,9 @@ const busyFor = (id) => (isAuto(id) ? null : crewBusy(id));
 function freeCrew() { return S.crew.filter((id) => !busyFor(id)); }
 function takeCrew(id) {
   for (let i = 0; i < S.bays.length; i++) {
-    const j = S.bays[i].job; if (!j || !(j.auto || []).includes(id)) continue;
+    const j = S.bays[i].job; if (!j || !(j.helpers || []).includes(id) || j.crew === id) continue; // auto or hand-picked helper: either way they're needed elsewhere now
     const job = jobById(j.id), on = j.helpers || [], rem = Math.max(0, j.end - now()), before = jobDuration(job, j.crew, on);
-    j.helpers = on.filter((h) => h !== id); j.auto = j.auto.filter((h) => h !== id);
+    j.helpers = on.filter((h) => h !== id); j.auto = (j.auto || []).filter((h) => h !== id);
     if (rem > 0 && j.crew) j.end = now() + rem * jobDuration(job, j.crew, j.helpers) / before;
     if (GFX.booted && crewChars[id]) sendCrewHome(id);
   }
@@ -2844,8 +2856,12 @@ function assignBay(i, id) { // put a worker in a bay by hand, swapping with whoe
   saveSoon();
 }
 // the best free bay for a job: the lowest numbered bay whose worker is free and able to lead it
+// a bay's own worker who is only lending a hand in another bay comes straight back when a car is waiting for their bay
+// (Dec 12: hurrying a job with extra hands used to leave their own bays open and stuck)
+const helpOnly = (id) => !S.bays.some((b) => b.job && b.job.crew === id) && S.bays.some((b) => b.job && (b.job.helpers || []).includes(id)) && !S.trips.some((t) => t.crew.includes(id)) && S.twirl !== id && !(S.cs && S.cs.crew === id);
+const bayReady = (b) => !b.job && b.crew && (!busyFor(b.crew) || helpOnly(b.crew));
 function bestBayFor(job) {
-  for (let i = 0; i < S.bays.length; i++) { const b = S.bays[i]; if (!b.job && b.crew && !busyFor(b.crew) && canLead(b.crew, job)) return i; }
+  for (let i = 0; i < S.bays.length; i++) { const b = S.bays[i]; if (bayReady(b) && canLead(b.crew, job)) return i; }
   return -1;
 }
 function whyNoBay(job) {
@@ -2964,7 +2980,7 @@ function autoTick() {
   finishJobs();
   autoAssign();
   S.bays.forEach((b, i) => {
-    if (!b.repeat || b.job || !b.crew || busyFor(b.crew)) return;
+    if (!b.repeat || !bayReady(b)) return;
     const c = S.curb.filter((x) => x.job === b.repeat).sort((p, q) => p.arrived - q.arrived)[0];
     if (c && canLead(b.crew, jobById(c.job))) startCurbInBay(c.key, i);
   });
@@ -4565,7 +4581,7 @@ function rareCarsView() {
   const specials = CARS.filter((x) => x.special);
   const lockB = S.level < BARN.unlock, wait = barnLeft(), cost = BARN.cost(S.level);
   const owned = specials.filter((x) => ownsCar(x.id)).length;
-  return `<div class="barn"><div class="barnTop"><span class="ic">${ICON.star}</span><span class="mid"><b>Barn Find</b><small>Search old barns for a rare car. Odds: Rare 65% · Epic 28% · Legendary 7%</small></span></div>
+  return `<div class="barn"><div class="barnTop"><span class="ic">${ICON.star}</span><span class="mid"><b>Barn Find</b><small>Search old barns for a rare car every ${Math.round(BARN.cooldown / 3600e3)} hours. Odds: Rare ${Math.round(BARN.odds.rare * 100)}% · Epic ${Math.round(BARN.odds.epic * 100)}% · Legendary ${Math.round(BARN.odds.legendary * 100)}%</small></span></div>
     ${lockB ? `<span class="tag t">Unlocks at level ${BARN.unlock}</span>` : wait ? `<button class="btn wide" disabled>Next search in ${fmtT(wait / 1000)}</button>` : `<button class="btn wide gold" data-act="barn">Search a barn · <span class="tag c">${fmt(cost)}</span></button>`}</div>
   <div class="sec">Rare cars (${owned}/${specials.length})</div><div class="list">${specials.map((x) => {
     const own = ownsCar(x.id), ready = !own && x.special !== 'barn' && specialReady(x);
@@ -5003,9 +5019,10 @@ function portraitOf(w) {
 let staffPick = null;
 function staffModal(tab = 'hire') {
   const full = S.crew.length >= CREW_MAX;
-  const seg = `<div class="seg"><button class="${tab === 'hire' ? 'on' : ''}" data-act="staffTab" data-a="hire">Hire${S.apps.length ? ` (${S.apps.length})` : ''}</button><button class="${tab === 'crew' ? 'on' : ''}" data-act="staffTab" data-a="crew">My crew (${S.crew.length})</button></div>`;
+  const seg = `<div class="seg"><button class="${tab === 'hire' ? 'on' : ''}" data-act="staffTab" data-a="hire">Hire${S.apps.length ? ` (${S.apps.length})` : ''}</button><button class="${tab === 'crew' ? 'on' : ''}" data-act="staffTab" data-a="crew">My crew (${S.crew.length})</button><button class="${tab === 'table' ? 'on' : ''}" data-act="staffTab" data-a="table">Stats</button></div>`;
   let body = '';
-  if (tab === 'hire') { S.appsSeen = S.apps.map((a) => a.id); refreshNavDots();
+  if (tab === 'table') body = staffTable();
+  else if (tab === 'hire') { S.appsSeen = S.apps.map((a) => a.id); refreshNavDots();
     body = `<p class="note">${full ? `Your crew is full (${CREW_MAX}). Let someone go to hire.` : `New faces in ${fmtT(Math.max(60, (S.appNext - now()) / 1000))}.`}</p>
     ${S.apps.length ? `<div class="hirelist">${S.apps.slice(0, HIRE_N).map((a) => `<div class="hirecard ${a.leg ? 'legend' : ''}"><img class="av pic" src="${portraitOf(a)}" alt="" style="background:${a.color}"><span class="mid"><b>${a.leg ? '★ ' : ''}${esc(a.name)}</b><small>${STAFF_TYPES[a.type].name} · $${fmt(a.wage)}/day</small>${statLine(a, true)}</span><button class="btn sm gold" data-act="hireApp" data-a="${a.id}" ${full ? 'disabled' : ''}><span>Hire</span><span class="tag c">${fmt(fee(a))}</span></button></div>`).join('')}</div>` : '<div class="empty">Nobody is looking for work right now.</div>'}`;
   } else {
@@ -5023,6 +5040,37 @@ function staffModal(tab = 'hire') {
   setNav(sceneTab());
 }
 ACTS.staffTab = (t) => { AU.click(); staffModal(t); };
+// Stats table: every worker on one sheet, like a spreadsheet. Tap a column to sort by it (tap again to flip), tap a row to open that person.
+const TBL_COLS = [['name', 'Name'], ['type', 'Job'], ...STAT_KEYS.map((k) => [k, STAT_NAMES[k]]), ['total', 'Total'], ['wage', 'Wage']];
+let tblSort = { k: 'total', dir: -1 };
+function tblVal(w, k, app) {
+  if (k === 'name') return w.name.toLowerCase();
+  if (k === 'type') return STAFF_TYPES[w.type].name;
+  if (k === 'wage') return app ? fee(w) : w.free ? 0 : w.wage;
+  const one = (kk) => { if (!app) return w.st[kk] || 0; const g = seenStat(w, kk); if (g === '?') return -1; const ix = g.split('–').map((x) => GRADES.findIndex((q) => q[0] === x)); return (ix[0] + ix[ix.length - 1]) / 2 * 16 + 8; };
+  if (k === 'total') { const v = STAT_KEYS.filter((kk) => kk !== 'scout' || w.type === 'desk').map(one); return v.some((x) => x < 0) && app ? v.filter((x) => x >= 0).reduce((a, b) => a + b, 0) - 0.5 : v.reduce((a, b) => a + b, 0); }
+  return one(k);
+}
+function staffTable() {
+  const { k, dir } = tblSort;
+  const sortRows = (rows, app) => rows.slice().sort((a, b) => { const x = tblVal(a, k, app), y = tblVal(b, k, app); return (typeof x === 'string' ? x.localeCompare(y) : x - y) * dir; });
+  const best = {}; for (const kk of [...STAT_KEYS, 'total']) best[kk] = Math.max(...S.crew.map((id) => { const w = crewDef(id); return w ? tblVal(w, kk, false) : -1; }));
+  const cell = (w, kk, app) => {
+    if (kk === 'name') return `<th class="nm" scope="row"><i style="background:${w.color}"></i>${w.leg ? '★ ' : ''}${esc(w.name)}</th>`;
+    if (kk === 'type') return `<td class="job" style="--jc:${STAFF_TYPES[w.type].color}">${({ mech: 'Mech', custom: 'Custom', racer: 'Racer', desk: 'Hiring' })[w.type] || STAFF_TYPES[w.type].name}</td>`;
+    if (kk === 'wage') return `<td>${app ? `$${fmt(fee(w))}` : w.free ? 'share' : `$${fmt(w.wage)}`}</td>`;
+    const main = kk === STAFF_TYPES[w.type].stat;
+    if (kk === 'scout' && w.type !== 'desk') return '<td class="na">–</td>';
+    if (app) { const g = kk === 'total' ? '' : seenStat(w, kk); return `<td class="${main ? 'main' : ''} ${g === '?' ? 'q' : ''}">${kk === 'total' ? '' : g}</td>`; }
+    const v = kk === 'total' ? tblVal(w, 'total', false) : (w.st[kk] || 0);
+    return `<td class="${main ? 'main' : ''} ${S.crew.length > 1 && v === best[kk] ? 'top' : ''}">${v}${kk === 'total' ? '' : `<small>${gradeOf(v)}</small>`}</td>`;
+  };
+  const head = `<tr>${TBL_COLS.map(([kk, nm]) => `<th class="${kk === 'name' ? 'nm' : ''} ${kk === k ? 'on' : ''}" scope="col"><button data-act="tblSort" data-a="${kk}">${nm}${kk === k ? (dir < 0 ? ' ▼' : ' ▲') : ''}</button></th>`).join('')}</tr>`;
+  const crew = sortRows(S.crew.map(crewDef).filter(Boolean), false).map((w) => `<tr data-act="staffSee" data-a="${esc(w.id)}">${TBL_COLS.map(([kk]) => cell(w, kk, false)).join('')}</tr>`).join('');
+  const apps = sortRows(S.apps.slice(0, HIRE_N), true).map((w) => `<tr class="app" data-act="staffTab" data-a="hire">${TBL_COLS.map(([kk]) => cell(w, kk, true)).join('')}</tr>`).join('');
+  return `<p class="note">Tap a column to sort by it. Gold marks your best in each column.</p><div class="stbl"><table><thead>${head}</thead><tbody>${crew}${apps ? `<tr class="sep"><th class="nm" scope="row">For hire</th><td colspan="${TBL_COLS.length - 1}"></td></tr>${apps}` : ''}</tbody></table></div>`;
+}
+ACTS.tblSort = (k) => { if (!TBL_COLS.some((c) => c[0] === k)) return; tblSort = tblSort.k === k ? { k, dir: -tblSort.dir } : { k, dir: k === 'name' || k === 'type' ? 1 : -1 }; AU.click(); staffModal('table'); };
 ACTS.staffSee = (id) => { if (!S.crew.includes(id)) return; staffPick = id; AU.click(); staffModal('crew'); };
 const HIRE_N = 3;
 function fillApps() { // keep three people at the desk; a new one walks in for each spot that opened up when the next round comes
@@ -7172,6 +7220,11 @@ async function startRace(tier, opts = {}) {
   if (raceBusy) return false; raceBusy = true; document.body.classList.add('raceBusy');
   try { await startRace0(tier, opts); return true; } catch (e) { console.warn('race start', e); return false; } finally { raceBusy = false; document.body.classList.remove('raceBusy'); }
 }
+// street rivals: matched near your car's PI inside the tier's band. Dec 12: Jordan asked for harder races, so rivals now sit a little above you
+// and carry more power. The first few races stay gentle.
+const RIVAL = { hp: [1.22, 0.32], pi: [-40, 40] }; // power: 1.22 - 0.32 x the tier's driving skill, aimed at about 6 wins in 10
+function rivalPi(ms, tier) { return Math.round(clamp(ms.pi + (S.stats.races < 3 ? rand(-100, -45) : rand(RIVAL.pi[0], RIVAL.pi[1])), tier.pi[0], tier.pi[1])); }
+function rivalHp(opi, t, g, n, tier) { const m = S.stats.races < 3 ? 1 : clamp(RIVAL.hp[0] - RIVAL.hp[1] * ((tier && tier.ai && tier.ai[2]) || 0.5), 1, 1.18); return Math.max(80, (opi - 80 - t * 20 - g * 15 - n * 30) / 0.9) * m; }
 async function startRace0(tier, opts = {}) {
   if (PV) pvCancel(true);
   if (!RACE.scene) buildRaceScene();
@@ -7181,11 +7234,11 @@ async function startRace0(tier, opts = {}) {
   const dMult = driverMult(drv); if (drv !== 'you') takeCrew(drv); if (drv !== 'you') { S.staff[drv].raceCd = now() + RACE_REST; saveSoon(); }
   // opponent
   // rivals are matched near your car's PI, inside the tier's band
-  let opi = Math.round(clamp(ms.pi + (S.stats.races < 3 ? rand(-100, -45) : rand(-70, 35)), tier.pi[0], tier.pi[1])); // first races are gentle
+  let opi = rivalPi(ms, tier);
   let oppDef = CARS.filter((x) => !x.special && fitFor(x.model, rtype) !== 'poor').sort((a, b) => Math.abs(carStats({ id: a.id, eng: 0, tires: 0, gear: 0, nitro: 0 }).pi - opi) - Math.abs(carStats({ id: b.id, eng: 0, tires: 0, gear: 0, nitro: 0 }).pi - opi))[randi(0, 2)];
   // rivals carry about the same parts as you, so a matched PI means a matched race (not a stock car with a huge engine)
   const otires = me.tires || 0, ogear = me.gear || 0, onitro = me.nitro ? 1 : 0;
-  let ohp = Math.max(80, (opi - 80 - otires * 20 - ogear * 15 - onitro * 30) / 0.9);
+  let ohp = rivalHp(opi, otires, ogear, onitro, tier);
   const look = opts.opp && opts.opp.look;
   if (look) { oppDef = carDef(look.id); const os = carStats(look); ohp = os.hp; opi = opts.opp.pi || os.pi; }
   const bl = opts.bl || null;
@@ -7233,12 +7286,12 @@ function raceTap() {
     return;
   }
   if (R.phase === 'run' && R.me.launched && !R.me.finished) {
-    if (R.me.g >= RP.NG) return;
+    if (R.me.g >= R.me.ng) { gunTap(); return; }
     const g = doShift(R.me); if (!g) return;
     AU.shift(); if (g === 'Elite') AU.elite(); buzz(g === 'Elite' ? [15, 30, 15] : 12);
     raceGrade(g === 'Elite' ? 'ELITE SHIFT! Big boost' : g === 'Good' ? 'Good shift' : g === 'Early' ? 'Too early! Engine bogged' : 'Too late! Lost speed', g === 'Elite' ? '#5fd4ff' : g === 'Good' ? '#7ef0cf' : '#ff8a6a');
     if (g === 'Early' || g === 'Late') { AU.tone(150, 0.25, 'sawtooth', 0.07); buzz([40, 30, 40]); }
-    if (R.me.g >= RP.NG) setRaceBtn(RP.NG + 'th', 'shift');
+    if (R.me.g >= R.me.ng) setRaceBtn(R.me.ng + 'th', 'shift');
   }
 }
 $('#rBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); raceTap(); });
@@ -7269,7 +7322,7 @@ function raceEvents() {
     }
     R.events.push(e);
   }
-  $('#rEvt').hidden = true; $('#rJump').hidden = true; R.evOn = null;
+  $('#rEvt').hidden = true; $('#rJump').hidden = true; R.evOn = null; $('#rGun').hidden = true; R.gunOn = false; R.gunTaps = 0;
 }
 // grade: 'perfect' | 'good' | 'early' | 'miss'
 function evApply(r, grade) {
@@ -7334,10 +7387,26 @@ function airOf(r, wx) {
 }
 const RAMP_H = 0.55;
 $('#rEvt').addEventListener('pointerdown', (e) => { e.preventDefault(); evTap(); });
+// GUN IT: the very last stretch. A big button comes up at the bottom; tap it as fast as you can for a small push.
+function gunTap() {
+  if (!R || R.phase !== 'run' || !RP.gunTap(R.me)) return;
+  R.gunTaps = (R.gunTaps || 0) + 1; buzz(8);
+  AU.tone(520 + Math.min(14, R.gunTaps) * 30, 0.04, 'square', 0.04);
+  const b = $('#rGun'); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit');
+}
+function gunTick() {
+  const me = R.me, on = R.phase === 'run' && RP.inStretch(me), b = $('#rGun');
+  if (on !== R.gunOn) {
+    R.gunOn = on; b.hidden = !on;
+    if (on) { raceGrade('FINAL STRETCH! GUN IT!', '#ff9a3c'); AU.tone(660, 0.08, 'square', 0.07); AU.tone(990, 0.1, 'square', 0.07, 0.08); buzz([20, 20, 20]); }
+  }
+  if (on) { const k = clamp((me.gun || 0) / RP.GUN.cap, 0, 1); $('#rGunF').style.width = (k * 100).toFixed(1) + '%'; b.classList.toggle('max', k > 0.85); }
+}
+$('#rGun').addEventListener('pointerdown', (e) => { e.preventDefault(); gunTap(); });
 window.addEventListener('keydown', (e) => { if (!RACE.active) return; if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat) raceTap(); } if (e.code === 'KeyN') $('#rNos').dispatchEvent(new Event('pointerdown')); if (e.code === 'KeyE' || e.code === 'ArrowDown') { e.preventDefault(); evTap(); } });
 $('#rQuit').onclick = () => { if (R && R.phase !== 'done') { R.phase = 'done'; } endRaceMode(); };
-function aiStep(r) {
-  const n = r.shifts.length; RP.aiStep(r); RP.aiNos(r);
+function aiStep(r, dt = 1 / 240) {
+  const n = r.shifts.length; RP.aiStep(r); RP.aiNos(r); RP.aiGun(r, dt);
   if (r === (R && R.op) && r.shifts.length > n) { // show the rival's shift so their rolls are visible
     const g = r.shifts[r.shifts.length - 1], el = $('#rOpName');
     if (el) { el.dataset.g = g; el.classList.remove('opg'); void el.offsetWidth; el.classList.add('opg'); }
@@ -7365,13 +7434,17 @@ function updateRace(dt) {
   if (R.live) { for (let i = 0; i < steps; i++) stepRacer(me, h); liveOpponent(dt); liveReport(); }
   else for (let i = 0; i < steps; i++) { stepRacer(me, h); stepRacer(op, h); aiStep(op, h); }
   if (R.phase === 'run') evTick();
+  gunTick();
   if (R.msgT > 0) { R.msgT -= dt; if (R.msgT <= 0) $('#rMsg').textContent = ''; }
   // idle revving before launch
   if (!me.launched && R.phase !== 'done') { me.rpm = 1100 + Math.sin(R.t * 3) * 200 + (R.light >= 0 ? 1500 : 0); }
-  AU.setRpm(me.rpm, me.launched ? 1 : 0.3);
+  if (me.finished) { // over the line: you lift off, the engine winds down as the car rolls to a stop
+    if (!R.lineT) { R.lineT = R.t; AU.finishLine(!op.finished || op.et > me.et); }
+    const k = clamp((R.t - R.lineT) / 2.2, 0, 1); AU.setRpm(lerp(Math.min(me.rpm, 6200), 1100, k * (2 - k)), 0.15, (1 - k) * 0.8);
+  } else AU.setRpm(me.rpm, me.launched ? 1 : 0.3, me.gv ? clamp(me.v / me.gv[me.ng - 1], 0, 1) : 0);
   if (me.finished && $('#rBtn').style.visibility !== 'hidden') { $('#rBtn').style.visibility = 'hidden'; $('#rNos').hidden = true; }
-  if (R.phase === 'run' && me.rpm >= 6990 && me.g < RP.NG && me.shifting <= 0) { me.limT = (me.limT || 0) + dt; if (me.limT > 0.35 && me.limWarn !== me.g) { me.limWarn = me.g; raceGrade('SHIFT NOW!', '#ff5a3c'); AU.tone(880, 0.08, 'square', 0.08); AU.tone(880, 0.08, 'square', 0.08, 0.12); } } else if (me) me.limT = 0;
-  if (R.phase === 'run' && R.light === 3 && me.launched && me.rpm > perfectZone(me)[0] && me.g < RP.NG && me.shifting <= 0) $('#rBtn').classList.add('hot'); else $('#rBtn').classList.remove('hot');
+  if (R.phase === 'run' && me.rpm >= 6990 && me.g < me.ng && me.shifting <= 0) { me.limT = (me.limT || 0) + dt; if (me.limT > 0.35 && me.limWarn !== me.g) { me.limWarn = me.g; raceGrade('SHIFT NOW!', '#ff5a3c'); AU.tone(880, 0.08, 'square', 0.08); AU.tone(880, 0.08, 'square', 0.08, 0.12); } } else if (me) me.limT = 0;
+  if (R.phase === 'run' && R.light === 3 && me.launched && me.rpm > perfectZone(me)[0] && me.g < me.ng && me.shifting <= 0) $('#rBtn').classList.add('hot'); else $('#rBtn').classList.remove('hot');
   // finish check: once both done or me done & op far
   if (R.live) {
     if (R.phase === 'run' && me.finished) { R.live.wait = (R.live.wait || 0) + dt; if (op.finished || R.live.wait > 15 || (R.live.gone || 0) > 4) finishRace(); }
@@ -7407,7 +7480,7 @@ function updateRace(dt) {
   const want = tall ? new THREE.Vector3(cx - 10.5 - spd * 0.03, 4 + spd * 0.01, 1.3 + spd * 0.01) : new THREE.Vector3(cx - 8.5 - spd * 0.03, 3.4 + spd * 0.01, 5.2 + spd * 0.01);
   if (!RACE.camPos) RACE.camPos = want.clone(); RACE.camPos.lerp(want, 0.12);
   RACE.cam.position.copy(RACE.camPos);
-  if (me.nitroT > 0 || me.boost > 0) RACE.cam.position.y += rand(-0.03, 0.03);
+  if (me.nitroT > 0 || me.boost > 0 || me.gun > 0.04) RACE.cam.position.y += rand(-0.03, 0.03);
   RACE.cam.lookAt(cx + 6, 0.3, tall ? -0.5 : -0.6);
   }
   RACE.cam.fov = lerp(RACE.cam.fov, (innerWidth / innerHeight < 0.8 ? 68 : 48) + spd * 0.15, 0.05); RACE.cam.updateProjectionMatrix();
@@ -7443,13 +7516,14 @@ function drawTach(r) {
 }
 function zoneBar(r, z) {
   const bar = $('#zbar'); if (!bar) return;
-  const show = r.launched && !r.finished && r.g < RP.NG; bar.style.visibility = show ? 'visible' : 'hidden'; if (!show) return;
+  const show = r.launched && !r.finished && r.g < r.ng; bar.style.visibility = show ? 'visible' : 'hidden'; if (!show) return;
   const lo = z.lo - 450, hi = 7000, pct = (v) => clamp((v - lo) / (hi - lo) * 100, 0, 100);
   $('#zG').style.left = pct(z.lo) + '%'; $('#zG').style.width = (pct(z.hi) - pct(z.lo)) + '%';
   $('#zE').style.left = pct(z.elo) + '%'; $('#zE').style.width = (pct(z.ehi) - pct(z.elo)) + '%';
   $('#zN').style.left = pct(r.shifting > 0 ? lo : r.rpm) + '%';
 }
 function finishRace(reason) {
+  { const gb = $("#rGun"); if (gb) gb.hidden = true; if (R) R.gunOn = false; }
   if (R.phase === 'done') return; R.phase = 'done';
   const me = R.me, op = R.op, t = R.tier;
   setRaceBtn('', ''); $('#rBtn').style.visibility = 'hidden'; $('#rNos').hidden = true; $('#rEvt').hidden = true; $('#rJump').hidden = true; $('#rDraft').hidden = true; if (R) R.evOn = null;
@@ -8557,9 +8631,9 @@ function snowTick(dt) {
 ACTS.snow = () => { SNOW.pref = SNOW.pref === 'on' ? 'off' : 'on'; try { localStorage.setItem('lugnut-snow', SNOW.pref); } catch (e) { /* */ } AU.click(); $('#menuBtn').click(); };
 function frame() {
   requestAnimationFrame(frame);
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const raw = clock.getDelta(), dt = Math.min(raw, 0.05);
   snowTick(dt);
-  tick += dt; slowT += dt;
+  tick += Math.min(raw, 1); slowT += Math.min(raw, 1); // shop logic runs on the real clock, so a slow phone still fills bays every second
   if (MG.active && (MG.kind === 'sprint' || MG.kind === 'barn') && MG.update) { MG.update(dt); draw(MG.scene, MG.cam); return; }
   if (RACE.active && R) {
     updateRace(dt);
