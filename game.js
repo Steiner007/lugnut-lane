@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
-} from './data.js?v=20261216e';
-import * as RP from './race.js?v=20261216e';
+} from './data.js?v=20261216f';
+import * as RP from './race.js?v=20261216f';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -6354,6 +6354,8 @@ function tapAt(x, y) {
   ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, cam);
   const hits = ray.intersectObjects(pickables, false).filter((h) => h.object.userData.pick && !h.object.userData.off);
+  const cw = crewAtScreen(x, y);
+  if (cw && (!hits.length || crewChars[cw].atBay === -1 || hits[0].object.userData.pick.type !== 'bay')) { if (UI.view) closeSheet(); crewTap(cw); return; }
   if (!hits.length) {
     if (UI.view) { closeSheet(); return; }
     if (!ray.ray.intersectPlane(_groundPlane, _gp)) return;
@@ -6370,6 +6372,45 @@ function tapAt(x, y) {
   else if (d.type === 'future') tapFuture(d.kind);
   else if (d.type === 'prank') cleanPranks();
   else if (d.type === 'mini') collectMini();
+}
+
+/* ---- tap a worker on the shop floor: they react and say something; tap the bubble for their staff card */
+const _ct = new THREE.Vector3();
+function crewAtScreen(x, y) {
+  if (RACE.active || camState.scene !== 'shop') return null;
+  let best = null, bd = 1e9;
+  for (const id of S.crew) {
+    const ch = crewChars[id]; if (!ch || !ch.obj.visible || sceneOf(ch.obj.position) !== 'shop') continue;
+    const foot = screenOf(_ct.copy(ch.obj.position)), head = screenOf(_ct.copy(ch.obj.position).setY(ch.obj.position.y + 1.7));
+    const hgt = Math.max(18, foot.y - head.y), hw = Math.max(16, hgt * 0.42);
+    if (x < foot.x - hw || x > foot.x + hw || y < head.y - 10 || y > foot.y + 6) continue;
+    const d = Math.abs(x - foot.x) + Math.abs(y - (head.y + foot.y) / 2) * 0.5; if (d < bd) { bd = d; best = id; }
+  }
+  return best;
+}
+const CREW_LINES = {
+  any: ['Need anything, boss?', 'This shop has the best coffee on the street.', 'I could fix a car in my sleep. Please do not test that.', 'Who keeps moving my 10 mm socket?', 'Ask me about my favorite wrench. Actually, please don\'t.', 'Is it lunch yet?', 'I hear a car pulling in.', 'Every car leaves cleaner than it came. That\'s the rule.'],
+  mech: ['Engines talk. I listen.', 'Point me at the hardest job you\'ve got.', 'If it rattles, I\'ll find it.'],
+  custom: ['That paint job out front? Mine.', 'Chrome is a lifestyle.', 'Give me a dull car and I\'ll give you a shiny one.'],
+  racer: ['Put me behind the wheel already.', 'I shift on the beat. Every time.', 'Half a mile is plenty of room to pass someone.'],
+  desk: ['I have three great people for you to meet.', 'The phone has not stopped ringing today.'],
+  bay: ['Almost done with this one.', 'Hand me that light, would you?', 'This one needs a little extra love.', 'On it!'],
+  twirl: ['Spinning for customers!', 'My arms are made of steel now.'],
+  tired: ['Still catching my breath from that race.'],
+};
+let crewBubble = null;
+function crewTap(id) {
+  const ch = crewChars[id], d = crewDef(id); if (!ch || !d) return;
+  AU.click();
+  if (crewBubble) { crewBubble.L.remove(); crewBubble = null; }
+  const atBay = ch.atBay !== -1, walking = [...movers].some((m) => m.obj === ch.obj);
+  const pool = atBay ? CREW_LINES.bay : S.twirl === id ? CREW_LINES.twirl : d.raceCd > now() ? CREW_LINES.tired : [...CREW_LINES.any, ...(CREW_LINES[d.type] || [])];
+  if (!atBay && !walking && S.twirl !== id && !ch.gag) { ch.play('emote-yes'); setTimeout(() => { if (ch.atBay === -1 && ch.cur !== 'walk' && ![...movers].some((m) => m.obj === ch.obj)) ch.play('idle'); }, 1500); }
+  const L = makeLabel('think crewsay', () => { AU.click(); if (crewBubble) { crewBubble.L.remove(); crewBubble = null; } staffPick = id; staffModal('crew'); });
+  L.set(`<b>${esc(csFirst(id))}</b> ${esc(pick(pool))}<small>Tap for their card</small>`);
+  const b = { L, ch, t: performance.now() }; crewBubble = b;
+  const step = (t) => { if (crewBubble !== b) return; if (t - b.t > 3600 || !ch.obj.visible || RACE.active) { L.remove(); crewBubble = null; return; } L.pos.copy(ch.obj.position).setY(ch.obj.position.y + 2.05); requestAnimationFrame(step); };
+  L.pos.copy(ch.obj.position).setY(ch.obj.position.y + 2.05); requestAnimationFrame(step);
 }
 
 /* ------------------------------------------------------------------ day / night by local clock */
