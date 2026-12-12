@@ -16,7 +16,7 @@ export const SHIFT = {
 export function makeRacer(hp, tires, gear, nitro, ai, bm = null) {
   const top = 40 + hp * 0.045; // m/s
   return {
-    hp, tires, gear, nitro, nitroLeft: nitro ? (bm === 'twinshot' ? 2 : 1) : 0, nitroT: 0, top, v: 0, x: 0, g: 1, rpm: 1000,
+    hp, tires, gear, nitro, nitroLeft: nitro ? Math.min(3, 1 + Math.floor(nitro / 2)) + (bm === 'twinshot' ? 1 : 0) : 0, nitroT: 0, top, v: 0, x: 0, g: 1, rpm: 1000, // nitrous level 1: 1 shot, 2-3: 2, 4-5: 3
     shifting: 0, boost: 0, launched: false, finished: false, t: 0, react: 0, shifts: [], ai, et: 0, trap: 0, limiter: 0,
     bm, harder: 1, zone: null,
   };
@@ -47,7 +47,7 @@ export function stepRacer(r, dt) {
     if (r.t < 1.3) a *= Math.min(1, 0.7 + 0.08 * grip + (r.t / 1.3) * (0.3 - 0.08 * grip));
     if (r.bm === 'ecu' && r.g >= 3) a *= 1.08;
     if (r.boost > 0) { r.boost -= dt; a *= r.boostMul || 1.08; }
-    if (r.nitroT > 0) { r.nitroT -= dt; a *= 1.4; }
+    if (r.nitroT > 0) { r.nitroT -= dt; a *= 1.55; }
     if (r.rpm >= 6990) { a = Math.min(a, 0); r.limiter += dt; }
   }
   a -= 0.00045 * r.v * r.v;

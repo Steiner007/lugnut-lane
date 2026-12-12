@@ -788,3 +788,14 @@ body.raceBusy #nav,body.raceBusy #hud,body.raceBusy #sheet,body.raceBusy #waitBt
 .menuSw{flex-wrap:nowrap}.menuSw .btn{flex:1 1 0;min-width:0;padding-left:6px;padding-right:6px;font-size:12px;white-space:nowrap}
 body.toasting #hint{opacity:0;pointer-events:none}#hint{transition:opacity .2s}
 @media (max-width:374px){#tabs{gap:4px;padding-left:10px;padding-right:10px}#tabs button{padding:6px 7px;font-size:12px}}
+
+#rNos{width:76px;height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;opacity:.6;transition:opacity .15s,transform .15s}
+#rNos small{font:900 12px Nunito,sans-serif;margin-top:2px}
+#rNos.ready{opacity:1;animation:nosPulse 1s ease-in-out infinite}
+@keyframes nosPulse{50%{transform:scale(1.08)}}
+.spCount{font:900 15px Nunito,sans-serif;color:#fff;text-shadow:0 2px 0 var(--ink);margin:-6px 0 10px}
+.spCount b{font-size:26px;color:#ffc533}
+.mbub{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#e8eef6;border:2px solid var(--ink);font:900 14px Nunito,sans-serif;color:var(--ink)}
+.mbub.new{background:#1fd1b2;color:#fff}
+/* nitrous sits above the shift button, clear of the shift bar */
+#rNos{right:calc(16px + min(34vw,150px) / 2 - 38px);bottom:calc(min(34vw,150px) + 62px)}
