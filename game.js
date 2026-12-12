@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217u';
-import * as RP from './race.js?v=20261217u';
+} from './data.js?v=20261217v';
+import * as RP from './race.js?v=20261217v';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -6616,7 +6616,7 @@ ACTS.bmOff = () => { const c = S.cars.find((x) => x.uid === carSel); if (c) dele
 
 
 /* ------------------------------------------------------------------ prestige: auction your cars, move to a bigger shop */
-const keepN = () => 1 + (S.perks || []).filter((p) => p === 'keep').length + (moveCtx.perk === 'keep' ? 1 : 0);
+const keepN = () => 1 + (moveCtx.redo ? (S.perks || []).slice(0, -1) : (S.perks || [])).filter((p) => p === 'keep').length + (moveCtx.perk === 'keep' ? 1 : 0);
 let moveCtx = { perk: null, keep: [] };
 function carValue(c) {
   const d = carDef(c.id); let v = Math.max(400, d.price * 0.55);
@@ -6640,6 +6640,25 @@ ACTS.moveStart = () => {
   modal(`<h3>Pick a perk for the new shop</h3><p>Perks stay with you for good.</p><div class="list">${opts.map((p) => `<button class="row" data-act="movePerk" data-a="${p.id}"><span class="ic">${ICON.bolt}</span><span class="mid"><b>${esc(p.name)}</b><small>${esc(p.desc)}</small></span></button>`).join('')}</div><div class="acts"><button class="btn ghost" data-act="closeModal">Not yet</button></div>`);
 };
 ACTS.movePerk = (id) => { moveCtx.perk = id; AU.click(); moveKeepModal(); };
+/* Prestige test for an old prestige (Dec 12, Jordan: "when I load and say, would you like to prestige and then run the prestige").
+   A save whose only prestige came from before the history was kept (Jordan's) is asked once on load. Yes runs the real
+   prestige: perk, keep a car, Big Lou buys the rest, fresh start at level 1. It stays Prestige 1 in the same shop, and the
+   new perk takes the old one's place. A copy of the save is kept first in localStorage 'lugnut-lane-before-prestige-test'. */
+const PR_TEST_KEY = 'lugnut-lane-before-prestige-test';
+const prTestDue = () => S.moves === 1 && !S.prAsk && Array.isArray(S.prH) && S.prH[0] && !S.prH[0].at;
+function prTestBackup() { try { if (!localStorage.getItem(PR_TEST_KEY)) localStorage.setItem(PR_TEST_KEY, JSON.stringify(S)); } catch (e) { /* */ } }
+function prTestAsk() {
+  prTestBackup();
+  modal(`<div class="burst">${prBadge(1, 64)}</div><h3>Would you like to prestige?</h3><p>Run Prestige 1 again from where you are now: pick a perk, keep a car, Big Lou buys the rest, and you start fresh at level 1 with one bay and Dex. You stay at Prestige 1, and the perk you pick takes the place of your old one.</p><p class="note">A copy of your save is kept first.</p><div class="acts"><button class="btn ghost" data-act="prTestNo">Not now</button><button class="btn gold" data-act="prTestGo">Prestige</button></div>`);
+}
+ACTS.prTestNo = () => { S.prAsk = 1; save(); closeModal(); };
+ACTS.prTestGo = () => {
+  if (S.moves !== 1) { closeModal(); return; }
+  prTestBackup(); S.prAsk = 1; save();
+  moveCtx = { perk: null, keep: [S.activeCar], redo: true };
+  closeSheet();
+  modal(`<h3>Pick a perk for your shop</h3><p>Perks stay with you for good. This one takes the place of ${esc((PERKS.find((x) => x.id === S.perks[S.perks.length - 1]) || { name: 'your old perk' }).name)}.</p><div class="list">${PERKS.map((p) => `<button class="row" data-act="movePerk" data-a="${p.id}"><span class="ic">${ICON.bolt}</span><span class="mid"><b>${esc(p.name)}</b><small>${esc(p.desc)}</small></span></button>`).join('')}</div><div class="acts"><button class="btn ghost" data-act="closeModal">Not yet</button></div>`);
+};
 function moveKeepModal() {
   const n = keepN();
   modal(`<h3>Keep ${n === 1 ? 'one car' : n + ' cars'}</h3><p>Big Lou buys the rest. Tap to choose.</p><div class="list">${S.cars.map((c) => { const d = carDef(c.id), on = moveCtx.keep.includes(c.uid); return `<button class="row ${on ? 'sel' : ''}" data-act="moveKeep" data-a="${c.uid}"><span class="ic"><span class="sw" style="width:26px;height:26px;border-radius:8px;background:${c.paint}"></span></span><span class="mid"><b>${esc(d.name)}</b><small>${tierOf(c.id).t}-tier · worth about ${fmt(carValue(c))}${c.slip ? ' · pink slip' : ''}</small></span><span class="end">${on ? '<span class="tag x">Keep</span>' : ''}</span></button>`; }).join('')}</div>
@@ -6651,7 +6670,8 @@ ACTS.moveKeep = (uid) => {
   AU.click(); moveKeepModal();
 };
 ACTS.moveGo = async () => {
-  const nx = SHOPS[S.shop + 1]; if (!nx || !moveCtx.keep.length || !moveCtx.perk) return;
+  const redo = !!moveCtx.redo && S.moves === 1;
+  const nx = redo ? SHOPS[S.shop] : SHOPS[S.shop + 1]; if (!nx || !moveCtx.keep.length || !moveCtx.perk) return;
   closeModal();
   const sell = S.cars.filter((c) => !moveCtx.keep.includes(c.uid));
   const boost = await runDeal(sell);
@@ -6659,7 +6679,9 @@ ACTS.moveGo = async () => {
   const keep = S.cars.filter((c) => moveCtx.keep.includes(c.uid));
   const fit = {}; for (const c of keep) if (S.bm.fit[c.uid]) fit[c.uid] = S.bm.fit[c.uid];
   Object.assign(S, {
-    coins: 300 + boost, shop: S.shop + 1, perks: [...S.perks, moveCtx.perk], moves: (S.moves || 0) + 1, prH: [...(S.prH || []), { n: (S.moves || 0) + 1, at: now(), lv: S.level, shop: S.shop + 1, perk: moveCtx.perk }], justMoved: true, prV: 2, cars: keep, activeCar: keep[0].uid,
+    coins: 300 + boost, ...(redo
+      ? { perks: [...S.perks.slice(0, -1), moveCtx.perk], prH: [...(S.prH || []).slice(0, -1), { n: 1, at: now(), lv: S.level, shop: S.shop, perk: moveCtx.perk }] }
+      : { shop: S.shop + 1, perks: [...S.perks, moveCtx.perk], moves: (S.moves || 0) + 1, prH: [...(S.prH || []), { n: (S.moves || 0) + 1, at: now(), lv: S.level, shop: S.shop + 1, perk: moveCtx.perk }] }), justMoved: true, prV: 2, cars: keep, activeCar: keep[0].uid,
     ...prestigeReset(),
   });
   S.bm.fit = fit;
@@ -9984,6 +10006,7 @@ async function boot() {
   else if (S.moves > 0 && S.prV !== 2) modal(`<div class="burst">${S.shop + 1}</div><h3>Start ${esc(SHOPS[S.shop].name)} fresh?</h3><p>Moving to a new shop now starts you over at level 1: one bay, just Dex, no upgrades, and the custom and build shops locked until you level up again, and cash back to $300. You keep your perks, the higher customer pay, your cars, gems and ${BL_NAME} wins.</p><p class="note">You moved here before this change, so it's your call. This can't be undone.</p><div class="list"><button class="row" data-act="prFix"><span class="mid"><b>Fix my level</b><small>Drop to level ${bayLevel(S.bays.length)}, the lowest that still opens your ${S.bays.length} ${S.bays.length === 1 ? 'bay' : 'bays'}. You keep your bays and crew. Upgrades, lot, lounge, decor and cash ($300) start over, and the custom and build shops lock again until you reach their levels.</small></span></button>
   <button class="row" data-act="prFresh"><span class="mid"><b>Start fresh</b><small>Level 1, one bay, just Dex, cash back to $300.</small></span></button>
   <button class="row" data-act="prKeep"><span class="mid"><b>Keep my run</b><small>Leave everything as it is.</small></span></button></div>`);
+  else if (prTestDue()) prTestAsk();
   else if (S.stats.jobs === 0 && S.stats.races === 0 && !S.tut && away < 1000) {
     try { localStorage.setItem(SEEN_VER_KEY, (WHATS_NEW[0] || {}).v || ''); } catch (e) {} // a brand-new player has nothing to catch up on
     modal(`<div class="burst">1</div><h3>Welcome to Lugnut Lane</h3><p>Your aunt left you a one-bay garage, a floor jack, a tire iron, a Plodder 4-Door and one very eager mechanic, Dex. Time to make it the best shop in town.</p><div class="acts"><button class="btn ghost" data-act="howTo">How to play</button><button class="btn" data-act="closeModal">Open the shop</button></div>`);
@@ -10033,7 +10056,7 @@ const WHATS_NEW = [
 ];
 const SEEN_VER_KEY = 'lugnut-lane-seen-ver';
 function whatsNew() {
-  if (NET.visit || ADMIN.on) return;
+  if (NET.visit || ADMIN.on || prTestDue()) return;
   let seen = ''; try { seen = localStorage.getItem(SEEN_VER_KEY) || ''; } catch (e) {}
   const top = WHATS_NEW[0]; if (!top || seen === top.v) return;
   const k = WHATS_NEW.findIndex((n) => n.v === seen), list = WHATS_NEW.slice(0, k < 0 ? 2 : Math.max(1, Math.min(k, 3)));
