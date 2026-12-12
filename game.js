@@ -264,17 +264,18 @@ function saveJSON() {
 let PV = null; // { uid, orig, cost, label, xp }
 function pvStart(c, patch, cost, label, xp = 0) {
   if (PV) pvCancel(true);
-  if (cost && S.coins < cost) { spend(cost); return; } // shows the usual "not enough cash"
+  // you can always try a look on, even before you can pay for it; only Yes needs the cash
   const orig = {}; for (const k in patch) orig[k] = c[k];
   for (const k in patch) { if (patch[k] === undefined) delete c[k]; else c[k] = patch[k]; }
-  PV = { uid: c.uid, orig, cost, label, xp };
+  PV = { uid: c.uid, orig, cost, label, xp, t0: WORK.t || 0 };
   AU.click(); syncLot(); renderSheet(); pvBar();
 }
 function pvBar() {
   let b = $('#pvBar');
+  document.body.classList.toggle('previewing', !!PV); // the sheet steps aside so the whole car shows
   if (!PV) { if (b) b.hidden = true; return; }
   if (!b) { b = document.createElement('div'); b.id = 'pvBar'; $('#app').appendChild(b); }
-  b.innerHTML = `<div class="pvTxt">Preview: <b>${esc(PV.label)}</b>${PV.cost ? ` for $${fmt(PV.cost)}` : ''}</div><button class="btn ghost sm" data-act="pvCancel">Cancel</button><button class="btn sm" data-act="pvBuy">${PV.cost ? 'Buy' : 'Apply'}</button>`;
+  b.innerHTML = `<div class="pvTxt"><span><b>${esc(PV.label)}</b>${PV.cost ? ` · $${fmt(PV.cost)}` : ''}</span><small>Are you sure?</small></div><button class="btn ghost sm" data-act="pvCancel">No</button>${PV.cost && S.coins < PV.cost ? `<button class="btn sm short" data-act="pvBuy">Need $${fmt(PV.cost - S.coins)}</button>` : `<button class="btn sm" data-act="pvBuy">Yes</button>`}`;
   b.hidden = false; bindActions(b);
 }
 function pvCancel(quiet) {
@@ -285,7 +286,7 @@ function pvCancel(quiet) {
 function pvBuy() {
   if (!PV) return; const p = PV, c = S.cars.find((x) => x.uid === p.uid);
   if (!c) { PV = null; pvBar(); return; }
-  if (p.cost && S.coins < p.cost) { pvCancel(); spend(p.cost); return; }
+  if (p.cost && S.coins < p.cost) { spend(p.cost); pvBar(); return; } // keep the preview up; they can tap No
   PV = null; pvBar(); if (p.cost) spend(p.cost);
   restyled(c, p.label + '!'); if (p.xp) addXp(p.xp);
 }
@@ -2268,6 +2269,20 @@ function crewBusy(id) {
   return null;
 }
 function freeCrew() { return S.crew.filter((id) => !crewBusy(id)); }
+// what each worker is up to, with a color per activity (gray when they're doing nothing)
+function crewActivity(id) {
+  const d = crewDef(id); if (!d) return ['Nothing', '#9aa3b2'];
+  if (RACE.active && R && S.driver === id) return [R.cash ? 'On a cash run' : 'Racing', '#e5372b'];
+  const bi = S.bays.findIndex((b) => b.job && b.job.crew === id), hi = S.bays.findIndex((b) => b.job && (b.job.helpers || []).includes(id));
+  if (bi >= 0) { const j = jobById(S.bays[bi].job.id); return [`Bay ${bi + 1}: ${j ? j.name : 'a job'}`, '#f08a1c']; }
+  if (hi >= 0) return [`Helping in bay ${hi + 1}`, '#c9a10a'];
+  const tr = S.trips.find((t) => t.crew.includes(id)); if (tr) { const td = tripDef(tr.id); return [td ? `Road trip: ${td.name}` : 'On a road trip', '#2d6cdf']; }
+  if (S.twirl === id) return ['Twirling the sign', '#e0479e'];
+  if (d.raceCd > now()) return ['Resting after a race', '#8b5cf6'];
+  if (d.type === 'desk') return ['At the front desk', '#16a383'];
+  return ['Nothing', '#9aa3b2'];
+}
+const actTag = (id) => { const [t, c] = crewActivity(id); return `<span class="actTag" style="--ac:${c}">${esc(t)}</span>`; };
 function pickLead(job) { // the free worker best at this repair who is allowed to lead it
   const sk = jobSkill(job); const f = freeCrew().filter((id) => canLead(id, job) && crewDef(id).type !== 'desk');
   const g = f.length ? f : freeCrew().filter((id) => canLead(id, job));
@@ -2308,6 +2323,7 @@ function upgradeCost(c, u) {
 function carBusy(uid) { return S.trips.some((t) => t.car === uid); }
 function addCoins(n, at) {
   S.coins += n; S.stats.earned += Math.max(0, n);
+  if (PV && PV.cost && document.querySelector('#pvBar .short')) pvBar(); // just got enough? the bar now says Yes
   if (n > 0 && at) flyCoins(at, n);
   else bumpHud();
 }
@@ -4123,18 +4139,19 @@ function workTick(dt) {
     if (WORK.pop !== undefined && WORK.pop < 1) { WORK.pop = Math.min(1, WORK.pop + dt * 4); car.root.scale.setScalar(0.85 + 0.15 * Math.sin(WORK.pop * Math.PI / 2)); }
     if (WORK.auto && !WORK.drag) WORK.spin += dt * 0.35;
     car.root.rotation.y = lerpAngle(car.root.rotation.y, WORK.spin, 1 - Math.pow(0.02, dt));
-    const shot = workShot(WORK.focus);
+    const fx = PV && PV.t0 !== undefined && WORK.t - PV.t0 > 1.6 ? 'full' : WORK.focus; // a quick look at the part, then the whole car while you decide
+    const shot = workShot(fx);
     if (shot) {
       const [look, eye] = shot, q = car.root.quaternion;
       _wl.copy(look).applyQuaternion(q).add(car.root.position); _wv.copy(eye).applyQuaternion(q).add(car.root.position);
-      if (WORK.focus === 'full') { _wv.copy(eye).add(car.root.position); _wl.copy(look).add(car.root.position); } // the car turns, the camera stays
+      if (fx === 'full') { _wv.copy(eye).add(car.root.position); _wl.copy(look).add(car.root.position); } // the car turns, the camera stays
       // pull back when the sheet leaves only a small window for the car
-      const vis = !SIDE.matches && UI.sheetH ? Math.max(120, sheet.getBoundingClientRect().top - (PV || WORK.dealer ? 170 : 70)) : innerHeight * 0.8;
+      const vis = PV ? innerHeight - 90 : !SIDE.matches && UI.sheetH ? Math.max(120, sheet.getBoundingClientRect().top - (PV || WORK.dealer ? 170 : 70)) : innerHeight * 0.8;
       _wv.sub(_wl).multiplyScalar(clamp(innerHeight * 0.48 / vis, 1, 1.9)).add(_wl);
       const kk = 1 - Math.pow(0.015, dt); WORK.pos.lerp(_wv, kk); WORK.look.lerp(_wl, kk);
     }
     // mark the part being previewed with a soft pulsing ring
-    const r = WORK.ring, show = PV && PV.uid === carSel && WORK.focus !== 'full' && WORK.focus !== 'side' && WORK.focus !== 'low';
+    const r = WORK.ring, show = PV && PV.uid === carSel && fx !== 'full' && WORK.focus !== 'side' && WORK.focus !== 'low';
     r.material.opacity = lerp(r.material.opacity, show ? 0.55 + Math.sin(WORK.t * 5) * 0.25 : 0, 0.15);
     if (show) { r.position.copy(WORK.look); r.lookAt(WORK.pos); r.scale.setScalar(1 + Math.sin(WORK.t * 5) * 0.08); }
     // tire smoke preview: puffs from the rear wheels in the new color
@@ -4145,7 +4162,8 @@ function workTick(dt) {
   }
   const cm = WORK.cam, a = innerWidth / innerHeight; if (cm.aspect !== a) { cm.aspect = a; }
   const sh = UI.sheetH || 0; // keep the car in the part of the screen the sheet doesn't cover
-  if (sh > 0 && !SIDE.matches) { const top = (PV || WORK.dealer ? 170 : 70), bot = sheet.getBoundingClientRect().top - 8; cm.setViewOffset(innerWidth, innerHeight, 0, Math.round(innerHeight / 2 - (top + Math.max(top + 80, bot)) / 2), innerWidth, innerHeight); }
+  if (PV) { const top = 70, bot = innerHeight - 16; cm.setViewOffset(innerWidth, innerHeight, 0, Math.round(innerHeight / 2 - (top + bot) / 2), innerWidth, innerHeight); } // full screen while you decide
+  else if (sh > 0 && !SIDE.matches) { const top = (WORK.dealer ? 170 : 70), bot = sheet.getBoundingClientRect().top - 8; cm.setViewOffset(innerWidth, innerHeight, 0, Math.round(innerHeight / 2 - (top + Math.max(top + 80, bot)) / 2), innerWidth, innerHeight); }
   else if (sh > 0 && SIDE.matches) cm.setViewOffset(innerWidth, innerHeight, -Math.round((UI.sheetW + 10) / 2), 0, innerWidth, innerHeight);
   else cm.clearViewOffset();
   cm.fov = a < 0.8 ? 52 : 40; cm.updateProjectionMatrix();
@@ -4641,9 +4659,9 @@ function staffModal(tab = 'hire') {
     if (!S.crew.includes(staffPick)) staffPick = S.crew[0];
     const d = crewDef(staffPick), busy = crewBusy(staffPick), cd = d && d.raceCd > now(), total = wagesTotal();
     body = `${total ? `<p class="note">Wages $${fmt(total)} a day · next payday in ${fmtT(Math.max(0, (S.pay.last + PAY_EVERY - now()) / 1000))}</p>` : ''}
-    <select id="staffSel" class="staffSel" aria-label="Pick a crew member">${S.crew.map((id) => { const x = crewDef(id); return `<option value="${esc(id)}" ${id === staffPick ? 'selected' : ''}>${x.leg ? '★ ' : ''}${esc(x.name)} · ${STAFF_TYPES[x.type].name}</option>`; }).join('')}</select>
+    <div class="crewActs">${S.crew.map((id) => { const x = crewDef(id); if (!x) return ''; return `<button class="caRow ${id === staffPick ? 'on' : ''}" data-act="staffSee" data-a="${esc(id)}"><span class="caName"><b>${x.leg ? '★ ' : ''}${esc(x.name.replace(/ ".*?"/, ''))}</b><small>${STAFF_TYPES[x.type].name}</small></span>${actTag(id)}</button>`; }).join('')}</div>
     ${d ? `<div class="idcard" style="--ic:${STAFF_TYPES[d.type].color || d.color}"><div class="idtop"><span>${esc(cleanBrand(S.brand).name)}</span><span>STAFF ID</span></div>
-      <div class="idmain"><img class="idpic" src="${portraitOf(d)}" alt="" style="background:${d.color}"><div class="idinfo"><b>${d.leg ? '★ ' : ''}${esc(d.name)}</b><small>${STAFF_TYPES[d.type].name}</small><small>${d.free ? 'Works for a share' : `$${fmt(d.wage)} a day`}</small><span class="tag x">${busy === 'bay' ? 'Working' : busy === 'trip' ? 'On a trip' : busy === 'twirl' ? 'Twirling the sign' : cd ? 'Resting' : 'On break'}</span></div></div>
+      <div class="idmain"><img class="idpic" src="${portraitOf(d)}" alt="" style="background:${d.color}"><div class="idinfo"><b>${d.leg ? '★ ' : ''}${esc(d.name)}</b><small>${STAFF_TYPES[d.type].name}</small><small>${d.free ? 'Works for a share' : `$${fmt(d.wage)} a day`}</small>${actTag(d.id)}</div></div>
       ${statLine(d, false)}${d.perk !== 'none' && d.v ? `<small class="perk">+${Math.round(d.v * 100)}% ${PERK_TXT[d.perk]}</small>` : ''}<p class="bio">"${esc(d.fact)}"</p></div>` : ''}
     ${d && S.crew.length > 1 && !busy ? `<button class="btn sm ghost letgo" data-act="fireAsk" data-a="${esc(d.id)}">Let ${esc(d.name.split(' ')[0])} go</button>` : ''}`;
   }
@@ -4651,6 +4669,7 @@ function staffModal(tab = 'hire') {
   setNav(sceneTab());
 }
 ACTS.staffTab = (t) => { AU.click(); staffModal(t); };
+ACTS.staffSee = (id) => { if (!S.crew.includes(id)) return; staffPick = id; AU.click(); staffModal('crew'); };
 const HIRE_N = 3;
 function fillApps() { // keep three people at the desk; a new one walks in for each spot that opened up when the next round comes
   let added = false;
@@ -4802,7 +4821,7 @@ function driverRow() {
 }
 ACTS.pickDriver = (id) => { S.driver = id; AU.click(); renderSheet(); saveSoon(); };
 ACTS.hire = async (id) => {
-  const c = crewDef(id); if (S.crew.includes(id) || c.l > S.level) return;
+  const c = crewDef(id); if (!c || S.crew.includes(id) || c.l > S.level) return;
   if (S.coins < c.cost) { spend(c.cost); return; }
   if (S.crew.includes(id) || !spend(c.cost)) return;
   S.crew.push(id); AU.levelUp(); spawnCrewChars(); toast(`${c.name} joined the crew!`, 'good'); renderSheet(); saveSoon();

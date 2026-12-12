@@ -800,3 +800,20 @@ body.toasting #hint{opacity:0;pointer-events:none}#hint{transition:opacity .2s}
 /* nitrous sits above the shift button, clear of the shift bar */
 .rShiftWrap{position:relative;display:flex;pointer-events:auto}
 #rNos{left:50%;right:auto;margin-left:-38px;bottom:calc(100% + 54px)}
+/* previewing a paint or part: the car gets the whole screen, a small "Are you sure?" bar sits on top */
+body.previewing #sheet,body.previewing #nav,body.previewing #hud,body.previewing #hint,body.previewing #waitBtn{opacity:0!important;pointer-events:none!important;transition:opacity .2s}
+#pvBar{top:calc(var(--st) + 10px);padding:5px 6px 5px 12px;gap:6px;border-radius:14px;width:max-content}
+#pvBar .pvTxt{display:flex;flex-direction:column;line-height:1.15;font-size:13px;min-width:0}
+#pvBar .pvTxt small{font:800 11px Nunito,sans-serif;color:#6b7383}
+#pvBar .btn.sm{padding:6px 12px;font-size:13px;min-height:0}
+#pvBar .pvTxt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:56vw}
+/* staff list: who's doing what */
+.crewActs{display:flex;flex-direction:column;gap:6px;margin-bottom:10px;max-height:38vh;overflow:auto}
+.caRow{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:#fff;border:2px solid #d5dae2;border-radius:12px;padding:6px 8px;font:inherit;color:#1f2633}
+.caRow.on{border-color:#1f2633;box-shadow:0 2px 0 #1f2633}
+.caName{display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.15}
+.caName b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.caName small{font-size:11px;color:#6b7383;font-weight:700}
+.actTag{flex:none;max-width:55%;background:var(--ac);color:#fff;font:800 11px Nunito,sans-serif;padding:4px 9px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 0 rgba(0,0,0,.18)}
+.idinfo .actTag{display:inline-block;margin-top:4px;max-width:100%}
+#pvBar .btn.short{background:#c9cfd9;color:#3b4250;box-shadow:0 3px 0 #1f2633}
