@@ -1189,11 +1189,15 @@ body.vshop #ovBtn,body.vshop #rotBtn,body.vshop #labels,body.vshop #hint,body.vs
 .wnList li { margin: 5px 0; font-weight: 700; }
 .wnOld { margin-top: 8px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; opacity: .6; text-align: left; }
 /* prestige badge by the level star, and the prestige under the XP bar */
-#prHud{position:absolute;left:24px;top:-12px;z-index:3;line-height:0;filter:drop-shadow(0 2px 0 rgba(0,0,0,.35));cursor:pointer}
+#prHud{position:absolute;left:-9px;top:19px;z-index:3;line-height:0;filter:drop-shadow(0 2px 0 rgba(0,0,0,.35));cursor:pointer}
+.lvl.hasPr .star{box-shadow:inset 0 2px 0 rgba(255,255,255,.45),0 0 0 3px var(--prc)}
+.lvl.hasPr .xpwrap{justify-content:center;min-width:0}
+.lvl.hasPr{min-width:116px}
 #prHud[hidden],.prtxt[hidden]{display:none}
-.prtxt{display:block;font:800 10px/1.1 Nunito,system-ui,sans-serif;color:#7c3aed;margin-top:2px;letter-spacing:.02em;white-space:nowrap}
+.prtxt{display:block;font:900 10px/1.1 Nunito,system-ui,sans-serif;color:var(--prd,#7c3aed);margin-top:3px;letter-spacing:.02em;white-space:nowrap}
 .prTop{display:flex;justify-content:center;margin:-4px 0 4px}
 .prRow .ic,.prNext .ic{width:40px;display:grid;place-items:center;background:none!important}
 .prNext{opacity:.55}
 .prB{display:block}
 .cvDone{color:#16907a}.cvPay{font-weight:800;color:var(--ink)}
+.lvl.hasPr .xptxt{display:none}

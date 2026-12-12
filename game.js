@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217r';
-import * as RP from './race.js?v=20261217r';
+} from './data.js?v=20261217s';
+import * as RP from './race.js?v=20261217s';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -101,11 +101,11 @@ function perkFor(w) { // a small bonus that matches the worker's type
   if (w.type === 'mech') return ['xp', Math.round(w.st.wrench * 0.001 * 100) / 100];
   return ['none', 0];
 }
-function finishStaff(w) { const [pk, v] = perkFor(w); w.perk = pk; w.v = v; if (!w.wageK) w.wageK = (SHOPS[(S && S.shop) || 0] || SHOPS[0]).pay; w.wage = wageFor(w); w.bio = w.fact; w.model = w.model || 'character-male-a'; if (!w.since) w.since = now(); if (!Number.isFinite(w.ht) || !Number.isFinite(w.wt)) Object.assign(w, rollBody(w.id)); return w; }
+function finishStaff(w) { const [pk, v] = w.loaf ? ['none', 0] : perkFor(w); w.perk = pk; w.v = v; if (!w.wageK) w.wageK = (SHOPS[(S && S.shop) || 0] || SHOPS[0]).pay; w.wage = w.loaf ? 3 : wageFor(w); w.bio = w.fact; w.model = w.model || 'character-male-a'; if (!w.since) w.since = now(); if (!Number.isFinite(w.ht) || !Number.isFinite(w.wt)) Object.assign(w, rollBody(w.id)); return w; }
 function cleanStaff(x) {
   if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !STAFF_TYPES[x.type]) return null;
   const st = {}; for (const k of STAT_KEYS) st[k] = clamp(Math.round(Number(x.st && x.st[k]) || 0), 0, 100);
-  const w = { id: x.id.slice(0, 24), name: String(x.name || 'Worker').slice(0, 40), type: x.type, st, fact: String(x.fact || '').slice(0, 140), leg: !!x.leg, free: !!x.free, wageK: clamp(Number(x.wageK) || 1, 1, 3), color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : '#2d6cdf', model: x.model, hatC: /^#[0-9a-f]{6}$/i.test(x.hatC) ? x.hatC : undefined, raceCd: Number(x.raceCd) || 0, r: Number.isFinite(x.r) ? x.r : 0.5, since: Number(x.since) || 0, car: cleanCareer(x.car) };
+  const w = { id: x.id.slice(0, 24), name: String(x.name || 'Worker').slice(0, 40), type: x.type, st, fact: String(x.fact || '').slice(0, 140), leg: !!x.leg, free: !!x.free, wageK: clamp(Number(x.wageK) || 1, 1, 3), color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : '#2d6cdf', model: x.model, hatC: /^#[0-9a-f]{6}$/i.test(x.hatC) ? x.hatC : undefined, raceCd: Number(x.raceCd) || 0, loaf: !!x.loaf, r: Number.isFinite(x.r) ? x.r : 0.5, since: Number(x.since) || 0, car: cleanCareer(x.car) };
   if (Number.isFinite(x.ht) && Number.isFinite(x.wt)) { w.ht = clamp(Math.round(x.ht), BODY_H[0], BODY_H[1]); w.wt = clamp(Math.round(x.wt), BODY_W[0], BODY_W[1]); }
   if (Number.isFinite(x.leaves)) { w.leaves = x.leaves; w.arrived = Number(x.arrived) || 0; }
   return finishStaff(w);
@@ -2814,6 +2814,7 @@ function jobPay(job, crewId, bonus = 0, pm) { return Math.round(job.c * (1 + cre
 function jobXp(job, crewId) { return Math.round(job.x * (1 + crewBonus('xp', [crewId]))); }
 function onTimeWindow(t) { return clamp(t * 0.1, 20, 360) * (perk(1) ? 2 : 1); }
 function crewBusy(id) {
+  if (isLoaf(id)) return 'loaf';
   if (S.bays.some((b) => b.job && (b.job.crew === id || (b.job.helpers || []).includes(id)))) return 'bay';
   if (S.trips.some((t) => t.crew.includes(id))) return 'trip';
   if (S.twirl === id) return 'twirl';
@@ -2857,6 +2858,7 @@ function autoHelpTick() {
 }
 // what each worker is up to, with a color per activity (gray when they're doing nothing)
 function crewActivity(id) {
+  if (isLoaf(id)) return ['Playing video games in the corner', '#8b5cf6'];
   const d = crewDef(id); if (!d) return ['Nothing', '#9aa3b2'];
   if (RACE.active && R && S.driver === id) return [R.cash ? 'On a cash run' : 'Racing', '#e5372b'];
   const bi = S.bays.findIndex((b) => b.job && b.job.crew === id), hi = S.bays.findIndex((b) => b.job && (b.job.helpers || []).includes(id));
@@ -3015,9 +3017,10 @@ function prBadge(n, size = 34) {
 }
 function syncPrHud() {
   const n = S.moves || 0, lv = $('#lvl'); if (!lv) return;
-  let b = $('#prHud'); if (!n) { if (b) b.hidden = true; const t = $('#prTxt'); if (t) t.hidden = true; return; }
+  let b = $('#prHud'); lv.classList.toggle('hasPr', !!n); if (!n) { if (b) b.hidden = true; const t = $('#prTxt'); if (t) t.hidden = true; return; }
+  const pc = PR_COLS[(n - 1) % PR_COLS.length]; lv.style.setProperty('--prc', pc[0]); lv.style.setProperty('--prd', pc[1]);
   if (!b) { b = document.createElement('span'); b.id = 'prHud'; lv.appendChild(b); b.onclick = (e) => { e.stopPropagation(); AU.init(); AU.click(); openPrestige(); }; }
-  if (b.dataset.n !== String(n)) { b.dataset.n = String(n); b.innerHTML = prBadge(n, 24); }
+  if (b.dataset.n !== String(n)) { b.dataset.n = String(n); b.innerHTML = prBadge(n, 26); }
   b.hidden = false;
   let t = $('#prTxt'); if (!t) { t = document.createElement('span'); t.id = 'prTxt'; t.className = 'prtxt'; lv.querySelector('.xpwrap').appendChild(t); }
   t.textContent = `Prestige ${n}`; t.hidden = false;
@@ -3144,7 +3147,8 @@ function collectJob(i) {
 
 /* ---- every bay has its own worker. Bay 1 is the best bay and takes the first customer; later cars go to bays 2, 3... */
 const workerScore = (id) => { const d = crewDef(id); if (!d || !d.st) return 0; return d.st.wrench + d.st.style * 0.7 + d.st.speed * 0.6 + (d.leg ? 25 : 0); };
-const bayCrewPool = () => S.crew.filter((id) => { const d = crewDef(id); return d && d.type !== 'desk' && id !== S.twirl && !(S.cs && S.cs.crew === id); });
+const isLoaf = (id) => { const d = S && S.staff && S.staff[id]; return !!(d && d.loaf); };
+const bayCrewPool = () => S.crew.filter((id) => { const d = crewDef(id); return d && d.type !== 'desk' && !d.loaf && id !== S.twirl && !(S.cs && S.cs.crew === id); });
 const bayOf = (id) => (S && S.bays ? S.bays.findIndex((b) => b.crew === id) : -1);
 function autoAssign(force) {
   if (!S.autoSort && !force) return false;
@@ -3305,6 +3309,7 @@ function autoTick() {
   }
   S.bays.forEach((b) => { const j = b.job; if (j && j.helpers && j.helpers.length) { const hd = j.hd || (j.hd = []); j.helpers.forEach((h) => { if (!hd.includes(h)) hd.push(h); }); } });
   for (const c of S.cars) if (!S.got.includes(c.id)) S.got.push(c.id);
+  syncLoafCorner();
   autoHelpTick();
   csTick();
   mgrTick();
@@ -3363,6 +3368,27 @@ function rushJob(i) {
 /* ------------------------------------------------------------------ crew placement */
 const DESK_SPOT = new THREE.Vector3(RECEPT_X - 0.6, 0, -2.4); // Rosa's chair behind the reception desk
 const DESK_HELP = new THREE.Vector3(RECEPT_X + 1.1, 0, -2.4); // where a hiring specialist stands, beside her
+// the freeloader's corner: a beanbag, a TV and a game console in the back-left corner of the shop
+const LOAF_SPOT = new THREE.Vector3(-9.35, 0, -5.35), LOAF_FACE = -2.35;
+let LOAF3D = null;
+function syncLoafCorner() {
+  const want = S.crew.some(isLoaf) && !NET.visit;
+  if (!want) { if (LOAF3D) LOAF3D.g.visible = false; return; }
+  if (!LOAF3D) {
+    const g = new THREE.Group(); world.add(g);
+    const bag = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), mat('#7c3aed', { roughness: 0.9 })); bag.scale.set(1, 0.45, 1); bag.position.set(LOAF_SPOT.x, 0.2, LOAF_SPOT.z); bag.castShadow = true; g.add(bag);
+    box(0.9, 0.45, 0.4, mat('#2b313c', { roughness: 0.6 }), -10.15, 0, -6.15, g); // TV stand
+    const scr = new THREE.MeshStandardMaterial({ color: '#111', emissive: '#4aa8ff', emissiveIntensity: 1.2, roughness: 0.3 });
+    const tv = new THREE.Group(); tv.position.set(-10.15, 0.45, -6.15); tv.rotation.y = Math.PI / 4; g.add(tv);
+    box(1.1, 0.68, 0.08, mat('#14161c', { roughness: 0.4 }), 0, 0, 0, tv); box(1.0, 0.58, 0.02, scr, 0, 0.05, 0.05, tv, false);
+    box(0.32, 0.07, 0.24, mat('#f4f1e8', { roughness: 0.5 }), -9.7, 0.45, -6.05, g, false); // the console
+    [['#e84a3c', -9.8, -5.6], ['#ffc21a', -9.6, -5.95]].forEach(([c, x, z]) => box(0.22, 0.03, 0.14, mat(c, { roughness: 0.6 }), x, 0, z, g, false)); // snack bags on the floor
+    LOAF3D = { g, scr };
+  }
+  LOAF3D.g.visible = true;
+  LOAF3D.scr.emissive.setHSL((performance.now() / 4000) % 1, 0.8, 0.5);
+  for (const id of S.crew) if (isLoaf(id)) { const ch = crewChars[id]; if (ch && ch.loafSit && ch.obj.position.distanceTo(LOAF_SPOT) < 0.5) ch.obj.position.y = 0.32; }
+}
 const STATIONS = [
   [8.6, -4.6, Math.PI, 'coffee'], [8.75, -1.5, -Math.PI / 2, 'pushups'], [8.6, 1.6, -Math.PI / 2, 'toss'],
   [-10.15, -2.6, Math.PI / 2, 'stretch'], [-10.15, 1.0, Math.PI / 2, 'phone'],
@@ -3376,6 +3402,7 @@ function freeStation(id) {
   return k0 % STATIONS.length;
 }
 function crewHomeSpot(id) {
+  if (isLoaf(id)) return LOAF_SPOT;
   if (S.twirl === id) return TWIRL_SPOT;
   if (S.cs && S.cs.crew === id && S.level >= ORDER_LEVEL) return CS_DOOR;
   const bi = bayOf(id); if (bi >= 0 && BAYS3D[bi]) return new THREE.Vector3(BAYS3D[bi].x + 1.6, 0, BAY_Z + 2.3);
@@ -3385,6 +3412,7 @@ function crewHomeSpot(id) {
 }
 // at a station: face its way and start its gag; anywhere else just idle
 function arriveHome(ch, id, emote, instant) {
+  if (isLoaf(id) && ch.atBay === -1 && ch.obj.position.distanceTo(LOAF_SPOT) < 0.5) { ch.obj.rotation.y = LOAF_FACE; ch.play('sit'); ch.loafSit = true; return; }
   if (S.cs && S.cs.crew === id && ch.atBay === -1 && ch.obj.position.distanceTo(CS_DOOR) < 0.5) { ch.obj.visible = true; ch.station = null; return; } // inside the custom shop, in view now the roof is off (csWorkTick picks the pose)
   if (S.twirl === id && ch.atBay === -1 && ch.obj.position.distanceTo(TWIRL_SPOT) < 0.5) { if (instant) ch.obj.rotation.y = 0.5; else turnTo(ch, 0.5); startIdleGag(ch, 'twirl'); return; }
   const st = ch.station != null ? STATIONS[ch.station] : null;
@@ -5884,7 +5912,9 @@ ACTS.hireApp = async (id) => {
   AU.levelUp(); if (a.leg) confetti(); toast(`${a.name} joined the crew!`, 'good'); autoAssign(); syncApps(); if (!$('#modal').hidden && $('#modalCard .staffwin')) { staffPick = a.id; staffModal('crew'); } else if (!$('#modal').hidden && $('#modalCard .hirelist')) closeModal(); else renderSheet(); refreshNavDots(); saveSoon();
 };
 ACTS.passApp = (id) => { S.apps = S.apps.filter((x) => x.id !== id); AU.click(); syncApps(); renderSheet(); refreshNavDots(); saveSoon(); };
-ACTS.fireAsk = (id) => { const d = crewDef(id); if (!d) return; modal(`<h3>Let ${esc(d.name)} go?</h3><p>They leave today and you stop paying their $${fmt(d.wage)} a day. You don't get the signing fee back.</p>${crewBusy(id) === 'bay' ? `<p class="note">They're on a job. It stays in the bay with its progress kept, and the next free worker (or you) finishes it.</p>` : ''}<div class="acts"><button class="btn ghost" data-act="closeModal">Keep them</button><button class="btn red" data-act="fireYes" data-a="${id}">Let go</button></div>`); };
+ACTS.fireAsk = (id) => { const d = crewDef(id); if (!d) return;
+  if (d.loaf) { modal(`<h3>${esc(d.name)} isn't leaving</h3><p>He says he's "between opportunities". The only way to get rid of him is to pay him $1,000,000 to go.</p><div class="acts"><button class="btn ghost" data-act="closeModal">Let him stay</button><button class="btn red" data-act="fireLoaf" data-a="${id}" ${S.coins < 1e6 ? 'disabled' : ''}>Pay $1,000,000</button></div>`); return; } modal(`<h3>Let ${esc(d.name)} go?</h3><p>They leave today and you stop paying their $${fmt(d.wage)} a day. You don't get the signing fee back.</p>${crewBusy(id) === 'bay' ? `<p class="note">They're on a job. It stays in the bay with its progress kept, and the next free worker (or you) finishes it.</p>` : ''}<div class="acts"><button class="btn ghost" data-act="closeModal">Keep them</button><button class="btn red" data-act="fireYes" data-a="${id}">Let go</button></div>`); };
+ACTS.fireLoaf = (id) => { if (!isLoaf(id) || !spend(1e6)) return; S.staff[id].loaf = false; ACTS.fireYes(id); toast('He took the million and left. The corner is quiet now.', 'good'); };
 ACTS.fireYes = (id) => {
   if (!S.crew.includes(id) || S.crew.length < 2) { closeModal(); return; }
   if (crewBusy(id) === 'trip') { closeModal(); toast(`${crewDef(id).name.split(' ')[0]} is on a road trip. Let them go when they're back.`, 'bad'); return; }
@@ -7301,7 +7331,7 @@ function idvPanel(force) {
   const bd = bodyOf(d);
   const facts = [['Height', ftIn(bd.ht)], ['Weight', `${fmt(bd.wt)} lb`], ['Jobs done', fmt(c.j)], ['Jobs helped', fmt(c.h)], ['Money made', '$' + fmt(c.m)], ['Custom builds', fmt(c.c)],
     d.type === 'racer' || c.r ? ['Races won', `${fmt(c.rw)} of ${fmt(c.r)}`] : null, ['Road trips', fmt(c.t)],
-    ['Days on crew', days >= 1 ? fmt(days) : `${Math.max(1, Math.floor((now() - (d.since || now())) / 3600000))} hr`], ['Wage', d.free ? 'Profit share' : `$${fmt(d.wage)} a day`]].filter(Boolean);
+    ['Days on crew', days >= 1 ? fmt(days) : `${Math.max(1, Math.floor((now() - (d.since || now())) / 3600000))} hr`], ['Wage', d.loaf ? '$100 a month' : d.free ? 'Profit share' : `$${fmt(d.wage)} a day`]].filter(Boolean);
   const [act, ac] = crewActivity(id), n = S.crew.length;
   const html = `<div class="ivTop" style="--ic:${T.color || d.color}"><span>${esc(cleanBrand(S.brand).name)}</span><span>STAFF ID · ${idNum(id)}</span></div>
     <div class="ivHead"><div><b>${d.leg ? '★ ' : ''}${esc(d.name)}</b><small>${tierTag(d)} ${esc(T.name)} · main skill ${gradeOf(d.st[main] || 0)}</small></div>${n > 1 ? `<span class="ivNav"><button class="btn ghost sm" data-act="idvStep" data-a="-1" aria-label="Previous worker">‹</button><button class="btn ghost sm" data-act="idvStep" data-a="1" aria-label="Next worker">›</button></span>` : ''}</div>
@@ -7338,7 +7368,7 @@ function csAssign(id, quiet) {
   const old = csCrew();
   if (!id || id === old) S.cs.crew = null;
   else {
-    const d = crewDef(id); if (!S.crew.includes(id) || !d || d.type === 'desk') return false;
+    const d = crewDef(id); if (!S.crew.includes(id) || !d || d.type === 'desk' || d.loaf) return false;
     takeCrew(id); const b = crewBusy(id);
     if (b === 'bay') { if (!quiet) { toast(`${csFirst(id)} is in the middle of a job. Try again when it's done.`, 'bad'); AU.error(); } return false; }
     if (b === 'trip') { if (!quiet) { toast(`${csFirst(id)} is on a road trip`, 'bad'); AU.error(); } return false; }
@@ -8710,6 +8740,7 @@ function adminPanel() {
   <button class="row" data-act="adminDo" data-a="fuel"><span class="mid"><b>Fill race fuel</b></span></button>
   <button class="row" data-act="adminDo" data-a="jobs"><span class="mid"><b>Finish every job and trip now</b></span></button>
   <button class="row" data-act="adminDo" data-a="cars"><span class="mid"><b>Add 5 random cars</b></span></button>
+  <button class="row" data-act="loafPick"><span class="mid"><b>Send Sean Hersho to a friend</b><small>A freeloader for one player you pick. This one is real, not test mode.</small></span></button>
   </div><div class="acts"><button class="btn ghost" data-act="closeModal">Close</button><button class="btn red" data-act="adminExit">Exit test mode</button></div>`);
 }
 ACTS.adminPanel = () => adminPanel();
@@ -9208,7 +9239,7 @@ async function netInit() {
         if (NET.visit) { const vp = NET.players.find((x) => x.uid === NET.visit.uid); if (vp) visitLive(vp); }
       }, () => { NET.ready = false; });
       NET.db.collection('gifts').onSnapshot((snap) => {
-        const mine = []; snap.docs.forEach((d) => { const g = d.data(); if (!g || !Array.isArray(g.list)) return; g.list.forEach((x) => { if (x && x.to === NET.me && typeof x.gid === 'string' && (Number(x.t) || 0) >= RESET_EPOCH && !(S.gotGifts || []).includes(x.gid)) { const car = cleanCar(x.car); if (car) mine.push({ gid: x.gid, from: g.from, car }); } }); });
+        const mine = []; snap.docs.forEach((d) => { const g = d.data(); if (!g || !Array.isArray(g.list)) return; g.list.forEach((x) => { if (x && x.w === 'loaf' && x.to === NET.me && typeof x.gid === 'string' && (Number(x.t) || 0) >= RESET_EPOCH && !(S.gotGifts || []).includes(x.gid)) loafArrives(x.gid, g.from); if (x && x.to === NET.me && typeof x.gid === 'string' && (Number(x.t) || 0) >= RESET_EPOCH && !(S.gotGifts || []).includes(x.gid)) { const car = cleanCar(x.car); if (car) mine.push({ gid: x.gid, from: g.from, car }); } }); });
         const fresh = mine.filter((g) => !NET.gifts.some((o) => o.gid === g.gid)); NET.gifts = mine;
         if (fresh.length) { resolveNames(fresh.map((g) => g.from)); toast(`🎁 You got ${fresh.length > 1 ? fresh.length + ' cars' : 'a car'} from a friend! Open Friends to claim.`, 'good'); }
         refreshFriendDot();
@@ -9726,6 +9757,31 @@ ACTS.copyLook = (id) => {
   closeModal(); AU.buy(); toast(`Look copied onto your ${carDef(mine.id).name}!`, 'good'); saveSoon();
 };
 // ---- gifts
+// a freeloader a friend sends you: F in everything, plays video games in the corner, $100 a month, and only a million gets rid of him
+function loafArrives(gid, from) {
+  if (!S || ADMIN.on || NET.visit || (S.gotGifts || []).includes(gid)) return;
+  if (!S.gotGifts) S.gotGifts = []; S.gotGifts.push(gid); S.gotGifts = S.gotGifts.slice(-200);
+  if (S.crew.some(isLoaf)) { saveSoon(); return; }
+  const id = 'loaf' + Date.now().toString(36);
+  const w = { id, name: 'Sean Hersho', type: 'mech', st: { wrench: 3, style: 2, drive: 4, speed: 1, scout: 2 }, fact: 'Says he is "streaming". Nobody has ever seen the stream.', leg: false, free: false, wageK: 1, color: '#8b5cf6', model: freeModel(), hatC: '#8b5cf6', raceCd: 0, loaf: true, r: 0.5, since: now(), car: cleanCareer(null) };
+  S.staff[id] = finishStaff(w); S.crew.push(id); saveSoon();
+  try { spawnCrewChars(); } catch (e) {}
+  resolveNames([from]);
+  setTimeout(() => queueModal(() => modal(`<div class="burst">🎮</div><h3>New worker: Sean Hersho</h3><p>${esc(nameOf(from) || 'A friend')} sent you a new worker. He has F in every stat, plays video games in the corner all day, and costs the shop $100 a month.</p><p class="note">He's permanent. The only way to get rid of him is to pay him $1,000,000.</p><div class="acts"><button class="btn" data-act="closeModal">Great...</button></div>`)), 1500);
+}
+ACTS.loafPick = () => {
+  if (!ADMIN.on || !NET.ready) { toast('Online play is needed for this', 'bad'); return; }
+  const fr = NET.players.filter(realFriend); resolveNames(fr.map((p) => p.uid));
+  modal(`<h3>Send Sean Hersho</h3><p>Pick who gets the freeloader. It goes only to that player.</p>${fr.length ? `<div class="list">${fr.slice(0, 30).map((p) => `<div class="row"><span class="mid"><b>${esc(nameOf(p.uid) || 'No name yet')}</b><small>${lvlTxt(p.pr, p.lvl)} · ${esc(cleanBrand(p.brand).name)}</small></span><span class="end"><button class="btn sm red" data-act="loafSend" data-a="${esc(p.uid)}">Send</button></span></div>`).join('')}</div>` : '<p class="note">No friends found yet.</p>'}<div class="acts"><button class="btn ghost" data-act="adminPanel">Back</button></div>`);
+};
+ACTS.loafSend = async (uid) => {
+  if (!ADMIN.on || !NET.ready || typeof uid !== 'string') return;
+  let doc = { from: NET.me, list: [] };
+  try { const snap = await NET.db.doc('gifts/' + NET.me).get(); if (snap.exists) { const d = snap.data(); if (d && Array.isArray(d.list)) doc.list = d.list.slice(-11); } } catch (e) { /* */ }
+  doc.list.push({ gid: NET.me.slice(0, 8) + '-L' + Date.now().toString(36), to: uid, w: 'loaf', t: Date.now() });
+  try { await NET.db.doc('gifts/' + NET.me).set(doc); } catch (e) { toast("Couldn't send him. Check your connection and try again.", 'bad'); return; }
+  AU.buy(); toast(`Sean Hersho is on his way to ${nameOf(uid) || 'them'}.`, 'good'); adminPanel();
+};
 ACTS.giftPick = (uid) => {
   const free = S.cars.filter((c) => !carBusy(c.uid) && c.uid !== S.activeCar);
   if (!NET.ready) return;
@@ -9953,6 +10009,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261217s', items: ['Cleaner prestige badge by your level', 'Friends can now get a surprise worker'] },
   { v: '20261217r', items: ['Convoys: everyone on a full convoy can collect', 'Convoy cards show the reward and who sent what', 'No invites on a full convoy, and full ones can\'t be joined', 'One convoy of your own at a time'] },
   { v: '20261217q', items: ['What\'s new list after each update', 'Prestige badge by your level. Tap it', 'Friends rank by prestige, then level', 'Leaderboard: Collection and Most taps', 'Front desk is gone. Its cost came back as cash', 'Worker stats count right, helpers get credit'] },
   { v: '20261217p', items: ['Fix my level button for old prestige runs', 'Idle workers help busy bays', 'Cleaner menu', 'New car looks: tint, trim, lights, camber', 'Two-tone roofs and 26 paints'] },
