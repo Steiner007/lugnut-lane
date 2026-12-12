@@ -166,6 +166,7 @@ function sanitize(s) {
   s.chatNew = s.chatNew && typeof s.chatNew === 'object' && !Array.isArray(s.chatNew) ? Object.fromEntries(Object.entries(s.chatNew).filter(([k, v]) => typeof k === 'string' && v === 1).slice(-20)) : {};
   s.wz = clamp(Math.floor(Number(s.wz) || 0), 0, 3);
   s.minis = Math.max(0, Math.floor(Number(s.minis) || 0));
+  s.showBlk = Number.isFinite(s.showBlk) ? s.showBlk : 0;
   s.ads = s.ads && typeof s.ads === 'object' && !Array.isArray(s.ads) ? Object.fromEntries(['flyers', 'radio', 'billboard'].filter((k) => Number.isFinite(s.ads[k])).map((k) => [k, s.ads[k]])) : {};
   s.twirl = typeof s.twirl === 'string' && (s.crew || []).includes(s.twirl) ? s.twirl : null;
   s.dms = (Array.isArray(s.dms) ? s.dms : []).filter((x) => typeof x === 'string' && x.length < 80).slice(-20);
@@ -242,7 +243,7 @@ function sanitize(s) {
   // a clock set backwards must not freeze timers for days
   const t = now();
   for (const b of s.bays) if (b.job && b.job.start > t) { const len = b.job.end - b.job.start; b.job.start = t; b.job.end = t + len; }
-  for (const b of s.bays) if (b.job) { b.job.helpers = Array.isArray(b.job.helpers) ? b.job.helpers.filter((h) => s.crew.includes(h)) : []; if (b.job.crew && !s.crew.includes(b.job.crew)) { b.job.crew = null; b.job.diy = 0.5; b.job.end = b.job.start + 1e11; } }
+  for (const b of s.bays) if (b.job) { b.job.helpers = Array.isArray(b.job.helpers) ? b.job.helpers.filter((h) => s.crew.includes(h)) : []; b.job.auto = Array.isArray(b.job.auto) ? b.job.auto.filter((h) => b.job.helpers.includes(h)) : []; if (!Array.isArray(b.job.noAuto)) delete b.job.noAuto; if (b.job.crew && !s.crew.includes(b.job.crew)) { b.job.crew = null; b.job.diy = 0.5; b.job.end = b.job.start + 1e11; } }
   if (s.pay.last > t) s.pay.last = t;
   if (s.fuel.last > t) s.fuel.last = t;
   return s;
@@ -2268,7 +2269,37 @@ function crewBusy(id) {
   if (S.twirl === id) return 'twirl';
   return null;
 }
-function freeCrew() { return S.crew.filter((id) => !crewBusy(id)); }
+// idle workers jump in on running jobs by themselves; they drop off the moment they're needed somewhere else
+const isAuto = (id) => S.bays.some((b) => b.job && (b.job.auto || []).includes(id));
+const busyFor = (id) => (isAuto(id) ? null : crewBusy(id));
+function freeCrew() { return S.crew.filter((id) => !busyFor(id)); }
+function takeCrew(id) {
+  for (let i = 0; i < S.bays.length; i++) {
+    const j = S.bays[i].job; if (!j || !(j.auto || []).includes(id)) continue;
+    const job = jobById(j.id), on = j.helpers || [], rem = Math.max(0, j.end - now()), before = jobDuration(job, j.crew, on);
+    j.helpers = on.filter((h) => h !== id); j.auto = j.auto.filter((h) => h !== id);
+    if (rem > 0 && j.crew) j.end = now() + rem * jobDuration(job, j.crew, j.helpers) / before;
+    if (GFX.booted && crewChars[id]) sendCrewHome(id);
+  }
+}
+let autoHelpT = 0;
+function autoHelpTick() {
+  if (!S || !S.bays) return;
+  const pool = S.crew.filter((id) => !crewBusy(id) && !isDeskCrew(id) && (crewDef(id) || {}).type !== 'desk' && !((crewDef(id) || {}).raceCd > now()) && !(RACE.active && S.driver === id));
+  if (!pool.length) return;
+  S.bays.forEach((b, i) => {
+    const j = b.job; if (!j || !j.crew || j.diy !== undefined) return;
+    const job = jobById(j.id); if (!job) return;
+    const sk = jobSkill(job), on = j.helpers || (j.helpers = []), rem = j.end - now();
+    if (rem < 8000 || on.length >= sk.help) return;
+    const c = pool.filter((id) => !(j.noAuto || []).includes(id)).sort((a, z) => statOf(z, sk.stat) - statOf(a, sk.stat))[0]; if (!c) return;
+    const before = jobDuration(job, j.crew, on);
+    on.push(c); (j.auto || (j.auto = [])).push(c); pool.splice(pool.indexOf(c), 1);
+    j.end = now() + rem * jobDuration(job, j.crew, on) / before;
+    if (GFX.booted && crewChars[c]) sendHelperToBay(c, i, on.length - 1);
+    saveSoon();
+  });
+}
 // what each worker is up to, with a color per activity (gray when they're doing nothing)
 function crewActivity(id) {
   const d = crewDef(id); if (!d) return ['Nothing', '#9aa3b2'];
@@ -2485,8 +2516,9 @@ function startJob(i, job, opts = {}) {
   const bay = S.bays[i]; if (!bay || bay.job) return false;
   const diy = !!opts.diy;
   const crew = diy ? null : opts.crew || pickLead(job);
+  if (crew) takeCrew(crew);
   if (!diy && !crew) { const sk = jobSkill(job); toast(freeCrew().length ? `Nobody free can lead this yet. It needs ${gradeOf(sk.need)} ${STAT_NAMES[sk.stat]}.` : 'Everyone is busy. Hire more crew in the Shop.', 'bad'); AU.error(); return false; }
-  const helpers = diy ? [] : (opts.helpers || []).filter((h) => h !== crew && !crewBusy(h)).slice(0, jobSkill(job).help);
+  const helpers = diy ? [] : (opts.helpers || []).filter((h) => h !== crew && !busyFor(h)).slice(0, jobSkill(job).help); helpers.forEach(takeCrew);
   const dur = diy ? 1e8 : jobDuration(job, crew, helpers);
   bay.job = {
     id: job.id, start: now(), end: now() + dur * 1000, crew, helpers, diy: diy ? 0 : undefined, bonus: opts.bonus || 0,
@@ -2545,14 +2577,14 @@ function assignBay(i, id) { // put a worker in a bay by hand, swapping with whoe
 }
 // the best free bay for a job: the lowest numbered bay whose worker is free and able to lead it
 function bestBayFor(job) {
-  for (let i = 0; i < S.bays.length; i++) { const b = S.bays[i]; if (!b.job && b.crew && !crewBusy(b.crew) && canLead(b.crew, job)) return i; }
+  for (let i = 0; i < S.bays.length; i++) { const b = S.bays[i]; if (!b.job && b.crew && !busyFor(b.crew) && canLead(b.crew, job)) return i; }
   return -1;
 }
 function whyNoBay(job) {
   if (!S.bays.some((b) => !b.job)) return 'Every bay is busy right now.';
   const free = S.bays.map((b, i) => (b.job ? -1 : i)).filter((i) => i >= 0);
   if (free.every((i) => !S.bays[i].crew)) return 'No worker is set to a free bay. Tap the bay to pick one.';
-  if (free.every((i) => !S.bays[i].crew || crewBusy(S.bays[i].crew))) return 'The free bays\' workers are busy.';
+  if (free.every((i) => !S.bays[i].crew || busyFor(S.bays[i].crew))) return 'The free bays\' workers are busy.';
   return `The free bay's worker can't lead this yet. It needs ${gradeOf(jobSkill(job).need)} ${STAT_NAMES[jobSkill(job).stat]}.`;
 }
 function startCurbInBay(key, i, how) { // a waiting customer pulls into bay i and its worker takes the job
@@ -2640,7 +2672,7 @@ function autoTick() {
   finishJobs();
   autoAssign();
   S.bays.forEach((b, i) => {
-    if (!b.repeat || b.job || !b.crew || crewBusy(b.crew)) return;
+    if (!b.repeat || b.job || !b.crew || busyFor(b.crew)) return;
     const c = S.curb.filter((x) => x.job === b.repeat).sort((p, q) => p.arrived - q.arrived)[0];
     if (c && canLead(b.crew, jobById(c.job))) startCurbInBay(c.key, i);
   });
@@ -2659,6 +2691,7 @@ function autoTick() {
       const i = bestBayFor(jobById(c.job)); if (i >= 0) { startCurbInBay(c.key, i); break; }
     }
   }
+  autoHelpTick();
 }
 function openBayInfo(i) {
   camFocus(new THREE.Vector3(BAYS3D[i].x, 0, BAY_Z + 0.6), 1.5);
@@ -3077,7 +3110,7 @@ function adsView() {
   const ads = ADS.map((a) => { const left = adLeft(a.id), lock = a.l > S.level;
     return `<div class="row ${lock ? 'lock' : ''}"><span class="mid"><b>${esc(a.name)}</b><small>${esc(a.blurb)}. Customers come ${Math.round(a.boost * 100)}% more often for ${fmtT(a.mins * 60)}.${left ? ` Running: ${fmtT(left / 1000)} left.` : ''}</small></span><span class="end">${lock ? `<span class="tag t">Lv ${a.l}</span>` : `<button class="btn sm ${left ? 'ghost' : ''}" data-act="adBuy" data-a="${a.id}"><span class="tag c">${fmt(adCost(a))}</span></button>`}</span></div>`; }).join('');
   const pool = S.crew.filter((id) => crewDef(id) && crewDef(id).type !== 'desk');
-  const chips = pool.map((id) => { const d = crewDef(id), busy = crewBusy(id); return `<button class="chip ${S.twirl === id ? 'on' : ''}" data-act="twirl" data-a="${id}" ${busy && busy !== 'twirl' ? 'disabled' : ''}><span class="av" style="background:${d.color}">${esc(d.name[0])}</span>${esc(d.name.replace(/ ".*?"/, '').split(' ')[0])}</button>`; }).join('');
+  const chips = pool.map((id) => { const d = crewDef(id), busy = busyFor(id); return `<button class="chip ${S.twirl === id ? 'on' : ''}" data-act="twirl" data-a="${id}" ${busy && busy !== 'twirl' ? 'disabled' : ''}><span class="av" style="background:${d.color}">${esc(d.name[0])}</span>${esc(d.name.replace(/ ".*?"/, '').split(' ')[0])}</button>`; }).join('');
   return `<p class="note">A customer pulls up about every ${fmtT(every)} right now${adBoost() > 1.01 ? ` (${Math.round((adBoost() - 1) * 100)}% more often than usual)` : ''}.</p>
   <div class="sec">Advertising</div><div class="list">${ads}</div>
   <div class="sec">Sign twirler</div><p class="note">Put a worker out by the road spinning a sign. Customers come ${Math.round(30)}% to 70% more often (more with better Style), but that worker can't do repairs while they're out there.</p>
@@ -3119,6 +3152,7 @@ function tripReward(trip, car, crewIds) {
 function startTrip(tripId, carUid, crewIds) {
   const d = tripDef(tripId), car = S.cars.find((c) => c.uid === carUid);
   if (!car || carBusy(carUid)) return;
+  crewIds.forEach(takeCrew);
   S.trips.push({ id: tripId, car: carUid, crew: crewIds.slice(), start: now(), end: now() + tripTime(d) * 1000 });
   crewIds.forEach((id) => { const ch = crewChars[id]; if (ch) { walkTo(ch, new THREE.Vector3(DOOR_X, 0, SHOP_Z1 + 1.2), () => { ch.obj.visible = false; }); } });
   const e = lotCars.get(carUid);
@@ -3294,7 +3328,7 @@ ACTS.twirl = (id) => {
   if (!id || id === S.twirl) S.twirl = null;
   else {
     if (!S.crew.includes(id)) return;
-    const b = crewBusy(id); if (b === 'bay') { toast(`${first(id)} is in the middle of a job. Try again when it's done.`, 'bad'); return; } if (b === 'trip') { toast(`${first(id)} is on a road trip`, 'bad'); return; }
+    takeCrew(id); const b = crewBusy(id); if (b === 'bay') { toast(`${first(id)} is in the middle of a job. Try again when it's done.`, 'bad'); return; } if (b === 'trip') { toast(`${first(id)} is on a road trip`, 'bad'); return; }
     S.twirl = id; const bi = bayOf(id); if (bi >= 0) S.bays[bi].crew = null;
     if (S.autoSort) autoAssign(true);
   }
@@ -3306,7 +3340,7 @@ ACTS.curbDiy = (key) => {
   const c = S.curb.find((x) => x.key === key); if (!c) { closeModal(); return; }
   if (curbFreeBay() < 0) return;
   const frees = S.bays.map((b, k) => (b.job ? -1 : k)).filter((k) => k >= 0);
-  const free = frees.find((k) => !S.bays[k].crew) ?? frees.find((k) => crewBusy(S.bays[k].crew)) ?? frees[frees.length - 1];
+  const free = frees.find((k) => !S.bays[k].crew) ?? frees.find((k) => busyFor(S.bays[k].crew)) ?? frees[frees.length - 1];
   const job = jobById(c.job);
   nextBayFrom = spotFrom(c.spot);
   if (startJob(free, job, { diy: true, bonus: c.bonus, model: c.model, paint: c.paint })) { takeCurb(key); closeModal(); closeSheet(); diyOpen(free); }
@@ -3377,7 +3411,7 @@ function jobRow(job, crew, bonus = 0) {
 // extra mechanics on a job that's already running: each one cuts the time left
 function helperRow(i) {
   const j = S.bays[i].job, job = jobById(j.id), sk = jobSkill(job), on = j.helpers || [];
-  const pool = freeCrew().filter((id) => id !== j.crew && !isDeskCrew(id) && (crewDef(id) || {}).type !== 'desk');
+  const pool = freeCrew().filter((id) => id !== j.crew && !on.includes(id) && !isDeskCrew(id) && (crewDef(id) || {}).type !== 'desk');
   if (!on.length && !pool.length) return '';
   const rem = Math.max(0, (j.end - now()) / 1000), base = jobDuration(job, j.crew, on);
   const chip = (id, inJob) => { const d = crewDef(id), next = inJob ? on.filter((h) => h !== id) : [...on, id], r = rem * jobDuration(job, j.crew, next) / base;
@@ -3390,8 +3424,8 @@ ACTS.bayHelp = (id, i) => {
   const job = jobById(j.id), on = j.helpers || (j.helpers = []), k = on.indexOf(id), rem = Math.max(0, j.end - now());
   if (rem <= 0) return;
   const before = jobDuration(job, j.crew, on);
-  if (k >= 0) { on.splice(k, 1); sendCrewHome(id); }
-  else { if (on.length >= jobSkill(job).help || crewBusy(id) || !S.crew.includes(id)) return; on.push(id); sendHelperToBay(id, i, on.length - 1); }
+  if (k >= 0) { on.splice(k, 1); if (j.auto) j.auto = j.auto.filter((h) => h !== id); (j.noAuto || (j.noAuto = [])).push(id); sendCrewHome(id); }
+  else { if (on.length >= jobSkill(job).help || busyFor(id) || !S.crew.includes(id)) return; takeCrew(id); on.push(id); sendHelperToBay(id, i, on.length - 1); }
   const after = jobDuration(job, j.crew, on);
   j.end = now() + rem * after / before;
   AU.click(); if (k < 0) { AU.tone(880, 0.08, 'triangle', 0.06); toast(`${crewDef(id).name.replace(/ ".*?"/, '').split(' ')[0]} is helping in Bay ${i + 1}. ${fmtT((rem - rem * after / before) / 1000)} faster.`, 'good'); }
@@ -3450,7 +3484,8 @@ ACTS.diyStart = () => { const c = jobCtx; if (!c) return; if (c.curb) { const k 
 ACTS.diyPlay = (i) => { closeSheet(); diyOpen(+i); };
 function handTo(i, id) {
   const j = S.bays[i] && S.bays[i].job; if (!j || j.crew) return false; const job = jobById(j.id);
-  if (!canLead(id, job) || crewBusy(id)) { toast(`${crewDef(id).name.split(' ')[0]} can't lead this one.`, 'bad'); return false; }
+  if (!canLead(id, job) || busyFor(id)) { toast(`${crewDef(id).name.split(' ')[0]} can't lead this one.`, 'bad'); return false; }
+  takeCrew(id);
   const left = 1 - j.diy, dur = jobDuration(job, id);
   j.crew = id; j.start = now() - dur * 1000 * j.diy; j.end = now() + dur * 1000 * left; delete j.diy;
   sendCrewToBay(id, i); AU.click(); toast(`${crewDef(id).name.split(' ')[0]} took over. ${fmtT(dur * left)} to go.`, 'good'); saveSoon(); return true;
@@ -4806,7 +4841,8 @@ ACTS.hireApp = async (id) => {
 ACTS.passApp = (id) => { S.apps = S.apps.filter((x) => x.id !== id); AU.click(); syncApps(); renderSheet(); refreshNavDots(); saveSoon(); };
 ACTS.fireAsk = (id) => { const d = crewDef(id); if (!d) return; modal(`<h3>Let ${esc(d.name)} go?</h3><p>They leave today and you stop paying their $${fmt(d.wage)} a day. You don't get the signing fee back.</p><div class="acts"><button class="btn ghost" data-act="closeModal">Keep them</button><button class="btn red" data-act="fireYes" data-a="${id}">Let go</button></div>`); };
 ACTS.fireYes = (id) => {
-  if (!S.crew.includes(id) || S.crew.length < 2 || crewBusy(id)) { closeModal(); return; }
+  if (!S.crew.includes(id) || S.crew.length < 2 || busyFor(id)) { closeModal(); return; }
+  takeCrew(id);
   const d = crewDef(id); if (S.twirl === id) S.twirl = null; S.crew = S.crew.filter((x) => x !== id); S.bays.forEach((b) => { if (b.crew === id) b.crew = null; }); delete S.staff[id]; autoAssign(); if (S.driver === id) S.driver = 'you';
   const ch = crewChars[id]; if (ch) { delete crewChars[id]; if (ch.label) ch.label.remove && ch.label.remove(); ch.play('walk'); walkTo(ch, new THREE.Vector3(13.8, 0, 9.5), () => freeChar(ch)); }
   closeModal(); AU.click(); toast(`${d.name} packed up their toolbox.`); renderSheet(); saveSoon();
@@ -4916,7 +4952,7 @@ function tripsView(tab) {
   if (!tripCtx.trip) tripCtx.trip = 'pizza';
   if (!freeCars.length) return '<div class="empty">All your cars are on the road. Buy another car at the Dealer.</div>';
   const car = S.cars.find((c) => c.uid === tripCtx.car), cd = carDef(car.id), seats = cd.seats - 1;
-  tripCtx.crew = tripCtx.crew.filter((id) => !crewBusy(id)).slice(0, seats);
+  tripCtx.crew = tripCtx.crew.filter((id) => !busyFor(id)).slice(0, seats);
   const r = tripReward({ id: tripCtx.trip }, car, tripCtx.crew);
   // one step at a time: picking a destination moves on to the car, then the passengers, then the summary
   const steps = [1, freeCars.length > 1 ? 2 : 0, seats > 0 ? 3 : 0, 4].filter(Boolean);
@@ -4925,7 +4961,7 @@ function tripsView(tab) {
   const sum = `<div class="row" style="margin-top:10px"><span class="ic">${ICON.pin}</span><span class="mid"><b>${esc(tripDef(tripCtx.trip).name)}</b><small>${esc(cd.name)} · ${tripCtx.crew.length ? tripCtx.crew.map((id) => esc(crewDef(id).name)).join(', ') : 'solo'}</small></span><span class="end"><span class="tag c">${fmt(r.c)}</span><span class="tag x">+${r.x} XP</span></span></div>`;
   if (tripCtx.step === 1) return `${head('Destination')}<div class="list">${TRIPS.filter((t, k) => t.l <= S.level || k === TRIPS.findIndex((x) => x.l > S.level)).map((t) => { const lock = t.l > S.level; return `<button class="row ${lock ? 'lock' : ''} ${tripCtx.trip === t.id ? 'sel' : ''}" data-act="${lock ? '' : 'tripPick'}" data-a="${t.id}"><span class="ic">${ICON.pin}</span><span class="mid"><b>${esc(t.name)}</b><small>${lock ? `Level ${t.l}` : esc(t.blurb)}</small></span><span class="end"><span class="tag t">${fmtT(tripTime(t))}</span><span class="tag c">${fmt(Math.round(t.c * moneyMult()))}+</span></span></button>`; }).join('')}</div>`;
   if (tripCtx.step === 2) return `${head('Car')}<div class="list">${freeCars.map((c) => `<button class="row ${c.uid === tripCtx.car ? 'sel' : ''}" data-act="tripCar" data-a="${c.uid}"><span class="ic">${ICON.car}</span><span class="mid"><b>${esc(carDef(c.id).name)}</b><small>${carDef(c.id).seats} seat${carDef(c.id).seats === 1 ? '' : 's'}</small></span></button>`).join('')}</div>`;
-  if (tripCtx.step === 3) return `${head(`Passengers (${tripCtx.crew.length}/${seats})`)}<div class="seat">${S.crew.map((id) => { const d = crewDef(id), busy = crewBusy(id), on = tripCtx.crew.includes(id); return `<button class="chip ${on ? 'on' : ''} ${busy ? 'off' : ''}" data-act="${busy ? '' : 'tripCrew'}" data-a="${id}"><span class="av" style="background:${d.color}">${esc(d.name[0])}</span>${esc(d.name)}${d.perk === 'trip' ? ` <small>+${Math.round(d.v * 100)}%</small>` : ''}</button>`; }).join('')}</div><p class="note">Each passenger adds 40%, and a full car adds 50% more. Crew on a trip can't work bays.</p>${sum}<div class="acts" style="margin-top:10px"><button class="btn ghost" data-act="tripFill">Fill seats</button><button class="btn" data-act="tripNext">Next</button></div>`;
+  if (tripCtx.step === 3) return `${head(`Passengers (${tripCtx.crew.length}/${seats})`)}<div class="seat">${S.crew.map((id) => { const d = crewDef(id), busy = busyFor(id), on = tripCtx.crew.includes(id); return `<button class="chip ${on ? 'on' : ''} ${busy ? 'off' : ''}" data-act="${busy ? '' : 'tripCrew'}" data-a="${id}"><span class="av" style="background:${d.color}">${esc(d.name[0])}</span>${esc(d.name)}${d.perk === 'trip' ? ` <small>+${Math.round(d.v * 100)}%</small>` : ''}</button>`; }).join('')}</div><p class="note">Each passenger adds 40%, and a full car adds 50% more. Crew on a trip can't work bays.</p>${sum}<div class="acts" style="margin-top:10px"><button class="btn ghost" data-act="tripFill">Fill seats</button><button class="btn" data-act="tripNext">Next</button></div>`;
   return `${head('Ready to go')}${sum}<p class="note">${r.full ? 'Full-car bonus!' : seats ? `${seats - tripCtx.crew.length} empty seat${seats - tripCtx.crew.length === 1 ? '' : 's'}` : 'This one is a solo ride. Bigger cars carry more friends and earn more.'}</p>
   <button class="btn wide" style="margin-top:10px" data-act="tripGo">Hit the road · ${fmtT(tripTime(tripDef(tripCtx.trip)))}</button>`;
 }
@@ -4933,7 +4969,7 @@ function tripSteps() { const free = S.cars.filter((c) => !carBusy(c.uid)), car =
 function tripAdvance() { const st = tripSteps(); tripCtx.step = st[st.indexOf(tripCtx.step) + 1] || 4; AU.click(); renderSheet(); }
 ACTS.tripBack = () => { const st = tripSteps(); tripCtx.step = st[Math.max(0, st.indexOf(tripCtx.step) - 1)] || 1; AU.click(); renderSheet(); };
 ACTS.tripNext = () => tripAdvance();
-ACTS.tripFill = () => { const car = S.cars.find((c) => c.uid === tripCtx.car), seats = carDef(car.id).seats - 1; for (const id of S.crew) { if (tripCtx.crew.length >= seats) break; if (!crewBusy(id) && !tripCtx.crew.includes(id)) tripCtx.crew.push(id); } AU.click(); renderSheet(); };
+ACTS.tripFill = () => { const car = S.cars.find((c) => c.uid === tripCtx.car), seats = carDef(car.id).seats - 1; for (const id of S.crew) { if (tripCtx.crew.length >= seats) break; if (!busyFor(id) && !tripCtx.crew.includes(id)) tripCtx.crew.push(id); } AU.click(); renderSheet(); };
 ACTS.tripPick = (id) => { tripCtx.trip = id; tripAdvance(); };
 ACTS.tripCar = (uid) => { tripCtx.car = +uid; tripAdvance(); };
 ACTS.tripCrew = (id) => {
@@ -4984,7 +5020,7 @@ function raceView(tab) {
   if (tab === 'friends') return top + friendRaceSection();
   if (tab === 'games') return `${top}<div class="sec">Mini games</div><div class="list">
     <div class="row rcRow"><span class="rcType" style="--rt:var(--red)">${ICON.flag}</span><span class="mid"><b>Tap Sprint</b><small>Tap fast to beat two rivals. Uses 1 fuel.</small></span><span class="end"><button class="btn sm gold" data-act="sprintPick" ${away ? 'disabled' : ''}>Play</button></span></div>
-    <div class="row rcRow"><span class="rcType" style="--rt:#a35bd6">${ICON.star}</span><span class="mid"><b>Sunday Car Show</b><small>Judges score your car's looks and speed. Uses 1 fuel.</small></span><span class="end"><span class="rcPrize"><span class="tag c">${fmt(showPrize(1))}</span></span><button class="btn sm gold" data-act="carShow" ${away ? 'disabled' : ''}>Enter</button></span></div>
+    ${showRow(away)}
     </div>${cashSection(car, away)}`;
   const open = RACE_TIERS.filter((t) => t.l <= S.level), locked = RACE_TIERS.filter((t) => t.l > S.level);
   const nextLock = locked[0];
@@ -5571,27 +5607,95 @@ async function cvParade(t) {
 }
 
 /* ------------------------------------------------------------------ car show */
-const showPrize = (place) => Math.round((150 + S.level * 45) * [0, 1, 0.5, 0.25, 0.1][place]);
-function styleScore(c) {
-  const d = carDef(c.id);
-  const parts = ['spoiler', 'roof', 'exhaust', 'bumper'].filter((k) => c[k] && c[k] !== 'none').length;
-  return parts * 6 + (c.livery && c.livery !== 'none' ? 9 : 0) + (c.plate ? 3 : 0) + finishDef(c.finish).score + RARITY[d.rarity || 'common'].score + (c.paint !== d.paint ? 14 : 0) + (c.glow ? 24 : 0) + (c.rims !== 'stock' ? 14 : 0) + (c.ride !== 'stock' ? 10 : 0) + (d.id === 'furrow' ? 35 : d.id === 'burrito' ? 18 : d.id === 'weewoo' || d.id === 'pumper' ? 12 : 0);
+// each show has a theme the judges are looking for; a new one rolls in every 2 hours and you get one entry per show
+const SHOW_EVERY = 2 * 3600e3;
+const showPrize = (place) => Math.round((300 + S.level * 90) * [0, 1, 0.5, 0.25, 0.1][place]);
+function hexHsl(h) {
+  const n = parseInt(String(h || '#888888').slice(1), 16), r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dd = mx - mn;
+  const s = dd === 0 ? 0 : dd / (1 - Math.abs(2 * l - 1));
+  let hu = 0; if (dd) hu = mx === r ? ((g - b) / dd) % 6 : mx === g ? (b - r) / dd + 2 : (r - g) / dd + 4;
+  return { h: (hu * 60 + 360) % 360, s, l };
 }
+const SPORTY = ['hatchback-sports', 'sedan-sports', 'race', 'race-future'], WORKY = ['delivery', 'garbage-truck', 'ambulance', 'firetruck', 'schoolbus', 'tractor', 'van', 'truck', 'partybus', 'taxi'];
+const pPaint = (c) => c.paint || carDef(c.id).paint, pFin = (c) => c.finish || carDef(c.id).finish || 'gloss', has = (c, k) => !!c[k] && c[k] !== 'none';
+const nParts = (c) => ['spoiler', 'roof', 'exhaust', 'bumper', 'livery'].filter((k) => has(c, k)).length;
+const SHOW_THEMES = [
+  { id: 'tuner', name: 'Tuner Night', blurb: 'Low, light and loud. The judges love a sporty build.', want: [
+    ['A sporty car', (c, d) => SPORTY.includes(d.model), 25], ['Lowered or slammed', (c) => c.ride === 'lowered' || c.ride === 'slammed', 20],
+    ['A wing or ducktail', (c) => has(c, 'spoiler'), 15], ['Splitter or side skirts', (c) => c.bumper === 'splitter' || c.bumper === 'skirts', 15],
+    ['Underglow', (c) => !!c.glow, 15], ['Custom rims', (c) => c.rims && c.rims !== 'stock', 10]] },
+  { id: 'muscle', name: 'Muscle Meet', blurb: 'Big power, big pipes, racing stripes.', want: [
+    ['Big power (400+ hp)', (c) => carStats(c).hp >= 400, 25], ['Quad tips or cannon exhaust', (c) => c.exhaust === 'quad' || c.exhaust === 'cannon', 20],
+    ['Racing stripes', (c) => has(c, 'livery'), 20], ['Dark or red paint', (c) => { const p = hexHsl(pPaint(c)); return p.l < 0.3 || ((p.h < 20 || p.h > 340) && p.s > 0.5); }, 15],
+    ['A sedan, coupe or truck', (c, d) => ['sedan-sports', 'police', 'truck', 'sedan', 'race'].includes(d.model), 10], ['Black or chrome rims', (c) => c.rims === 'black' || c.rims === 'chrome', 10]] },
+  { id: 'lowrider', name: 'Lowrider Cruise', blurb: 'Slow and low. Shine counts more than speed.', want: [
+    ['Slammed or lowered', (c) => c.ride === 'slammed' || c.ride === 'lowered', 25], ['Chrome or gold rims', (c) => c.rims === 'chrome' || c.rims === 'gold', 20],
+    ['Pearl, metallic, chrome or gold paint', (c) => ['pearl', 'metal', 'chrome', 'gold', 'prism'].includes(pFin(c)), 20], ['Bright, rich color', (c) => { const p = hexHsl(pPaint(c)); return p.s > 0.55 && p.l > 0.3 && p.l < 0.75; }, 15],
+    ['Underglow', (c) => !!c.glow, 10], ['No big wing', (c) => c.spoiler !== 'big' && c.spoiler !== 'gt', 10]] },
+  { id: 'offroad', name: 'Off-road Rally', blurb: 'Mud tires and attitude. Built to climb.', want: [
+    ['A 4x4, truck or van', (c, d) => ['suv', 'suv-luxury', 'truck', 'van', 'tractor'].includes(d.model), 25], ['Lifted', (c) => c.ride === 'lifted', 25],
+    ['Roof rack, cargo box or light bar', (c) => ['rack', 'box', 'lights'].includes(c.roof), 15], ['Bull bar', (c) => c.bumper === 'bull', 15],
+    ['Matte finish', (c) => pFin(c) === 'matte', 10], ['Earthy color', (c) => { const p = hexHsl(pPaint(c)); return (p.h >= 20 && p.h <= 150 && p.s < 0.75) || p.s < 0.15; }, 10]] },
+  { id: 'stock', name: 'Clean Stock', blurb: 'Just like it left the factory. Less is more here.', want: [
+    ['Factory paint', (c, d) => pPaint(c) === d.paint, 25], ['No body parts', (c) => nParts(c) === 0, 25], ['Stock rims', (c) => !c.rims || c.rims === 'stock', 15],
+    ['Stock ride height', (c) => !c.ride || c.ride === 'stock', 15], ['No underglow', (c) => !c.glow, 10], ['A rare car', (c, d) => (d.rarity || 'common') !== 'common', 10]] },
+  { id: 'wild', name: 'Wild Paint Jam', blurb: 'Loud colors and shiny finishes. Go big.', want: [
+    ['Custom paint color', (c, d) => pPaint(c) !== d.paint, 20], ['Pearl, chrome, gold or prism finish', (c) => ['pearl', 'chrome', 'gold', 'prism'].includes(pFin(c)), 25],
+    ['A livery or stripes', (c) => has(c, 'livery'), 15], ['Underglow', (c) => !!c.glow, 15], ['Candy, neon or blue rims', (c) => ['candy', 'neon', 'blue'].includes(c.rims), 15],
+    ['A bright color', (c) => { const p = hexHsl(pPaint(c)); return p.s > 0.6 && p.l > 0.4; }, 10]] },
+  { id: 'work', name: 'Work Rig Roundup', blurb: 'Buses, haulers and big rigs. The bigger the better.', want: [
+    ['A work vehicle', (c, d) => WORKY.includes(d.model), 30], ['Five or more seats', (c, d) => d.seats >= 5, 15], ['A roof rack, box or light bar', (c) => ['rack', 'box', 'lights'].includes(c.roof), 15],
+    ['A bull bar', (c) => c.bumper === 'bull', 15], ['Factory paint', (c, d) => pPaint(c) === d.paint, 15], ['Custom plate', (c) => !!c.plate, 10]] },
+];
+const showBlock = (t = Date.now()) => Math.floor(t / SHOW_EVERY);
+const showTheme = (blk = showBlock()) => SHOW_THEMES[((blk * 3) % SHOW_THEMES.length + SHOW_THEMES.length) % SHOW_THEMES.length];
+const showNextIn = () => (showBlock() + 1) * SHOW_EVERY - Date.now();
+const showDone = () => S.showBlk === showBlock();
+function showFit(c, th) { const d = carDef(c.id); return th.want.map(([txt, f, pts]) => { let ok = false; try { ok = !!f(c, d); } catch (e) { ok = false; } return { txt, pts, ok }; }); }
+function showScore(c, th) { // judges' score before the luck of the day: theme fit counts most, shine and rarity a little
+  const fit = showFit(c, th).reduce((a, w) => a + (w.ok ? w.pts : 0), 0), d = carDef(c.id);
+  return Math.round(fit + finishDef(pFin(c)).score * 0.6 + RARITY[d.rarity || 'common'].score * 0.6);
+}
+function showRow(away) {
+  const th = showTheme();
+  if (showDone()) return `<div class="row rcRow done"><span class="rcType" style="--rt:#a35bd6">${ICON.star}</span><span class="mid"><b>Car Show: ${esc(th.name)}</b><small>Entered · next show in ${fmtT(showNextIn() / 1000)} (${esc(showTheme(showBlock() + 1).name)})</small></span><span class="end"><span class="tag x">Done</span></span></div>`;
+  return `<div class="row rcRow"><span class="rcType" style="--rt:#a35bd6">${ICON.star}</span><span class="mid"><b>Car Show: ${esc(th.name)}</b><small>${esc(th.blurb)} New theme in ${fmtT(showNextIn() / 1000)}. Uses 1 fuel.</small></span><span class="end"><span class="rcPrize"><span class="tag c">${fmt(showPrize(1))}</span></span><button class="btn sm gold" data-act="showPeek" ${away ? 'disabled' : ''}>Look</button></span></div>`;
+}
+ACTS.showPeek = () => { // what the judges want and how your car stacks up, before you spend the fuel
+  const th = showTheme(), me = S.cars.find((c) => c.uid === S.activeCar); if (!me) return;
+  if (showDone()) { toast(`You already entered this show. Next one in ${fmtT(showNextIn() / 1000)}.`); return; }
+  const fit = showFit(me, th), got = fit.reduce((a, w) => a + (w.ok ? w.pts : 0), 0);
+  AU.click();
+  modal(`<h3>${esc(th.name)}</h3><p>${esc(th.blurb)}</p><div class="sec">What the judges want</div>
+  <div class="res showFit">${fit.map((w) => `<span class="${w.ok ? 'ok' : 'no'}">${w.ok ? '✓' : '✗'} ${esc(w.txt)}</span><span>${w.ok ? '+' : ''}${w.ok ? w.pts : 0}/${w.pts}</span>`).join('')}</div>
+  <p class="note">Your ${esc(carDef(me.id).name)} fits ${got} of 100. Rival cars get better as yours does, so a strong fit matters. You can switch cars or change parts first.</p>
+  <div class="acts"><button class="btn ghost" data-act="closeModal">Not now</button><button class="btn gold" data-act="carShow">Enter · 1 fuel</button></div>`);
+};
 ACTS.carShow = () => {
+  if (showDone()) { closeModal(); toast(`You already entered this show. Next one in ${fmtT(showNextIn() / 1000)}.`); return; }
   if (fuelNow().n < 1) { toast(`Out of race fuel. +1 in ${fmtT(fuelNext())}`, 'bad'); AU.error(); return; }
+  const me = S.cars.find((c) => c.uid === S.activeCar); if (!me) return;
   S.fuel.n--; if (S.fuel.n === FUEL_MAX - 1) S.fuel.last = now();
-  const me = S.cars.find((c) => c.uid === S.activeCar); const d = carDef(me.id); const st = carStats(me);
-  const mine = Math.round(st.pi * 0.09 + styleScore(me) + rand(0, 26));
+  S.showBlk = showBlock();
+  const th = showTheme(), d = carDef(me.id), base = showScore(me, th);
+  const mine = Math.round(base + rand(0, 14));
+  // rivals scale with your car and your level: a perfect fit wins often, never every time
+  const floor = Math.min(95, 25 + S.level * 1.5), top = Math.max(floor, base * 0.6 + 0.45 * Math.min(100, 62 + S.level * 2));
   const field = [{ name: 'You', car: d.name, score: mine, me: true }];
-  const pool = RIVALS.slice().sort(() => Math.random() - 0.5);
-  for (let i = 0; i < 3; i++) { const oc = pick(CARS.filter((x) => x.l <= S.level + 3 && !x.special)); field.push({ name: pool[i], car: oc.name, score: Math.round(rand(30, 60) + S.level * 3.5 + rand(0, 25)) }); }
+  const pool = RIVALS.slice().sort(() => Math.random() - 0.5), mul = [[0.86, 1.1], [0.75, 1.0], [0.6, 0.9]];
+  const fits = CARS.filter((x) => x.l <= S.level + 4 && !x.special).sort((a, b) => showScore({ id: b.id }, th) - showScore({ id: a.id }, th));
+  const pickd = fits.slice(0, 8).sort(() => Math.random() - 0.5);
+  for (let i = 0; i < 3; i++) { const oc = pickd[i] || pick(CARS); field.push({ name: pool[i], car: oc.name, score: Math.round(top * rand(mul[i][0], mul[i][1]) + rand(0, 10)) }); }
   field.sort((a, b) => b.score - a.score);
   const place = field.findIndex((f) => f.me) + 1;
-  const prize = showPrize(place), xp = [0, 30, 18, 10, 5][place];
+  const prize = showPrize(place), xp = [0, 40, 24, 12, 6][place];
+  const miss = showFit(me, th).filter((w) => !w.ok).sort((a, b) => b.pts - a.pts).slice(0, 2);
   closeSheet(); AU.open();
-  modal(`<div class="burst">${place}</div><h3>${place === 1 ? 'Best in show!' : place === 2 ? 'Runner-up' : place === 3 ? 'Third place' : 'Honorable mention'}</h3><p>The judges looked at your ${esc(d.name)}.</p>
+  modal(`<div class="burst">${place}</div><h3>${place === 1 ? 'Best in show!' : place === 2 ? 'Runner-up' : place === 3 ? 'Third place' : 'Honorable mention'}</h3><p>${esc(th.name)} judges looked at your ${esc(d.name)}.</p>
   <div class="res">${field.map((f, i) => `<span>${i + 1}. ${esc(f.name)} · ${esc(f.car)}</span><span>${f.score}</span>`).join('')}</div>
-  <p class="note">Style points: ${styleScore(me)}</p>
+  ${miss.length ? `<p class="note">The judges wanted to see: ${miss.map((w) => esc(w.txt.toLowerCase())).join(' and ')}.</p>` : '<p class="note">Your car hit everything the judges wanted.</p>'}
+  <p class="note">Next show in ${fmtT(showNextIn() / 1000)}: ${esc(showTheme(showBlock() + 1).name)}.</p>
   <div class="big">+$${fmt(prize)}</div><div class="acts"><button class="btn" data-act="closeModal">Nice</button></div>`);
   if (place === 1) { AU.levelUp(); confetti(); } else AU.coin();
   setTimeout(() => { addCoins(prize, { x: innerWidth / 2, y: innerHeight * 0.4 }); addXp(xp); }, 400);
@@ -6051,7 +6155,7 @@ async function startRace0(tier, opts = {}) {
   const me = S.cars.find((c) => c.uid === S.activeCar); const md = carDef(me.id); const ms = carStats(me);
   const rtype = typeOfTier(tier), myFit = carFit(me, rtype);
   let drv = S.driver; if (drv !== 'you' && (!crewDef(drv) || crewDef(drv).raceCd > now() || crewBusy(drv) === 'trip')) { if (drv !== 'you') toast(`${crewDef(drv) ? crewDef(drv).name.split(' ')[0] + ' is resting' : 'No driver'}, so you're driving.`); drv = 'you'; }
-  const dMult = driverMult(drv); if (drv !== 'you') { S.staff[drv].raceCd = now() + RACE_REST; saveSoon(); }
+  const dMult = driverMult(drv); if (drv !== 'you') takeCrew(drv); if (drv !== 'you') { S.staff[drv].raceCd = now() + RACE_REST; saveSoon(); }
   // opponent
   // rivals are matched near your car's PI, inside the tier's band
   let opi = Math.round(clamp(ms.pi + (S.stats.races < 3 ? rand(-100, -45) : rand(-70, 35)), tier.pi[0], tier.pi[1])); // first races are gentle

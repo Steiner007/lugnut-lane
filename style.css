@@ -821,3 +821,5 @@ body.previewing #sheet,body.previewing #nav,body.previewing #hud,body.previewing
 .blrow .blcar,.blrow .blhp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hpv{font-weight:900}.hpv.hi{color:#d8312a}.hpv.lo{color:#119a72}.hpv.eq{color:#b07a00}
 .blrow.soon{opacity:.62}
+.showFit span.ok{color:#2f9e44;font-weight:700}
+.showFit span.no{color:#9aa3b2}
