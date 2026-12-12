@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217t';
-import * as RP from './race.js?v=20261217t';
+} from './data.js?v=20261217u';
+import * as RP from './race.js?v=20261217u';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -3006,7 +3006,13 @@ function flyCoins(pos, n) {
 /* ------------------------------------------------------------------ HUD */
 let shownCoins = null;
 // on phones big balances read 47.3K so the level bar keeps its room
-const hudCash = (n) => { const a = Math.abs(n); if (innerWidth >= 480 || a < 10000) return fmt(n); return (n < 0 ? '-' : '') + (a >= 100000 ? Math.floor(a / 1000) : Math.floor(a / 100) / 10) + 'K'; };
+// short money for the top bar, so it always fits: 9,999 · 82.5K · 825K · 1.25M · 34.5M · 3.4B · 1.2T
+function shortNum(n) {
+  const a = Math.abs(n), sg = n < 0 ? '-' : '';
+  for (const [v, u] of [[1e15, 'Q'], [1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']]) if (a >= v) { const x = a / v, d = x < 10 ? 2 : x < 100 ? 1 : 0; return sg + String(Math.floor(x * 10 ** d) / 10 ** d) + u; }
+  return sg + fmt(a);
+}
+const hudCash = (n) => { const a = Math.abs(n); if (a < 10000 || (innerWidth >= 480 && a < 1e6)) return fmt(n); return shortNum(n); };
 // a prestige badge: its own color and shape for each prestige
 const PR_COLS = [['#c98a4b', '#7a4a1e'], ['#d7dde6', '#7d8796'], ['#ffd34d', '#b8860b'], ['#36d39a', '#11734f'], ['#4aa8ff', '#1a4f9c'], ['#ff5470', '#9c1a33'], ['#b07cff', '#5b2aa8'], ['#3b3f4a', '#0d0f14'], ['#9ff3ff', '#3a9fb3'], ['#ff8a2b', '#a8420a']];
 function prBadge(n, size = 34) {
@@ -3039,10 +3045,10 @@ function bumpHud(pulse) {
   const target = S.coins;
   if (shownCoins === null) shownCoins = target;
   const from = shownCoins, t0 = performance.now();
-  const step = (t) => { const k = clamp((t - t0) / 450, 0, 1); shownCoins = Math.round(from + (target - from) * k); $('#coins').textContent = hudCash(shownCoins); if (k < 1) requestAnimationFrame(step); };
+  const step = (t) => { const k = clamp((t - t0) / 450, 0, 1); shownCoins = Math.round(from + (target - from) * k); { const tx = hudCash(shownCoins); $('#coins').textContent = tx; $('#coinPill').classList.toggle('long', tx.length >= 6); } if (k < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
   if (pulse) { const p = $('#coinPill'); p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); }
-  $('#gems').textContent = fmt(S.gems);
+  { const tx = hudCash(S.gems); $('#gems').textContent = tx; $('#gemPill').classList.toggle('long', tx.length >= 6); }
   $('#lvlNum').textContent = S.level; syncPrHud();
   const need = xpNeed(S.level);
   $('#xpBar').style.width = (S.level >= MAX_LEVEL ? 100 : (S.xp / need) * 100) + '%';
@@ -10009,6 +10015,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261217u', name: 'Money Update', d: 'Dec 12', items: ['Cash and gems fit the top bar, up to trillions'] },
   { v: '20261217t', name: 'History Update', d: 'Dec 12', items: ['Update history in the menu', 'Every update has a name'] },
   { v: '20261217s', name: 'Hersho Update', d: 'Dec 12', items: ['Cleaner prestige badge by your level', 'Friends can now get a surprise worker'] },
   { v: '20261217r', name: 'Convoy Update', d: 'Dec 12', items: ['Everyone on a full convoy can collect', 'Convoy cards show the reward and who sent what', 'No invites on a full convoy, and full ones can\'t be joined', 'One convoy of your own at a time'] },

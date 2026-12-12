@@ -1207,3 +1207,10 @@ body.vshop #ovBtn,body.vshop #rotBtn,body.vshop #labels,body.vshop #hint,body.vs
 #modalCard .wnList ul{list-style:disc;padding-left:20px;margin:4px 0 6px}
 #modalCard .wnList li{background:none;border:0;box-shadow:none;padding:2px 0;margin:2px 0;font-weight:700;font-size:14px;display:list-item}
 #modalCard .wnName{font-family:Bungee,sans-serif;font-weight:400;font-size:15px;color:var(--red)}
+/* money fits: pills never shrink or overlap, level pill gives way */
+#coinPill,#gemPill{flex:none}
+.lvl{min-width:0;flex-shrink:1}
+@media (max-width:420px){.lvl.hasPr{min-width:96px}}
+@media (max-width:420px){.pill{gap:3px;padding:0 7px 0 3px}.pill svg{width:20px;height:20px}.lvl.hasPr{padding-right:6px}.lvl.hasPr .star{margin-right:2px}.prtxt{font-size:9px;letter-spacing:0}}
+.xpwrap{min-width:0}.prtxt{overflow:hidden;text-overflow:clip}
+@media (max-width:420px){.lvl,.lvl.hasPr{min-width:62px}#hud{gap:4px}.pill.long{font-size:11px}}
