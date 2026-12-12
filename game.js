@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
-} from './data.js?v=20261216c';
-import * as RP from './race.js?v=20261216c';
+} from './data.js?v=20261216d';
+import * as RP from './race.js?v=20261216d';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -5414,7 +5414,7 @@ async function syncOrderCar(fresh) {
     else { car.root.position.copy(ORDER_SPOT); car.root.rotation.y = Math.PI; }
   }
   orderWait.root.visible = true;
-  orderLabel.set(`<div class="sign sm">${S.order.cv ? 'Convoy order' : 'Custom order'}</div>`); orderLabel.show = true;
+  orderLabel.set(`<div class="sign sm">${S.order.cv ? 'Convoy order' : 'Custom order'}${S.cs && S.cs.crew && !S.cs.job && S.crew.includes(S.cs.crew) ? ` · ${esc(csFirst(S.cs.crew))} is on it` : ''}</div>`); orderLabel.show = true;
 }
 // back out of the Customs spot, then pull away down the eastbound lane
 function leaveCustoms(c) {
@@ -5553,6 +5553,7 @@ function csTick() {
   const jj = S.cs.job;
   if (jj && t >= jj.end && !jj.told) { jj.told = true; if (CS3D.car && !jj.h) styleCar(CS3D.car, jj.d); if (GFX.booted && !RACE.active) toast(`${esc(jj.who)}'s ${carNameFor(jj.model)} is done. Tap the cash at Lugnut Customs.`, 'good'); saveSoon(); }
   if (jj && !CS3D.car) syncCsCar();
+  if (!jj && S.order && orderWait && orderLabel && orderLabel.show) syncOrderCar();
   CS3D.L.set(!jj ? '' : t >= jj.end ? `<div class="bubble cash">${ICON.coin}<b>$${fmt(csPay(jj))}</b></div>` : `<div class="sign sm">Building · ${fmtT((jj.end - t) / 1000)}</div>`);
   CS3D.L.show = !!jj && camState.scene === 'shop';
 }
@@ -5612,6 +5613,7 @@ function csAssign(id) {
   }
   if (old && old !== S.cs.crew && crewChars[old]) sendCrewHome(old);
   if (S.cs.crew && S.cs.crew !== old && crewChars[S.cs.crew]) sendCrewHome(S.cs.crew);
+  if (S.order) syncOrderCar();
   AU.click(); toast(S.cs.crew ? `${csFirst(S.cs.crew)} is working the custom shop now` : old ? `${csFirst(old)} is back in the main shop` : 'Nobody is in the custom shop', 'good');
   saveSoon(); return true;
 }
