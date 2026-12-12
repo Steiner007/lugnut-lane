@@ -11,9 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217h';
-import * as RP from './race.js?v=20261217h';
-import * as CC from './chase.js?v=20261217h';
+} from './data.js?v=20261217i';
+import * as RP from './race.js?v=20261217i';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -2745,7 +2744,8 @@ function takeCrew(id) {
 let autoHelpT = 0;
 function autoHelpTick() {
   if (!S || !S.bays) return;
-  const pool = S.crew.filter((id) => !crewBusy(id) && !isDeskCrew(id) && (crewDef(id) || {}).type !== 'desk' && !((crewDef(id) || {}).raceCd > now()) && !(RACE.active && S.driver === id));
+  // only workers with no bay of their own lend a hand, so no bay is left standing open (Dec 12)
+  const pool = S.crew.filter((id) => bayOf(id) < 0 && !crewBusy(id) && !isDeskCrew(id) && (crewDef(id) || {}).type !== 'desk' && !((crewDef(id) || {}).raceCd > now()) && !(RACE.active && S.driver === id));
   if (!pool.length) return;
   S.bays.forEach((b, i) => {
     const j = b.job; if (!j || !j.crew || j.diy !== undefined) return;
@@ -3026,9 +3026,12 @@ const bayCrewPool = () => S.crew.filter((id) => { const d = crewDef(id); return 
 const bayOf = (id) => (S && S.bays ? S.bays.findIndex((b) => b.crew === id) : -1);
 function autoAssign(force) {
   if (!S.autoSort && !force) return false;
-  const ws = bayCrewPool().sort((a, b) => workerScore(b) - workerScore(a));
-  let changed = false;
-  S.bays.forEach((b, i) => { const w = ws[i] || null; if (b.crew !== w) { b.crew = w; changed = true; } });
+  // a worker leading a car stays with that bay; the other bays are filled best first (Dec 12: workers used to swap bays mid-job)
+  const pool = bayCrewPool(), keep = new Set();
+  S.bays.forEach((b) => { if (b.job && b.job.crew && pool.includes(b.job.crew) && !keep.has(b.job.crew)) keep.add(b.job.crew); });
+  const ws = pool.filter((id) => !keep.has(id)).sort((a, b) => workerScore(b) - workerScore(a));
+  let changed = false, k = 0;
+  S.bays.forEach((b) => { const lead = b.job && b.job.crew && keep.has(b.job.crew) ? b.job.crew : null; const w = lead || ws[k++] || null; if (b.crew !== w) { b.crew = w; changed = true; } });
   if (changed && GFX.booted) { bayCrewPool().forEach((id) => { if (!crewBusy(id)) sendCrewHome(id); }); }
   if (changed) saveSoon();
   return changed;
@@ -5926,9 +5929,7 @@ function raceView(tab) {
   if (tab === 'bl') return top + blSection();
   if (tab === 'friends') return top + friendRaceSection();
   if (tab === 'games') return `${top}<div class="sec">Mini games</div><div class="list">
-    <div class="row rcRow"><span class="rcType" style="--rt:var(--red)">${ICON.flag}</span><span class="mid"><b>Tap Sprint</b><small>Tap fast to beat two rivals. Uses 1 fuel.</small></span><span class="end"><button class="btn sm gold" data-act="sprintPick" ${away ? 'disabled' : ''}>Play</button></span></div>
-    <div class="row rcRow"><span class="rcType" style="--rt:#2a6bff">${ICON.flag}</span><span class="mid"><b>Cop Chase</b><small>${S.level < CHASE_LEVEL ? `Opens at level ${CHASE_LEVEL}` : `Outrun the cops to the hideout. Heat ${chaseRec().heat} / ${CC.HEAT_MAX}. Uses 1 fuel.`}</small></span><span class="end"><button class="btn sm red" data-act="chasePick" ${away || S.level < CHASE_LEVEL ? 'disabled' : ''}>Play</button></span></div>
-    ${showRow(away)}
+    <div class="row rcRow"><span class="rcType" style="--rt:var(--red)">${ICON.flag}</span><span class="mid"><b>Tap Sprint</b><small>Tap fast to beat two rivals. Uses 1 fuel.</small></span><span class="end"><button class="btn sm gold" data-act="sprintPick" ${away ? 'disabled' : ''}>Play</button></span></div>    ${showRow(away)}
     </div>${casinoRows(away)}${cashSection(car, away)}`;
   const open = RACE_TIERS.filter((t) => t.l <= S.level), locked = RACE_TIERS.filter((t) => t.l > S.level);
   const nextLock = locked[0];
@@ -8785,7 +8786,7 @@ function mgClose() {
   if (MG.kind === 'barn') barnFinish();
   setPresence({ busy: false });
   $('#mg').hidden = true; $('#mgBody').innerHTML = ''; $('#hud').style.display = ''; $('#nav').style.display = ''; document.body.classList.remove('racing');
-  MG.active = false; MG.kind = null; MG.update = null; setNav('garage'); AU.stopEngine(); AU.sirenStop(); CHASE.on = false;
+  MG.active = false; MG.kind = null; MG.update = null; setNav('garage'); AU.stopEngine(); AU.sirenStop();
 }
 function useFuel() {
   if (fuelNow().n < 1) { toast(`Out of race fuel. +1 in ${fmtT(fuelNext())}`, 'bad'); AU.error(); return false; }
@@ -8938,163 +8939,7 @@ async function startSprint(k) {
   }
 }
 
-/* ------------------------------------------------------------------ COP CHASE (Dec 12, Jordan: "a cop chase kinda thing would be really fun")
-   A cruiser starts right behind you. Shift clean and hit the ramps and spike strips on time to pull away; reach the
-   hideout to escape. Heat goes up with each escape (faster cops, spike strips) and cools off over a few hours.
-   The rules live in chase.js; this draws it. */
-const CHASE = { scene: null, cam: null, built: false, obsMeshes: [] };
-const chaseRec = () => { const c = S.chase && typeof S.chase === 'object' ? S.chase : {}; return { heat: CC.heatNow(c.heat, c.at, now()), esc: c.esc || 0, caught: c.caught || 0, best: c.best || 0 }; };
-const CHASE_LEVEL = 3;
-ACTS.chasePick = () => {
-  const r = chaseRec(), lock = S.level < CHASE_LEVEL, pay = Math.round(CC.payFor(r.heat, S.level) * moneyMult());
-  const flames = '🔥'.repeat(r.heat) || 'none';
-  modal(`<h3>Cop Chase</h3><p>A cruiser is right on your bumper. Shift in the green and hit <b>Jump</b> just before each ramp to pull away. Reach the hideout to escape.</p>
-  <div class="res"><span>Heat</span><span>${r.heat ? `${r.heat} / ${CC.HEAT_MAX} ${flames}` : 'none'}</span><span>Escape pays</span><span>$${fmt(pay)}</span><span>Get caught</span><span>$${fmt(CC.fineFor(S.coins, S.level))} fine</span><span>Escapes</span><span>${r.esc}</span></div>
-  <p class="note">Each escape raises the heat: faster cops and spike strips, bigger pay. Heat drops one level every two hours. Uses 1 race fuel (you have ${fuelNow().n}).</p>
-  <div class="acts"><button class="btn ghost" data-act="closeModal">Not now</button><button class="btn red" data-act="chaseGo" ${lock ? 'disabled' : ''}>${lock ? `Level ${CHASE_LEVEL}` : 'Hit the gas'}</button></div>`);
-};
-ACTS.chaseGo = () => { if (S.level < CHASE_LEVEL || !useFuel()) return; closeModal(); closeSheet(); startChase(); };
-ACTS.chaseAgain = () => { delete $('#modal').dataset.lock; closeModal(); mgPay(); if (!useFuel()) { AU.whoosh(); wipe().then(mgClose); return; } startChase(); };
-function buildChaseScene() {
-  const sc = new THREE.Scene(); CHASE.scene = sc;
-  sc.background = new THREE.Color('#1c2140'); sc.fog = new THREE.Fog('#1c2140', 40, 130);
-  sc.environment = scene.environment; sc.environmentIntensity = 0.3;
-  sc.add(new THREE.HemisphereLight('#8fa4ff', '#2a2f3a', 0.9));
-  const moon = new THREE.DirectionalLight('#c9d4ff', 1.3); moon.castShadow = true; moon.shadow.mapSize.set(1024, 1024);
-  Object.assign(moon.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 60 }); moon.shadow.bias = -0.0008; moon.shadow.normalBias = 0.03; sc.add(moon, moon.target); CHASE.sun = moon;
-  const L = CC.CH.len + 160;
-  const roadT = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#34373f'; g.fillRect(0, 0, w, h); speckle(g, w, h, 1400, ['#2c2f36', '#3e424b'], 2); g.fillStyle = '#e9e4d6'; g.fillRect(4, 0, 6, h); g.fillRect(w - 10, 0, 6, h); g.fillStyle = '#ffc533'; g.fillRect(w / 2 - 5, 0, 4, h); g.fillRect(w / 2 + 1, 0, 4, h); }, true);
-  roadT.repeat.set(1, L / 9);
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(9, L), new THREE.MeshStandardMaterial({ map: roadT, roughness: 0.8 })); road.rotation.x = -Math.PI / 2; road.position.set(0, 0.01, -L / 2 + 40); road.receiveShadow = true; sc.add(road);
-  const walkM = new THREE.MeshStandardMaterial({ color: '#7d8290', roughness: 0.9 });
-  [-1, 1].forEach((s) => { const w = new THREE.Mesh(new THREE.BoxGeometry(3, 0.2, L), walkM); w.position.set(s * 6, 0.1, -L / 2 + 40); w.receiveShadow = true; sc.add(w); });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, L), new THREE.MeshStandardMaterial({ color: '#23262e', roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.02, -L / 2 + 40); sc.add(ground);
-  // city blocks with lit windows, street lamps
-  const winT = canvasTex(128, 256, (g, w, h) => { g.fillStyle = '#2a2e3d'; g.fillRect(0, 0, w, h); for (let y = 10; y < h; y += 22) for (let x = 10; x < w; x += 22) { g.fillStyle = Math.random() < 0.45 ? pick(['#ffd479', '#ffe9b0', '#9fd3ff']) : '#1a1d27'; g.fillRect(x, y, 12, 14); } });
-  const cols = ['#4a3f5c', '#3d4b5e', '#5a4338', '#394a44', '#2f3550'];
-  for (let z = 30; z > -L + 40; z -= 13) [-1, 1].forEach((s) => {
-    const h = rand(6, 18), wd = rand(7, 11);
-    const m = new THREE.MeshStandardMaterial({ color: pick(cols), map: winT, emissive: '#ffffff', emissiveMap: winT, emissiveIntensity: 0.55, roughness: 0.8 });
-    const b = new THREE.Mesh(new THREE.BoxGeometry(wd, h, 11), m); b.position.set(s * (8 + wd / 2), h / 2, z + rand(-1, 1)); sc.add(b);
-  });
-  const poleM = new THREE.MeshStandardMaterial({ color: '#1f2633', roughness: 0.5 }), lampM = new THREE.MeshStandardMaterial({ color: '#fff3c4', emissive: '#ffd98a', emissiveIntensity: 2 });
-  for (let z = 10; z > -L + 40; z -= 26) [-1, 1].forEach((s) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 5, 6), poleM); p.position.set(s * 4.9, 2.5, z + (s > 0 ? 13 : 0)); sc.add(p); const l = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), lampM); l.position.set(s * 4.5, 5, p.position.z); sc.add(l); });
-  // the hideout: a garage with its door up, waiting at the end of the road
-  const end = -CC.CH.len, hide = new THREE.Group(); hide.position.set(0, 0, end - 6);
-  const wallM = new THREE.MeshStandardMaterial({ color: '#59616f', roughness: 0.9 });
-  const back = new THREE.Mesh(new THREE.BoxGeometry(14, 7, 1), wallM); back.position.set(0, 3.5, -6); hide.add(back);
-  [-6.5, 6.5].forEach((x) => { const s = new THREE.Mesh(new THREE.BoxGeometry(1, 7, 12), wallM); s.position.set(x, 3.5, 0); hide.add(s); });
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(14, 0.6, 12), new THREE.MeshStandardMaterial({ color: '#3b414c' })); roof.position.set(0, 7.2, 0); hide.add(roof);
-  const door = new THREE.Mesh(new THREE.BoxGeometry(11, 0.4, 0.3), new THREE.MeshStandardMaterial({ color: '#c9ced8', metalness: 0.4, roughness: 0.4 })); door.position.set(0, 6.6, 6); hide.add(door);
-  const inside = new THREE.PointLight('#ffb35a', 18, 22); inside.position.set(0, 5, 0); hide.add(inside);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.6), new THREE.MeshBasicMaterial({ map: signTex('HIDEOUT', '#1f2633', '#ffc533', 1024, 180) })); sign.position.set(0, 8.4, 6.2); hide.add(sign);
-  const safe = new THREE.Mesh(new THREE.PlaneGeometry(9, 0.6), new THREE.MeshBasicMaterial({ color: '#3fae49' })); safe.rotation.x = -Math.PI / 2; safe.position.set(0, 0.03, 6.5); hide.add(safe);
-  sc.add(hide);
-  CHASE.cam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 300);
-  CHASE.built = true;
-}
-function chaseObstacles(c) {
-  const sc = CHASE.scene; CHASE.obsMeshes.forEach((m) => sc.remove(m)); CHASE.obsMeshes = [];
-  const rampM = new THREE.MeshStandardMaterial({ color: '#ffc533', roughness: 0.6 }), stripeM = new THREE.MeshStandardMaterial({ color: '#1f2633' });
-  const spikeM = new THREE.MeshStandardMaterial({ color: '#b9c0cc', metalness: 0.7, roughness: 0.3 }), coneM = new THREE.MeshStandardMaterial({ color: '#ff7a1a', emissive: '#ff5a00', emissiveIntensity: 0.4 });
-  for (const o of c.obs) {
-    const g = new THREE.Group(); g.position.set(0, 0, -o.x);
-    if (o.kind === 'ramp') {
-      const shape = new THREE.Shape(); shape.moveTo(0, 0); shape.lineTo(3.2, 0); shape.lineTo(3.2, 0.75); shape.closePath();
-      const w = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 3.4, bevelEnabled: false }), rampM); w.rotation.y = Math.PI / 2; w.position.set(-1.7, 0, 0); w.castShadow = true; g.add(w);
-      for (let k = 0; k < 3; k++) { const s = new THREE.Mesh(new THREE.BoxGeometry(3.42, 0.05, 0.3), stripeM); s.position.set(0, 0.2 + k * 0.22, -0.8 - k * 0.9); s.rotation.x = 0.23; g.add(s); }
-    } else {
-      const base = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.06, 0.7), stripeM); base.position.y = 0.04; g.add(base);
-      for (let x = -4; x <= 4; x += 0.45) { const s = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.25, 5), spikeM); s.position.set(x, 0.18, 0); g.add(s); }
-      [-4.6, 4.6].forEach((x) => { const cn = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.8, 10), coneM); cn.position.set(x, 0.4, 0); g.add(cn); });
-    }
-    CHASE.scene.add(g); CHASE.obsMeshes.push(g); o.mesh = g;
-  }
-}
-async function startChase() {
-  const car = S.cars.find((c) => c.uid === S.activeCar) || S.cars[0];
-  await need(['car:' + carDef(car.id).model, 'car:police']);
-  AU.whoosh(); await wipe();
-  if (!CHASE.built) buildChaseScene();
-  const sc = CHASE.scene, rec = chaseRec();
-  [CHASE.me, CHASE.copCar].forEach((x) => x && sc.remove(x.root));
-  const me = makeCar(carDef(car.id).model, car); me.root.rotation.y = Math.PI; me.root.position.set(1.4, 0, 0); sc.add(me.root); CHASE.me = me;
-  const cop = makeCar('police', { paint: '#f5f5f5', rims: 'black' }); cop.root.rotation.y = Math.PI; cop.root.position.set(1.4, 0, CC.CH.startGap); sc.add(cop.root); CHASE.copCar = cop;
-  // light bar: red and blue blocks that flash, and one light that throws their color on the road
-  const bar = new THREE.Group(); bar.position.set(0, 1.62, 0.1);
-  const red = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.22), new THREE.MeshStandardMaterial({ color: '#ff2a2a', emissive: '#ff0000', emissiveIntensity: 3 })); red.position.x = -0.24;
-  const blue = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.22), new THREE.MeshStandardMaterial({ color: '#2a6bff', emissive: '#0040ff', emissiveIntensity: 3 })); blue.position.x = 0.24;
-  bar.add(red, blue); cop.holder.add(bar);
-  const flash = new THREE.PointLight('#ff2020', 14, 16); flash.position.set(0, 2.4, 0); cop.root.add(flash);
-  const st = carStats(car), pm = 1 + clamp((st.pi - 200) / 3000, 0, 0.12); // a better car helps a little; driving does the rest
-  const C = CC.makeChase(rec.heat, pm); chaseObstacles(C); CHASE.C = C;
-  MG.active = true; MG.kind = 'sprint'; MG.quit = false; MG.scene = sc; MG.cam = CHASE.cam;
-  const el = mgOverlay('Cop Chase'); el.classList.add('sprint', 'chase');
-  $('#mgBody').innerHTML = `<div class="spMsg" id="chMsg">3</div><div class="spBar chBar"><i class="fin"></i><b class="cop" id="chCop" style="background:#2a6bff"></b><b class="me" id="chMe" style="background:#ffc533"></b></div><div class="chGap" id="chGap"></div>
-  <div class="chTach"><i class="zone"></i><i class="needle" id="chNeedle"></i><span id="chGear">1</span></div>
-  <div class="chBtns"><button class="chBtn jump" id="chJump">JUMP</button><button class="chBtn shift" id="chShift">SHIFT</button></div>`;
-  const msg = $('#chMsg'), needle = $('#chNeedle'), gearEl = $('#chGear'), gapEl = $('#chGap'), jBtn = $('#chJump'), sBtn = $('#chShift');
-  const say = (t, col) => { msg.textContent = t; msg.style.color = col || '#fff'; msg.style.animation = 'none'; void msg.offsetWidth; msg.style.animation = ''; clearTimeout(CHASE.msgT); CHASE.msgT = setTimeout(() => { if (msg.textContent === t) msg.textContent = ''; }, 900); };
-  const doShift = (e) => { if (e) e.preventDefault(); const q = CC.shift(C); if (!q) return; AU.shift(); buzz(12); say(q === 'Elite' ? 'ELITE SHIFT!' : q === 'Good' ? 'GOOD SHIFT' : 'EARLY', q === 'Elite' ? '#1fd1b2' : q === 'Good' ? '#ffc533' : '#ff7a45'); sBtn.classList.remove('hit'); void sBtn.offsetWidth; sBtn.classList.add('hit'); };
-  const doJump = (e) => { if (e) e.preventDefault(); const q = CC.jump(C); if (!q) return; if (q === 'Too early') { say('TOO EARLY', '#ff7a45'); return; } AU.whoosh(); buzz(20); say(q === 'Perfect jump' ? 'PERFECT JUMP!' : 'CLEAN JUMP', q === 'Perfect jump' ? '#1fd1b2' : '#ffc533'); jBtn.classList.remove('hit'); void jBtn.offsetWidth; jBtn.classList.add('hit'); };
-  sBtn.onpointerdown = doShift; jBtn.onpointerdown = doJump;
-  CHASE.key = (e) => { if (MG.kind !== 'sprint' || !CHASE.on) return; if (e.repeat) return; if (e.code === 'Space' || e.code === 'ArrowLeft') doJump(e); else if (e.code === 'Enter' || e.code === 'ArrowUp' || e.code === 'ArrowRight') doShift(e); };
-  window.removeEventListener('keydown', CHASE.keyRef || (() => {})); CHASE.keyRef = CHASE.key; window.addEventListener('keydown', CHASE.key);
-  CHASE.on = true; AU.startEngine(); AU.sirenStart();
-  let last = 3, lastMsg = null, blink = 0;
-  MG.update = (dt) => {
-    const prev = C.t; dt = Math.min(dt, 0.05); CC.step(C, dt);
-    if (C.t < 0) { const n = Math.min(3, Math.ceil(-C.t)); if (n !== last && n > 0) { last = n; msg.textContent = n; AU.beep(false); } }
-    else if (prev < 0) { say('GO!'); AU.beep(true); }
-    if (C.msg && C.msg !== lastMsg) { say(C.msg, '#ff5a4a'); AU.thud(); buzz([30, 30, 30]); C.msg = null; }
-    lastMsg = C.msg;
-    const m = C.me, gap = m.x - C.cop.x;
-    // your car and the cruiser
-    const air = m.air > 0 ? Math.sin(((0.75 - m.air) / 0.75) * Math.PI) * 1.5 : 0;
-    me.root.position.set(1.4, air, -m.x); me.holder.rotation.x = m.air > 0 ? -0.12 * Math.cos(((0.75 - m.air) / 0.75) * Math.PI) : lerp(me.holder.rotation.x, 0, 0.2);
-    me.spin -= m.v * dt / 0.35; spinWheels(me);
-    cop.root.position.set(lerp(cop.root.position.x, gap < 8 ? 1.4 : -1.2, 0.02), 0, -C.cop.x); cop.spin -= C.cop.v * dt / 0.35; spinWheels(cop);
-    blink += dt; const on = Math.floor(blink * 6) % 2 === 0;
-    red.material.emissiveIntensity = on ? 4 : 0.2; blue.material.emissiveIntensity = on ? 0.2 : 4; flash.color.set(on ? '#ff2020' : '#2050ff');
-    AU.sirenNear(clamp(1 - (gap - 2) / 30, 0.15, 1));
-    // hud
-    const r = CC.rpmOf(C); needle.style.left = (clamp(r, 0, 1.02) * 100).toFixed(1) + '%'; needle.classList.toggle('hot', r >= 0.88); gearEl.textContent = m.g;
-    sBtn.classList.toggle('ready', r >= 0.74 && m.g < CC.CH.gears);
-    const o = CC.nextObs(C), d = o ? o.x - m.x : 99; jBtn.classList.toggle('ready', d <= CC.CH.win && m.air === 0); jBtn.textContent = o && o.kind === 'spike' && d < 40 ? 'JUMP SPIKES' : 'JUMP';
-    gapEl.textContent = `Cop ${Math.max(0, Math.round(gap))} m behind`; gapEl.className = 'chGap ' + (gap < 6 ? 'hot' : gap < 12 ? 'warm' : '');
-    $('#chMe').style.left = (clamp(m.x / CC.CH.len, 0, 1) * 100).toFixed(1) + '%'; $('#chCop').style.left = (clamp(C.cop.x / CC.CH.len, 0, 1) * 100).toFixed(1) + '%';
-    $('#mgScore').textContent = C.t > 0 ? C.t.toFixed(1) + 's' : ''; $('#mgInfo').textContent = `${Math.max(0, Math.round(CC.CH.len - m.x))} m to the hideout`;
-    AU.setRpm(1100 + clamp(r, 0, 1) * 6400, 0.9, m.v / 60);
-    // camera behind and above you, the cruiser in view
-    const cam = CHASE.cam, portrait = innerWidth < innerHeight; cam.aspect = innerWidth / innerHeight; cam.fov = portrait ? 68 : 54; cam.updateProjectionMatrix();
-    const back0 = (portrait ? 11 : 8.5) + m.v * 0.04, back = clamp(gap + 7, back0, back0 + 12); // pull back to keep the cruiser in the shot
-    cam.position.set(0.6, (portrait ? 7.4 : 4.6) + m.v * 0.01 + (back - back0) * 0.35, -m.x + back); cam.lookAt(0.6, 0, -m.x - (portrait ? 3 : 12));
-    CHASE.sun.position.set(8, 22, -m.x + 8); CHASE.sun.target.position.set(0, 0, -m.x - 6); renderer.shadowMap.needsUpdate = true;
-    if (C.over && !C.done) { C.done = 1; finish(); }
-    if (!C.over && C.t > 90) { C.over = 'caught'; C.done = 1; finish(); }
-  };
-  function finish() {
-    CHASE.on = false; AU.stopEngine(); AU.sirenStop(); window.removeEventListener('keydown', CHASE.key);
-    const esc = C.over === 'escaped', heat = C.heat;
-    const prev = S.chase && typeof S.chase === 'object' ? S.chase : {}, nowHeat = CC.heatNow(prev.heat, prev.at, now());
-    const elite = C.shifts.filter((s) => s === 'Elite').length, clean = C.jumps.filter((s) => /jump/i.test(s)).length;
-    let coins = 0, gems = 0, fine = 0;
-    if (esc) {
-      coins = Math.round(CC.payFor(heat, S.level) * moneyMult()); if (Math.random() < 0.08 + heat * 0.04) gems = 2 + heat;
-      S.chase = { heat: Math.min(CC.HEAT_MAX, nowHeat + 1), at: now(), esc: (prev.esc || 0) + 1, caught: prev.caught || 0, best: Math.max(prev.best || 0, heat) };
-      say('ESCAPED!', '#1fd1b2'); confetti(40); AU.levelUp();
-    } else {
-      fine = CC.fineFor(S.coins, S.level); S.coins -= fine; bumpHud();
-      S.chase = { heat: nowHeat, at: prev.at || now(), esc: prev.esc || 0, caught: (prev.caught || 0) + 1, best: prev.best || 0 };
-      say('BUSTED!', '#ff5a4a'); AU.error();
-    }
-    if (gems) { S.gems += gems; bumpHud(); }
-    const xp = esc ? 25 + heat * 10 : 6;
-    setTimeout(() => mgResult(esc ? 'You got away!' : 'Busted!', [['Heat', `${heat} → ${S.chase.heat}`], ['Elite shifts', `${elite} / ${C.shifts.length}`], ['Clean jumps', `${clean} / ${C.obs.length}`], ...(gems ? [['Bonus', `${gems} gems`]] : []), ...(fine ? [['Fine', `-$${fmt(fine)}`]] : [])], coins, xp, 'chaseAgain'), 1300);
-    saveSoon();
-  }
-}
-
+// Cop Chase was taken out Dec 12 (Jordan: "Remove cop chase"). Old saves keep their s.chase data; nothing reads it.
 /* ------------------------------------------------------------------ MULTIPLAYER (shared db + live room) */
 // Works when online play (Firebase) is set up. Everything degrades to single-player.
 const NET = { db: null, user: null, room: null, me: null, myPeer: null, players: [], gifts: [], names: {}, ready: false, roomReady: false, lastPub: '', seenChal: new Set(), visit: null };
