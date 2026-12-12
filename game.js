@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218a';
-import * as RP from './race.js?v=20261218a';
+} from './data.js?v=20261218b';
+import * as RP from './race.js?v=20261218b';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -3595,7 +3595,7 @@ function syncLot() {
     if (!L) { L = makeLabel('', () => openCars(c.uid)); L.lot = true; lotLabels.set(c.uid, L); }
     L.pos.set(spot.x, 1.9, spot.z);
     const st = carStats(c);
-    L.set(carBusy(c.uid) ? `<div class="sign">On a road trip</div>` : (c.uid === S.activeCar ? `<div class="sign"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span>Race car</div>` : ''));
+    L.set(carBusy(c.uid) ? `<div class="sign">On a road trip</div>` : ''); // Dec 12, Jordan: no Race car sign over the car in the garage
     L.show = !!L.html;
   });
   for (const [uid, e] of lotCars) if (!seen.has(uid)) { disposeCar(e.car); lotCars.delete(uid); const L = lotLabels.get(uid); if (L) { L.remove(); lotLabels.delete(uid); } }
