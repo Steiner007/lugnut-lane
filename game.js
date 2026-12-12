@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
-} from './data.js?v=20261216p';
-import * as RP from './race.js?v=20261216p';
+} from './data.js?v=20261216q';
+import * as RP from './race.js?v=20261216q';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -5277,17 +5277,18 @@ const bjCard = (c, i, hide) => hide ? `<span class="bjc cback" style="--i:${i}">
 function bjModal(msg) {
   const g = CAS.bj;
   if (!g) {
-    modal(`<h3>Blackjack</h3><p class="casMsg">${esc(msg || 'Pick a bet and deal.')}</p>${casChipRow('casBjBet')}<p class="note">Dealer stands on 17. You can double on your first two cards.</p>
+    modal(`<h3>Blackjack</h3><p class="casMsg">${esc(msg || 'Pick a bet and deal.')}</p>${casChipRow('casBjBet')}<p class="note">Dealer stands on 17. Double on your first two cards, or split a pair.</p>
       <div class="acts"><button class="btn ghost" data-act="closeModal">Leave</button><button class="btn gold" data-act="casDeal">Deal · $${fmt(casBet())}</button></div>`);
     return;
   }
   const hide = !g.done;
   modal(`<h3>Blackjack · $${fmt(g.bet)}</h3>
     <div class="bjHand"><small>Dealer${hide ? '' : ` · ${bjVal(g.d)}`}</small><div class="bjCards">${g.d.map((c, i) => bjCard(c, i, hide && i === 1)).join('')}</div></div>
-    <div class="bjHand"><small>You · ${bjVal(g.p)}</small><div class="bjCards">${g.p.map((c, i) => bjCard(c, i)).join('')}</div></div>
+    ${(g.parts || []).map((h, k) => `<div class="bjHand bjDone"><small>Hand ${k + 1} · ${h.bust ? 'Bust' : bjVal(h.p)}${h.res ? ' · ' + h.res : ''}</small><div class="bjCards">${h.p.map((c, i) => bjCard(c, i)).join('')}</div></div>`).join('')}
+    ${g.p ? `<div class="bjHand"><small>${g.parts ? `Hand ${g.parts.length + 1}` : 'You'} · ${bjVal(g.p)}</small><div class="bjCards">${g.p.map((c, i) => bjCard(c, i)).join('')}</div></div>` : ''}
     <p class="casMsg ${g.res || ''}">${esc(msg || 'Hit or stand?')}</p>
     ${g.done ? `${casChipRow('casBjBet')}<div class="acts"><button class="btn ghost" data-act="casBjLeave">Leave</button><button class="btn gold" data-act="casDeal">Deal again · $${fmt(casBet())}</button></div>`
-      : `<div class="acts"><button class="btn ghost" data-act="casStand">Stand</button>${g.p.length === 2 && S.coins >= g.bet ? `<button class="btn" data-act="casDouble">Double</button>` : ''}<button class="btn gold" data-act="casHit">Hit</button></div>`}`);
+      : `<div class="acts"><button class="btn ghost" data-act="casStand">Stand</button>${g.p.length === 2 && S.coins >= g.bet ? `<button class="btn" data-act="casDouble">Double</button>` : ''}${bjCanSplit(g) ? `<button class="btn" data-act="casSplit">Split</button>` : ''}<button class="btn gold" data-act="casHit">Hit</button></div>`}`);
   $('#modal').dataset.lock = g.done ? '' : '1'; if (g.done) delete $('#modal').dataset.lock;
 }
 ACTS.casBj = () => { AU.click(); CAS.bj = null; bjModal(); };
@@ -5300,9 +5301,29 @@ ACTS.casDeal = () => {
   if (pb || db) return bjEnd(pb && db ? 'push' : pb ? 'bj' : 'lose');
   bjModal();
 };
-ACTS.casHit = () => { const g = CAS.bj; if (!g || g.done) return; AU.click(); g.p.push(bjDraw()); const v = bjVal(g.p); if (v > 21) return bjEnd('bust'); if (v === 21) return bjDealer(); bjModal(); };
-ACTS.casStand = () => { if (CAS.bj && !CAS.bj.done) bjDealer(); };
-ACTS.casDouble = () => { const g = CAS.bj; if (!g || g.done || g.p.length !== 2 || !spend(g.bet)) return; g.bet *= 2; g.p.push(bjDraw()); if (bjVal(g.p) > 21) return bjEnd('bust'); bjDealer(); };
+ACTS.casHit = () => { const g = CAS.bj; if (!g || g.done) return; AU.click(); g.p.push(bjDraw()); const v = bjVal(g.p); if (v > 21) return bjNext(true); if (v === 21) return bjNext(false); bjModal(); };
+ACTS.casStand = () => { if (CAS.bj && !CAS.bj.done) bjNext(false); };
+ACTS.casDouble = () => { const g = CAS.bj; if (!g || g.done || g.p.length !== 2 || !spend(g.bet)) return; g.bet *= 2; g.p.push(bjDraw()); bjNext(bjVal(g.p) > 21); };
+// split a pair into two hands (once per deal); each hand plays out, then the dealer plays once against both
+const bjRankV = (c) => 'JQK'.includes(c.r) ? '10' : c.r;
+function bjCanSplit(g) { return !g.parts && g.p.length === 2 && bjRankV(g.p[0]) === bjRankV(g.p[1]) && S.coins >= g.bet; }
+ACTS.casSplit = () => {
+  const g = CAS.bj; if (!g || g.done || !bjCanSplit(g) || !spend(g.bet)) return; AU.click(); buzz(10);
+  g.base = g.bet; g.parts = []; g.queue = [[g.p[1]]]; g.p = [g.p[0], bjDraw()]; bjModal('First hand. Hit or stand?');
+};
+function bjNext(bust) { // the hand in play is finished
+  const g = CAS.bj; if (!g.parts) return bust ? bjEnd('bust') : bjDealer();
+  g.parts.push({ p: g.p, bet: g.bet, bust });
+  if (g.queue.length) { g.p = [...g.queue.shift(), bjDraw()]; g.bet = g.base; bjModal('Second hand. Hit or stand?'); return; }
+  g.p = null; g.done = true;
+  if (g.parts.some((h) => !h.bust)) while (bjVal(g.d) < 17) g.d.push(bjDraw());
+  const d = bjVal(g.d); let won = 0, bet = 0;
+  g.parts.forEach((h) => { const v = bjVal(h.p); bet += h.bet; const r = h.bust ? 'lose' : d > 21 || v > d ? 'win' : v === d ? 'push' : 'lose'; h.res = { win: 'Win', push: 'Push', lose: 'Lose' }[r]; won += h.bet * { win: 2, push: 1, lose: 0 }[r]; });
+  won = Math.round(won); if (won) addCoins(won, { x: innerWidth / 2, y: innerHeight * 0.45 }); casNote(won - bet);
+  g.bet = bet; g.res = won > bet ? 'good' : won === bet ? '' : 'bad';
+  if (won > bet) AU.bigCoin(); else if (won < bet) AU.error();
+  bjModal(won > bet ? `You won $${fmt(won)} on two hands` : won === bet ? 'Even. Your bets come back.' : won ? `You got $${fmt(won)} back` : 'Both hands lose.');
+}
 function bjDealer() { const g = CAS.bj; while (bjVal(g.d) < 17) g.d.push(bjDraw()); const p = bjVal(g.p), d = bjVal(g.d); bjEnd(d > 21 || p > d ? 'win' : p === d ? 'push' : 'lose'); }
 function bjEnd(r) {
   const g = CAS.bj; g.done = true; const pay = { bj: 2.5, win: 2, push: 1 }[r] || 0, won = Math.round(g.bet * pay);
