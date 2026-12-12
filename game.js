@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218i';
-import * as RP from './race.js?v=20261218i';
+} from './data.js?v=20261218j';
+import * as RP from './race.js?v=20261218j';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -1788,6 +1788,7 @@ function buildWorld() {
   for (let i = 0; i < BAY_SLOTS; i++) {
     const x = bayX(i);
     const pb = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.2), pegM); pb.position.set(x, 2.2, -6.43); WALLS3D.back.add(pb);
+    if (winterSeason()) wreath(x, 3.45, -6.38, 0.42, WALLS3D.back);
     // tools silhouettes
     for (let k = 0; k < 5; k++) {
       const tm = mat(pick(['#d8312a', '#2d6cdf', '#ffc533', '#30343d', '#22b89a']), { roughness: 0.5, metalness: 0.3 });
@@ -1968,6 +1969,7 @@ function rebuildCarsRoom() {
   world.children.slice(n0).forEach((o) => carsRoomG.add(o));
   world.add(carsRoomG);
   neonBuild();
+  if (winterSeason()) xmasGarage();
   if (typeof syncLot === 'function' && S && S.cars) { for (const [, e] of lotCars) if (!e.car.driving) e.car.root.position.set(0, -50, 0); syncLot(); }
 }
 function buildCarsRoomLv(lv) {
@@ -2039,6 +2041,75 @@ function syncPodium() {
 }
 function podiumTick(dt) { if (PODIUM.disc && camState.scene === 'cars') PODIUM.disc.rotation.y += dt * 0.4; }
 
+
+/* ------------------------------------------------------------------ Christmas decorations (Dec 12): a town tree in the park,
+   snowmen, wreaths in the shop and a little tree in My Cars. Only in December and the first days of January. */
+const XMAS = { lights: [], t: 0 };
+function xmasLightMats() {
+  if (XMAS.mats) return XMAS.mats;
+  XMAS.mats = ['#ff4040', '#ffc533', '#3ddc6a', '#4aa3ff', '#ff7ad9'].map((c, i) => { const m = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.2, roughness: 0.3 }); XMAS.lights.push({ m, ph: i * 1.3 }); return m; });
+  return XMAS.mats;
+}
+function xmasTree(x, z, sc, parent = world, gifts = true) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(sc); parent.add(g);
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.5, 8), mat('#6b4423', { roughness: 0.9 })); trunk.position.y = 0.25; g.add(trunk);
+  const pine = mat('#1f7a43', { roughness: 0.8 }), pine2 = mat('#2a9455', { roughness: 0.8 });
+  [[0.95, 1.0, 0.45], [0.75, 0.9, 1.05], [0.52, 0.8, 1.6]].forEach(([r, h, y], k) => { const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 10), k % 2 ? pine2 : pine); c.position.y = y + h / 2; c.castShadow = true; g.add(c); });
+  // bulbs spiral round the tree
+  const M = xmasLightMats(), geo = new THREE.SphereGeometry(0.06, 8, 6);
+  for (let i = 0; i < 34; i++) {
+    const u = i / 34, y = 0.55 + u * 1.75, r = 0.9 * (1 - u * 0.78) + 0.03, a = u * Math.PI * 7.5;
+    const b = new THREE.Mesh(geo, M[i % M.length]); b.position.set(Math.cos(a) * r, y, Math.sin(a) * r); g.add(b);
+  }
+  // a gold star on top
+  const shape = new THREE.Shape(); for (let i = 0; i < 10; i++) { const rr = i % 2 ? 0.08 : 0.2, a = Math.PI / 2 + (i * Math.PI) / 5; const px = Math.cos(a) * rr, py = Math.sin(a) * rr; i ? shape.lineTo(px, py) : shape.moveTo(px, py); }
+  const starM = new THREE.MeshStandardMaterial({ color: '#ffd23a', emissive: '#ffc21f', emissiveIntensity: 1.4, roughness: 0.3, metalness: 0.3 });
+  const star = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.05, bevelEnabled: false }), starM); star.position.set(0, 2.55, -0.025); g.add(star); XMAS.lights.push({ m: starM, ph: 0, star: true });
+  if (gifts) [['#d8312a', '#ffd23a', 0.55, 0.2, 0.34], ['#2d6cdf', '#f4f1e8', -0.5, 0.35, 0.28], ['#3fae49', '#d8312a', 0.15, 0.62, 0.24], ['#a45bff', '#ffd23a', -0.2, -0.6, 0.3]].forEach(([c, rb, dx, dz, w]) => {
+    const bx = new THREE.Mesh(new THREE.BoxGeometry(w, w * 0.8, w), mat(c, { roughness: 0.6 })); bx.position.set(dx, w * 0.4, dz); bx.rotation.y = dx * 2; bx.castShadow = true; g.add(bx);
+    const r1 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.01, w * 0.8 + 0.01, 0.05), mat(rb)); r1.position.copy(bx.position); r1.rotation.y = bx.rotation.y; g.add(r1);
+    const r2 = r1.clone(); r2.rotation.y += Math.PI / 2; g.add(r2);
+  });
+  return g;
+}
+function snowman(x, z, ry = 0, sc = 1) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; g.scale.setScalar(sc); world.add(g);
+  const snow = mat('#f7f9fc', { roughness: 0.9 });
+  [[0.42, 0.38], [0.3, 0.98], [0.22, 1.42]].forEach(([r, y]) => { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), snow); b.position.y = y; b.castShadow = true; g.add(b); });
+  const ink = mat('#1f2633');
+  [-0.08, 0.08].forEach((dx) => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 5), ink); e.position.set(dx, 1.48, 0.2); g.add(e); });
+  [1.08, 0.95, 0.82].forEach((y) => { const b = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 5), ink); b.position.set(0, y, 0.29); g.add(b); });
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.2, 8), mat('#ff8a1f')); nose.rotation.x = Math.PI / 2; nose.position.set(0, 1.42, 0.3); g.add(nose);
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.05, 6, 16), mat('#d8312a')); scarf.rotation.x = Math.PI / 2; scarf.position.y = 1.22; g.add(scarf);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.28, 0.03), mat('#d8312a')); tail.position.set(0.13, 1.08, 0.2); tail.rotation.z = 0.25; g.add(tail);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 14), ink); brim.position.y = 1.6; g.add(brim);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.24, 14), ink); top.position.y = 1.73; g.add(top);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.05, 14), mat('#d8312a')); band.position.y = 1.64; g.add(band);
+  [-1, 1].forEach((sd) => { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.55, 5), mat('#6b4423')); arm.position.set(sd * 0.45, 1.08, 0); arm.rotation.z = sd * -1.0; g.add(arm); });
+  return g;
+}
+function wreath(x, y, z, r, parent = world) {
+  const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.32, 8, 22), mat('#1f7a43', { roughness: 0.8 })); g.add(ring);
+  const M = xmasLightMats(), geo = new THREE.SphereGeometry(r * 0.1, 6, 5);
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; const b = new THREE.Mesh(geo, M[i % M.length]); b.position.set(Math.cos(a) * r, Math.sin(a) * r, r * 0.3); g.add(b); }
+  const bow = mat('#d8312a', { roughness: 0.5 });
+  [-1, 1].forEach((sd) => { const l = new THREE.Mesh(new THREE.ConeGeometry(r * 0.28, r * 0.5, 4), bow); l.rotation.z = sd * Math.PI / 2; l.position.set(sd * r * 0.25, -r, r * 0.3); g.add(l); });
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(r * 0.12, 8, 6), bow); knot.position.set(0, -r, r * 0.33); g.add(knot);
+  return g;
+}
+function xmasGarage() {
+  if (!carsRoomG) return;
+  const n0 = world.children.length, W = garageW(), D = garageD(), lv = garageLv();
+  xmasTree(CARS_X + W / 2 - (lv === 1 ? 0.75 : 1.1), D / 2 - 0.95, lv === 2 ? 0.95 : 0.75, world, true);
+  wreath(CARS_X, 1.6, -D / 2 + 0.24, 0.36);
+  world.children.slice(n0).forEach((o) => carsRoomG.add(o));
+}
+function xmasTick(dt) {
+  if (!XMAS.lights.length) return;
+  XMAS.t += dt;
+  for (const L of XMAS.lights) L.m.emissiveIntensity = L.star ? 1.2 + Math.sin(XMAS.t * 2.2) * 0.35 : 0.35 + Math.max(0, Math.sin(XMAS.t * 1.7 + L.ph)) * 1.4;
+}
 /* ------------------------------------------------------------------ garage neon (Dec 12, Jordan): light strips and neon signs for
    My Cars, tried on the wall first, then bought. Bought ones swap in and out for free. */
 const NEON_STRIPS = [
@@ -2528,8 +2599,10 @@ function buildTown() {
     const pk = new THREE.Mesh(new THREE.PlaneGeometry(9, 6.5), mat('#7fbf6a', { roughness: 1 })); pk.rotation.x = -Math.PI / 2; pk.position.set(x, 0.01, z); world.add(pk);
     const path = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 6.5), mat('#e6dcc6')); path.rotation.x = -Math.PI / 2; path.position.set(x, 0.02, z); world.add(path);
     box(9.2, 0.6, 0.12, fenceM, x, 0, z - 3.3, world, false);
+    if (winterSeason()) { xmasTree(x, z + 0.4, 1.55, world, true); snowman(x + 3.6, z - 2.3, 0.4); snowman(x - 3.7, z + 2.6, -0.5, 0.8); } else {
     cyl(1.0, 1.1, 0.5, mat('#c9ced6'), x, 0, z + 0.4, 18); cyl(0.12, 0.16, 1.0, mat('#c9ced6'), x, 0.5, z + 0.4, 10);
     const water = new THREE.Mesh(new THREE.CircleGeometry(0.9, 18), mat('#5ab4ff', { roughness: 0.1 })); water.rotation.x = -Math.PI / 2; water.position.set(x, 0.52, z + 0.4); world.add(water);
+    }
     [[-2.2, -1.2], [2.2, -1.2], [-2.2, 1.8], [2.2, 1.8]].forEach(([dx, dz]) => { box(1.4, 0.12, 0.45, mat('#8a5a33'), x + dx, 0.42, z + dz, world, false); box(1.4, 0.4, 0.08, mat('#8a5a33'), x + dx, 0.5, z + dz + 0.22, world, false); box(0.1, 0.42, 0.4, fenceM, x + dx - 0.6, 0, z + dz, world, false); box(0.1, 0.42, 0.4, fenceM, x + dx + 0.6, 0, z + dz, world, false); });
   }
   // future shops on each side of the block
@@ -10632,7 +10705,7 @@ function frame() {
   requestAnimationFrame(frame);
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05);
   snowTick(dt);
-  santaTick(dt);
+  santaTick(dt); xmasTick(dt);
   tick += Math.min(raw, 1); slowT += Math.min(raw, 1); // shop logic runs on the real clock, so a slow phone still fills bays every second
   if (MG.active && (MG.kind === 'sprint' || MG.kind === 'barn') && MG.update) { MG.update(dt); draw(MG.scene, MG.cam); return; }
   if (RACE.active && R) {
@@ -10856,6 +10929,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261218j', name: 'Christmas Update', d: 'Dec 12', items: ['The park has a big Christmas tree with twinkling lights, a gold star and presents, and two snowmen stand guard.', 'Wreaths hang over every workbench in the shop.', 'My Cars has its own little tree and a wreath on the wall.'] },
   { v: '20261218i', name: 'Garage Neon Update', d: 'Dec 12', items: ['My Cars has a new Neon tab with light strips in 8 colors, rainbow included, and 9 neon signs.', 'Tap one to see it glowing on your garage wall first, then buy it only if you like it.', 'Signs go in a left and a right spot. Anything you bought goes up or comes down for free.'] },
   { v: '20261218h', name: 'Build Shop Fix', d: 'Dec 12', items: ['Building a car part by part: the list of options now scrolls all the way down, and the Back and Next buttons stay in place.'] },
   { v: '20261218g', name: 'Car Parts Update', d: 'Dec 12', items: ['Build a car one part at a time in the build shop: tires first, then the body, tire size, grip, engine, gearbox, nitrous and looks.', 'Tires pick what the car is for: street, drift or off-road. Big tires help off-road, little tires help on pavement.', 'Every part shows its price and what it helps in green and hurts in red. The more you put on, the more it costs.'] },
