@@ -1249,3 +1249,30 @@ body.visiting #inboxBtn{top:calc(var(--st) + 168px)}
 .ibScroll .ibMsg{font-weight:700;font-size:14px;white-space:normal;line-height:1.25}
 .ibBar{display:block;height:6px;border-radius:3px;background:#e4e8ef;margin-top:4px;overflow:hidden}
 .ibBar b{display:block;height:100%;background:#2fbf71}
+
+/* build a car part by part (Dec 12) */
+.bldSub.fits{gap:4px;margin-top:0}
+.bldSub.fits .fitchip{font-size:11px}
+.bdots{display:flex;justify-content:center;gap:5px;margin:4px 0 6px}
+.bdot{width:12px;height:12px;border-radius:6px;border:2px solid var(--ink);background:#e3e6ec;padding:0}
+.bdot.ok{background:#2fbf71}.bdot.on{background:#2d6cdf;width:22px}
+.bstepHd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px;margin:0 2px 2px}
+.bstepHd span{font-weight:800;color:#5b6475}
+.bnote{margin:0 2px 6px;font-size:12px}
+.bopt{display:grid;grid-template-columns:1fr auto;gap:4px 8px;width:100%;text-align:left;padding:8px 10px;margin:0 0 6px;border-radius:12px;border:2.5px solid var(--ink);background:var(--paper);color:var(--ink);box-shadow:0 2px 0 var(--ink)}
+.bopt.on{background:#fff3c4;box-shadow:inset 0 0 0 2px #e0a800,0 2px 0 var(--ink)}
+.bopt.lockd{opacity:.5}
+.bopt .bnm b{display:block;font-size:14px}
+.bopt .bnm small{display:block;font-size:11px;color:#5b6475;font-weight:700}
+.bopt .bpr{font-weight:900;font-size:13px;color:#2f7d4a;align-self:center}
+.bopt .bfx{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}
+.fx{font-style:normal;font-size:11px;font-weight:800;padding:2px 6px;border-radius:6px;background:#eef0f4;color:#4a5263;border:1.5px solid #d5d9e2}
+.fx.g{background:#e3f7ea;color:#1f7a44;border-color:#9fd9b4}
+.fx.b{background:#fde8e6;color:#b4342a;border-color:#f2b0a9}
+.fx[style*="--fc"]{color:var(--fc);border-color:var(--fc);background:#fff}
+.bsum{display:grid;gap:4px;margin-bottom:8px}
+.bsumr{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:10px;border:2px solid #d5d9e2;background:#fff;font-size:13px;color:var(--ink)}
+.bsumr span{color:#5b6475;font-weight:700}
+.bldwin.wiz .bldPrev{aspect-ratio:auto;height:min(19vh,150px)}
+.bldwin.wiz .bldScroll{max-height:min(40vh,340px)}
+.bldwin.wiz h3{margin-bottom:4px}

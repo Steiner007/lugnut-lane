@@ -617,6 +617,21 @@ export const LEGEND_FACTS = [
   'Every car they touch gets a little faster out of respect.',
 ];
 
+// Build shop tire types (Dec 12, Jordan): the first pick of a build. They push the car toward one kind of race
+// and away from the others. d = change to the race-fit multiplier per race type. ride = how the car sits.
+export const TTYPES = {
+  street:  { name: 'Street tires',   ride: 'stock',   cost: 0,   blurb: 'Smooth tread for pavement.', d: { street: 0.06, drift: -0.03, offroad: -0.08 } },
+  drift:   { name: 'Drift tires',    ride: 'lowered', cost: 400, blurb: 'Hard compound that slides on purpose.', d: { drift: 0.07, street: -0.02, offroad: -0.08 } },
+  offroad: { name: 'Off-road tires', ride: 'lifted',  cost: 600, blurb: 'Knobby tread and a lift for dirt.', d: { offroad: 0.08, street: -0.05, drift: -0.05 } },
+};
+// on a car you built, wheel size helps one kind of race and hurts another; cost is what the build shop charges
+export const WSZ_FX = {
+  mini:  { cost: 150, d: { street: 0.02, drift: 0.01, offroad: -0.06 } },
+  small: { cost: 100, d: { street: 0.01, drift: 0.01, offroad: -0.03 } },
+  stock: { cost: 0,   d: {} },
+  big:   { cost: 450, d: { offroad: 0.03, street: -0.01, drift: -0.02 } },
+  huge:  { cost: 900, d: { offroad: 0.06, street: -0.03, drift: -0.05 } },
+};
 // Wheel sizes: how big the wheels are, separate from ride height. s scales the wheel.
 export const WHEEL_SIZES = [
   { id: 'mini',  name: 'Tiny',  s: 0.8 },
@@ -644,6 +659,6 @@ export const BUILD = {
     spoiler: 'PARTS', // the garage's spoilers and bumpers, in their own order
     bumper:  'PARTS',
   },
-  names: { engine: 'Engine', gearbox: 'Gearbox', tires: 'Tires', nitro: 'Nitrous', wheels: 'Wheel size', rims: 'Rims', spoiler: 'Spoiler', bumper: 'Bumpers' },
+  names: { engine: 'Engine', gearbox: 'Gearbox', tires: 'Tire grip', nitro: 'Nitrous', wheels: 'Tire size', rims: 'Rims', spoiler: 'Spoiler', bumper: 'Bumpers' },
   stages: ['Frame', 'Engine', 'Body', 'Wheels', 'Paint'], // shown in this order, each takes an equal slice of the build
 };

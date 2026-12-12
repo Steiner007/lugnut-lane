@@ -9,10 +9,10 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
-  CREW, PERK_TXT, TRIPS, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
+  CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218f';
-import * as RP from './race.js?v=20261218f';
+} from './data.js?v=20261218g';
+import * as RP from './race.js?v=20261218g';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -264,7 +264,7 @@ function sanitize(s) {
   for (const c of s.cars) for (const k of ['eng', 'tires', 'gear', 'nitro']) c[k] = clamp(Math.floor(num(c[k], 0)), 0, 5);
   for (const c of s.cars) { for (const [k, L] of [['tint', TINTS], ['trim', TRIMS], ['hl', HEADLIGHTS], ['tl', TAILS], ['camber', CAMBERS]]) if (c[k] !== undefined && !L.some((x) => x.id === c[k])) delete c[k]; if (c.roofTone !== undefined && !ROOF_TONES.includes(c.roofTone)) delete c.roofTone; }
   for (const c of s.cars) { if (c.num !== undefined) { const nn = Math.floor(Number(c.num)); if (nn >= 0 && nn <= 99) c.num = nn; else delete c.num; } for (const k of ['hoodCol', 'decalCol']) if (c[k] !== undefined && !/^#[0-9a-f]{6}$/i.test(c[k])) delete c[k];
-    if (!WHEEL_SIZES.some((w) => w.id === c.wsz) || c.wsz === 'stock') delete c.wsz; if (c.built) c.built = 1; else delete c.built; }
+    if (!WHEEL_SIZES.some((w) => w.id === c.wsz) || c.wsz === 'stock') delete c.wsz; if (c.built) c.built = 1; else delete c.built; if (c.ttype !== undefined && !TTYPES[c.ttype]) delete c.ttype; }
   s.build = bldClean(s.build); { const bc = s.build.crew; s.build.crew = typeof bc === 'string' && (s.crew || []).includes(bc) && bc !== s.twirl && !(s.cs && (s.cs.crew === bc || (s.cs.pb || []).some((q) => q.crew === bc))) ? bc : null; }
   s.nextUid = Math.max(num(s.nextUid, 2), ...s.cars.map((c) => (c.uid || 0) + 1));
   if (!s.cars.some((c) => c.uid === s.activeCar)) s.activeCar = s.cars[0].uid;
@@ -2961,7 +2961,11 @@ function carStats(c) {
 }
 // race types: street, off-road, drift. A car's body fits each one well, OK or poorly (data.js MODEL_FIT)
 const typeOfTier = (t) => (t && t.type && RACE_TYPES[t.type] ? t.type : 'street');
-const carFit = (c, type) => FIT[fitFor(carDef(c.id).model, type)];
+function fitMult(c, type) { // a built car's tire type and wheel size push its fit up or down (Dec 12)
+  const base = FIT[fitFor(carDef(c.id).model, type)].mult; if (!c || !TTYPES[c.ttype]) return base;
+  return Math.round((base + (TTYPES[c.ttype].d[type] || 0) + ((WSZ_FX[c.wsz || 'stock'] || WSZ_FX.stock).d[type] || 0)) * 100) / 100;
+}
+const carFit = (c, type) => { const g = fitFor(carDef(c.id).model, type); if (!c || !TTYPES[c.ttype]) return FIT[g]; const m = fitMult(c, type); return { ...FIT[m >= 1.04 ? 'great' : m >= 0.96 ? 'ok' : 'poor'], mult: m }; };
 const typeTag = (type) => `<span class="tag rt" style="--rt:${RACE_TYPES[type].color}">${RACE_TYPES[type].name}</span>`;
 // short form for small tiles: 'Poor fit −12%'
 function fitShort(c, type) {
@@ -4071,7 +4075,7 @@ const BLD_CATS = ['engine', 'gearbox', 'tires', 'nitro', 'wheels', 'rims', 'spoi
 const BLD_PERF = { engine: 'eng', gearbox: 'gear', tires: 'tires', nitro: 'nitro' };
 const bldList = (cat) => (BUILD.parts[cat] === 'PARTS' ? PARTS[cat].map((p) => p.id) : BUILD.parts[cat]);
 const bldMax = (cat) => bldList(cat).length - 1;
-const bldUnl = (cat) => clamp(Math.floor(Number(S.build && S.build.unl && S.build.unl[cat]) || BUILD.start[cat] || 0), 0, bldMax(cat));
+const bldUnl = (cat) => cat === 'wheels' ? bldMax('wheels') : clamp(Math.floor(Number(S.build && S.build.unl && S.build.unl[cat]) || BUILD.start[cat] || 0), 0, bldMax(cat));
 function bldName(cat, i) {
   const id = bldList(cat)[i];
   if (cat === 'wheels') return (WHEEL_SIZES.find((w) => w.id === id) || {}).name || id;
@@ -4089,6 +4093,7 @@ function bldClean(b) {
   const j = b.job;
   if (j && typeof j === 'object' && j.b && carDef(j.b.id) && Number.isFinite(j.st) && Number.isFinite(j.end)) {
     const d = { id: j.b.id, paint: /^#[0-9a-f]{6}$/i.test(j.b.paint) ? j.b.paint.toLowerCase() : carDef(j.b.id).paint, finish: FINISHES.some((f) => f.id === j.b.finish) ? j.b.finish : 'gloss' };
+    if (TTYPES[j.b.ttype]) d.ttype = j.b.ttype;
     for (const k of BLD_CATS) d[k] = clamp(Math.floor(Number(j.b[k]) || 0), 0, bldList(k).length - 1);
     out.job = { b: d, st: j.st, end: j.end, cost: Math.max(0, Number(j.cost) || 0), told: !!j.told, by: typeof j.by === 'string' ? j.by.slice(0, 40) : null };
   }
@@ -4099,6 +4104,7 @@ function bldCar(b) {
   const L = (k) => bldList(k)[b[k]];
   const c = { id: b.id, paint: b.paint, finish: b.finish || 'gloss', glow: null, ride: 'stock', rims: L('rims'), eng: BUILD.parts.engine[b.engine].v, gear: BUILD.parts.gearbox[b.gearbox].v, tires: BUILD.parts.tires[b.tires].v, nitro: BUILD.parts.nitro[b.nitro].v };
   if (L('wheels') !== 'stock') c.wsz = L('wheels');
+  if (TTYPES[b.ttype]) { c.ttype = b.ttype; c.ride = TTYPES[b.ttype].ride; }
   if (L('spoiler') !== 'none') c.spoiler = L('spoiler');
   if (L('bumper') !== 'none') c.bumper = L('bumper');
   return c;
@@ -4112,14 +4118,16 @@ function bldPrice(b) {
   }
   const fin = FINISHES.find((f) => f.id === b.finish); if (fin && fin.price) { cost += fin.price * 0.5; mins += BUILD.perLook; }
   if (b.rims) { cost += COSMETIC_COST.rims * 0.5; mins += BUILD.perLook; }
-  if (bldList('wheels')[b.wheels] !== 'stock') { cost += COSMETIC_COST.wsz * 0.5; mins += BUILD.perLook; }
+  { const w = WSZ_FX[bldList('wheels')[b.wheels]] || WSZ_FX.stock; if (w.cost) { cost += w.cost; mins += BUILD.perLook; } }
+  if (TTYPES[b.ttype] && TTYPES[b.ttype].cost) { cost += TTYPES[b.ttype].cost; mins += BUILD.perLook; }
   for (const k of ['spoiler', 'bumper']) if (b[k]) { cost += (PARTS[k][b[k]].price || 0) * 0.5; mins += BUILD.perLook; }
   return { cost: Math.round(cost / 10) * 10, secs: Math.round(mins * 60) };
 }
 let BLD = null; // the build you're putting together in the menu
 function bldDraft() {
   const bps = bldBlueprints();
-  if (!BLD || !bps.some((d) => d.id === BLD.id)) { const d = bps[0]; BLD = { id: d.id, paint: d.paint, finish: 'gloss' }; for (const k of BLD_CATS) BLD[k] = 0; BLD.wheels = Math.min(1, bldUnl('wheels')); }
+  if (!BLD || !bps.some((d) => d.id === BLD.id)) { const d = bps[0]; BLD = { id: d.id, paint: d.paint, finish: 'gloss', ttype: 'street', step: 0 }; for (const k of BLD_CATS) BLD[k] = 0; BLD.wheels = bldList('wheels').indexOf('stock'); }
+  if (!TTYPES[BLD.ttype]) BLD.ttype = 'street'; if (!(BLD.step >= 0)) BLD.step = 0;
   for (const k of BLD_CATS) BLD[k] = clamp(BLD[k], 0, bldUnl(k));
   if (FINISHES.find((f) => f.id === BLD.finish)?.l > S.level) BLD.finish = 'gloss';
   return BLD;
@@ -4160,33 +4168,77 @@ function buildModal() {
       <div class="acts">${st.done ? `<button class="btn gold" data-act="bldCollect">Drive it home</button>` : '<button class="btn" data-act="closeModal">Done</button>'}</div></div>`);
     return;
   }
-  const b = bldDraft(), c = bldCar(b), d = carDef(b.id), st = carStats(c), pr = bldPrice(b), shot = bldShot(c);
-  if (!shot) need(['car:' + d.model]).then(() => { if (!$('#modal').hidden && BLD === b && !S.build.job) buildModal(); }).catch(() => {});
-  const row = (cat) => {
-    const L = bldList(cat), un = bldUnl(cat);
-    const btns = L.map((id, i) => {
-      if (i > un + 1) return '';
-      const lock = i > un;
-      return `<button class="opt ${b[cat] === i ? 'on' : ''} ${lock ? 'lockd' : ''}" ${lock ? 'disabled' : `data-act="bldPick" data-a="${cat}" data-b="${i}"`}>${lock ? '🔒 ' : ''}${esc(bldName(cat, i))}</button>`;
-    }).join('');
-    return `<div class="sec">${BUILD.names[cat]}</div><div class="opts">${btns}</div>`;
-  };
-  const fins = FINISHES.filter((f) => !f.rare && f.l <= S.level);
-  modal(`<div class="bldwin"><h3>Build a car</h3>
-    <div class="bldPrev">${shot ? `<img src="${shot}" alt="Preview of your build">` : '<div class="ph">Loading…</div>'}</div>
-    <p class="bldSub"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span> PI ${st.pi} · ${Math.round(st.hp)} hp</p>
-    <div class="bldScroll">
-      <div class="sec">Blueprint</div><div class="opts bp">${bldBlueprints().map((x) => `<button class="opt ${x.id === b.id ? 'on' : ''}" data-act="bldBp" data-a="${x.id}">${esc(x.name)}</button>`).join('')}</div>
-      ${BLD_CATS.slice(0, 4).map(row).join('')}
-      <div class="sec">Paint</div><div class="swatches">${PAINTS.map((p) => `<button class="sw ${b.paint === p ? 'on' : ''}" style="background:${p}" data-act="bldPaint" data-a="${p}" aria-label="Paint ${p}"></button>`).join('')}</div>
-      <div class="sec">Finish</div><div class="opts">${fins.map((f) => `<button class="opt ${b.finish === f.id ? 'on' : ''}" data-act="bldFinish" data-a="${f.id}">${f.name}</button>`).join('')}</div>
-      ${BLD_CATS.slice(4).map(row).join('')}
-      <p class="note">🔒 parts unlock as you finish builds. You've finished ${S.build.n}.</p>
-    </div>
-    ${bsRow(pr.secs)}
-    <div class="acts"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn gold" data-act="bldGo" ${bsCrew() ? '' : 'disabled'}>Build it · $${fmt(pr.cost)}</button></div></div>`,
-  { onBind: (el) => { const sc = el.querySelector('.bldScroll'); if (sc && bldDraft.scroll) sc.scrollTop = bldDraft.scroll; if (sc) sc.addEventListener('scroll', () => { bldDraft.scroll = sc.scrollTop; }); const bp = el.querySelector('.opts.bp'), on = bp && bp.querySelector('.on'); if (on) bp.scrollLeft = on.offsetLeft - bp.clientWidth / 2 + on.offsetWidth / 2; } });
+  bldWizard();
 }
+// Dec 12 (Jordan): build a car one part at a time. Tires first (street, drift or off-road), then the body, tire size,
+// the performance parts and the looks. Every option shows what it costs and what it helps (green) or hurts (red).
+const BSTEPS = [
+  { id: 'ttype', name: 'Tires', note: 'Start with the tires. They decide what this car is built for.' },
+  { id: 'bp', name: 'Body', note: 'Pick the body. Some bodies suit your tires better than others.' },
+  { id: 'wheels', name: 'Tire size', note: 'Big tires help in the dirt. Little tires help on pavement.' },
+  { id: 'tires', name: 'Grip', note: 'Stickier rubber is faster everywhere, but costs more.' },
+  { id: 'engine', name: 'Engine', note: 'More power is faster, costs more and takes longer to build.' },
+  { id: 'gearbox', name: 'Gearbox', note: 'Better gears are quicker off the line.' },
+  { id: 'nitro', name: 'Nitrous', note: 'A big burst of speed in races.' },
+  { id: 'rims', name: 'Rims', note: 'Rims are looks only.' },
+  { id: 'spoiler', name: 'Spoiler', note: 'Spoilers are looks only.' },
+  { id: 'bumper', name: 'Bumpers', note: 'Bumpers are looks only.' },
+  { id: 'paint', name: 'Paint', note: 'Paint and finish. You can change these later in the garage too.' },
+  { id: 'go', name: 'Build', note: '' },
+];
+const RT_KEYS = ['street', 'drift', 'offroad'];
+const fxChip = (txt, good) => `<i class="fx ${good === true ? 'g' : good === false ? 'b' : ''}">${txt}</i>`;
+const pctTxt = (v) => `${v > 0 ? '+' : '−'}${Math.abs(Math.round(v * 100))}%`;
+function bldFits(c) { return RT_KEYS.map((k) => { const f = carFit(c, k); return `<span class="fitchip" style="--fc:${f.color}">${RACE_TYPES[k].name} ${pctTxt(f.mult - 1).replace('−0%', '0%').replace('+0%', '0%')}</span>`; }).join(''); }
+// what one option does compared with a base draft: race fit, power, PI and build time
+function bldDiff(b0, b1) {
+  const c0 = bldCar(b0), c1 = bldCar(b1), s0 = carStats(c0), s1 = carStats(c1), p0 = bldPrice(b0), p1 = bldPrice(b1), out = [];
+  for (const k of RT_KEYS) { const dv = carFit(c1, k).mult - carFit(c0, k).mult; if (Math.abs(dv) >= 0.005) out.push(fxChip(`${RACE_TYPES[k].name} ${pctTxt(dv)}`, dv > 0)); }
+  const dh = Math.round(s1.hp - s0.hp); if (dh) out.push(fxChip(`${dh > 0 ? '+' : '−'}${Math.abs(dh)} hp`, dh > 0));
+  const dp = s1.pi - s0.pi; if (dp) out.push(fxChip(`PI ${dp > 0 ? '+' : '−'}${Math.abs(dp)}`, dp > 0));
+  const dt = Math.round((p1.secs - p0.secs) / 60); if (dt > 0) out.push(fxChip(`+${dt} min to build`, false));
+  return { chips: out.join(''), cost: p1.cost - p0.cost };
+}
+function bldOptRow(on, name, sub, chips, cost, act, a, b2, lock) {
+  return `<button class="bopt ${on ? 'on' : ''} ${lock ? 'lockd' : ''}" ${lock ? 'disabled' : `data-act="${act}" data-a="${esc(String(a))}"${b2 !== undefined ? ` data-b="${b2}"` : ''}`}><span class="bnm"><b>${lock ? '🔒 ' : ''}${esc(name)}</b>${sub ? `<small>${sub}</small>` : ''}</span><span class="bpr">${lock ? 'Locked' : cost > 0 ? `+$${fmt(cost)}` : 'Free'}</span>${chips ? `<span class="bfx">${chips}</span>` : ''}</button>`;
+}
+function bldStepBody(b, step) {
+  const id = step.id;
+  if (id === 'ttype') return Object.entries(TTYPES).map(([k, t]) => { const dd = bldDiff({ ...b, ttype: null }, { ...b, ttype: k }); return bldOptRow(b.ttype === k, t.name, esc(t.blurb), dd.chips, t.cost, 'bldTt', k); }).join('');
+  if (id === 'bp') return bldBlueprints().map((x) => { const nb = { ...b, id: x.id, paint: x.paint }, c = bldCar(nb), f = carFit(c, b.ttype), base = Math.round(bldPrice({ ...nb, ttype: null, wheels: bldList('wheels').indexOf('stock'), engine: 0, gearbox: 0, tires: 0, nitro: 0, rims: 0, spoiler: 0, bumper: 0, finish: 'gloss' }).cost);
+    const chips = fxChip(`${x.hp} hp`) + `<i class="fx" style="--fc:${f.color}">${f.name} with ${esc(TTYPES[b.ttype].name.toLowerCase())}</i>`;
+    return bldOptRow(b.id === x.id, x.name, `${esc(RARITY[x.rarity] ? RARITY[x.rarity].name : x.rarity)} · body $${fmt(base)}`, chips, 0, 'bldBp', x.id).replace('<span class="bpr">Free</span>', `<span class="bpr">$${fmt(base)}</span>`); }).join('');
+  if (BLD_CATS.includes(id)) {
+    const L = bldList(id), un = bldUnl(id), base = { ...b, [id]: id === 'wheels' ? L.indexOf('stock') : 0 };
+    return L.map((pid, i) => { if (i > un + 1) return ''; const lock = i > un, dd = bldDiff(base, { ...b, [id]: i });
+      const looks = ['rims', 'spoiler', 'bumper'].includes(id) && i > 0 ? fxChip('Looks only') : '';
+      return bldOptRow(b[id] === i, bldName(id, i), '', dd.chips + looks, dd.cost, 'bldPick', id, i, lock); }).join('') + (L.length - 1 > un + 1 ? `<p class="note">More unlock as you finish builds. You've finished ${S.build.n}.</p>` : '');
+  }
+  if (id === 'paint') { const fins = FINISHES.filter((f) => !f.rare && f.l <= S.level);
+    return `<div class="swatches">${PAINTS.map((p) => `<button class="sw ${b.paint === p ? 'on' : ''}" style="background:${p}" data-act="bldPaint" data-a="${p}" aria-label="Paint ${p}"></button>`).join('')}</div>
+      <div class="sec">Finish</div><div class="opts">${fins.map((f) => { const dd = bldDiff({ ...b, finish: 'gloss' }, { ...b, finish: f.id }); return `<button class="opt ${b.finish === f.id ? 'on' : ''}" data-act="bldFinish" data-a="${f.id}">${f.name}${dd.cost > 0 ? ` <small>+$${fmt(dd.cost)}</small>` : ''}</button>`; }).join('')}</div>`; }
+  // the last step: what you picked and who builds it
+  const pk = [['Tires', TTYPES[b.ttype].name], ['Body', carDef(b.id).name], ['Tire size', bldName('wheels', b.wheels)], ['Grip', bldName('tires', b.tires)], ['Engine', bldName('engine', b.engine)], ['Gearbox', bldName('gearbox', b.gearbox)], ['Nitrous', bldName('nitro', b.nitro)], ['Rims', bldName('rims', b.rims)], ['Spoiler', bldName('spoiler', b.spoiler)], ['Bumpers', bldName('bumper', b.bumper)]];
+  return `<div class="bsum">${pk.map(([k, v], i) => `<button class="bsumr" data-act="bldStep" data-a="${i}"><span>${k}</span><b>${esc(v)}</b></button>`).join('')}</div>${bsRow(bldPrice(b).secs)}`;
+}
+function bldWizard() {
+  const b = bldDraft(), c = bldCar(b), d = carDef(b.id), st = carStats(c), pr = bldPrice(b), shot = bldShot(c);
+  b.step = clamp(b.step | 0, 0, BSTEPS.length - 1); const step = BSTEPS[b.step], last = b.step === BSTEPS.length - 1;
+  if (!shot) need(['car:' + d.model]).then(() => { if (!$('#modal').hidden && BLD === b && !S.build.job) buildModal(); }).catch(() => {});
+  const dots = BSTEPS.map((x, i) => `<button class="bdot ${i === b.step ? 'on' : i < b.step ? 'ok' : ''}" data-act="bldStep" data-a="${i}" aria-label="${x.name}"></button>`).join('');
+  modal(`<div class="bldwin wiz"><h3>Build a car</h3>
+    <div class="bldPrev">${shot ? `<img src="${shot}" alt="Preview of your build">` : '<div class="ph">Loading…</div>'}</div>
+    <p class="bldSub"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span> ${esc(d.name)} · PI ${st.pi} · ${Math.round(st.hp)} hp</p>
+    <p class="bldSub fits">${bldFits(c)}</p>
+    <div class="bdots">${dots}</div>
+    <div class="bstepHd"><b>Step ${b.step + 1} of ${BSTEPS.length}: ${step.name}</b><span>Total <b>$${fmt(pr.cost)}</b></span></div>
+    ${step.note ? `<p class="note bnote">${step.note}${b.step < 10 && b.step !== 1 && b.step !== 7 && b.step !== 8 && b.step !== 9 ? ' Green helps, red hurts.' : ''}</p>` : ''}
+    <div class="bldScroll">${bldStepBody(b, step)}</div>
+    <div class="acts">${b.step ? '<button class="btn ghost" data-act="bldStep" data-a="-1">Back</button>' : '<button class="btn ghost" data-act="closeModal">Cancel</button>'}${last ? `<button class="btn gold" data-act="bldGo" ${bsCrew() ? '' : 'disabled'}>Build it · $${fmt(pr.cost)}</button>` : '<button class="btn" data-act="bldStep" data-a="+1">Next</button>'}</div></div>`,
+  { onBind: (el) => { const sc = el.querySelector('.bldScroll'); if (sc && bldDraft.scroll && bldDraft.scrollStep === b.step) sc.scrollTop = bldDraft.scroll; if (sc) sc.addEventListener('scroll', () => { bldDraft.scroll = sc.scrollTop; bldDraft.scrollStep = b.step; }); } });
+}
+ACTS.bldStep = (a) => { if (!BLD) return; const n = a === '+1' ? BLD.step + 1 : a === '-1' ? BLD.step - 1 : Math.floor(Number(a)); if (!(n >= 0 && n < BSTEPS.length)) return; BLD.step = n; bldDraft.scroll = 0; AU.click(); buildModal(); };
+ACTS.bldTt = (k) => { if (!BLD || !TTYPES[k]) return; BLD.ttype = k; AU.click(); buildModal(); };
 ACTS.bldBp = (id) => { const d = bldBlueprints().find((x) => x.id === id); if (!d || !BLD) return; BLD.id = id; BLD.paint = d.paint; AU.click(); buildModal(); };
 ACTS.bldPick = (cat, i) => { if (!BLD || !BLD_CATS.includes(cat)) return; const n = Math.floor(Number(i)); if (!(n >= 0 && n <= bldUnl(cat))) return; BLD[cat] = n; AU.click(); buildModal(); };
 ACTS.bldPaint = (p) => { if (!BLD || !PAINTS.includes(p)) return; BLD.paint = p; AU.click(); buildModal(); };
@@ -4198,7 +4250,7 @@ ACTS.bldGo = () => {
   const secs = bsSecs(pr.secs, w);
   S.build.job = { b: { ...b }, st: now(), end: now() + secs * 1000, cost: pr.cost, told: false, by: w };
   if (crewChars[w]) sendCrewHome(w);
-  bldDraft.scroll = 0; AU.buy(); closeModal(); saveSoon();
+  bldDraft.scroll = 0; BLD.step = 0; AU.buy(); closeModal(); saveSoon();
   const f = FUTURE.find((x) => x.kind === 'build'); if (f) camFocus(new THREE.Vector3(f.x, 0, f.z + 0.6), innerWidth / innerHeight < 0.8 ? 2.0 : 1.8);
   toast(`The build shop started on your ${carDef(b.id).name}`, 'good');
 };
@@ -9582,6 +9634,8 @@ function cleanCar(x) {
   if (ROOF_TONES.includes(x.roofTone)) c.roofTone = x.roofTone;
   if (typeof x.plate === 'string') { const p = x.plate.toUpperCase().replace(/[^A-Z0-9 -]/g, '').slice(0, 7); if (p) c.plate = p; }
   for (const k of ['eng', 'tires', 'gear', 'nitro']) c[k] = clamp(Math.floor(Number(x[k]) || 0), 0, 5);
+  if (TTYPES[x.ttype]) c.ttype = x.ttype;
+  if (x.built) c.built = 1;
   return c;
 }
 const nameOf = (id) => (id && NET.names[id]) || 'A friend';
@@ -10607,6 +10661,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261218g', name: 'Car Parts Update', d: 'Dec 12', items: ['Build a car one part at a time in the build shop: tires first, then the body, tire size, grip, engine, gearbox, nitrous and looks.', 'Tires pick what the car is for: street, drift or off-road. Big tires help off-road, little tires help on pavement.', 'Every part shows its price and what it helps in green and hurts in red. The more you put on, the more it costs.'] },
   { v: '20261218f', name: 'Inbox Update', d: 'Dec 12', items: ['A bell next to the camera button opens your inbox, with a dot when something new happened.', 'It keeps your good news, like unlocks, finished builds and Santa visits, so you can read anything you missed.', 'Your convoys show at the top with how far along they are and how much time is left.'] },
   { v: '20261218e', name: 'Santa Update', d: 'Dec 12', items: ['Santa flies over your shop a few times a day in the holiday season and drops a present.', 'Tap the present to open it for cash, gems or XP.'] },
   { v: '20261218d', name: 'Build Shop Update', d: 'Dec 12', items: ['The build shop is bigger now, with a real assembly line: frame jig, engine hoist, welding robot, tire stack and paint booth.', 'Your car rides the belt from station to station as it gets built.', 'Pick a builder to start a build. Better Wrench and Speed build faster, and the builder skips bay jobs while on the line.'] },
