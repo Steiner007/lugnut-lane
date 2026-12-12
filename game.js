@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
-} from './data.js?v=20261216q';
-import * as RP from './race.js?v=20261216q';
+} from './data.js?v=20261216r';
+import * as RP from './race.js?v=20261216r';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -1868,7 +1868,7 @@ function buildTown() {
       // a rooftop marquee that faces the shop's camera, with bulbs that chase around it
       const mq = new THREE.Group(); mq.position.set(o.x, h + 0.25, z + 0.6); world.add(mq);
       const bm = new THREE.Mesh(new THREE.PlaneGeometry(o.w - 0.8, 1.5), new THREE.MeshStandardMaterial({ map: signTex('LUCKY LUG', '#2a2140', '#ffcf3d', 1024, 260), roughness: 0.5, emissive: '#ffcf3d', emissiveIntensity: 0.25, side: THREE.DoubleSide }));
-      bm.position.y = 1.15; mq.add(bm);
+      bm.position.y = 1.15; mq.add(bm); bm.material.emissive.set('#ffffff'); bm.material.emissiveMap = bm.material.map; lamps.push({ m: bm.material, on: 0.55, off: 0.12, street: true }); // glows brighter after dark
       [-1, 1].forEach((k) => box(0.12, 1.2, 0.12, mat('#5a5f6b'), k * (o.w / 2 - 0.9), 0, 0, mq, false));
       const bulbs = [], bw = o.w - 0.7;
       for (let i = 0; i < 14; i++) { const t = i / 14, top = i < 7, bx = -bw / 2 + (top ? t * 2 : (t - 0.5) * 2) * bw, by = top ? 1.95 : 0.36;
