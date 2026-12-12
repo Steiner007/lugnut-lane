@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
-} from './data.js?v=20261216u';
-import * as RP from './race.js?v=20261216u';
+} from './data.js?v=20261216v';
+import * as RP from './race.js?v=20261216v';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -123,7 +123,7 @@ function freshState() {
     cars: [{ uid: 1, id: 'plodder', paint: '#5b8def', glow: null, ride: 'stock', rims: 'stock', eng: 0, tires: 0, gear: 0, nitro: 0 }],
     nextUid: 2, activeCar: 1,
     decor: [], decorV: 2, trips: [], curb: [], nextCurb: now() + 25000,
-    stats: { races: 0, wins: 0, jobs: 0, earned: 0, trips: 0, best: null, half: null },
+    stats: { races: 0, wins: 0, jobs: 0, earned: 0, trips: 0, best: null, half: null, long: null },
     daily: { last: todayStr(), streak: 1 },
     muted: false, tut: 0, lastSeen: now(), fuel: { n: 5, last: now() }, mg: {}, upg: {},
   };
@@ -189,6 +189,7 @@ function sanitize(s) {
   s.lounge = s.lounge && typeof s.lounge === 'object' ? { seat: clamp(Math.floor(num(s.lounge.seat, 0)), 0, 3), add: Object.assign({}, s.lounge.add || {}) } : { seat: 0, add: {} };
   s.stats = Object.assign(f.stats, s.stats || {}); s.fuel = Object.assign(f.fuel, s.fuel || {}); s.daily = Object.assign(f.daily, s.daily || {});
   s.stats.half = Number(s.stats.half) > 5 && Number(s.stats.half) < 90 ? Number(s.stats.half) : null;
+  s.stats.long = Number(s.stats.long) > 5 && Number(s.stats.long) < 90 ? Number(s.stats.long) : null; // best time on the 1 km, 13-gear track
   if (typeof s.vipNext !== 'number' || !isFinite(s.vipNext)) s.vipNext = 0;
   s.casino = { day: s.casino && typeof s.casino.day === 'string' ? s.casino.day.slice(0, 12) : '', plays: Math.max(0, Math.floor(num(s.casino && s.casino.plays, 0))), net: num(s.casino && s.casino.net, 0), best: Math.max(0, num(s.casino && s.casino.best, 0)) };
   if (!Array.isArray(s.bays) || !s.bays.length) s.bays = f.bays;
@@ -5147,7 +5148,7 @@ function openRace(tab) {
 // the car you race with, its fuel and your record: one card at the top of every Race tab
 function raceCarRows(car, st, d, away) {
   const n = fuelNow().n, full = n >= FUEL_MAX;
-  const rec = S.stats.races ? `${S.stats.wins} win${S.stats.wins === 1 ? '' : 's'} in ${S.stats.races}${S.stats.half ? ` · best ${S.stats.half.toFixed(2)}s` : ''}` : 'No races yet';
+  const rec = S.stats.races ? `${S.stats.wins} win${S.stats.wins === 1 ? '' : 's'} in ${S.stats.races}${S.stats.long ? ` · best ${S.stats.long.toFixed(2)}s` : ''}` : 'No races yet';
   return `<div class="rcHero">
     <div class="rcCar"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span><span class="mid"><b>${esc(d.name)}</b><small><em>PI ${st.pi}</em> · ${Math.round(st.hp)} hp${away ? ' · on a road trip' : ''}</small></span><button class="btn ghost sm" data-act="raceSwap">Change</button></div>
     <div class="rcFuel"><span class="rcLbl" title="Race fuel">${ICON.bolt}</span><span class="pips">${Array.from({ length: FUEL_MAX }, (_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span><small>${full ? 'Fuel full' : `+1 in ${fmtT(fuelNext())}`}</small>${full ? '' : `<button class="btn sm gold" data-act="refuel">Fill <span class="tag g">1</span></button>`}</div>
@@ -6855,61 +6856,76 @@ function raceTap() {
     AU.shift(); if (g === 'Elite') AU.elite(); buzz(g === 'Elite' ? [15, 30, 15] : 12);
     raceGrade(g === 'Elite' ? 'ELITE SHIFT! Big boost' : g === 'Good' ? 'Good shift' : g === 'Early' ? 'Too early! Engine bogged' : 'Too late! Lost speed', g === 'Elite' ? '#5fd4ff' : g === 'Good' ? '#7ef0cf' : '#ff8a6a');
     if (g === 'Early' || g === 'Late') { AU.tone(150, 0.25, 'sawtooth', 0.07); buzz([40, 30, 40]); }
-    if (R.me.g >= RP.NG) setRaceBtn('8th', 'shift');
+    if (R.me.g >= RP.NG) setRaceBtn(RP.NG + 'th', 'shift');
   }
 }
 $('#rBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); raceTap(); });
 // the nitrous button shows how many shots are left; tap it any time after launch for a big push
 function nosLabel() { const b = $('#rNos'); if (!R) return; const n = R.me.nitroLeft; b.innerHTML = `NOS<small>${n > 1 ? '×' + n : n === 1 ? 'tap!' : ''}</small>`; b.classList.toggle('ready', !!R.me.launched && n > 0 && R.me.nitroT <= 0); }
 $('#rNos').addEventListener('pointerdown', (e) => { e.preventDefault(); if (R && R.me.launched && R.me.nitroLeft > 0 && R.me.nitroT <= 0) { R.me.nitroLeft--; R.me.nitroT = 2.2; nosLabel(); if (R.me.nitroLeft <= 0) setTimeout(() => { if (R && R.me.nitroLeft <= 0) $('#rNos').hidden = true; }, 2200); AU.noise(1.2, 0.3, 900); buzz(25); raceGrade('NITROUS!', '#3cc8ff'); } });
-// things happen on the way: debris to dodge, oil to hold through, boost strips to hit. Tap the big button in time.
-const EVT = {
-  debris: { txt: 'Debris ahead!', btn: 'DODGE!', ok: 'Nice dodge!', bad: 'Hit the debris!' },
-  oil: { txt: 'Oil slick!', btn: 'HOLD IT!', ok: 'Held it straight!', bad: 'Spun out on the oil!' },
-  boost: { txt: 'Boost strip!', btn: 'BOOST!', ok: 'BOOST!', bad: 'Missed the boost strip' },
-};
+// ramps on the way: tap JUMP as you reach the lip. Perfect timing pays a big boost on landing, good timing a small one,
+// too early or no tap at all and you bottom out and lose speed. The window is in seconds, so it feels the same at any speed.
+const JUMP = { show: 1.5, good: 0.42, perfect: 0.16 }; // seconds before the lip
 function raceEvents() {
   if (RACE.evObjs) RACE.evObjs.forEach((o) => { RACE.scene.remove(o); o.traverse((m) => { if (m.geometry) m.geometry.dispose(); }); });
   RACE.evObjs = []; R.events = [];
-  const spans = [[0.2, 0.32], [0.42, 0.56], [0.66, 0.8]], n = randi(2, 3), use = spans.slice().sort(() => Math.random() - 0.5).slice(0, n).sort((a, b) => a[0] - b[0]);
-  const mat = { debris: new THREE.MeshStandardMaterial({ color: '#8a6a4a', roughness: 0.8 }), debris2: new THREE.MeshStandardMaterial({ color: '#6b7383', roughness: 0.6 }), oil: new THREE.MeshStandardMaterial({ color: '#0d0e12', roughness: 0.05, metalness: 0.3 }), boost: new THREE.MeshStandardMaterial({ color: '#1fd1ff', emissive: '#1fd1ff', emissiveIntensity: 1.6 }) };
+  const spans = [[0.13, 0.21], [0.31, 0.4], [0.5, 0.6], [0.7, 0.82]], n = randi(3, 4), use = spans.slice().sort(() => Math.random() - 0.5).slice(0, n).sort((a, b) => a[0] - b[0]);
+  if (!RACE.rampMat) {
+    const tex = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#ffc533'; g.fillRect(0, 0, w, h); g.fillStyle = '#1f2633'; for (let k = -2; k < 6; k++) { g.beginPath(); g.moveTo(k * 32, 0); g.lineTo(k * 32 + 16, 0); g.lineTo(k * 32 + 16 + h, h); g.lineTo(k * 32 + h, h); g.closePath(); g.fill(); } });
+    RACE.rampMat = [new THREE.MeshStandardMaterial({ color: '#59606e', roughness: 0.7 }), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 })];
+  }
+  // a wedge: flat on the road, rising toward the finish
+  const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(2.8, 0); sh.lineTo(2.8, RAMP_H); sh.closePath();
   for (const sp of use) {
-    const kind = pick(['debris', 'debris', 'oil', 'boost', 'boost']), x = DIST * rand(sp[0], sp[1]);
-    const e = { kind, x, me: null, op: null, objs: {} };
+    const x = DIST * rand(sp[0], sp[1]);
+    const e = { kind: 'ramp', x, me: null, op: null, objs: {} };
     for (const [who, z] of [['me', 2.2], ['op', -2.2]]) {
-      const g = new THREE.Group(); g.position.set(-0.6 + x * SCALE + 1.6, 0, z);
-      if (kind === 'debris') for (let k = 0; k < 4; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(rand(0.25, 0.5), rand(0.15, 0.35), rand(0.25, 0.5)), k % 2 ? mat.debris : mat.debris2); b.position.set(rand(-0.6, 0.6), 0.12, rand(-0.8, 0.8)); b.rotation.y = rand(0, 3); g.add(b); }
-      else if (kind === 'oil') { const o = new THREE.Mesh(new THREE.CircleGeometry(1.3, 20), mat.oil); o.rotation.x = -Math.PI / 2; o.position.y = 0.02; o.scale.set(1.4, 1, 1); g.add(o); }
-      else { const o = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.2), mat.boost); o.rotation.x = -Math.PI / 2; o.position.y = 0.02; g.add(o); }
+      const g = new THREE.Group(); g.position.set(rampLip(x) - 2.8, 0, z);
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: 2.3, bevelEnabled: false }); geo.translate(0, 0, -1.15);
+      const w = new THREE.Mesh(geo, RACE.rampMat); w.castShadow = true; w.receiveShadow = true; g.add(w);
       RACE.scene.add(g); RACE.evObjs.push(g); e.objs[who] = g;
     }
     R.events.push(e);
   }
-  $('#rEvt').hidden = true; R.evOn = null;
+  $('#rEvt').hidden = true; $('#rJump').hidden = true; R.evOn = null;
 }
-function evApply(r, kind, ok) {
-  if (kind === 'boost') { if (ok) r.evB = 1.3; return; }
-  if (ok) { r.evB = 0.5; return; }
-  if (kind === 'debris') r.v *= 0.85; else { r.v *= 0.9; r.bog = 0.7; r.bogMul = 0.55; }
+// grade: 'perfect' | 'good' | 'early' | 'miss'
+function evApply(r, grade) {
+  const air = (h, dur) => { r.air = { t0: R ? R.t : 0, h, dur }; }; // leaves the lip at ramp height
+  if (grade === 'perfect') { r.evB = 1.5; air(1.25, 0.75); return; }
+  if (grade === 'good') { r.evB = 0.6; air(0.8, 0.6); return; }
+  r.v *= 0.92; r.bog = 0.5; r.bogMul = 0.55; air(0.3, 0.32);
 }
+const JUMP_TXT = { perfect: ['PERFECT JUMP! Big boost', '#ffd23f'], good: ['Good jump', '#7ef0cf'], early: ['Jumped too early! Bottomed out', '#ff8a6a'], miss: ['Missed the jump! Bottomed out', '#ff8a6a'] };
 function evTick() {
   const me = R.me, op = R.op;
+  let near = null;
   for (const e of R.events) {
-    // you: the button shows a moment before you reach it
-    if (me.launched && !me.finished && e.me === null && e.x - me.x < Math.max(16, me.v * 1.15) && e.x > me.x) {
-      if (R.evOn !== e) { R.evOn = e; const b = $('#rEvt'); b.textContent = EVT[e.kind].btn; b.dataset.k = e.kind; b.hidden = false; raceMsg(EVT[e.kind].txt, 1.1); AU.tone(990, 0.06, 'square', 0.06); }
-    }
+    const tt = me.v > 1 ? (e.x - me.x) / me.v : 99;
+    if (me.launched && !me.finished && e.me !== 'done' && e.x > me.x && tt < JUMP.show && !near) near = e;
     if (me.launched && e.me !== 'done' && me.x >= e.x) {
-      const ok = e.me === 'ok'; e.me = 'done'; evApply(me, e.kind, ok);
-      raceGrade(ok ? EVT[e.kind].ok : EVT[e.kind].bad, ok ? '#7ef0cf' : '#ff8a6a'); if (ok) AU.tone(1320, 0.1, 'triangle', 0.07); else { AU.noise(0.25, 0.25, 300); buzz([60, 30, 60]); }
-      if (e.kind === 'debris' && e.objs.me) e.objs.me.visible = false;
-      if (R.evOn === e) { R.evOn = null; $('#rEvt').hidden = true; }
+      const grade = e.me === 'perfect' || e.me === 'good' ? e.me : e.me === 'early' ? 'early' : 'miss';
+      e.me = 'done'; evApply(me, grade);
+      const [txt, col] = JUMP_TXT[grade]; raceGrade(txt, col);
+      if (grade === 'perfect') { AU.tone(1320, 0.1, 'triangle', 0.08); AU.tone(1760, 0.12, 'triangle', 0.07, 0.08); buzz([15, 30, 15]); }
+      else if (grade === 'good') AU.tone(1320, 0.1, 'triangle', 0.07);
+      else { AU.noise(0.25, 0.25, 300); buzz([60, 30, 60]); }
     }
     // the rival rolls for it when they get there
     if (!R.live && op.launched && e.op === null && op.x >= e.x) {
-      const p = clamp(((op.ai && op.ai[2]) || 0.5) + ((op.ai && op.ai[3]) || 0.04), 0.35, 0.9), ok = Math.random() < p;
-      e.op = ok ? 'ok' : 'bad'; evApply(op, e.kind, ok); if (e.kind === 'debris' && e.objs.op) e.objs.op.visible = false;
+      const pg = clamp(((op.ai && op.ai[2]) || 0.5) + ((op.ai && op.ai[3]) || 0.04), 0.35, 0.9), pp = clamp(((op.ai && op.ai[3]) || 0.04) * 2.5, 0.05, 0.5), p = Math.random();
+      const grade = p < pp ? 'perfect' : p < pg ? 'good' : 'miss'; e.op = grade; evApply(op, grade);
     }
+  }
+  if (near !== R.evOn) {
+    R.evOn = near; const b = $('#rEvt');
+    if (near) { b.textContent = 'JUMP!'; b.dataset.k = 'ramp'; b.hidden = near.me !== null; $('#rJump').hidden = false; raceMsg('Ramp ahead!', 0.9); AU.tone(990, 0.06, 'square', 0.06); }
+    else { b.hidden = true; $('#rJump').hidden = true; }
+  }
+  if (near) { // the timing bar: the marker slides right as the lip gets close, the green is a good jump, the gold a perfect one
+    const tt = me.v > 1 ? (near.x - me.x) / me.v : JUMP.show, pct = (s) => clamp((1 - s / JUMP.show) * 100, 0, 100);
+    $('#rJm').style.left = pct(tt) + '%';
+    if (!R.jumpBarSet) { R.jumpBarSet = true; $('#rJg').style.left = pct(JUMP.good) + '%'; $('#rJg').style.width = (100 - pct(JUMP.good)) + '%'; $('#rJp').style.left = pct(JUMP.perfect) + '%'; $('#rJp').style.width = (100 - pct(JUMP.perfect)) + '%'; }
   }
   // slipstream: tuck in right behind the other car for a little extra pull
   if (!R.live) {
@@ -6918,7 +6934,23 @@ function evTick() {
   }
   const d = $('#rDraft'); if (d) { const on = !!me.draft; if (d.hidden === on) d.hidden = !on; }
 }
-function evTap() { if (!R || !R.evOn || R.evOn.me !== null) return; R.evOn.me = 'ok'; $('#rEvt').hidden = true; AU.click(); buzz(15); }
+function evTap() {
+  if (!R || !R.evOn || R.evOn.me !== null) return;
+  const me = R.me, e = R.evOn, tt = me.v > 1 ? (e.x - me.x) / me.v : 99;
+  e.me = tt <= JUMP.perfect ? 'perfect' : tt <= JUMP.good ? 'good' : 'early';
+  $('#rEvt').hidden = true; AU.click(); buzz(15);
+  if (e.me === 'early') raceGrade('Too early!', '#ff8a6a');
+}
+// how high a car is off the road right now, for the jump arc
+function rampLip(x) { return -0.6 + x * SCALE + 1.0; } // world x of a ramp's lip: the car's front wheels are on it the moment it counts
+function airOf(r, wx) {
+  const a = r.air;
+  if (a && R) { const k = (R.t - a.t0) / a.dur; if (k >= 1) r.air = null; else return Math.max(0, RAMP_H * (1 - k) + a.h * 4 * k * (1 - k)); }
+  if (!R || !R.events) return 0; // rolling up a ramp
+  const fx = wx + 1.0; for (const e of R.events) { const lip = rampLip(e.x); if (fx > lip - 2.8 && fx <= lip) return RAMP_H * (fx - (lip - 2.8)) / 2.8; }
+  return 0;
+}
+const RAMP_H = 0.55;
 $('#rEvt').addEventListener('pointerdown', (e) => { e.preventDefault(); evTap(); });
 window.addEventListener('keydown', (e) => { if (!RACE.active) return; if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat) raceTap(); } if (e.code === 'KeyN') $('#rNos').dispatchEvent(new Event('pointerdown')); if (e.code === 'KeyE' || e.code === 'ArrowDown') { e.preventDefault(); evTap(); } });
 $('#rQuit').onclick = () => { if (R && R.phase !== 'done') { R.phase = 'done'; } endRaceMode(); };
@@ -6970,7 +7002,7 @@ function updateRace(dt) {
   const coast = (r) => { if (!r.finished || r.jumped) return; if (r.cx == null) { r.cx = Math.max(r.x, DIST); r.cv = r.trap || r.v; r.ft = R.t; } r.cv = Math.max(0, r.cv - (R.t - r.ft > 0.6 ? 16 : 3) * dt); r.cx = Math.min(r.cx + r.cv * dt, DIST + 130); };
   coast(me); if (!R.live) coast(op);
   const posX = (r) => (r.cx != null && !(R.live && r === op) ? r.cx : r.x), velOf = (r) => (r.cx != null && !(R.live && r === op) ? r.cv : r.v);
-  const placeCar = (c, r, z) => { c.root.position.set(-0.6 + posX(r) * SCALE, 0, z); c.spin += velOf(r) * SCALE * dt / 0.3; const squat = r.launched && r.t < 0.6 ? 0.06 : 0; c.holder.rotation.z = lerp(c.holder.rotation.z, squat, 0.2); };
+  const placeCar = (c, r, z) => { const wx = -0.6 + posX(r) * SCALE, y = airOf(r, wx); c.root.position.set(wx, y, z); c.spin += velOf(r) * SCALE * dt / 0.3; const squat = r.launched && r.t < 0.6 ? 0.06 : 0, pitch = r.air ? 0.22 * (1 - 2 * clamp((R.t - r.air.t0) / r.air.dur, 0, 1)) * Math.min(1, r.air.h) : 0; c.holder.rotation.z = lerp(c.holder.rotation.z, squat + pitch, r.air ? 0.35 : 0.2); };
   placeCar(RACE.myCar, me, 2.2); placeCar(RACE.opCar, op, -2.2);
   const puff = (r, z) => { const p = RACE.smoke[RACE.smokeI++ % RACE.smoke.length]; p.life = 1; p.sp.visible = true; p.sp.position.set(-0.6 + r.x * SCALE - 1.1, 0.3, z + rand(-0.5, 0.5)); p.sp.scale.setScalar(0.6); };
   [[me, 2.2], [op, -2.2]].forEach(([r, z]) => { if (r.launched && r.t < 1.1 - r.tires * 0.15 && Math.random() < 0.8) puff(r, z); });
@@ -7038,7 +7070,7 @@ function zoneBar(r, z) {
 function finishRace(reason) {
   if (R.phase === 'done') return; R.phase = 'done';
   const me = R.me, op = R.op, t = R.tier;
-  setRaceBtn('', ''); $('#rBtn').style.visibility = 'hidden'; $('#rNos').hidden = true; $('#rEvt').hidden = true; $('#rDraft').hidden = true; if (R) R.evOn = null;
+  setRaceBtn('', ''); $('#rBtn').style.visibility = 'hidden'; $('#rNos').hidden = true; $('#rEvt').hidden = true; $('#rJump').hidden = true; $('#rDraft').hidden = true; if (R) R.evOn = null;
   const opEt = op.finished ? op.et : R.opEt || 0;
   const win = reason !== 'jump' && me.finished && (!opEt || me.et < opEt);
   R.post = { t: 0, win, jump: reason === 'jump', fwT: 0 };
@@ -7048,9 +7080,9 @@ function finishRace(reason) {
   if (win && t.id === 'live') S.stats.liveWins = (S.stats.liveWins || 0) + 1;
   if (R.live) { if (reason === 'jump') { R.jump = true; liveReport(); } else liveReport(); }
   if (win) { S.stats.wins++; purse = R.cash ? cashPay(t) : t.purse; }
-  // best half-mile time, from any clean finish (the old quarter-mile best stays in the save but is no longer shown)
-  const prevBest = S.stats.half; R.newBest = false;
-  if (reason !== 'jump' && me.finished && me.et > 5 && me.et < 90 && (!prevBest || me.et < prevBest)) { S.stats.half = me.et; R.newBest = !!prevBest; }
+  // best time on the 1 km track, from any clean finish (the old quarter-mile and half-mile bests stay in the save but are no longer shown)
+  const prevBest = S.stats.long; R.newBest = false;
+  if (reason !== 'jump' && me.finished && me.et > 5 && me.et < 90 && (!prevBest || me.et < prevBest)) { S.stats.long = me.et; R.newBest = !!prevBest; }
   let frostGem = 0; if (win && t.id === 'frost' && !R.cash && S.frostDay !== todayStr()) { S.frostDay = todayStr(); frostGem = 1; } // holiday race: one gem a day
   R.reward = R.cash ? { purse, xp: win ? Math.round(t.xp * 0.25) : 0, gems: 0 } : { purse, xp: win ? t.xp : Math.round(t.xp * 0.25), gems: win ? t.gems + frostGem : 0 };
   R.reward.bet = R.wager ? (win ? R.wager : -R.wager) : 0;
@@ -7690,7 +7722,7 @@ function realFriend(p) {
 function profileDoc() {
   const show = [S.cars.find((c) => c.uid === S.activeCar), ...S.cars.filter((c) => c.uid !== S.activeCar).sort((a, b) => carStats(b).pi - carStats(a).pi)].filter(Boolean).slice(0, 5);
   return { uid: NET.me, v: 1, ep: RESET_EPOCH, nm: (() => { try { return (localStorage.getItem('lugnut-name') || '').slice(0, 20); } catch (e) { return ''; } })(), lvl: S.level, bays: S.bays.length, jobs: S.bays.slice(0, 12).map((b) => (b.job && b.job.id ? String(b.job.id).slice(0, 24) : '')), decor: S.decor.map((d) => d.id).slice(0, 8), style: S.style ? { floor: S.style.floor, wall: S.style.wall } : null, brand: cleanBrand(S.brand), pokes: (S.pokes || []).slice(-10).map((x) => ({ to: x.to, k: x.k, id: x.id, t: x.t })), cars: show.map(lookOf), nCars: S.cars.length,
-    st: { wins: S.stats.wins, races: S.stats.races, best: S.stats.best || null, hm: S.stats.half || null, sw: sprintWins(), rl: blBest(), shows: S.stats.showWins || 0, rare: S.cars.filter((c) => carDef(c.id).special).length, tb: S.mg.tapBest || 0 } };
+    st: { wins: S.stats.wins, races: S.stats.races, best: S.stats.best || null, hm: S.stats.half || null, km: S.stats.long || null, sw: sprintWins(), rl: blBest(), shows: S.stats.showWins || 0, rare: S.cars.filter((c) => carDef(c.id).special).length, tb: S.mg.tapBest || 0 } };
 }
 // friends see changes to this shop within a few seconds: publish shortly after each save (at most every 8 s)
 let pubTimer = 0, pubLast = 0;
@@ -7814,9 +7846,9 @@ function friendsView(tab) {
   }
   if (tab === 'msgs') return msgsView();
   if (tab === 'board') {
-    const kinds = [['lvl', 'Level'], ['best', 'Half mile'], ['rl', BL_NAME], ['sw', 'Sprint wins'], ['tb', 'Most taps'], ['rare', 'Rare cars']];
+    const kinds = [['lvl', 'Level'], ['best', 'Best time'], ['rl', BL_NAME], ['sw', 'Sprint wins'], ['tb', 'Most taps'], ['rare', 'Rare cars']];
     const all = NET.players.filter(realFriend); if (NET.me) all.push({ ...profileDoc() });
-    const val = (p) => { const st = p.st || {}; return boardKind === 'lvl' ? Number(p.lvl) || 0 : boardKind === 'best' ? (Number(st.hm) > 5 ? Number(st.hm) : null) : boardKind === 'sw' ? Number(st.sw) || 0 : boardKind === 'rl' ? Number(st.rl) || null : boardKind === 'tb' ? clamp(Math.floor(Number(st.tb) || 0), 0, 5000) : Number(st.rare) || 0; };
+    const val = (p) => { const st = p.st || {}; return boardKind === 'lvl' ? Number(p.lvl) || 0 : boardKind === 'best' ? (Number(st.km) > 5 ? Number(st.km) : null) : boardKind === 'sw' ? Number(st.sw) || 0 : boardKind === 'rl' ? Number(st.rl) || null : boardKind === 'tb' ? clamp(Math.floor(Number(st.tb) || 0), 0, 5000) : Number(st.rare) || 0; };
     const low = boardKind === 'best' || boardKind === 'rl';
     const rows = all.filter((p) => val(p) !== null && val(p) !== 0).sort((a, b) => (low ? val(a) - val(b) : val(b) - val(a))).slice(0, 30);
     const fmtV = (v) => (boardKind === 'best' ? v.toFixed(2) + 's' : boardKind === 'rl' ? '#' + v : fmt(v));

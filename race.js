@@ -1,5 +1,5 @@
 // Drag race physics, shared by the game and the balance tests. No DOM, no three.js.
-export const DIST = 805; // half a mile: longer races with 8 gears and things happening on the way
+export const DIST = 1050; // just over a kilometre: 13 gears (12 shifts) and ramps to jump on the way
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a, b, r = Math.random) => a + r() * (b - a);
 
@@ -9,7 +9,7 @@ export const SHIFT = {
   greenTop: 6950, // green zone ends here; limiter at 7000
   eliteBase: 0.02, elitePerGear: 0.05, // Elite band as a share of the green zone
   shiftTime: 0.28, shiftPerGear: 0.05, // clutch time
-  eliteSave: 0.08, eliteBoost: [1.3, 1.32], // Elite: quicker clutch and a big surge
+  eliteSave: 0.08, eliteBoost: [0.9, 1.32], // Elite: quicker clutch and a big surge
   earlyPenalty: 0.32, latePenalty: 0.22, // a bad shift costs a lot: longer clutch, then the engine bogs (early) or you lose speed (late)
   earlyBog: [1.1, 0.5], lateLoss: 0.9,
 };
@@ -22,15 +22,15 @@ export function makeRacer(hp, tires, gear, nitro, ai, bm = null) {
     bm, harder: 1, zone: null,
   };
 }
-export const GEARS = [0.2, 0.3, 0.4, 0.5, 0.61, 0.73, 0.86, 1.0];
-export const GEAR_MULT = [1.85, 1.55, 1.32, 1.14, 0.99, 0.86, 0.75, 0.66];
+export const GEARS = [0.155, 0.225, 0.292, 0.356, 0.42, 0.484, 0.546, 0.612, 0.679, 0.747, 0.814, 0.88, 0.95]; // close-ratio 13-speed: 12 shifts a race
+export const GEAR_MULT = [2.107, 1.661, 1.404, 1.236, 1.112, 1.017, 0.94, 0.875, 0.818, 0.77, 0.728, 0.693, 0.66];
 export const NG = GEARS.length;
 export function torque(rpm) { const k = clamp((rpm - 1000) / 5200, 0, 1); return 0.45 + 0.55 * Math.pow(k, 0.8) - (rpm > 6600 ? (rpm - 6600) / 2000 : 0); }
 
 // New green + Elite zone for the current gear. The Elite band lands somewhere new every shift.
 export function newZone(r, rng = Math.random) {
   let w = (SHIFT.greenBase + SHIFT.greenPerGear * r.gear + (r.bm === 'shortshift' ? 150 : 0)) * r.harder;
-  const hi = SHIFT.greenTop, lo = hi - w;
+  const hi = SHIFT.greenTop, lo = Math.min(hi - 260, Math.max(hi - w, (r.rpm || 1000) + 320)); w = hi - lo; // close gears: the green always starts a bit above where the needle lands
   let ef = (SHIFT.eliteBase + SHIFT.elitePerGear * r.gear) * (r.bm === 'staticbox' ? 1.5 : 1);
   const ew = Math.max(8, w * Math.min(ef, 0.7));
   const elo = lo + rng() * (w - ew);
@@ -47,7 +47,7 @@ export function stepRacer(r, dt) {
     a = 3.8 * Math.pow(r.hp / 150, 0.6) * torque(r.rpm) * GEAR_MULT[r.g - 1];
     const grip = r.tires + (r.bm === 'stickies' ? 2 : 0);
     if (r.t < 1.3) a *= Math.min(1, 0.7 + 0.08 * grip + (r.t / 1.3) * (0.3 - 0.08 * grip));
-    if (r.bm === 'ecu' && r.g >= 4) a *= 1.08;
+    if (r.bm === 'ecu' && r.g >= 6) a *= 1.08;
     if (r.boost > 0) { r.boost -= dt; a *= r.boostMul || 1.08; }
     if (r.nitroT > 0) { r.nitroT -= dt; a *= 1.55; }
     if (r.bog > 0) { r.bog -= dt; a *= r.bogMul || 0.5; }
@@ -89,5 +89,5 @@ export function aiStep(r, rng = Math.random) {
   if (r.aiTarget == null) r.aiTarget = Math.max(aiTarget(r, rng), Math.min(6900, r.rpm + 350)); // a fresh roll every gear, never a double shift
   if (r.rpm >= r.aiTarget) { doShift(r, rng); r.aiTarget = null; }
 }
-// AI nitrous: fire in 3rd, again in 6th, and in 8th with a third shot
-export function aiNos(r) { if (r.nitroLeft > 0 && r.nitroT <= 0 && r.shifting <= 0 && (r.g === 3 || r.g === 6 || r.g === 8)) { r.nitroLeft--; r.nitroT = 2.2; } }
+// AI nitrous: fire in 4th, again in 8th, and in 12th with a third shot
+export function aiNos(r) { if (r.nitroLeft > 0 && r.nitroT <= 0 && r.shifting <= 0 && (r.g === 4 || r.g === 8 || r.g === 12)) { r.nitroLeft--; r.nitroT = 2.2; } }
