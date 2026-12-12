@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
-} from './data.js?v=20261216g';
-import * as RP from './race.js?v=20261216g';
+} from './data.js?v=20261216h';
+import * as RP from './race.js?v=20261216h';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -2078,6 +2078,7 @@ function buildCustoms(fresh, w, d, info, wx, wz) {
   return fx;
 }
 function syncFutureShops() {
+  syncFutureShops.lv = S.level;
   FUTURE.forEach((f) => { const open = S.level >= FUTURE_INFO[f.kind].level; f.old.visible = !open; f.fresh.visible = open; if (f.lotOpen) f.lotOpen.visible = open; });
   if (CS3D) syncCsCar();
 }
@@ -2435,7 +2436,7 @@ function addXp(n, at) {
   if (at) floatText(at, `+${n} XP`, '#7ef0cf');
   const from = S.level;
   while (S.level < MAX_LEVEL && S.xp >= xpNeed(S.level)) { S.xp -= xpNeed(S.level); S.level++; }
-  if (S.level > from) { const to = S.level; setTimeout(() => queueModal(() => levelUpModal(to, from + 1)), 650); }
+  if (S.level > from) { const to = S.level; syncFutureShops(); setTimeout(() => queueModal(() => levelUpModal(to, from + 1)), 650); }
   bumpHud();
 }
 
@@ -2671,14 +2672,36 @@ function finishJobs(quiet) {
     b.cash = b.cash ? { c: b.cash.c + pay, x: b.cash.x + xp, n: b.cash.n + 1 } : { c: pay, x: xp, n: 1 };
     S.stats.jobs++; cvOnJob();
     const crew = j.crew, helpers = j.helpers || [];
-    if (Math.random() < (quiet ? 0.25 : 0.6) && (!quiet || (finishJobs.qn = (finishJobs.qn || 0) + 1) <= 5)) addReview('done', { job, crew, helpers: helpers.slice(), w: j.w || 0, pm: j.pm === undefined ? 1 : j.pm });
+    if ((j.vip || Math.random() < (quiet ? 0.25 : 0.6)) && (!quiet || (finishJobs.qn = (finishJobs.qn || 0) + 1) <= 5)) addReview('done', { job, crew, helpers: helpers.slice(), w: j.w || 0, pm: j.pm === undefined ? 1 : j.pm });
+    const doneCar = !quiet && BAYS3D[i] && BAYS3D[i].car;
     b.job = null; any = true;
+    if (doneCar) carSparkle(doneCar.root, j.vip);
     if (BAYS3D[i] && !quiet) syncBay(i, true);
     if (!quiet) { if (crew) sendCrewHome(crew); helpers.forEach(sendCrewHome); AU.tone(1175, 0.12, 'triangle', 0.08); AU.tone(1568, 0.16, 'triangle', 0.06, 0.1); }
     if (S.tut === 1) S.tut = 2;
   });
   if (any) { saveSoon(); if (!quiet) { refreshNavDots(); syncCashPiles(); } }
   return any;
+}
+// a finished car twinkles for a moment before it drives out (gold for a VIP)
+let _sparkTex = null; const _sb = new THREE.Box3();
+function carSparkle(root, gold) {
+  if (!root || !root.parent || GFX.level === 'low') return;
+  _sparkTex ||= new THREE.TextureLoader().load('fx/sparkle.png');
+  _sb.setFromObject(root); if (_sb.isEmpty()) return;
+  const sp = [], n = gold ? 14 : 9;
+  for (let k = 0; k < n; k++) {
+    const m = new THREE.SpriteMaterial({ map: _sparkTex, color: gold ? '#ffd34d' : '#ffffff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+    const s = new THREE.Sprite(m); s.position.set(rand(_sb.min.x, _sb.max.x), rand(_sb.min.y + (_sb.max.y - _sb.min.y) * 0.35, _sb.max.y + 0.15), rand(_sb.min.z, _sb.max.z));
+    s.userData = { d: rand(0, 0.9), life: rand(0.5, 0.8), sz: rand(0.35, 0.7) }; s.scale.setScalar(0.001); world.add(s); sp.push(s);
+  }
+  const t0 = performance.now();
+  const step = (t) => {
+    const el = (t - t0) / 1000; let alive = false;
+    for (const s of sp) { const u = (el - s.userData.d) / s.userData.life; if (u < 1) alive = true; const k = u <= 0 || u >= 1 ? 0 : Math.sin(u * Math.PI); s.scale.setScalar(Math.max(0.001, k * s.userData.sz)); s.material.rotation = el * 2; }
+    if (alive && el < 3) requestAnimationFrame(step); else sp.forEach((s) => { world.remove(s); s.material.dispose(); });
+  };
+  requestAnimationFrame(step); AU.tone && AU.tone(2093, 0.1, 'sine', 0.03, 0.05);
 }
 function collectCash(i) {
   const b = S.bays[i]; if (!b || !b.cash) return;
@@ -2733,6 +2756,7 @@ function syncAllBtn() {
 const RECEP = [null, { c: 1200, l: 3, wait: 150, wage: 40 }, { c: 4000, l: 6, wait: 90, wage: 80 }, { c: 12000, l: 10, wait: 45, wage: 140 }];
 const DRIVE_WAIT = 9000;
 function autoTick() {
+  if (FUTURE.length && syncFutureShops.lv !== S.level) syncFutureShops(); // the new shop building appears the moment you reach its level, however you got there
   finishJobs();
   autoAssign();
   S.bays.forEach((b, i) => {
@@ -5399,7 +5423,7 @@ async function runMoveScene(name, total, boost) {
 }
 
 /* ------------------------------------------------------------------ custom orders: build a customer's car to match a vague request */
-let orderCar = null, orderDraft = null;
+let orderCar = null, orderDraft = null, orderHB = null;
 const ORDER_SPOT = new THREE.Vector3(-16.8, 0, 2.4); // the right-hand spot of the Customs lot, clear of its door
 function newOrder() {
   // a live custom convoy sends some of the customers; the rest are regular custom orders
@@ -5415,6 +5439,7 @@ let orderWait = null, orderLabel = null;
 async function syncOrderCar(fresh) {
   const want = !!S.order && !orderCar && !NET.visit;
   if (!orderLabel) { orderLabel = makeLabel('', () => tapOrderCar()); orderLabel.pos.set(ORDER_SPOT.x, 2.2, ORDER_SPOT.z); }
+  orderHB ||= hitbox(2.6, 1.8, 4.6, ORDER_SPOT, { type: 'order' }); orderHB.userData.off = !want; // the waiting car itself can be tapped, not just its sign
   if (!want) { if (orderWait && !S.order) { const c = orderWait; orderWait = null; leaveCustoms(c); } else if (orderWait && orderCar) { orderWait.root.visible = false; } orderLabel.show = false; return; }
   if (orderWait && orderWait.model !== S.order.model) { disposeCar(orderWait); orderWait = null; }
   if (!orderWait) {
@@ -6380,6 +6405,7 @@ function tapAt(x, y) {
   else if (d.type === 'lot') { const c = S.cars[d.i]; if (c) { AU.click(); openCars(c.uid); } }
   else if (d.type === 'curb') { const c = S.curb.find((k) => k.spot === d.i); if (c) tapCurb(c.key); }
   else if (d.type === 'future') tapFuture(d.kind);
+  else if (d.type === 'order') tapOrderCar();
   else if (d.type === 'prank') cleanPranks();
   else if (d.type === 'mini') collectMini();
 }
@@ -7986,5 +8012,19 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('pagehide', save);
 setInterval(save, 10000);
+// a phone can keep showing an old copy of the game; look for a newer one now and then and offer it
+const MY_VER = new URL(import.meta.url).searchParams.get('v') || '';
+let verBtn = null, verLast = 0;
+async function checkVersion() {
+  if (!MY_VER || NET.visit || Date.now() - verLast < 60000) return; verLast = Date.now();
+  try {
+    const r = await fetch('index.html?u=' + Date.now(), { cache: 'reload' }); if (!r.ok) return;
+    const m = (await r.text()).match(/game\.js\?v=([\w-]+)/); if (!m || m[1] === MY_VER) return;
+    fetch('index.html', { cache: 'reload' }).catch(() => {}); // refresh the browser's copy so the reload gets the new one
+    if (!verBtn) { verBtn = document.createElement('button'); verBtn.id = 'verBtn'; verBtn.className = 'btn sm gold'; verBtn.innerHTML = 'Update ready · tap to load it'; verBtn.onclick = (e) => { e.stopPropagation(); if (RACE.active) { toast('Finish the race first'); return; } save(); noSave = true; location.reload(); }; $('#app').appendChild(verBtn); }
+  } catch (e) {}
+}
+setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
 workWrapActs();
 boot().catch((e) => { console.error(e); $('#loadTxt').textContent = 'Something went wrong loading the shop. Try reloading.'; });

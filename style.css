@@ -508,7 +508,7 @@ body.visiting #toasts{top:calc(var(--st) + 168px)}
 #nav button.on svg,#nav button.big svg,#nav button.on span,#nav button.big span{position:relative}
 #nav button.big{background:var(--red-g);box-shadow:var(--rim),0 3px 0 var(--ink);text-shadow:0 1.5px 0 rgba(0,0,0,.3);overflow:visible}
 #nav button.big.on{background:var(--red-g);color:#fff;border-width:3px}
-#nav button .dot{z-index:2}
+#nav button .dot,#nav button.on .dot,#nav button.big .dot{z-index:2;position:absolute}
 
 /* race pedals: round and shiny like a coin */
 #rBtn{background:radial-gradient(circle at 36% 28%,#8ff5dc 0%,#22b89a 48%,#117a63 100%);box-shadow:inset 0 4px 0 rgba(255,255,255,.4),inset 0 -6px 0 rgba(0,0,0,.18),0 6px 0 var(--ink);text-shadow:0 2px 0 rgba(0,0,0,.3)}
@@ -858,3 +858,4 @@ body.previewing #sheet,body.previewing #nav,body.previewing #hud,body.previewing
 @keyframes vipBob{50%{margin-top:-5px}}
 .tag.vip{background:#d4a017;color:#3a2a00}
 .vipMini{background:#d4a017;color:#3a2a00;border-radius:99px;padding:1px 5px;font:900 9px/1.3 system-ui,sans-serif;margin-right:4px;letter-spacing:.05em}
+#verBtn{position:absolute;left:50%;bottom:calc(var(--sb,0px) + 150px);transform:translateX(-50%);z-index:40;white-space:nowrap;animation:vipBob 1.6s ease-in-out infinite;box-shadow:0 4px 0 var(--ink),0 0 18px #ffd34d88}
