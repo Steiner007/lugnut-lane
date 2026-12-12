@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217p';
-import * as RP from './race.js?v=20261217p';
+} from './data.js?v=20261217q';
+import * as RP from './race.js?v=20261217q';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -240,6 +240,11 @@ function sanitize(s) {
   s.driveThru = s.driveThru !== false;
   s.garage = clamp(Math.floor(num(s.garage, 0)), 0, 2); s.fav = Number.isFinite(s.fav) ? s.fav : null;
   s.recep = { model: s.recep && CHAR_MODELS.includes(s.recep.model) ? s.recep.model : undefined, lv: clamp(Math.floor(num(s.recep && s.recep.lv, 0)), 0, 3) };
+  // there's no front desk any more: what the receptionist cost comes back as cash, and hiring specialists leave with their hiring fee back
+  if (s.recep.lv > 0) { s.coins = num(s.coins, 0) + [0, 1200, 5200, 17200][s.recep.lv]; s.recep.lv = 0; }
+  for (const id of [...s.crew]) { const w = s.staff[id]; if (!w || w.type !== 'desk') continue;
+    s.coins = num(s.coins, 0) + (w.wage || 0) * 6; s.crew = s.crew.filter((x) => x !== id); delete s.staff[id];
+    if (s.twirl === id) s.twirl = null; if (s.driver === id) s.driver = 'you'; if (s.cs && s.cs.crew === id) s.cs.crew = null; }
   for (const id of s.crew) if (!s.staff[id]) s.staff[id] = legacyStaff(CREW.find((c) => c.id === id));
   for (const k of Object.keys(s.staff)) if (!s.crew.includes(k)) delete s.staff[k];
   s.apps = Array.isArray(s.apps) ? s.apps.map(cleanStaff).filter((a) => a && Number.isFinite(a.leaves)).slice(0, 6) : [];
@@ -247,6 +252,7 @@ function sanitize(s) {
   if (s.driver !== 'you' && !s.crew.includes(s.driver)) s.driver = 'you';
   s.cars = Array.isArray(s.cars) ? s.cars.filter((c) => c && carDef(c.id)) : [];
   if (!s.cars.length) s.cars = f.cars;
+  s.got = [...new Set([...(Array.isArray(s.got) ? s.got.filter((id) => typeof id === 'string' && carDef(id)) : []), ...s.cars.map((c) => c.id)])]; // every car you've ever had, for the collection
   for (const c of s.cars) for (const k of ['eng', 'tires', 'gear', 'nitro']) c[k] = clamp(Math.floor(num(c[k], 0)), 0, 5);
   for (const c of s.cars) { for (const [k, L] of [['tint', TINTS], ['trim', TRIMS], ['hl', HEADLIGHTS], ['tl', TAILS], ['camber', CAMBERS]]) if (c[k] !== undefined && !L.some((x) => x.id === c[k])) delete c[k]; if (c.roofTone !== undefined && !ROOF_TONES.includes(c.roofTone)) delete c.roofTone; }
   for (const c of s.cars) { if (c.num !== undefined) { const nn = Math.floor(Number(c.num)); if (nn >= 0 && nn <= 99) c.num = nn; else delete c.num; } for (const k of ['hoodCol', 'decalCol']) if (c[k] !== undefined && !/^#[0-9a-f]{6}$/i.test(c[k])) delete c[k];
@@ -286,7 +292,10 @@ function sanitize(s) {
   s.bm = s.bm && Array.isArray(s.bm.owned) ? { owned: [...new Set(s.bm.owned.filter((id) => BLACK_MARKET[id]))], fit: s.bm.fit && typeof s.bm.fit === 'object' ? s.bm.fit : {} } : f.bm;
   const cv = s.cv && typeof s.cv === 'object' ? s.cv : {};
   s.cv = { list: Array.isArray(cv.list) ? cv.list.filter((x) => x && typeof x.code === 'string' && /^[A-Z0-9]{6}$/.test(x.code) && CONVOYS.some((t) => t.id === x.id) && Number.isFinite(x.end)).map((x) => ({ ...x, mine: clamp(Math.floor(num(x.mine, 0)), 0, 99999) })).slice(0, 12) : [], done: Array.isArray(cv.done) ? cv.done.filter((c) => typeof c === 'string').slice(-60) : [], seen: typeof cv.seen === 'string' ? cv.seen : '' };
-  s.shop = clamp(Math.floor(num(s.shop, 0)), 0, SHOPS.length - 1); s.perks = Array.isArray(s.perks) ? s.perks.filter((p) => PERKS.some((x) => x.id === p)) : [];
+  s.shop = clamp(Math.floor(num(s.shop, 0)), 0, SHOPS.length - 1);
+  s.moves = clamp(Math.floor(num(s.moves, 0)), 0, 99);
+  s.prH = (Array.isArray(s.prH) ? s.prH : []).filter((h) => h && typeof h === 'object').slice(0, s.moves).map((h, i) => ({ n: i + 1, at: num(h.at, 0), lv: clamp(Math.floor(num(h.lv, 0)), 0, 100), shop: clamp(Math.floor(num(h.shop, i + 1)), 0, 99), perk: typeof h.perk === 'string' ? h.perk : '' }));
+  while (s.prH.length < s.moves) { const i = s.prH.length; s.prH.push({ n: i + 1, at: 0, lv: 0, shop: i + 1, perk: (Array.isArray(s.perks) && s.perks[i]) || '' }); } s.perks = Array.isArray(s.perks) ? s.perks.filter((p) => PERKS.some((x) => x.id === p)) : [];
   const u = s.upg && typeof s.upg === 'object' ? s.upg : {}; s.upg = {}; for (const br of SHOP_TREE) s.upg[br.id] = clamp(Math.floor(num(u[br.id], 0)), 0, br.tiers.length);
   // a clock set backwards must not freeze timers for days
   const t = now();
@@ -2219,11 +2228,6 @@ function buildReception() {
   const floor = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#c9a77c'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 32) { g.fillStyle = 'rgba(80,50,20,.18)'; g.fillRect(0, y, w, 2); for (let x = (y / 32 % 2) * 64; x < w; x += 128) g.fillRect(x, y, 2, 32); } speckle(g, w, h, 900, ['#b58f62', '#d8b98f']); }, [5, 4]), roughness: 0.7 });
   const wallM = mat('#f2e6cf', { roughness: 0.9 });
   const R = buildRoom(cx, cz, W, D, { wallMat: wallM, floorMat: floor, trim: '#ff5a36', doorFront: cx + 3.6 });
-  // front desk with a computer
-  const deskM = mat('#ff5a36', { roughness: 0.5 }), topM = mat('#f4f1e8', { roughness: 0.4 });
-  box(4.2, 1.1, 0.8, deskM, cx - 0.6, 0, -1.6); box(4.4, 0.08, 1.0, topM, cx - 0.6, 1.1, -1.6, world, false);
-  place('furn:computerScreen', cx - 0.4, -1.75, 1.8, Math.PI, 1.18);
-  place('furn:chairDesk', cx - 0.6, -2.5, 1.7, Math.PI);
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.25), new THREE.MeshStandardMaterial({ map: signTex('RECEPTION', '#ff5a36', '#ffffff'), roughness: 0.6 }));
   sign.position.set(cx - 0.6, 3.1, -D / 2 + 0.2); R.back.add(sign);
   // a board of job postings and a clock on the back wall
@@ -3001,6 +3005,33 @@ function flyCoins(pos, n) {
 let shownCoins = null;
 // on phones big balances read 47.3K so the level bar keeps its room
 const hudCash = (n) => { const a = Math.abs(n); if (innerWidth >= 480 || a < 10000) return fmt(n); return (n < 0 ? '-' : '') + (a >= 100000 ? Math.floor(a / 1000) : Math.floor(a / 100) / 10) + 'K'; };
+// a prestige badge: its own color and shape for each prestige
+const PR_COLS = [['#c98a4b', '#7a4a1e'], ['#d7dde6', '#7d8796'], ['#ffd34d', '#b8860b'], ['#36d39a', '#11734f'], ['#4aa8ff', '#1a4f9c'], ['#ff5470', '#9c1a33'], ['#b07cff', '#5b2aa8'], ['#3b3f4a', '#0d0f14'], ['#9ff3ff', '#3a9fb3'], ['#ff8a2b', '#a8420a']];
+function prBadge(n, size = 34) {
+  n = Math.max(1, Math.floor(n)); const [c1, c2] = PR_COLS[(n - 1) % PR_COLS.length], lap = Math.floor((n - 1) / PR_COLS.length), id = 'pg' + n + '_' + size;
+  const wings = n >= 3 ? `<path d="M6 17 L1 13 L3 21 L8 23 Z M34 17 L39 13 L37 21 L32 23 Z" fill="${c2}" stroke="#14161c" stroke-width="1.5"/>` : '';
+  const stars = Array.from({ length: Math.min(3, lap + (n >= 5 ? 1 : 0)) }, (_, k, a) => { const x = 20 + (k - (a.length - 1) / 2) * 7; return `<path d="M${x} 1.2 l1.5 3 3.3.5-2.4 2.3.6 3.3-3-1.6-3 1.6.6-3.3-2.4-2.3 3.3-.5z" fill="#fff4b8" stroke="#14161c" stroke-width=".8"/>`; }).join('');
+  return `<svg class="prB" viewBox="0 0 40 44" width="${size}" height="${Math.round(size * 1.1)}" aria-label="Prestige ${n}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs>${wings}<path d="M20 6 L33 10 V22 C33 31 27 37 20 41 C13 37 7 31 7 22 V10 Z" fill="url(#${id})" stroke="#14161c" stroke-width="2.4"/><path d="M20 9.5 L30 12.6 V22 C30 29 25.5 33.8 20 37 C14.5 33.8 10 29 10 22 V12.6 Z" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="1.2"/>${stars}<text x="20" y="28" text-anchor="middle" font-family="Bungee,sans-serif" font-size="${n >= 10 ? 11 : 14}" fill="#fff" stroke="#14161c" stroke-width="2.2" paint-order="stroke">${n}</text></svg>`;
+}
+function syncPrHud() {
+  const n = S.moves || 0, lv = $('#lvl'); if (!lv) return;
+  let b = $('#prHud'); if (!n) { if (b) b.hidden = true; const t = $('#prTxt'); if (t) t.hidden = true; return; }
+  if (!b) { b = document.createElement('span'); b.id = 'prHud'; lv.appendChild(b); b.onclick = (e) => { e.stopPropagation(); AU.init(); AU.click(); openPrestige(); }; }
+  if (b.dataset.n !== String(n)) { b.dataset.n = String(n); b.innerHTML = prBadge(n, 24); }
+  b.hidden = false;
+  let t = $('#prTxt'); if (!t) { t = document.createElement('span'); t.id = 'prTxt'; t.className = 'prtxt'; lv.querySelector('.xpwrap').appendChild(t); }
+  t.textContent = `Prestige ${n}`; t.hidden = false;
+}
+function openPrestige() {
+  const n = S.moves || 0, H = S.prH || [], nx = SHOPS[S.shop + 1];
+  const rows = H.slice().reverse().map((h) => { const pk = PERKS.find((x) => x.id === h.perk), sh = SHOPS[h.shop];
+    return `<div class="row prRow"><span class="ic">${prBadge(h.n, 34)}</span><span class="mid"><b>Prestige ${h.n}${sh ? ` · ${esc(sh.name)}` : ''}</b><small>${[pk ? `${esc(pk.name)}: ${esc(pk.desc)}` : '', h.lv ? `Moved at level ${h.lv}` : '', h.at ? new Date(h.at).toLocaleDateString() : ''].filter(Boolean).join(' · ') || 'Moved up a shop'}</small></span></div>`; }).join('');
+  modal(`<div class="prTop">${n ? prBadge(n, 64) : '<div class="burst">0</div>'}</div><h3>${n ? `Prestige ${n}` : 'No prestige yet'}</h3><p>${n ? `You're at level ${S.level} in ${esc(SHOPS[S.shop].name)}. Friends rank by prestige first, then level.` : 'Move up to a new shop to prestige. You start over at level 1 and earn a badge.'}</p>
+  ${rows ? `<div class="list">${rows}</div>` : ''}
+  ${nx ? `<div class="row prNext"><span class="ic">${prBadge(n + 1, 34)}</span><span class="mid"><b>Next: Prestige ${n + 1}</b><small>Move up to ${esc(nx.name)} from Store, Move up.</small></span></div>` : ''}
+  <div class="acts"><button class="btn" data-act="closeModal">Close</button></div>`);
+}
+ACTS_LATE.push(() => { ACTS.openPrestige = () => { AU.click(); closeModal(); setTimeout(openPrestige, 200); }; });
 function bumpHud(pulse) {
   const target = S.coins;
   if (shownCoins === null) shownCoins = target;
@@ -3009,7 +3040,7 @@ function bumpHud(pulse) {
   requestAnimationFrame(step);
   if (pulse) { const p = $('#coinPill'); p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); }
   $('#gems').textContent = fmt(S.gems);
-  $('#lvlNum').textContent = S.level;
+  $('#lvlNum').textContent = S.level; syncPrHud();
   const need = xpNeed(S.level);
   $('#xpBar').style.width = (S.level >= MAX_LEVEL ? 100 : (S.xp / need) * 100) + '%';
   $('#xpTxt').textContent = S.level >= MAX_LEVEL ? 'Max level' : `${fmt(S.xp)} / ${fmt(need)} XP`;
@@ -3101,7 +3132,7 @@ function collectJob(i) {
   setTimeout(() => addXp(xp, new THREE.Vector3(BAYS3D[i].x, 3.2, BAY_Z)), 160);
   if (onTime) setTimeout(() => toast('On-time bonus! +10% cash, +25% XP', 'good'), 100);
   AU.coin(); buzz(10);
-  S.stats.jobs++; cvOnJob(); wCarAdd(j.crew, 'j'); wCarAdd(j.crew, 'm', pay); (j.helpers || []).forEach((h) => wCarAdd(h, 'h'));
+  S.stats.jobs++; cvOnJob(); wCarAdd(j.crew, 'j'); wCarAdd(j.crew, 'm', pay); jobHelpers(j).forEach((h) => wCarAdd(h, 'h'));
   const crew = j.crew, helpers = j.helpers || [];
   bay.job = null;
   syncBay(i, true);
@@ -3170,7 +3201,7 @@ function finishJobs(quiet) {
     const base = Math.round(jobPay(job, j.crew, j.bonus, j.pm) * 1.1), tip = j.crew ? Math.round(base * loungeTip()) : 0, pay = base + tip, xp = jobXp(job, j.crew);
     if (!quiet) guestLeaves(i, tip);
     b.cash = b.cash ? { c: b.cash.c + pay, x: b.cash.x + xp, n: b.cash.n + 1 } : { c: pay, x: xp, n: 1 };
-    S.stats.jobs++; cvOnJob(); wCarAdd(j.crew, 'j'); wCarAdd(j.crew, 'm', pay); (j.helpers || []).forEach((h) => wCarAdd(h, 'h'));
+    S.stats.jobs++; cvOnJob(); wCarAdd(j.crew, 'j'); wCarAdd(j.crew, 'm', pay); jobHelpers(j).forEach((h) => wCarAdd(h, 'h'));
     const crew = j.crew, helpers = j.helpers || [];
     if ((j.vip || Math.random() < (quiet ? 0.25 : 0.6)) && (!quiet || (finishJobs.qn = (finishJobs.qn || 0) + 1) <= 5)) addReview('done', { job, crew, helpers: helpers.slice(), w: j.w || 0, pm: j.pm === undefined ? 1 : j.pm });
     const doneCar = !quiet && BAYS3D[i] && BAYS3D[i].car;
@@ -3272,13 +3303,8 @@ function autoTick() {
       const i = bestBayFor(jobById(c.job)); if (i >= 0) { startCurbInBay(c.key, i); break; }
     }
   }
-  if (S.recep.lv > 0) {
-    const wait = RECEP[S.recep.lv].wait * 1000, t = now();
-    for (const c of [...S.curb].sort((p, q) => p.arrived - q.arrived)) {
-      if (t - c.arrived < wait) continue;
-      const i = bestBayFor(jobById(c.job)); if (i >= 0) { startCurbInBay(c.key, i); break; }
-    }
-  }
+  S.bays.forEach((b) => { const j = b.job; if (j && j.helpers && j.helpers.length) { const hd = j.hd || (j.hd = []); j.helpers.forEach((h) => { if (!hd.includes(h)) hd.push(h); }); } });
+  for (const c of S.cars) if (!S.got.includes(c.id)) S.got.push(c.id);
   autoHelpTick();
   csTick();
   mgrTick();
@@ -5390,7 +5416,7 @@ function upgView() {
       const end = own ? '<span class="tag x">Owned</span>' : next ? (lock ? `<span class="tag t">Lv ${t.l}</span>` : `<button class="btn sm" data-act="buyUpg" data-a="${br.id}"><span class="tag c">${fmt(t.c)}</span></button>`) : `<span class="tag t">${lock ? `Lv ${t.l}` : fmt(t.c)}</span>`;
       return `<div class="node ${own ? 'own' : next ? 'next' : 'later'}"><i class="pip"></i><span class="mid"><b>${esc(t.name)}</b><small>${esc(desc)}</small></span><span class="end">${end}</span></div>`;
     }).join('')}</div>`;
-  }).join('')}${wzTree()}${garageTree()}${comfortTree()}<div class="sec">Get more customers</div>${adsView()}<div class="sec">Front desk</div>${deskView()}`;
+  }).join('')}${wzTree()}${garageTree()}${comfortTree()}<div class="sec">Get more customers</div>${adsView()}`;
 }
 // customer comfort: the old waiting-area steps, bought here one at a time. Each step means bigger tips on crew jobs.
 function comfortTree() {
@@ -5620,7 +5646,7 @@ ACTS.appReroll = (how) => {
   if (S.crew.length >= CREW_MAX) return;
   if (!(how === 'gems' ? spendGems(REROLL_GEMS) : spend(rerollCash()))) return;
   const a = newApps(now()); syncApps(true); saveSoon(); refreshNavDots(); AU.coin();
-  toast(a && S.apps.some((x) => x.leg) ? 'A legendary worker is in this batch!' : 'Three new people are at the front desk.', 'good');
+  toast(a && S.apps.some((x) => x.leg) ? 'A legendary worker is in this batch!' : 'Three new people want to work for you.', 'good');
   if (!$('#modal').hidden && $('#modalCard .staffwin')) staffModal('hire'); else if (!$('#modal').hidden && $('#modalCard .hirelist')) hireModal();
 };
 function fillApps() { // keep three people at the desk; a new one walks in for each spot that opened up when the next round comes
@@ -5672,8 +5698,8 @@ ACTS.buyDecor = async (id) => {
 };
 /* ---- hiring: applicants walk in to the front desk */
 const CREW_MAX = 12, PAY_EVERY = 3600e3, PAY_CAP = 4, RACE_REST = 10 * 60e3;
-const deskScout = () => Math.max(-1, ...S.crew.map((id) => crewDef(id)).filter((d) => d && d.type === 'desk').map((d) => d.st.scout));
-const wagesTotal = () => S.crew.reduce((a, id) => a + (crewDef(id).wage || 0), 0) + (S.recep && S.recep.lv ? RECEP[S.recep.lv].wage : 0);
+const deskScout = () => 60; // there's no front desk any more: everyone sees a bit of each applicant's stats, as a hiring specialist used to show
+const wagesTotal = () => S.crew.reduce((a, id) => a + (crewDef(id).wage || 0), 0) ;
 function staffName() {
   const used = new Set([...S.crew.map((id) => crewDef(id).name), ...S.apps.map((a) => a.name)]);
   const firsts = new Set([...used].map((n) => n.split(' ')[0])); // the crew go by first names, so keep those different
@@ -5688,7 +5714,7 @@ function usedModels() { const u = []; try { (S.crew || []).forEach((id) => { con
 function freeModel() { const used = usedModels(); const free = CHAR_MODELS.filter((m) => !used.includes(m)); return pick(free.length ? free : CHAR_MODELS.filter((m) => m !== 'character-male-a')); }
 function genApplicant() {
   // mechanics from the start; custom specialists with custom work (level 5); racers and hiring specialists with build work (level 8)
-  const pool = [['mech', 0.4], ...(S.level >= KIND_LEVEL.custom ? [['custom', 0.25]] : []), ...(S.level >= KIND_LEVEL.build ? [['racer', 0.22], ['desk', 0.13]] : [])];
+  const pool = [['mech', 0.4], ...(S.level >= KIND_LEVEL.custom ? [['custom', 0.25]] : []), ...(S.level >= KIND_LEVEL.build ? [['racer', 0.22]] : [])];
   let roll = Math.random() * pool.reduce((a, b) => a + b[1], 0), type = 'mech';
   for (const [k, w] of pool) { roll -= w; if (roll <= 0) { type = k; break; } }
   // roll the tier first, then stats inside its ranges; a higher level and a good scout tilt the odds up
@@ -5733,7 +5759,7 @@ function appTick() {
   const t = now(); let changed = false;
   const before = S.apps.length; S.apps = S.apps.filter((a) => a.leaves > t); if (S.apps.length !== before) changed = true;
   if (t >= S.appNext) {
-    { const a = newApps(t); changed = true; toast(a.leg ? `A legendary ${STAFF_TYPES[a.type].name.toLowerCase()} just walked in!` : 'New people are at the front desk looking for work.', a.leg ? 'good' : ''); AU.tone(880, 0.1, 'triangle', 0.08); AU.tone(660, 0.14, 'triangle', 0.08, 0.12); }
+    { const a = newApps(t); changed = true; toast(a.leg ? `A legendary ${STAFF_TYPES[a.type].name.toLowerCase()} just walked in!` : 'New people are looking for work.', a.leg ? 'good' : ''); AU.tone(880, 0.1, 'triangle', 0.08); AU.tone(660, 0.14, 'triangle', 0.08, 0.12); }
   }
   if (changed) { syncApps(true); saveSoon(); refreshNavDots(); if (UI.view && UI.view.title === 'Store' && !UI.pressing) renderSheet(); }
 }
@@ -5828,7 +5854,7 @@ function appWhy(a) {
   if (a.leg) return 'A legendary worker. These are rare.';
   if (!have && a.type !== 'desk') return `You have no ${STAFF_TYPES[a.type].name.toLowerCase()} yet, and ${STAT_NAMES[spec]} ${gradeOf(a.st[spec])} is solid.`;
   const top = S.apps.every((x) => x === a || (x.st[spec] || 0) <= a.st[spec]);
-  return top ? `The best ${STAT_NAMES[spec]} of everyone at the desk.` : `The best mix of skill and rarity at the desk.`;
+  return top ? `The best ${STAT_NAMES[spec]} of everyone looking for work.` : `The best mix of skill and rarity of everyone looking.`;
 }
 const bestApp = () => (mgrOn('hire') && S.apps.length > 1 ? [...S.apps.slice(0, HIRE_N)].sort((p, q) => appFit(q) - appFit(p))[0] : null);
 function hireExtra(a) {
@@ -6068,7 +6094,7 @@ function raceView(tab) {
 function friendRaceSection() {
   if (!NET.ready && !NET.roomReady) return `<div class="empty">Online play isn't on right now, or you're offline. When it is, friends who are playing show up here for live races, and you can race the cars in their garages.</div>`;
   const ps = onlinePeers(), others = NET.players.filter(realFriend);
-  const live = ps.length ? `<div class="list">${ps.map((p) => { const c = p.presence.car && carDef(p.presence.car.id); return `<div class="row"><span class="ic"><span class="av live"></span></span><span class="mid"><b>${esc(peerName(p))}</b><small>Level ${Number(p.presence.lvl) || '?'}${c ? ` · ${esc(c.name)} · PI ${Number(p.presence.car.pi) || '?'}` : ''}${p.presence.busy ? ' · busy' : ''}</small></span><span class="end"><button class="btn sm red" data-act="challenge" data-a="${esc(p.peer)}" ${p.presence.busy || NET.myChal ? 'disabled' : ''}>${NET.myChal && NET.myChal.to === p.peer ? 'Waiting…' : 'Race live'}</button></span></div>`; }).join('')}</div>` : `<div class="empty">No friends are playing right now.</div>`;
+  const live = ps.length ? `<div class="list">${ps.map((p) => { const c = p.presence.car && carDef(p.presence.car.id); return `<div class="row"><span class="ic"><span class="av live"></span></span><span class="mid"><b>${esc(peerName(p))}</b><small>${lvlTxt(p.presence.pr, p.presence.lvl)}${c ? ` · ${esc(c.name)} · PI ${Number(p.presence.car.pi) || '?'}` : ''}${p.presence.busy ? ' · busy' : ''}</small></span><span class="end"><button class="btn sm red" data-act="challenge" data-a="${esc(p.peer)}" ${p.presence.busy || NET.myChal ? 'disabled' : ''}>${NET.myChal && NET.myChal.to === p.peer ? 'Waiting…' : 'Race live'}</button></span></div>`; }).join('')}</div>` : `<div class="empty">No friends are playing right now.</div>`;
   const gh = others.filter((p) => cleanCar((p.cars || [])[0]));
   const ghosts = gh.length ? `<div class="list">${gh.sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 20).map((p) => { const car = cleanCar(p.cars[0]); const cd = carDef(car.id); return `<div class="row"><span class="ic"><span class="sw" style="width:30px;height:30px;border-radius:9px;background:${car.paint}"></span></span><span class="mid"><b>${esc(nameOf(p.uid))}</b><small>${esc(cd.name)} · PI ${carStats(car).pi}</small></span><span class="end"><button class="btn sm red" data-act="ghost" data-a="${esc(p.uid)}">Race</button></span></div>`; }).join('')}</div>` : `<div class="empty">No friends' cars to race yet.</div>`;
   return `<div class="sec">Playing now</div><p class="note">Live drag race. No fuel needed, the winner takes the purse.</p>${live}<div class="sec">Race a friend's car</div><p class="note">The computer drives their race car. Uses 1 fuel.</p>${ghosts}`;
@@ -6496,7 +6522,7 @@ function blClaim(c, b) {
   else if (c.k === 'wup') { S.wUp = (S.wUp || 0) + 1; AU.levelUp(); toast('Worker upgrade won. Pick who gets it.', 'good'); }
   else if (c.k === 'recruit') {
     let a = null; for (let k = 0; k < 60; k++) { const x = genApplicant(); if (WRARITY.indexOf(wTier(x)) >= 2) { a = x; break; } a = a || x; }
-    if (a) { S.apps.unshift(a); S.apps = S.apps.slice(0, Math.max(HIRE_N, 3)); refreshNavDots && refreshNavDots(); toast(`${a.name} wants to join. They're waiting at the hiring desk.`, 'good'); AU.levelUp(); }
+    if (a) { S.apps.unshift(a); S.apps = S.apps.slice(0, Math.max(HIRE_N, 3)); refreshNavDots && refreshNavDots(); toast(`${a.name} wants to join. Tap Hire to meet them.`, 'good'); AU.levelUp(); }
   }
   else if (c.k === 'part') {
     if (S.bm.owned.includes(c.id)) { const v = Math.round(b.cash * 0.8); addCoins(v, at); toast(`You already have the ${c.t}. Sold the spare for $${fmt(v)}.`, 'good'); }
@@ -6597,7 +6623,7 @@ ACTS.moveGo = async () => {
   const keep = S.cars.filter((c) => moveCtx.keep.includes(c.uid));
   const fit = {}; for (const c of keep) if (S.bm.fit[c.uid]) fit[c.uid] = S.bm.fit[c.uid];
   Object.assign(S, {
-    coins: 300 + boost, shop: S.shop + 1, perks: [...S.perks, moveCtx.perk], moves: (S.moves || 0) + 1, justMoved: true, prV: 2, cars: keep, activeCar: keep[0].uid,
+    coins: 300 + boost, shop: S.shop + 1, perks: [...S.perks, moveCtx.perk], moves: (S.moves || 0) + 1, prH: [...(S.prH || []), { n: (S.moves || 0) + 1, at: now(), lv: S.level, shop: S.shop + 1, perk: moveCtx.perk }], justMoved: true, prV: 2, cars: keep, activeCar: keep[0].uid,
     ...prestigeReset(),
   });
   S.bm.fit = fit;
@@ -7260,6 +7286,7 @@ ACTS.idvSee = (id) => { AU.click(); idvOpen(id || staffPick); };
 ACTS.idvStep = (dir) => { const i = S.crew.indexOf(IDV.id), n = S.crew.length; if (n < 2) return; AU.click(); IDV.id = S.crew[(i + (Number(dir) || 1) + n) % n]; IDV.say = ''; idvSetChar(); IDV.html = ''; idvPanel(true); };
 // career totals, kept with each worker in the save
 function wCar(id) { const w = S.staff && S.staff[id]; if (!w) return null; return w.car || (w.car = { j: 0, h: 0, m: 0, c: 0, r: 0, rw: 0, t: 0 }); }
+const jobHelpers = (j) => [...new Set([...(j.hd || []), ...(j.helpers || [])])].filter((h) => h !== j.crew && S.crew.includes(h));
 function wCarAdd(id, k, n = 1) { const c = id && id !== 'you' ? wCar(id) : null; if (c) c[k] = (c[k] || 0) + n; }
 function cleanCareer(x) { const o = { j: 0, h: 0, m: 0, c: 0, r: 0, rw: 0, t: 0 }; if (x && typeof x === 'object') for (const k in o) o[k] = Math.max(0, Math.floor(Number(x[k]) || 0)); o.rw = Math.min(o.rw, o.r); return o; }
 const idNum = (id) => { let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return 'LL-' + String(h % 90000 + 10000); };
@@ -7274,7 +7301,7 @@ function idvPanel(force) {
   const bd = bodyOf(d);
   const facts = [['Height', ftIn(bd.ht)], ['Weight', `${fmt(bd.wt)} lb`], ['Jobs done', fmt(c.j)], ['Jobs helped', fmt(c.h)], ['Money made', '$' + fmt(c.m)], ['Custom builds', fmt(c.c)],
     d.type === 'racer' || c.r ? ['Races won', `${fmt(c.rw)} of ${fmt(c.r)}`] : null, ['Road trips', fmt(c.t)],
-    ['Days on crew', fmt(days)], ['Wage', d.free ? 'Profit share' : `$${fmt(d.wage)} a day`]].filter(Boolean);
+    ['Days on crew', days >= 1 ? fmt(days) : `${Math.max(1, Math.floor((now() - (d.since || now())) / 3600000))} hr`], ['Wage', d.free ? 'Profit share' : `$${fmt(d.wage)} a day`]].filter(Boolean);
   const [act, ac] = crewActivity(id), n = S.crew.length;
   const html = `<div class="ivTop" style="--ic:${T.color || d.color}"><span>${esc(cleanBrand(S.brand).name)}</span><span>STAFF ID · ${idNum(id)}</span></div>
     <div class="ivHead"><div><b>${d.leg ? '★ ' : ''}${esc(d.name)}</b><small>${tierTag(d)} ${esc(T.name)} · main skill ${gradeOf(d.st[main] || 0)}</small></div>${n > 1 ? `<span class="ivNav"><button class="btn ghost sm" data-act="idvStep" data-a="-1" aria-label="Previous worker">‹</button><button class="btn ghost sm" data-act="idvStep" data-a="1" aria-label="Next worker">›</button></span>` : ''}</div>
@@ -7429,7 +7456,7 @@ ACTS.cvStart = async (id) => {
 ACTS.cvInvite = (code) => {
   const fr = NET.players.filter(realFriend), sent = new Set((S.pokes || []).filter((x) => x.k === 'cv:' + code).map((x) => x.to));
   resolveNames(fr.map((p) => p.uid));
-  modal(`<h3>Invite to this convoy</h3>${fr.length ? `<div class="list">${fr.slice(0, 12).map((p) => `<div class="row"><span class="mid"><b>${esc(nameOf(p.uid))}</b><small>Level ${p.lvl || 1}</small></span><span class="end">${sent.has(p.uid) ? '<span class="tag x">Invited</span>' : `<button class="btn sm gold" data-act="cvInvSend" data-a="${p.uid}|${code}">Invite</button>`}</span></div>`).join('')}</div>` : '<p class="note">No friends in the game yet. Share the code instead.</p>'}<p>Or share the code <b class="cvcode">${code}</b></p><div class="acts"><button class="btn ghost" data-act="cvCopy" data-a="${code}">Copy code</button><button class="btn" data-act="closeModal">Done</button></div>`);
+  modal(`<h3>Invite to this convoy</h3>${fr.length ? `<div class="list">${fr.slice(0, 12).map((p) => `<div class="row"><span class="mid"><b>${esc(nameOf(p.uid))}</b><small>${lvlTxt(p.pr, p.lvl)}</small></span><span class="end">${sent.has(p.uid) ? '<span class="tag x">Invited</span>' : `<button class="btn sm gold" data-act="cvInvSend" data-a="${p.uid}|${code}">Invite</button>`}</span></div>`).join('')}</div>` : '<p class="note">No friends in the game yet. Share the code instead.</p>'}<p>Or share the code <b class="cvcode">${code}</b></p><div class="acts"><button class="btn ghost" data-act="cvCopy" data-a="${code}">Copy code</button><button class="btn" data-act="closeModal">Done</button></div>`);
 };
 ACTS.cvInvSend = (a) => { const [uid, code] = String(a).split('|'); if (!uid || !/^[A-Z0-9]{6}$/.test(code || '')) return; addPoke(uid, 'cv:' + code); publishSoon(); AU.buy(); toast(`Invite sent to ${nameOf(uid)}`, 'good'); ACTS.cvInvite(code); };
 ACTS.cvAccept = (code) => { S.cvInv = (S.cvInv || []).filter((x) => x.code !== code); cvJoinCode(code); };
@@ -7825,7 +7852,7 @@ $('#menuBtn').onclick = () => {
   <label class="musicSl">🔊 Sound effects<input type="range" min="0" max="100" step="5" value="${Math.round((Number.isFinite(S.sfx) ? S.sfx : 1) * 100)}" data-sfx><small>${S.sfx === 0 ? 'Off' : Math.round((Number.isFinite(S.sfx) ? S.sfx : 1) * 100) + '%'}</small></label>
   <div class="acts" style="flex-direction:column"><button class="btn ghost wide" data-act="howTo">How to play</button>${window.LUGNUT_NET ? `<button class="btn ghost wide" data-act="myName">My name for friends</button>` : ''}<button class="btn red wide" data-act="resetAsk">Start over</button><button class="btn wide" data-act="closeModal">Done</button></div>`);
 };
-$('#lvl').onclick = () => { if (adminTap()) return; AU.init(); AU.click(); const need = xpNeed(S.level); const next = unlocksAt(S.level + 1); modal(`<div class="burst">${S.level}</div><h3>Level ${S.level}</h3><p>${S.level >= MAX_LEVEL ? 'Max level. Legend status.' : `${fmt(need - S.xp)} XP to level ${S.level + 1}`}</p>${next.length ? `<p>Next level unlocks:</p><ul>${next.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="acts"><button class="btn" data-act="closeModal">Got it</button></div>`); };
+$('#lvl').onclick = () => { if (adminTap()) return; AU.init(); AU.click(); const need = xpNeed(S.level); const next = unlocksAt(S.level + 1); modal(`<div class="burst">${S.level}</div><h3>Level ${S.level}</h3><p>${S.level >= MAX_LEVEL ? 'Max level. Legend status.' : `${fmt(need - S.xp)} XP to level ${S.level + 1}`}</p>${next.length ? `<p>Next level unlocks:</p><ul>${next.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="acts"><button class="btn ghost" data-act="openPrestige">${S.moves ? `Prestige ${S.moves}` : 'Prestige'}</button><button class="btn" data-act="closeModal">Got it</button></div>`); };
 
 ACTS.myName = () => { closeModal(); if (window.LUGNUT_NET) window.LUGNUT_NET.askName(true); };
 ACTS.backup = () => {
@@ -9206,9 +9233,9 @@ function realFriend(p) {
 }
 function profileDoc() {
   const show = [S.cars.find((c) => c.uid === S.activeCar), ...S.cars.filter((c) => c.uid !== S.activeCar).sort((a, b) => carStats(b).pi - carStats(a).pi)].filter(Boolean).slice(0, 5);
-  return { uid: NET.me, v: 1, ep: RESET_EPOCH, nm: (() => { try { return (localStorage.getItem('lugnut-name') || '').slice(0, 20); } catch (e) { return ''; } })(), lvl: S.level, bays: S.bays.length, jobs: S.bays.slice(0, 12).map((b) => (b.job && b.job.id ? String(b.job.id).slice(0, 24) : '')), decor: S.decor.map((d) => d.id).slice(0, 8), style: S.style ? { floor: S.style.floor, wall: S.style.wall } : null, brand: cleanBrand(S.brand), pokes: (S.pokes || []).slice(-10).map((x) => ({ to: x.to, k: x.k, id: x.id, t: x.t })), cars: show.map(lookOf), nCars: S.cars.length, rate: S.reviews.length ? Math.round(revAvg() * 10) / 10 : 0,
+  return { uid: NET.me, v: 1, ep: RESET_EPOCH, nm: (() => { try { return (localStorage.getItem('lugnut-name') || '').slice(0, 20); } catch (e) { return ''; } })(), lvl: S.level, pr: S.moves || 0, bays: S.bays.length, jobs: S.bays.slice(0, 12).map((b) => (b.job && b.job.id ? String(b.job.id).slice(0, 24) : '')), decor: S.decor.map((d) => d.id).slice(0, 8), style: S.style ? { floor: S.style.floor, wall: S.style.wall } : null, brand: cleanBrand(S.brand), pokes: (S.pokes || []).slice(-10).map((x) => ({ to: x.to, k: x.k, id: x.id, t: x.t })), cars: show.map(lookOf), nCars: S.cars.length, rate: S.reviews.length ? Math.round(revAvg() * 10) / 10 : 0,
     crew: S.crew.slice(0, 8).map((id) => { const d = crewDef(id); if (!d) return null; const b = bodyOf(d); return { id: String(id).slice(0, 24), m: d.model, c: d.color, hc: d.hatC || null, r: Math.round((d.r || 0) * 100) / 100, ht: b.ht, wt: b.wt, b: bayOf(id), n: String(d.name || '').replace(/ ".*?"/, '').split(' ')[0].slice(0, 16) }; }).filter(Boolean),
-    st: { wins: S.stats.wins, races: S.stats.races, best: S.stats.best || null, hm: S.stats.half || null, km: S.stats.long || null, sw: sprintWins(), rl: blBest(), shows: S.stats.showWins || 0, rare: S.cars.filter((c) => carDef(c.id).special).length, tb: S.mg.tapBest || 0 } };
+    st: { wins: S.stats.wins, races: S.stats.races, best: S.stats.best || null, hm: S.stats.half || null, km: S.stats.long || null, sw: sprintWins(), rl: blBest(), shows: S.stats.showWins || 0, rare: S.cars.filter((c) => carDef(c.id).special).length, col: (S.got || []).length, tb: S.mg.tapBest || 0 } };
 }
 // friends see changes to this shop within a few seconds: publish shortly after each save (at most every 8 s)
 let pubTimer = 0, pubLast = 0;
@@ -9224,7 +9251,7 @@ async function publishProfile() {
 function setPresence(extra = {}) {
   if (!NET.roomReady || ADMIN.on) return;
   const c = S.cars.find((x) => x.uid === S.activeCar) || S.cars[0];
-  NET.room.presence({ g: 'lugnut', uid: NET.me || null, lvl: S.level, car: c ? { id: c.id, pi: carStats(c).pi } : null, busy: !!(RACE.active || MG.active), ...extra }).catch(() => {});
+  NET.room.presence({ g: 'lugnut', uid: NET.me || null, lvl: S.level, pr: S.moves || 0, car: c ? { id: c.id, pi: carStats(c).pi } : null, busy: !!(RACE.active || MG.active), ...extra }).catch(() => {});
 }
 function onlinePeers() {
   if (!NET.roomReady) return [];
@@ -9319,25 +9346,29 @@ function msgsView() {
   if (!ids.length) return `<div class="empty">No one to message yet. When friends open the game, you can message them here. You can also message anyone whose garage you visit.</div>`;
   return `<div class="list">${ids.slice(0, 40).map((u) => { const nw = (S.chatNew || {})[u] && !muted.has(u), talked = (S.dms || []).includes(u); return `<div class="row frow"><span class="ic"><span class="mbub ${nw ? 'new' : ''}">${nw ? '!' : '✉'}</span></span><span class="mid"><b>${esc(nameOf(u))}</b><small>${muted.has(u) ? 'Muted' : nw ? 'New message' : talked ? 'Chatted before' : 'Friend'}</small></span><span class="end"><button class="btn sm ${nw ? 'mint' : 'ghost'}" data-act="chatDm" data-a="${esc(u)}">${nw ? 'Read' : 'Message'}</button></span></div>`; }).join('')}</div><p class="note">Messages are text only, up to ${CHAT_MAX} letters. Links are removed. Open a chat to mute someone.</p>`;
 }
+// friends rank by prestige first, then level: prestige 1 at level 1 beats prestige 0 at level 50
+const prOf = (pr) => clamp(Math.floor(Number(pr) || 0), 0, 99);
+const prRank = (pr, lvl) => prOf(pr) * 1000 + clamp(Math.floor(Number(lvl) || 1), 1, MAX_LEVEL);
+const lvlTxt = (pr, lvl, short) => { const p = prOf(pr), l = clamp(Math.floor(Number(lvl) || 1), 1, MAX_LEVEL); return p ? (short ? `P${p} · Lv ${l}` : `Prestige ${p} · Level ${l}`) : (short ? `Lv ${l}` : `Level ${l}`); };
 function friendsView(tab) {
   if (!NET.ready && !NET.roomReady) return `<div class="empty">You're offline right now. Once you're back online, you can race friends, visit their garages and send them cars.</div>`;
   const others = NET.players.filter(realFriend);
   if (tab === 'online') {
     const ps = onlinePeers();
-    return `<p class="note">Friends playing right now. Challenge one to a live drag race: no fuel needed, the winner takes the purse.</p>${ps.length ? `<div class="list">${ps.map((p) => { const c = p.presence.car && carDef(p.presence.car.id); return `<div class="row"><span class="ic"><span class="av live"></span></span><span class="mid"><b>${esc(peerName(p))}</b><small>Level ${Number(p.presence.lvl) || '?'}${c ? ` · ${esc(c.name)} · PI ${Number(p.presence.car.pi) || '?'}` : ''}${p.presence.busy ? ' · busy' : ''}</small></span><span class="end"><button class="btn sm red" data-act="challenge" data-a="${esc(p.peer)}" ${p.presence.busy || NET.myChal ? 'disabled' : ''}>${NET.myChal && NET.myChal.to === p.peer ? 'Waiting…' : 'Race'}</button></span></div>`; }).join('')}</div>` : `<div class="empty">Nobody else is playing right now. Visit their garages or race their ghosts in the Garages tab.</div>`}`;
+    return `<p class="note">Friends playing right now. Challenge one to a live drag race: no fuel needed, the winner takes the purse.</p>${ps.length ? `<div class="list">${ps.map((p) => { const c = p.presence.car && carDef(p.presence.car.id); return `<div class="row"><span class="ic"><span class="av live"></span></span><span class="mid"><b>${esc(peerName(p))}</b><small>${lvlTxt(p.presence.pr, p.presence.lvl)}${c ? ` · ${esc(c.name)} · PI ${Number(p.presence.car.pi) || '?'}` : ''}${p.presence.busy ? ' · busy' : ''}</small></span><span class="end"><button class="btn sm red" data-act="challenge" data-a="${esc(p.peer)}" ${p.presence.busy || NET.myChal ? 'disabled' : ''}>${NET.myChal && NET.myChal.to === p.peer ? 'Waiting…' : 'Race'}</button></span></div>`; }).join('')}</div>` : `<div class="empty">Nobody else is playing right now. Visit their garages or race their ghosts in the Garages tab.</div>`}`;
   }
   if (tab === 'garages') {
     if (!others.length) return `<div class="empty">No friends' garages yet. When friends open the game, their garages show up here.</div>`;
-    return `<div class="list">${others.sort((a, b) => (b.t || 0) - (a.t || 0)).map((p) => { const car = cleanCar((p.cars || [])[0]); const d = car && carDef(car.id); return `<div class="row frow"><span class="ic"><span class="sw" style="width:30px;height:30px;border-radius:9px;background:${car ? car.paint : '#ccc'}"></span></span><span class="mid"><b>${esc(nameOf(p.uid))}</b><small>${esc(cleanBrand(p.brand).name)} · Level ${clamp(Number(p.lvl) || 1, 1, MAX_LEVEL)} · ${Number(p.nCars) || 0} cars · ${Number(p.bays) || 2} bays</small>${d ? `<small>Race car: ${esc(d.name)} · PI ${carStats(car).pi}</small>` : ''}</span><span class="end fbtns"><button class="btn sm ghost" data-act="visit" data-a="${esc(p.uid)}">Visit</button>${car ? `<button class="btn sm red" data-act="ghost" data-a="${esc(p.uid)}">Race</button>` : ''}<button class="btn sm gold" data-act="giftPick" data-a="${esc(p.uid)}">Gift</button><button class="btn sm ${(S.chatNew || {})[p.uid] ? 'mint' : 'ghost'}" data-act="chatDm" data-a="${esc(p.uid)}">${(S.chatNew || {})[p.uid] ? 'New message' : 'Chat'}</button></span></div>`; }).join('')}</div><p class="note">Ghost races put you against a friend's race car driven by the computer. Uses 1 fuel.</p>`;
+    return `<div class="list">${others.sort((a, b) => prRank(b.pr, b.lvl) - prRank(a.pr, a.lvl) || (b.t || 0) - (a.t || 0)).map((p) => { const car = cleanCar((p.cars || [])[0]); const d = car && carDef(car.id); return `<div class="row frow"><span class="ic"><span class="sw" style="width:30px;height:30px;border-radius:9px;background:${car ? car.paint : '#ccc'}"></span></span><span class="mid"><b>${esc(nameOf(p.uid))}</b><small>${esc(cleanBrand(p.brand).name)} · ${lvlTxt(p.pr, p.lvl)} · ${Number(p.nCars) || 0} cars · ${Number(p.bays) || 2} bays</small>${d ? `<small>Race car: ${esc(d.name)} · PI ${carStats(car).pi}</small>` : ''}</span><span class="end fbtns"><button class="btn sm ghost" data-act="visit" data-a="${esc(p.uid)}">Visit</button>${car ? `<button class="btn sm red" data-act="ghost" data-a="${esc(p.uid)}">Race</button>` : ''}<button class="btn sm gold" data-act="giftPick" data-a="${esc(p.uid)}">Gift</button><button class="btn sm ${(S.chatNew || {})[p.uid] ? 'mint' : 'ghost'}" data-act="chatDm" data-a="${esc(p.uid)}">${(S.chatNew || {})[p.uid] ? 'New message' : 'Chat'}</button></span></div>`; }).join('')}</div><p class="note">Ghost races put you against a friend's race car driven by the computer. Uses 1 fuel.</p>`;
   }
   if (tab === 'msgs') return msgsView();
   if (tab === 'board') {
-    const kinds = [['lvl', 'Level'], ['best', 'Best time'], ['rl', BL_NAME], ['sw', 'Sprint wins'], ['tb', 'Most taps'], ['rare', 'Rare cars']];
+    const kinds = [['lvl', 'Level'], ['best', 'Best time'], ['rl', BL_NAME], ['tb', 'Most taps'], ['col', 'Collection']];
     const all = NET.players.filter(realFriend); if (NET.me) all.push({ ...profileDoc() });
-    const val = (p) => { const st = p.st || {}; return boardKind === 'lvl' ? Number(p.lvl) || 0 : boardKind === 'best' ? (Number(st.km) > 5 ? Number(st.km) : null) : boardKind === 'sw' ? Number(st.sw) || 0 : boardKind === 'rl' ? Number(st.rl) || null : boardKind === 'tb' ? clamp(Math.floor(Number(st.tb) || 0), 0, 5000) : Number(st.rare) || 0; };
+    const val = (p) => { const st = p.st || {}; return boardKind === 'lvl' ? prRank(p.pr, p.lvl) : boardKind === 'best' ? (Number(st.km) > 5 ? Number(st.km) : null) : boardKind === 'col' ? Number(st.col) || 0 : boardKind === 'rl' ? Number(st.rl) || null : boardKind === 'tb' ? clamp(Math.floor(Number(st.tb) || 0), 0, 5000) : Number(st.rare) || 0; };
     const low = boardKind === 'best' || boardKind === 'rl';
     const rows = all.filter((p) => val(p) !== null && val(p) !== 0).sort((a, b) => (low ? val(a) - val(b) : val(b) - val(a))).slice(0, 30);
-    const fmtV = (v) => (boardKind === 'best' ? v.toFixed(2) + 's' : boardKind === 'rl' ? '#' + v : fmt(v));
+    const fmtV = (v) => (boardKind === 'lvl' ? lvlTxt(Math.floor(v / 1000), v % 1000, true) : boardKind === 'best' ? v.toFixed(2) + 's' : boardKind === 'rl' ? '#' + v : fmt(v));
     return `<div class="opts">${kinds.map(([k, n]) => `<button class="opt ${boardKind === k ? 'on' : ''}" data-act="board" data-a="${k}">${n}</button>`).join('')}</div><div class="list board">${rows.length ? rows.map((p, i) => `<div class="row ${p.uid === NET.me ? 'sel' : ''}"><span class="ic"><b class="rank r${i + 1}">${i + 1}</b></span><span class="mid"><b>${p.uid === NET.me ? 'You' : esc(nameOf(p.uid))}</b></span><span class="end"><span class="tag x">${fmtV(val(p))}</span></span></div>`).join('') : '<div class="empty">No scores yet.</div>'}</div>`;
   }
   if (tab === 'gifts') {
@@ -9515,7 +9546,7 @@ function updatePranks(t) { for (const g of PRANK_G.children) g.traverse((o) => {
 function cleanPranks() { const n = (S.pranks || []).length; if (!n) return; S.pranks = []; syncPranks(); addCoins(20 * n, { x: innerWidth / 2, y: innerHeight * 0.45 }); AU.clank && AU.clank(); toast('All cleaned up!', 'good'); saveSoon(); }
 function visitBarText(p) {
   const busy = (Array.isArray(p.jobs) ? p.jobs : []).filter(Boolean).length, bays = Number(p.bays) || 1;
-  return [`${NET.visit.name}'s ${cleanBrand(p.brand).name}`, `Level ${clamp(Number(p.lvl) || 1, 1, MAX_LEVEL)} · ${busy} of ${bays} bay${bays === 1 ? '' : 's'} working · look only`];
+  return [`${NET.visit.name}'s ${cleanBrand(p.brand).name}`, `${lvlTxt(p.pr, p.lvl)} · ${busy} of ${bays} bay${bays === 1 ? '' : 's'} working · look only`];
 }
 function showVisit(p, cars, first) {
   NET.visit.cars.forEach((c) => disposeCar(c)); NET.visit.cars = [];
@@ -9651,7 +9682,7 @@ function vsCard(p, crew) {
   const n = clamp(Number(p.bays) || 1, 1, 12), busy = (Array.isArray(p.jobs) ? p.jobs : []).filter(Boolean).length, rate = Number(p.rate) || 0;
   const crewHtml = crew.length ? crew.map((c) => `<span class="vsW"><i style="background:${c.c}"></i><b>${esc(c.n)}</b><small>${ftIn(c.ht)} · ${fmt(c.wt)} lb</small></span>`).join('')
     : '<p class="note">Their crew shows up here once they open the game on the latest version.</p>';
-  el.innerHTML = `<div class="vsTop"><span>Level ${clamp(Number(p.lvl) || 1, 1, MAX_LEVEL)}</span><span>${rate ? `★ ${rate.toFixed(1)}` : 'No reviews yet'}</span><span>${busy} of ${n} bay${n === 1 ? '' : 's'} working</span></div><div class="vsCrew">${crewHtml}</div><p class="vsHint">Look only. Drag to turn the shop.</p>`;
+  el.innerHTML = `<div class="vsTop"><span>${lvlTxt(p.pr, p.lvl)}</span><span>${rate ? `★ ${rate.toFixed(1)}` : 'No reviews yet'}</span><span>${busy} of ${n} bay${n === 1 ? '' : 's'} working</span></div><div class="vsCrew">${crewHtml}</div><p class="vsHint">Look only. Drag to turn the shop.</p>`;
   el.hidden = false;
 }
 async function vsOpen() {
@@ -9871,7 +9902,7 @@ async function boot() {
   S.bays.forEach((_, i) => syncBay(i, false));
   for (let i = S.bays.length; i < 6; i++) syncBay(i, false);
   spawnCrewChars();
-  syncLot(); syncDecor(); updateCurb(); updateBayLabels(); updateSlotLabels(); syncOrderCar(); syncCashPiles(); syncRecepChar(); syncLounge(); syncGuests();
+  syncLot(); syncDecor(); updateCurb(); updateBayLabels(); updateSlotLabels(); syncOrderCar(); syncCashPiles(); syncLounge(); syncGuests();
   bumpHud(); refreshNavDots();
   camState.want.copy(HOME()); camState.target.copy(camState.want);
   $('#loading').classList.add('done'); setTimeout(() => $('#loading').remove(), 600);
@@ -9888,8 +9919,10 @@ async function boot() {
   <button class="row" data-act="prFresh"><span class="mid"><b>Start fresh</b><small>Level 1, one bay, just Dex, cash back to $300.</small></span></button>
   <button class="row" data-act="prKeep"><span class="mid"><b>Keep my run</b><small>Leave everything as it is.</small></span></button></div>`);
   else if (S.stats.jobs === 0 && S.stats.races === 0 && !S.tut && away < 1000) {
+    try { localStorage.setItem(SEEN_VER_KEY, (WHATS_NEW[0] || {}).v || ''); } catch (e) {} // a brand-new player has nothing to catch up on
     modal(`<div class="burst">1</div><h3>Welcome to Lugnut Lane</h3><p>Your aunt left you a one-bay garage, a floor jack, a tire iron, a Plodder 4-Door and one very eager mechanic, Dex. Time to make it the best shop in town.</p><div class="acts"><button class="btn ghost" data-act="howTo">How to play</button><button class="btn" data-act="closeModal">Open the shop</button></div>`);
   }
+  setTimeout(whatsNew, 1200);
   save();
   cloudInit();
   if (/[?&]dbg\b/.test(location.search)) window.LL = { get S() { return S; }, ev: (src) => eval(src) };
@@ -9914,6 +9947,20 @@ async function checkVersion() {
   } catch (e) {}
 }
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
+// a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
+const WHATS_NEW = [
+  { v: '20261217q', items: ['What\'s new list after each update', 'Prestige badge by your level. Tap it', 'Friends rank by prestige, then level', 'Leaderboard: Collection and Most taps', 'Front desk is gone. Its cost came back as cash', 'Worker stats count right, helpers get credit'] },
+  { v: '20261217p', items: ['Fix my level button for old prestige runs', 'Idle workers help busy bays', 'Cleaner menu', 'New car looks: tint, trim, lights, camber', 'Two-tone roofs and 26 paints'] },
+];
+const SEEN_VER_KEY = 'lugnut-lane-seen-ver';
+function whatsNew() {
+  if (NET.visit || ADMIN.on) return;
+  let seen = ''; try { seen = localStorage.getItem(SEEN_VER_KEY) || ''; } catch (e) {}
+  const top = WHATS_NEW[0]; if (!top || seen === top.v) return;
+  const k = WHATS_NEW.findIndex((n) => n.v === seen), list = WHATS_NEW.slice(0, k < 0 ? 2 : Math.max(1, Math.min(k, 3)));
+  try { localStorage.setItem(SEEN_VER_KEY, top.v); } catch (e) {}
+  queueModal(() => modal(`<h3>What's new</h3><div class="wnList">${list.map((n, i) => `${i ? '<div class="wnOld">Last update</div>' : ''}<ul>${n.items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`).join('')}</div><div class="acts"><button class="btn gold" data-act="closeModal">Got it</button></div>`));
+}
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
 workWrapActs();
 boot().catch((e) => { console.error(e); $('#loadTxt').textContent = 'Something went wrong loading the shop. Try reloading.'; });
