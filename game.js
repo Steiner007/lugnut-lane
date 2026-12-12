@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217k';
-import * as RP from './race.js?v=20261217k';
+} from './data.js?v=20261217l';
+import * as RP from './race.js?v=20261217l';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -4110,7 +4110,7 @@ function bindActions(root) {
   });
 }
 function modal(html, { onBind } = {}) {
-  const m = $('#modal'); $('#modalCard').innerHTML = html; m.hidden = false;
+  const m = $('#modal'); $('#modalCard').classList.toggle('stcard', false); $('#modalCard').innerHTML = html; m.hidden = false;
   bindActions($('#modalCard'));
   onBind && onBind($('#modalCard'));
   const card = $('#modalCard'); requestAnimationFrame(() => card.classList.toggle('scrolls', card.scrollHeight > card.clientHeight + 2)); card.onscroll = () => card.classList.add('scrolls');
@@ -5435,8 +5435,23 @@ ACTS.photoShare = async () => {
 };
 // a staff ID photo: the worker's own 3D character, drawn once into a small picture
 const PORTRAIT = new Map(); let portraitR = null;
+const portraitKey = (w) => w.id + '|' + w.model + '|' + (w.hatC || w.color) + '|' + (ASSETS['chr:' + w.model] ? 1 : 0);
+// Lazy portraits for long lists: a cached face shows at once, a new one is drawn one per frame after the list is up, so a tap never waits on a dozen renders.
+const picQ = [];
+function lazyPic(w) {
+  if (PORTRAIT.has(portraitKey(w))) return PORTRAIT.get(portraitKey(w));
+  if (!picQ.some((x) => x.id === w.id)) picQ.push(w);
+  if (picQ.length === 1) requestAnimationFrame(drainPics);
+  return '';
+}
+function drainPics() {
+  const w = picQ.shift(); if (!w) return;
+  const url = portraitOf(w);
+  document.querySelectorAll(`img[data-pid="${CSS.escape(w.id)}"]`).forEach((im) => { im.src = url; im.classList.add('in'); });
+  if (picQ.length) requestAnimationFrame(drainPics);
+}
 function portraitOf(w) {
-  const key = w.id + '|' + w.model + '|' + (w.hatC || w.color) + '|' + (ASSETS['chr:' + w.model] ? 1 : 0);
+  const key = portraitKey(w);
   if (PORTRAIT.has(key)) return PORTRAIT.get(key);
   let url = '';
   try {
@@ -5453,8 +5468,11 @@ function portraitOf(w) {
   } catch (e) { console.warn('portrait', e); }
   PORTRAIT.set(key, url); return url;
 }
-let staffPick = null;
+let staffPick = null, staffTabNow = null;
 function staffModal(tab = 'hire') {
+  const card0 = $('#modalCard'), open = !$('#modal').hidden && card0.querySelector('.staffwin');
+  const q = (sel) => card0.querySelector(sel);
+  const keep = open && staffTabNow === tab ? { b: q('.stBody') ? q('.stBody').scrollTop : 0, c: q('.crewActs') ? q('.crewActs').scrollLeft : 0, t: q('.stbl') ? q('.stbl').scrollLeft : 0, tt: q('.stbl') ? q('.stbl').scrollTop : 0 } : null;
   const full = S.crew.length >= CREW_MAX;
   const seg = `<div class="seg"><button class="${tab === 'hire' ? 'on' : ''}" data-act="staffTab" data-a="hire">Hire${S.apps.length ? ` (${S.apps.length})` : ''}</button><button class="${tab === 'crew' ? 'on' : ''}" data-act="staffTab" data-a="crew">Crew (${S.crew.length})</button><button class="${tab === 'table' ? 'on' : ''}" data-act="staffTab" data-a="table">Stats</button><button class="${tab === 'mgr' ? 'on' : ''} ${mgrOn('staff') || mgrOn('hire') ? 'live' : ''}" data-act="staffTab" data-a="mgr">Managers</button></div>`;
   let body = '';
@@ -5466,15 +5484,18 @@ function staffModal(tab = 'hire') {
   } else {
     if (!S.crew.includes(staffPick)) staffPick = S.crew[0];
     const d = crewDef(staffPick), busy = crewBusy(staffPick), cd = d && d.raceCd > now(), total = wagesTotal();
-    body = `${total ? `<p class="note">Wages $${fmt(total)} a day · next payday in ${fmtT(Math.max(0, (S.pay.last + PAY_EVERY - now()) / 1000))}</p>` : ''}
-    <div class="crewActs">${S.crew.map((id) => { const x = crewDef(id); if (!x) return ''; return `<button class="caRow ${id === staffPick ? 'on' : ''}" data-act="staffSee" data-a="${esc(id)}" style="--rc:${wTier(x).col}"><span class="caName"><b>${x.leg ? '★ ' : ''}${esc(x.name.replace(/ ".*?"/, ''))}</b><small>${tierTag(x)} ${STAFF_TYPES[x.type].name}</small></span>${actTag(id)}</button>`; }).join('')}</div>
+    body = `${total ? `<p class="note">Wages $${fmt(total)} a day · payday in ${fmtT(Math.max(0, (S.pay.last + PAY_EVERY - now()) / 1000))}</p>` : ''}
+    <div class="crewActs">${S.crew.map((id) => { const x = crewDef(id); if (!x) return ''; const pic = lazyPic(x); return `<button class="caChip ${id === staffPick ? 'on' : ''}" data-act="staffSee" data-a="${esc(id)}" style="--rc:${wTier(x).col}"><img data-pid="${esc(id)}" class="${pic ? 'in' : ''}" src="${pic || 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='}" alt="" style="background:${x.color}"><b>${x.leg ? '★ ' : ''}${esc(x.name.split(' ')[0])}</b>${actTag(id)}</button>`; }).join('')}</div>
     ${d ? `<div class="idcard" style="--ic:${STAFF_TYPES[d.type].color || d.color}"><div class="idtop"><span>${esc(cleanBrand(S.brand).name)}</span><span>STAFF ID</span></div>
       <div class="idmain"><img class="idpic" src="${portraitOf(d)}" alt="" style="background:${d.color}"><div class="idinfo"><b>${d.leg ? '★ ' : ''}${esc(d.name)}</b><small>${tierTag(d)} ${STAFF_TYPES[d.type].name} <button class="infob" data-act="statHelp" data-a="${d.type}" aria-label="What the stats do">?</button></small><small>${d.free ? 'Works for a share' : `$${fmt(d.wage)} a day`}</small>${actTag(d.id)}</div></div>
       ${statLine(d, false)}${d.perk !== 'none' && d.v ? `<small class="perk">+${Math.round(d.v * 100)}% ${PERK_TXT[d.perk]}</small>` : ''}<p class="bio">"${esc(d.fact)}"</p></div><button class="btn sm gold ivSee" data-act="idvSee" data-a="${esc(d.id)}">See ${esc(csFirst(d.id))} up close</button>` : ''}
     ${d && d.type !== 'desk' && S.level >= ORDER_LEVEL ? (S.cs.crew === d.id ? `<button class="btn sm ghost" data-act="csSet" data-a="|staff">Bring ${esc(csFirst(d.id))} back from the custom shop</button>` : `<button class="btn sm" data-act="csSet" data-a="${esc(d.id)}|staff" ${busy === 'bay' || busy === 'trip' ? 'disabled' : ''}>Put ${esc(csFirst(d.id))} in the custom shop</button>${busy === 'bay' || busy === 'trip' ? '<p class="note">Free once their current job is done.</p>' : ''}`) : ''}
     ${d && S.crew.length > 1 ? (busy === 'trip' ? `<p class="note">${esc(d.name.split(' ')[0])} is on a road trip. You can let them go when they're back.</p>` : `<button class="btn sm ghost letgo" data-act="fireAsk" data-a="${esc(d.id)}">Let ${esc(d.name.split(' ')[0])} go</button>`) : ''}`;
   }
-  modal(`<div class="staffwin"><h3>Staff</h3>${seg}${body}<div class="acts"><button class="btn" data-act="closeModal">Done</button></div></div>`, { onBind: (el) => { const sel = el.querySelector('#staffSel'); if (sel) sel.onchange = () => { staffPick = sel.value; AU.click(); staffModal('crew'); }; } });
+  modal(`<div class="staffwin"><h3>Staff</h3>${seg}<div class="stBody t-${tab}">${body}</div><div class="acts"><button class="btn" data-act="closeModal">Done</button></div></div>`, { onBind: (el) => { const sel = el.querySelector('#staffSel'); if (sel) sel.onchange = () => { staffPick = sel.value; AU.click(); staffModal('crew'); }; } });
+  card0.classList.add('stcard'); staffTabNow = tab;
+  if (keep) { if (q('.stBody')) q('.stBody').scrollTop = keep.b; if (q('.crewActs')) q('.crewActs').scrollLeft = keep.c; if (q('.stbl')) { q('.stbl').scrollLeft = keep.t; q('.stbl').scrollTop = keep.tt; } }
+  else if (tab === 'crew') { const on = q('.caChip.on'), row = q('.crewActs'); if (on && row) row.scrollLeft = Math.max(0, on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2); }
   setNav(sceneTab());
 }
 ACTS.staffTab = (t) => { AU.click(); staffModal(t); };
@@ -5520,7 +5541,7 @@ ACTS.statHelp = (type) => {
 };
 ACTS.staffBack = (t) => staffModal(t === 'table' ? 'table' : 'crew');
 ACTS.tblSort = (k) => { if (!TBL_COLS.some((c) => c[0] === k)) return; tblSort = tblSort.k === k ? { k, dir: -tblSort.dir } : { k, dir: k === 'name' || k === 'type' ? 1 : -1 }; AU.click(); staffModal('table'); };
-ACTS.staffSee = (id) => { if (!S.crew.includes(id)) return; staffPick = id; AU.click(); staffModal('crew'); };
+ACTS.staffSee = (id) => { if (!S.crew.includes(id)) return; staffPick = id; AU.click(); staffModal('crew'); const r = $('#modalCard .crewActs'), on = $('#modalCard .caChip.on'); if (r && on && (on.offsetLeft - r.offsetLeft < r.scrollLeft || on.offsetLeft - r.offsetLeft + on.offsetWidth > r.scrollLeft + r.clientWidth)) r.scrollTo({ left: Math.max(0, on.offsetLeft - r.offsetLeft - (r.clientWidth - on.offsetWidth) / 2), behavior: 'smooth' }); const b = $('#modalCard .stBody'), c = $('#modalCard .idcard'); if (b && c) { const top = c.offsetTop - b.offsetTop, need = top + c.offsetHeight - b.clientHeight + 10, cap = top - (r ? r.offsetHeight : 0) - 4, to = Math.max(0, Math.min(need, cap)); if (Math.abs(to - b.scrollTop) > 24 && (need > b.scrollTop || cap < b.scrollTop)) b.scrollTo({ top: to, behavior: 'smooth' }); } };
 const HIRE_N = 3;
 const APP_ROUND = 2 * 3600e3;
 const appRound = () => APP_ROUND / (deskScout() >= 0 || mgrOn('hire') ? 1.33 : 1);
@@ -5532,7 +5553,7 @@ function newApps(t) { // the whole desk turns over: everyone waiting leaves and 
 }
 function hireTimer() {
   const full = S.crew.length >= CREW_MAX, left = fmtT(Math.max(60, (S.appNext - now()) / 1000));
-  return `<div class="hireTimer"><span><small>New applicants in</small><b>${left}</b></span><span class="hireRe"><small>New faces now</small><button class="btn sm gold" data-act="appReroll" data-a="cash" ${full ? 'disabled' : ''}><span class="tag c">${fmt(rerollCash())}</span></button><button class="btn sm" data-act="appReroll" data-a="gems" ${full ? 'disabled' : ''}><span class="tag g">${REROLL_GEMS}</span></button></span></div>`;
+  return `<div class="hireTimer"><span><small>New applicants in</small><b>${left}</b></span><span class="hireRe"><small>New faces now</small><span class="rr"><button class="btn sm gold" data-act="appReroll" data-a="cash" ${full ? 'disabled' : ''}><span class="tag c">${fmt(rerollCash())}</span></button><button class="btn sm" data-act="appReroll" data-a="gems" ${full ? 'disabled' : ''}><span class="tag g">${REROLL_GEMS}</span></button></span></span></div>`;
 }
 ACTS.appReroll = (how) => {
   if (S.crew.length >= CREW_MAX) return;

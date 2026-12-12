@@ -1105,3 +1105,28 @@ body.vshop #ovBtn,body.vshop #rotBtn,body.vshop #labels,body.vshop #hint,body.vs
 #vsCard .vsW small{font-size:10px;opacity:.7;white-space:nowrap}
 #vsCard .vsHint{margin:6px 0 0;font-size:11px;opacity:.6;text-align:center}
 #vsCard .note{grid-column:1/-1;margin:2px 0}
+
+/* Staff window: one steady size on every tab, one scroll area, Done always in view */
+#modal .card.stcard{height:min(76vh,600px);max-height:none;display:flex;flex-direction:column;overflow:hidden;padding-bottom:12px}
+.stcard .staffwin{display:flex;flex-direction:column;flex:1;min-height:0}
+.stcard .staffwin .seg{flex:none}
+.stcard .stBody{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;margin:0 -8px;padding:2px 8px 8px}
+.stcard .staffwin>.acts{flex:none;margin-top:8px;padding-top:8px;border-top:2px solid rgba(31,38,51,.08)}
+.stcard .stBody.t-table{display:flex;flex-direction:column;overflow:hidden}
+.stcard .stBody.t-table>*{flex:none}
+.stcard .stBody.t-table .stbl{flex:1 1 auto;min-height:150px;max-height:none}
+.stcard .crewActs{flex-direction:row;gap:7px;overflow-x:auto;overflow-y:hidden;max-height:none;padding:3px 2px 8px;margin:0 -2px 6px;scroll-snap-type:x proximity;scrollbar-width:none;overscroll-behavior-x:contain}
+.stcard .crewActs::-webkit-scrollbar{display:none}
+.caChip{flex:none;width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;background:#fff;border:2px solid #d5dae2;border-top:5px solid var(--rc,#9aa3ad);border-radius:12px;padding:5px 3px 6px;font:inherit;color:#1f2633;scroll-snap-align:start;cursor:pointer;transition:transform .12s,box-shadow .12s;-webkit-tap-highlight-color:transparent}
+.caChip:active{transform:scale(.95)}
+.caChip img{width:48px;height:54px;border-radius:9px;object-fit:cover;border:2px solid #1f2633;opacity:.35;transition:opacity .2s}
+.caChip img.in{opacity:1}
+.caChip b{font-size:12px;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.caChip .actTag{font-size:9px;padding:1px 5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0}
+.caChip.on{border-color:#1f2633;box-shadow:0 3px 0 #1f2633;background:#fffbe8;transform:translateY(-1px)}
+.stcard .idcard{margin-bottom:8px}
+.hireTimer>span:first-child{flex:1;min-width:0}
+.hireTimer .hireRe{flex-direction:column;align-items:flex-end;gap:3px}.hireTimer .hireRe small{max-width:none;white-space:nowrap}
+.hireTimer .rr{display:flex;gap:6px}
+.stcard .crewActs{position:sticky;top:-2px;z-index:3;background:linear-gradient(180deg,#fffdf6 85%,rgba(255,253,246,0));padding-top:5px}
+.idcard .idinfo small .infob{vertical-align:middle;margin-left:2px}
