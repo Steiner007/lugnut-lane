@@ -1183,3 +1183,4 @@ body.vshop #ovBtn,body.vshop #rotBtn,body.vshop #labels,body.vshop #hint,body.vs
 .blCmatch{padding:5px 10px;margin:2px 0 8px}.blCmatch b{font-size:15px}
 .tav img{width:100%;height:100%;object-fit:cover;object-position:50% 8%;transform:scale(1.5);transform-origin:50% 12%;border-radius:inherit}
 .tav{overflow:hidden}
+.opts .opt .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px;box-shadow:0 0 0 1.5px rgba(0,0,0,.25)}

@@ -66,7 +66,7 @@ export const CARS = [
 
 export const CUSTOMER_MODELS = ['sedan', 'taxi', 'hatchback-sports', 'van', 'suv', 'sedan-sports', 'suv-luxury', 'truck', 'delivery', 'police'];
 
-export const PAINTS = ['#e84a3c', '#ff8a2b', '#ffc21a', '#3fae49', '#1fd1b2', '#5b8def', '#2d3a8c', '#8b5cf6', '#ff5fa2', '#f5f5f5', '#9aa3ad', '#1b1d22', '#7a4b2a', '#c9a227'];
+export const PAINTS = ['#e84a3c', '#b3001b', '#ff8a2b', '#ffc21a', '#e8e15a', '#a6e22e', '#3fae49', '#1f6b3a', '#1fd1b2', '#5bc8f5', '#5b8def', '#2d3a8c', '#14213d', '#8b5cf6', '#4b1d6b', '#ff5fa2', '#ffb3c7', '#f5f5f5', '#e9dfc7', '#9aa3ad', '#4a4f57', '#1b1d22', '#7a4b2a', '#c9a227', '#6b8e23', '#ff4f00'];
 export const PAINT_NAMES = { '#e84a3c': 'Red', '#ff8a2b': 'Orange', '#ffc21a': 'Yellow', '#3fae49': 'Green', '#1fd1b2': 'Teal', '#5b8def': 'Sky blue', '#2d3a8c': 'Navy', '#8b5cf6': 'Purple', '#ff5fa2': 'Pink', '#f5f5f5': 'White', '#9aa3ad': 'Silver', '#1b1d22': 'Black', '#7a4b2a': 'Brown', '#c9a227': 'Gold' };
 export const GLOWS = ['#22e3ff', '#ff3df2', '#44ff6a', '#ffcf3d', '#ff4a3d', '#8f6bff'];
 export const RL_GLOWS = ['#ff1f3d', '#f4f1ff']; // Redline exclusive underglow
@@ -102,7 +102,17 @@ export const PARTS = {
 };
 export const PART_COLORS = [{ id: 'body', name: 'Body color' }, { id: '#1b1d22', name: 'Carbon' }, { id: '#f5f5f5', name: 'White' }, { id: '#ffc21a', name: 'Yellow' }, { id: '#e84a3c', name: 'Red' }, { id: '#d8f0ff', name: 'Chrome' }];
 export const SMOKES = ['#d9dde4', '#ff5a5a', '#5ab4ff', '#7dff8a', '#ffd84a', '#c27dff', '#ff8ad8'];
-export const COSMETIC_COST = { paint: 150, glow: 800, ride: 300, rims: 400, wsz: 350, custom: 400, stripe: 150, partCol: 200, smoke: 500, plate: 100 };
+export const COSMETIC_COST = { paint: 150, glow: 800, ride: 300, rims: 400, wsz: 350, custom: 400, stripe: 150, partCol: 200, smoke: 500, plate: 100, tint: 250, trim: 250, hl: 150, tl: 150, camber: 300, roofTone: 300 };
+// more ways to make a car yours (Dec 12): window tint, trim, light colors, wheel camber and a two-tone roof
+export const TINTS = [
+  { id: 'stock', name: 'Stock' }, { id: 'light', name: 'Light smoke', c: '#5c6270' }, { id: 'dark', name: 'Dark', c: '#2c2f36' }, { id: 'limo', name: 'Limo', c: '#111216' },
+  { id: 'blue', name: 'Blue mirror', c: '#3d6fb8' }, { id: 'green', name: 'Green', c: '#2f6e58' }, { id: 'gold', name: 'Gold mirror', c: '#a8862e' }, { id: 'rose', name: 'Rose', c: '#8a3048' },
+];
+export const TRIMS = [{ id: 'stock', name: 'Stock gray' }, { id: 'black', name: 'Blacked out', c: '#25272d' }, { id: 'body', name: 'Body color', c: 'body' }, { id: 'gold', name: 'Gold', c: '#d6a838' }, { id: 'white', name: 'White', c: '#f2f2f2' }, { id: 'red', name: 'Red', c: '#d32f2f' }];
+export const HEADLIGHTS = [{ id: 'stock', name: 'Warm' }, { id: 'white', name: 'Bright white', c: '#f4f7ff' }, { id: 'blue', name: 'Ice blue', c: '#9fd0ff' }, { id: 'purple', name: 'Purple', c: '#c9a3ff' }, { id: 'smoke', name: 'Smoked', c: '#6c7380' }];
+export const TAILS = [{ id: 'stock', name: 'Red' }, { id: 'smoke', name: 'Smoked', c: '#4a3236' }, { id: 'clear', name: 'Clear', c: '#f1e6e6' }, { id: 'blue', name: 'Blue', c: '#4d7dff' }, { id: 'amber', name: 'Amber', c: '#ff9a1f' }];
+export const CAMBERS = [{ id: 'stock', name: 'Straight', a: 0 }, { id: 'mild', name: 'Mild', a: 0.05 }, { id: 'stance', name: 'Stanced', a: 0.1 }, { id: 'max', name: 'Max camber', a: 0.17 }];
+export const ROOF_TONES = ['#1b1d22', '#f5f5f5', '#9aa3ad', '#e84a3c', '#ffc21a', '#2d3a8c', '#1fd1b2', '#ff5fa2'];
 
 // Performance upgrades: max level and cost factor
 export const UPGRADES = [

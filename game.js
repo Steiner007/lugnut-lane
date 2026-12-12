@@ -9,10 +9,10 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
-  CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
+  CREW, PERK_TXT, TRIPS, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217o';
-import * as RP from './race.js?v=20261217o';
+} from './data.js?v=20261217p';
+import * as RP from './race.js?v=20261217p';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -248,6 +248,7 @@ function sanitize(s) {
   s.cars = Array.isArray(s.cars) ? s.cars.filter((c) => c && carDef(c.id)) : [];
   if (!s.cars.length) s.cars = f.cars;
   for (const c of s.cars) for (const k of ['eng', 'tires', 'gear', 'nitro']) c[k] = clamp(Math.floor(num(c[k], 0)), 0, 5);
+  for (const c of s.cars) { for (const [k, L] of [['tint', TINTS], ['trim', TRIMS], ['hl', HEADLIGHTS], ['tl', TAILS], ['camber', CAMBERS]]) if (c[k] !== undefined && !L.some((x) => x.id === c[k])) delete c[k]; if (c.roofTone !== undefined && !ROOF_TONES.includes(c.roofTone)) delete c.roofTone; }
   for (const c of s.cars) { if (c.num !== undefined) { const nn = Math.floor(Number(c.num)); if (nn >= 0 && nn <= 99) c.num = nn; else delete c.num; } for (const k of ['hoodCol', 'decalCol']) if (c[k] !== undefined && !/^#[0-9a-f]{6}$/i.test(c[k])) delete c[k];
     if (!WHEEL_SIZES.some((w) => w.id === c.wsz) || c.wsz === 'stock') delete c.wsz; if (c.built) c.built = 1; else delete c.built; }
   s.build = bldClean(s.build);
@@ -898,8 +899,22 @@ function paintInfo(model) {
   return info;
 }
 const paintTexCache = new Map();
-function paintTexture(model, hex) {
-  const key = model + hex;
+// the Kenney cars share one color sheet: glass, chrome trim, headlights and tail lights each sit in their own cell
+const LOOK_CELLS = { tint: [[1, 3], TINTS], trim: [[11, 3], TRIMS], hl: [[3, 3], HEADLIGHTS], tl: [[5, 3], TAILS] };
+const lookKey = (o) => ['tint', 'trim', 'hl', 'tl'].map((k) => (o[k] && o[k] !== 'stock' ? k + ':' + o[k] : '')).filter(Boolean).join(',');
+function lookCells(ctx, info, paint, ex) {
+  for (const part of ex.split(',')) {
+    const [k, id] = part.split(':'), L = LOOK_CELLS[k]; if (!L) continue;
+    const def = L[1].find((x) => x.id === id); if (!def || !def.c) continue;
+    const col = new THREE.Color(def.c === 'body' ? paint : def.c), [cc, rr] = L[0];
+    const im = ctx.getImageData(cc * info.cw, rr * info.ch, info.cw, info.ch), dd = im.data;
+    let avg = 0; for (let i = 0; i < dd.length; i += 4) avg += dd[i] * 0.3 + dd[i + 1] * 0.59 + dd[i + 2] * 0.11; avg = avg / (dd.length / 4) || 1;
+    for (let i = 0; i < dd.length; i += 4) { const l = clamp((dd[i] * 0.3 + dd[i + 1] * 0.59 + dd[i + 2] * 0.11) / avg, 0.6, 1.4); dd[i] = clamp(col.r * 255 * l, 0, 255); dd[i + 1] = clamp(col.g * 255 * l, 0, 255); dd[i + 2] = clamp(col.b * 255 * l, 0, 255); }
+    ctx.putImageData(im, cc * info.cw, rr * info.ch);
+  }
+}
+function paintTexture(model, hex, ex = '') {
+  const key = model + hex + ex;
   if (paintTexCache.has(key)) return paintTexCache.get(key);
   const info = paintInfo(model);
   const cv = document.createElement('canvas'); cv.width = info.cv.width; cv.height = info.cv.height;
@@ -914,6 +929,7 @@ function paintTexture(model, hex) {
     }
     ctx.putImageData(im, cc * info.cw, info.row * info.ch);
   }
+  if (ex) lookCells(ctx, info, hex, ex);
   const t = new THREE.CanvasTexture(cv); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace;
   t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4;
   paintTexCache.set(key, t);
@@ -936,11 +952,11 @@ function finishTex(model, f) {
   const t = new THREE.CanvasTexture(cv); t.flipY = false; t.magFilter = THREE.NearestFilter;
   finishTexCache.set(key, t); return t;
 }
-function bodyMaterial(model, hex, finish = 'gloss') {
-  const hi = GFX.level !== 'low', key = model + hex + finish + hi;
+function bodyMaterial(model, hex, finish = 'gloss', ex = '') {
+  const hi = GFX.level !== 'low', key = model + hex + finish + hi + ex;
   if (!bodyMatCache.has(key)) {
     const f = finishDef(finish), ft = finishTex(model, f);
-    const base = { map: paintTexture(model, hex), roughness: 1, metalness: 1, roughnessMap: ft, metalnessMap: ft, side: THREE.DoubleSide };
+    const base = { map: paintTexture(model, hex, ex), roughness: 1, metalness: 1, roughnessMap: ft, metalnessMap: ft, side: THREE.DoubleSide };
     let m;
     if (hi) {
       m = new THREE.MeshPhysicalMaterial({ ...base, clearcoat: f.cc, clearcoatRoughness: 0.08, clearcoatMap: ft });
@@ -989,7 +1005,7 @@ const _offMats = new WeakMap();
 function offsetMat(m) { let o = _offMats.get(m); if (!o) { o = m.clone(); o.polygonOffset = true; o.polygonOffsetFactor = -1; o.polygonOffsetUnits = -2; _offMats.set(m, o); } return o; }
 function styleCar(car, o) {
   const paint = o.paint || '#5b8def';
-  const bm = bodyMaterial(car.model, paint, o.finish || 'gloss');
+  const bm = bodyMaterial(car.model, paint, o.finish || 'gloss', lookKey(o));
   // parts that sit flush against the body (the garbage truck's bin and arm) get a depth nudge so they don't flicker
   const bmo = /trash|arm/.test(car.bodyParts.map((p) => p.name).join(' ')) ? offsetMat(bm) : bm;
   car.bodyParts.forEach((p) => { const mm = /^(trash|arm)$/.test(p.name) ? bmo : bm; p.traverse((m) => { if (m.isMesh) m.material = mm; }); });
@@ -999,9 +1015,11 @@ function styleCar(car, o) {
   const ride = RIDES.find((r) => r.id === (o.ride || 'stock')) || RIDES[1];
   const ws = (ride.id === 'lifted' ? 1.22 : 1) * ((WHEEL_SIZES.find((x) => x.id === o.wsz) || {}).s || 1); // wheel size and ride height both scale the wheels
   car.wheels.forEach((w) => { w.scale.copy(w.userData.s0).multiplyScalar(ws); w.position.y = w.userData.y0 * ws; });
+  { const ca = (CAMBERS.find((x) => x.id === o.camber) || CAMBERS[0]).a; // tops of the wheels lean in
+    car.wheels.forEach((w) => { w.rotation.order = 'ZYX'; w.userData.cz = (w.position.x > 0 ? 1 : -1) * ca; w.rotation.z = w.userData.cz; }); }
   const lift = ride.y + (car.wheels[0] ? car.wheels[0].userData.y0 * (ws - 1) : 0);
   car.bodyParts.forEach((p) => { p.position.y = p.userData.y0 + lift; });
-  const pk = [o.paint, o.livery, o.stripeCol, o.spoiler, o.spoilerCol, o.roof, o.roofCol, o.exhaust, o.bumper, o.bumperCol, o.plate, o.hood, o.hoodCol, o.decal, o.decalCol, o.num, o.lights].join('|');
+  const pk = [o.paint, o.livery, o.stripeCol, o.spoiler, o.spoilerCol, o.roof, o.roofCol, o.exhaust, o.bumper, o.bumperCol, o.plate, o.hood, o.hoodCol, o.decal, o.decalCol, o.num, o.lights, o.roofTone].join('|');
   if (car.partsKey !== pk) { car.partsKey = pk; try { buildParts(car, o); } catch (e) { console.warn('parts', e); } }
   if (car.parts) car.parts.position.y = lift;
   if (o.glow) {
@@ -1061,6 +1079,16 @@ function stripeGeo(s, x, w, z0 = -Infinity, z1 = Infinity) {
   });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
+function roofGeo(s) {
+  const z0 = s.roofZ0 - 0.04, z1 = s.roofZ1 + 0.04, NX = 8, NZ = 10, pos = [], idx = [];
+  for (let j = 0; j <= NZ; j++) {
+    const z = z0 + (z1 - z0) * j / NZ, yc = s.topAt(0, z) ?? s.roofY; let xr = 0.05; // how far out the roof itself goes at this point, so the skin never drapes over the windows
+    for (let x = 0.05; x < s.W * 0.5; x += 0.02) { const y = s.topAt(x, z); if (y === null || y < yc - 0.06) break; xr = x; }
+    for (let i = 0; i <= NX; i++) { const x = -xr + 2 * xr * i / NX; const y = s.topAt(x, z); pos.push(x, (y === null ? yc : y) + 0.01, z); }
+  }
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i, b = a + 1, c = a + NX + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
 function sideStripeGeo(s, sideSign, y, h) {
   const pos = [], idx = []; let n = 0;
   s.zs.forEach((z, i) => {
@@ -1112,13 +1140,15 @@ function decalGeo(s, sideSign, y, h, z0, z1) {
 }
 function buildParts(car, o) {
   if (car.parts) { car.holder.remove(car.parts); car.parts.traverse((m) => { if (m.isMesh && m.geometry) { m.geometry.dispose(); if (m.userData.own) m.material.dispose(); } }); car.parts = null; }
-  const want = ['livery', 'spoiler', 'roof', 'exhaust', 'bumper', 'hood', 'decal', 'lights'].some((k) => o[k] && o[k] !== 'none') || o.plate;
+  const want = ['livery', 'spoiler', 'roof', 'exhaust', 'bumper', 'hood', 'decal', 'lights'].some((k) => o[k] && o[k] !== 'none') || o.plate || o.roofTone;
   if (!want) return;
   const s = carShape(car.model), grp = new THREE.Group(); car.parts = grp; car.holder.add(grp);
   const paint = o.paint || '#5b8def', pc = (k) => (o[k] && o[k] !== 'body' ? o[k] : paint);
   const add = (geo, mat, x, y, z, own = false) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.userData.own = own; grp.add(m); return m; };
   const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
   const W = s.W, L = s.L, bx = s.box;
+  // two-tone roof: a painted skin that follows the roof's curve side to side and front to back
+  if (o.roofTone) { const g = roofGeo(s); if (g) add(g, new THREE.MeshStandardMaterial({ color: o.roofTone, roughness: 0.35, metalness: 0.1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }), 0, 0, 0, true); }
   // liveries
   const sm = new THREE.MeshStandardMaterial({ color: o.stripeCol || '#f5f5f5', roughness: 0.4, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
   if (o.livery === 'twin') { for (const x of [-W * 0.11, W * 0.11]) add(stripeGeo(s, x, W * 0.12), sm, 0, 0, 0, true); }
@@ -2583,7 +2613,7 @@ function startGag(B, i, ch, car, lift) {
 }
 function endGag(B, ch, car) {
   ch.obj.scale.setScalar(ch.sc || ch.s0 || 1); ch.obj.rotation.z = 0; if (B.gag.home) ch.obj.position.copy(B.gag.home);
-  const w = car && car.swapWheel; if (w) { w.position.x = w.userData.x1; w.rotation.z = 0; w.position.y = w.userData.y1 != null ? w.userData.y1 : w.position.y; }
+  const w = car && car.swapWheel; if (w) { w.position.x = w.userData.x1; w.rotation.z = w.userData.cz || 0; w.position.y = w.userData.y1 != null ? w.userData.y1 : w.position.y; }
   B.gag = null; ch.play('interact-right');
 }
 function runGag(B, ch, car, dt) {
@@ -2802,11 +2832,13 @@ function takeCrew(id) {
 let autoHelpT = 0;
 function autoHelpTick() {
   if (!S || !S.bays) return;
-  // only workers with no bay of their own lend a hand, so no bay is left standing open (Dec 12)
-  const pool = S.crew.filter((id) => bayOf(id) < 0 && !crewBusy(id) && !isDeskCrew(id) && (crewDef(id) || {}).type !== 'desk' && !((crewDef(id) || {}).raceCd > now()) && !(RACE.active && S.driver === id));
+  // workers with no bay of their own, and workers whose own bay has no car, lend a hand; a car pulling into their bay calls them straight back (Dec 12)
+  const pool = S.crew.filter((id) => { const bi = bayOf(id); return bi < 0 || !S.bays[bi].job; }).filter((id) => !crewBusy(id) && !isDeskCrew(id) && (crewDef(id) || {}).type !== 'desk' && !((crewDef(id) || {}).raceCd > now()) && !(RACE.active && S.driver === id));
   if (!pool.length) return;
-  S.bays.forEach((b, i) => {
-    const j = b.job; if (!j || !j.crew || j.diy !== undefined) return;
+  // spread the spare hands: bays with the fewest helpers and the most time left go first
+  const order = S.bays.map((b, i) => i).filter((i) => S.bays[i].job).sort((a, z) => ((S.bays[a].job.helpers || []).length - (S.bays[z].job.helpers || []).length) || (S.bays[z].job.end - S.bays[a].job.end));
+  order.forEach((i) => {
+    const b = S.bays[i], j = b.job; if (!j || !j.crew || j.diy !== undefined) return;
     const job = jobById(j.id); if (!job) return;
     const sk = jobSkill(job), on = j.helpers || (j.helpers = []), rem = j.end - now();
     if (rem < 8000 || on.length >= sk.help) return;
@@ -3447,7 +3479,7 @@ function sendCrewHome(id) {
 /* ------------------------------------------------------------------ lot (owned cars) */
 const lotCars = new Map(); // uid -> {car, key}
 const lotLabels = new Map();
-function lotKey(c) { return [c.id, c.paint, c.glow, c.ride, c.rims, c.wsz, c.hood, c.hoodCol, c.decal, c.decalCol, c.num, c.lights, c.finish, c.livery, c.stripeCol, c.spoiler, c.spoilerCol, c.roof, c.roofCol, c.exhaust, c.bumper, c.bumperCol, c.plate].join('|'); }
+function lotKey(c) { return [c.id, c.paint, c.glow, c.ride, c.rims, c.wsz, c.hood, c.hoodCol, c.decal, c.decalCol, c.num, c.lights, c.finish, c.livery, c.stripeCol, c.spoiler, c.spoilerCol, c.roof, c.roofCol, c.exhaust, c.bumper, c.bumperCol, c.plate, c.finish, c.tint, c.trim, c.hl, c.tl, c.camber, c.roofTone].join('|'); }
 function restyleAllCars() { for (const [uid, e] of lotCars) { const c = S.cars.find((x) => x.uid === uid); if (c) styleCar(e.car, c); } }
 function syncLot() {
   if (NET.visit) return;
@@ -4819,6 +4851,8 @@ function carsView(tab) {
       <div class="sec">Ride height <span class="tag c">${cs.ride}</span></div><div class="opts">${RIDES.map((r) => `<button class="opt ${c.ride === r.id ? 'on' : ''}" data-act="cos" data-a="ride" data-b="${r.id}">${r.name}</button>`).join('')}</div>
       <div class="sec">Rims <span class="tag c">${cs.rims}</span></div><div class="opts">${RIMS.filter((r) => !r.rl || c.rims === r.id || rlHas('rim:' + r.id)).map((r) => `<button class="opt ${c.rims === r.id ? 'on' : ''} ${r.rl ? 'rlx' : ''}" data-act="cos" data-a="rims" data-b="${r.id}">${r.name}</button>`).join('')}</div>
       <div class="sec">Wheel size <span class="tag c">${cs.wsz}</span></div><div class="opts">${WHEEL_SIZES.map((r) => `<button class="opt ${(c.wsz || 'stock') === r.id ? 'on' : ''}" data-act="cos" data-a="wsz" data-b="${r.id}">${r.name}</button>`).join('')}</div>
+      <div class="sec">Two-tone roof <span class="tag c">${cs.roofTone}</span></div><div class="swatches"><button class="sw none ${!c.roofTone ? 'on' : ''}" data-act="look" data-a="roofTone" data-b="" aria-label="Roof in body color"></button>${ROOF_TONES.map((p) => `<button class="sw ${c.roofTone === p ? 'on' : ''}" style="background:${p}" data-act="look" data-a="roofTone" data-b="${p}" aria-label="Roof ${p}"></button>`).join('')}</div>
+      ${[['tint', 'Window tint', TINTS], ['trim', 'Bumpers and trim', TRIMS], ['hl', 'Headlights', HEADLIGHTS], ['tl', 'Tail lights', TAILS], ['camber', 'Camber', CAMBERS]].map(([k, t, L]) => `<div class="sec">${t} <span class="tag c">${cs[k]}</span></div><div class="opts">${L.map((x) => `<button class="opt ${(c[k] || 'stock') === x.id ? 'on' : ''}" data-act="look" data-a="${k}" data-b="${x.id}">${x.c && x.c !== 'body' ? `<i class="dot" style="background:${x.c}"></i>` : ''}${x.name}</button>`).join('')}</div>`).join('')}
       <div class="sec">Tire smoke <span class="tag c">${cs.smoke}</span></div><div class="swatches">${SMOKES.map((p) => `<button class="sw smk ${(c.smoke || SMOKES[0]) === p ? 'on' : ''}" style="background:${p}" data-act="smoke" data-a="${p}" aria-label="Smoke ${p}"></button>`).join('')}</div>
       `;
   }
@@ -5289,6 +5323,14 @@ ACTS.cos = (kind, val) => {
   if (kind === 'glow' && RL_GLOWS.includes(val) && !rlHas('glow:' + val)) return;
   if (kind === 'glow' && !val) { c.glow = null; syncLot(); renderSheet(); saveSoon(); return; }
   pvStart(c, { [kind]: val || null }, COSMETIC_COST[kind], { paint: 'New paint', rims: 'New rims', ride: 'New ride height', glow: 'Underglow', wsz: 'New wheel size' }[kind] || 'New look');
+};
+ACTS.look = (kind, val) => {
+  const c = S.cars.find((x) => x.uid === carSel); if (!c) return;
+  const L = { tint: TINTS, trim: TRIMS, hl: HEADLIGHTS, tl: TAILS, camber: CAMBERS }[kind];
+  if (kind === 'roofTone') { if (val && !ROOF_TONES.includes(val)) return; if ((c.roofTone || '') === (val || '')) return; pvStart(c, { roofTone: val || undefined }, val ? COSMETIC_COST.roofTone : 0, val ? 'Two-tone roof' : 'Roof back to body color'); return; }
+  if (!L || !L.some((x) => x.id === val) || (c[kind] || 'stock') === val) return;
+  const def = L.find((x) => x.id === val);
+  pvStart(c, { [kind]: val === 'stock' ? undefined : val }, val === 'stock' ? 0 : COSMETIC_COST[kind], { tint: 'Window tint', trim: 'Trim', hl: 'Headlights', tl: 'Tail lights', camber: 'Camber' }[kind] + ': ' + def.name);
 };
 ACTS.upg = (id) => {
   const c = S.cars.find((x) => x.uid === carSel), u = UPGRADES.find((x) => x.id === id);
@@ -6576,6 +6618,17 @@ ACTS.prFresh = () => {
   save(); noSave = true; location.reload();
 };
 ACTS.prKeep = () => { S.prV = 2; save(); closeModal(); };
+// the lowest level that still opens every bay you own
+const bayLevel = (n) => { let lv = 1; for (let i = 1; i < n; i++) { const p = BAY_PRICES[Math.min(i, BAY_PRICES.length - 1)]; if (p && p.l) lv = Math.max(lv, p.l); } return lv; };
+// a move made before moves started over: keep your bays and crew, drop to the level those bays need, and start the rest over like a move does
+ACTS.prFix = () => {
+  if (!(S.moves > 0) || S.prV === 2) return;
+  const lv = bayLevel(S.bays.length), r = prestigeReset();
+  if (S.cs && S.cs.crew) S.cs.crew = null;
+  Object.assign(S, { prV: 2, level: lv, xp: 0, coins: Math.min(S.coins, 300), upg: r.upg, wz: 0, garage: 0, lounge: r.lounge, recep: r.recep, decor: [], style: undefined, ads: {}, wUp: 0,
+    order: null, orderNext: r.orderNext, cs: r.cs, build: r.build, curb: [], nextCurb: r.nextCurb });
+  save(); noSave = true; location.reload();
+};
 function cutLayer() { let el = $('#cut'); if (!el) { el = document.createElement('div'); el.id = 'cut'; document.body.appendChild(el); } el.hidden = false; return el; }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function runAuction(cars) {
@@ -7767,10 +7820,10 @@ $('#goalBtn').onclick = () => { AU.init(); AU.click(); openGoals(); };
 $('#menuBtn').onclick = () => {
   AU.init(); AU.click();
   modal(`<h3>Lugnut Lane</h3><p>Level ${S.level} · ${S.stats.jobs} jobs done · $${fmt(S.stats.earned)} earned${S.minis ? ` · ${S.minis} mini car${S.minis === 1 ? '' : 's'} found` : ''}</p>
-  <div class="acts menuSw"><button class="btn ghost sm" data-act="toggleMute">Sound ${S.muted ? 'off' : 'on'}</button><button class="btn ghost sm" data-act="toggleVoice">Voices ${S.voice === false ? 'off' : 'on'}</button><button class="btn ghost sm" data-act="gfx">${GFX.level === 'low' ? 'Detail low' : 'Detail high'}</button>${SNOW.season ? `<button class="btn ghost sm" data-act="snow">Snow ${SNOW.pref}</button>` : ''}</div>
+  <div class="acts menuSw"><button class="btn ghost sm" data-act="toggleMute">Sound ${S.muted ? 'off' : 'on'}</button><button class="btn ghost sm" data-act="toggleVoice">Voices ${S.voice === false ? 'off' : 'on'}</button><button class="btn ghost sm" data-act="gfx">${GFX.level === 'low' ? 'Detail low' : 'Detail high'}</button></div>
   <label class="musicSl">🎵 Shop music<input type="range" min="0" max="100" step="5" value="${Math.round(MUSIC.level() * 100)}" data-music><small>${MUSIC.level() ? Math.round(MUSIC.level() * 100) + '%' : 'Off'}</small></label>
   <label class="musicSl">🔊 Sound effects<input type="range" min="0" max="100" step="5" value="${Math.round((Number.isFinite(S.sfx) ? S.sfx : 1) * 100)}" data-sfx><small>${S.sfx === 0 ? 'Off' : Math.round((Number.isFinite(S.sfx) ? S.sfx : 1) * 100) + '%'}</small></label>
-  <div class="acts" style="flex-direction:column"><button class="btn ghost wide" data-act="howTo">How to play</button><button class="btn ghost wide" data-act="backup">Back up or move my save</button>${window.LUGNUT_NET ? `<button class="btn ghost wide" data-act="myName">My name for friends</button>` : ''}<button class="btn ghost wide" data-act="credits">Credits</button><button class="btn red wide" data-act="resetAsk">Start over</button><button class="btn wide" data-act="closeModal">Done</button></div>`);
+  <div class="acts" style="flex-direction:column"><button class="btn ghost wide" data-act="howTo">How to play</button>${window.LUGNUT_NET ? `<button class="btn ghost wide" data-act="myName">My name for friends</button>` : ''}<button class="btn red wide" data-act="resetAsk">Start over</button><button class="btn wide" data-act="closeModal">Done</button></div>`);
 };
 $('#lvl').onclick = () => { if (adminTap()) return; AU.init(); AU.click(); const need = xpNeed(S.level); const next = unlocksAt(S.level + 1); modal(`<div class="burst">${S.level}</div><h3>Level ${S.level}</h3><p>${S.level >= MAX_LEVEL ? 'Max level. Legend status.' : `${fmt(need - S.xp)} XP to level ${S.level + 1}`}</p>${next.length ? `<p>Next level unlocks:</p><ul>${next.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="acts"><button class="btn" data-act="closeModal">Got it</button></div>`); };
 
@@ -9096,6 +9149,8 @@ function cleanCar(x) {
   for (const k of Object.keys(PARTS)) { const v = inList(x[k], PARTS[k]); if (v && v !== 'none') c[k] = v; }
   for (const k of ['stripeCol', 'spoilerCol', 'roofCol', 'bumperCol', 'smoke', 'hoodCol', 'decalCol']) { const v = x[k] === 'body' ? undefined : hex(x[k]); if (v) c[k] = v; }
   { const nn = Math.floor(Number(x.num)); if (nn >= 0 && nn <= 99) c.num = nn; }
+  for (const [k, L] of [['tint', TINTS], ['trim', TRIMS], ['hl', HEADLIGHTS], ['tl', TAILS], ['camber', CAMBERS]]) { const v = inList(x[k], L); if (v && v !== 'stock') c[k] = v; }
+  if (ROOF_TONES.includes(x.roofTone)) c.roofTone = x.roofTone;
   if (typeof x.plate === 'string') { const p = x.plate.toUpperCase().replace(/[^A-Z0-9 -]/g, '').slice(0, 7); if (p) c.plate = p; }
   for (const k of ['eng', 'tires', 'gear', 'nitro']) c[k] = clamp(Math.floor(Number(x[k]) || 0), 0, 5);
   return c;
@@ -9700,7 +9755,7 @@ function holidayLights(parent, cx, z, w, ys) {
 }
 /* ------------------------------------------------------------------ winter snow: Dec 1 to Jan 6, a light overlay over the shop, off in the menu */
 const SNOW = { cv: null, cx: null, flakes: [], w: 0, h: 0, shown: false, pref: 'on', season: false };
-try { const v = localStorage.getItem('lugnut-snow'); SNOW.pref = v === 'off' || (!v && matchMedia('(prefers-reduced-motion:reduce)').matches) ? 'off' : 'on'; } catch (e) { /* */ }
+// snow is always on in the winter season (Dec 12: Jordan asked to drop the on/off switch)
 SNOW.season = winterSeason();
 function snowTick(dt) {
   const want = SNOW.season && SNOW.pref === 'on' && (!RACE.active || (R && R.tier && R.tier.id === 'frost')) && !MG.active && (RACE.active || camState.scene === 'shop'); // not over the car garage view
@@ -9829,7 +9884,9 @@ async function boot() {
     modal(`<h3>Welcome back!</h3><p>While you were away (${fmtT(away / 1000)}):</p><ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul><div class="acts"><button class="btn" data-act="closeModal">Let's go</button></div>`);
   }
   if (S.justMoved) { const sh = SHOPS[S.shop]; delete S.justMoved; modal(`<div class="burst">${S.shop + 1}</div><h3>Welcome to ${esc(sh.name)}</h3><p>A fresh start at level 1 with one bay and Dex. Customers here pay ${Math.round(sh.pay * 100 - 100)}% more, and your perks${S.perks.length ? ` (${S.perks.map((p) => PERKS.find((x) => x.id === p).name).join(', ')})` : ''} came with you.</p><div class="acts"><button class="btn" data-act="closeModal">Open the doors</button></div>`); }
-  else if (S.moves > 0 && S.prV !== 2) modal(`<div class="burst">${S.shop + 1}</div><h3>Start ${esc(SHOPS[S.shop].name)} fresh?</h3><p>Moving to a new shop now starts you over at level 1: one bay, just Dex, no upgrades, and the custom and build shops locked until you level up again, and cash back to $300. You keep your perks, the higher customer pay, your cars, gems and ${BL_NAME} wins.</p><p class="note">You moved here before this change, so it's your call.</p><div class="acts"><button class="btn ghost" data-act="prKeep">Keep my run</button><button class="btn gold" data-act="prFresh">Start fresh</button></div>`);
+  else if (S.moves > 0 && S.prV !== 2) modal(`<div class="burst">${S.shop + 1}</div><h3>Start ${esc(SHOPS[S.shop].name)} fresh?</h3><p>Moving to a new shop now starts you over at level 1: one bay, just Dex, no upgrades, and the custom and build shops locked until you level up again, and cash back to $300. You keep your perks, the higher customer pay, your cars, gems and ${BL_NAME} wins.</p><p class="note">You moved here before this change, so it's your call. This can't be undone.</p><div class="list"><button class="row" data-act="prFix"><span class="mid"><b>Fix my level</b><small>Drop to level ${bayLevel(S.bays.length)}, the lowest that still opens your ${S.bays.length} ${S.bays.length === 1 ? 'bay' : 'bays'}. You keep your bays and crew. Upgrades, lot, lounge, decor and cash ($300) start over, and the custom and build shops lock again until you reach their levels.</small></span></button>
+  <button class="row" data-act="prFresh"><span class="mid"><b>Start fresh</b><small>Level 1, one bay, just Dex, cash back to $300.</small></span></button>
+  <button class="row" data-act="prKeep"><span class="mid"><b>Keep my run</b><small>Leave everything as it is.</small></span></button></div>`);
   else if (S.stats.jobs === 0 && S.stats.races === 0 && !S.tut && away < 1000) {
     modal(`<div class="burst">1</div><h3>Welcome to Lugnut Lane</h3><p>Your aunt left you a one-bay garage, a floor jack, a tire iron, a Plodder 4-Door and one very eager mechanic, Dex. Time to make it the best shop in town.</p><div class="acts"><button class="btn ghost" data-act="howTo">How to play</button><button class="btn" data-act="closeModal">Open the shop</button></div>`);
   }
