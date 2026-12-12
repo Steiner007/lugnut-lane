@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
-} from './data.js?v=20261216h';
-import * as RP from './race.js?v=20261216h';
+} from './data.js?v=20261216i';
+import * as RP from './race.js?v=20261216i';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -2079,8 +2079,25 @@ function buildCustoms(fresh, w, d, info, wx, wz) {
 }
 function syncFutureShops() {
   syncFutureShops.lv = S.level;
-  FUTURE.forEach((f) => { const open = S.level >= FUTURE_INFO[f.kind].level; f.old.visible = !open; f.fresh.visible = open; if (f.lotOpen) f.lotOpen.visible = open; });
+  FUTURE.forEach((f) => {
+    const open = S.level >= FUTURE_INFO[f.kind].level, opening = open && f.old.visible && f.wasSet && GFX.booted;
+    f.old.visible = !open; f.fresh.visible = open; if (f.lotOpen) f.lotOpen.visible = open; f.wasSet = true;
+    if (opening) grandOpen(f);
+  });
   if (CS3D) syncCsCar();
+}
+function grandOpen(f) {
+  const g = f.fresh; let t0 = 0, tries = 0;
+  g.scale.set(1, 0.01, 1);
+  const step = (now) => { t0 ||= now; const k = Math.min(1, (now - t0) / 700), e = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2); g.scale.set(1, Math.max(0.01, e), 1); if (k < 1) requestAnimationFrame(step); else { g.scale.setScalar(1); try { carSparkle(g, true); } catch (_) {} } };
+  // wait for the level-up card to close so the opening is actually seen
+  const go = () => {
+    if ((!$('#modal').hidden || R) && ++tries < 200) { setTimeout(go, 300); return; }
+    if (!R) { camFocus(new THREE.Vector3(f.x, 0, f.z + 0.6), innerWidth / innerHeight < 0.8 ? 2.0 : 1.8); AU.levelUp(); }
+    setTimeout(() => requestAnimationFrame(step), 450);
+    setTimeout(() => toast(f.kind === 'custom' ? 'Lugnut Customs is open! Tap the new shop to start.' : 'Lugnut Builds is open!', 'good'), 1100);
+  };
+  setTimeout(go, 700);
 }
 function tapFuture(kind) {
   const info = FUTURE_INFO[kind]; AU.click();
