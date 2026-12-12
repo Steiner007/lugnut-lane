@@ -181,7 +181,9 @@ export const DECOR = [
 // what the old free-placement decor cost, so older saves keep the value they put in
 export const OLD_DECOR_PRICE = { plant: 120, vending: 400, coffee: 300, radio: 700, arcade: 1200, hockey: 2500, lounge: 3000, pinball: 4000, claw: 6500, hoops: 8000, dance: 10000, wheel: 16000 };
 
-export const BAY_PRICES = [0, { c: 400, l: 2 }, { c: 1500, l: 3 }, { c: 6000, l: 6 }, { c: 18000, l: 9 }, { c: 45000, l: 13 }];
+// bays 7 to 12 only exist in the bigger shops you move into when you prestige (2 more per shop)
+export const BAY_PRICES = [0, { c: 400, l: 2 }, { c: 1500, l: 3 }, { c: 6000, l: 6 }, { c: 18000, l: 9 }, { c: 45000, l: 13 },
+  { c: 90000, l: 16 }, { c: 150000, l: 19 }, { c: 240000, l: 22 }, { c: 360000, l: 25 }, { c: 520000, l: 28 }, { c: 750000, l: 31 }];
 export const DECOR_SLOTS = DECOR.length;
 
 // AI crew: perk types coin / speed / xp / trip

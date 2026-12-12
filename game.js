@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217x';
-import * as RP from './race.js?v=20261217x';
+} from './data.js?v=20261217y';
+import * as RP from './race.js?v=20261217y';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -219,7 +219,7 @@ function sanitize(s) {
   const OLDCAS = s.casino && typeof s.casino === 'object' ? s.casino : null; s.casino = { day: s.casino && typeof s.casino.day === 'string' ? s.casino.day.slice(0, 12) : '', plays: Math.max(0, Math.floor(num(s.casino && s.casino.plays, 0))), net: num(s.casino && s.casino.net, 0), best: Math.max(0, num(s.casino && s.casino.best, 0)), games: {} };
   { const og = (OLDCAS && OLDCAS.games) || {}; for (const k of ['slots', 'bj']) { const g = og[k] || {}; s.casino.games[k] = { w: Math.max(0, Math.floor(num(g.w, 0))), l: Math.max(0, Math.floor(num(g.l, 0))), p: Math.max(0, Math.floor(num(g.p, 0))), net: num(g.net, 0) }; } }
   if (!Array.isArray(s.bays) || !s.bays.length) s.bays = f.bays;
-  s.bays = s.bays.slice(0, BAY_PRICES.length + 2).map((b) => {
+  s.bays = s.bays.slice(0, shopBays(s.shop)).map((b) => {
     const o = { job: b && b.job && jobById(b.job.id) && Number.isFinite(b.job.end) ? b.job : null, crew: b && typeof b.crew === 'string' ? b.crew : null, repeat: b && typeof b.repeat === 'string' && jobById(b.repeat) ? b.repeat : null, cash: null };
     if (b && b.cash && Number.isFinite(b.cash.c) && b.cash.c > 0) o.cash = { c: Math.round(b.cash.c), x: Math.max(0, Math.round(num(b.cash.x, 0))), n: Math.max(1, Math.round(num(b.cash.n, 1))) };
     return o;
@@ -706,9 +706,9 @@ scene.environmentIntensity = 0.45;
 const cam = new THREE.OrthographicCamera(-10, 10, 10, -10, 5, 140);
 const CAM_DIR = new THREE.Vector3(1, 1.05, 1).normalize();
 const HOME = () => {
-  if (innerWidth / innerHeight >= 0.8) return new THREE.Vector3(-1.5, 0, -2.5);
+  if (innerWidth / innerHeight >= 0.8) return new THREE.Vector3(-1.5 - XOFF / 2, 0, -2.5);
   const n = S ? S.bays.length : 2; // phones: keep the owned bays in the middle of the screen
-  return new THREE.Vector3(clamp((bayX(0) + bayX(n - 1)) / 2 - 0.4, -7.5, -2.5), 0, -2.4);
+  return new THREE.Vector3(clamp((bayX(0) + bayX(n - 1)) / 2 - 0.4, LX(-7.5), -2.5), 0, -2.4);
 };
 const camState = { target: new THREE.Vector3(-1.5, 0, -3), want: new THREE.Vector3(-1.5, 0, -3), zoom: 1, wantZoom: 1, base: 22, focus: null, yaw: 0, wantYaw: 0, scene: 'shop' };
 // turning the camera: the view swings around the shop in quarter turns
@@ -1635,7 +1635,16 @@ function updateMech(ch, dt) {
 
 /* ------------------------------------------------------------------ world layout */
 const BAY_Z = -3.1;
-const bayX = (i) => -8.6 + i * 3.05;
+/* bigger shops (Dec 12, Jordan: "when you prestige, you're supposed to get a bigger shop with more bays and allow for more staff").
+   Each shop past the first has room for 2 more bays (6, 8, 10, 12) and 4 more crew (12, 16, 20, 24). The building grows to the
+   left: the bays and the left wall move left by XOFF, and so does everything outside that wall (the Customs shop, its lot, the
+   hedge, paths and trees there). Set once in boot from S.shop; a move reloads the page. */
+let XOFF = 0, BAY_SLOTS = 6;
+const shopBays = (sh) => 6 + 2 * clamp(Math.floor(sh || 0), 0, 3);
+const shopCrew = (sh) => 12 + 4 * clamp(Math.floor(sh || 0), 0, 3);
+const LX = (x) => x - XOFF;
+const bayP = (i) => (i < BAY_SLOTS ? BAY_PRICES[i] : null);
+const bayX = (i) => -8.6 - XOFF + i * 3.05;
 const CARS_X = 300, RECEPT_X = -300; // My Cars garage and the reception office sit far from the shop, each its own scene
 const LOT = []; // parking spots inside the My Cars garage
 const SLOTS = [];
@@ -1713,10 +1722,10 @@ function buildWorld() {
   // ground
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ map: TEX.grass, roughness: 1 }));
   grass.rotation.x = -Math.PI / 2; grass.position.y = -0.03; grass.receiveShadow = true; world.add(grass);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(26.2, 11), new THREE.MeshStandardMaterial({ map: TEX.concrete, roughness: 0.75 })); STYLE3D.floor = floor.material;
-  floor.rotation.x = -Math.PI / 2; floor.position.set(2.5, 0.0, -0.95); floor.receiveShadow = true; world.add(floor);
-  const apron = new THREE.Mesh(new THREE.PlaneGeometry(38.3, 3.0), new THREE.MeshStandardMaterial({ map: TEX.apron, roughness: 0.9 }));
-  apron.rotation.x = -Math.PI / 2; apron.position.set(5.85, -0.006, 6.0); apron.receiveShadow = true; world.add(apron);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(26.2 + XOFF, 11), new THREE.MeshStandardMaterial({ map: TEX.concrete, roughness: 0.75 })); STYLE3D.floor = floor.material;
+  floor.rotation.x = -Math.PI / 2; floor.position.set(2.5 - XOFF / 2, 0.0, -0.95); floor.receiveShadow = true; world.add(floor);
+  const apron = new THREE.Mesh(new THREE.PlaneGeometry(38.3 + XOFF, 3.0), new THREE.MeshStandardMaterial({ map: TEX.apron, roughness: 0.9 }));
+  apron.rotation.x = -Math.PI / 2; apron.position.set(5.85 - XOFF / 2, -0.006, 6.0); apron.receiveShadow = true; world.add(apron);
   const street = new THREE.Mesh(new THREE.PlaneGeometry(200, 5.2), new THREE.MeshStandardMaterial({ map: TEX.asphalt, roughness: 0.95 }));
   TEX.asphalt.repeat.set(40, 1);
   street.rotation.x = -Math.PI / 2; street.position.set(0, 0.0, 10.1); street.receiveShadow = true; world.add(street);
@@ -1743,15 +1752,15 @@ function buildWorld() {
   [17.6, 21.8].forEach((x) => { const a = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.1), arrowM); a.rotation.x = -Math.PI / 2; a.position.set(x, 0.03, 5.9); world.add(a); });
   const bayWord = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), new THREE.MeshBasicMaterial({ map: signTex('TO BAYS', 'rgba(0,0,0,0)', '#f4f1e8', 1024, 256), transparent: true, depthWrite: false })); bayWord.rotation.x = -Math.PI / 2; bayWord.position.set(23.6, 0.03, 5.9); world.add(bayWord);
   // shop edge: a yellow and black safety strip along the front of the bays
-  const hz = new THREE.Mesh(new THREE.PlaneGeometry(26.2, 0.35), new THREE.MeshStandardMaterial({ map: canvasTex(256, 32, (c, w, h) => { c.fillStyle = '#1f2633'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffc533'; for (let x = -h; x < w + h; x += 32) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + 16, 0); c.lineTo(x + 32, 0); c.lineTo(x + 16, h); c.fill(); } }, [26, 1]), roughness: 0.8 }));
-  hz.rotation.x = -Math.PI / 2; hz.position.set(2.5, 0.024, 4.38); world.add(hz);
+  const hz = new THREE.Mesh(new THREE.PlaneGeometry(26.2 + XOFF, 0.35), new THREE.MeshStandardMaterial({ map: canvasTex(256, 32, (c, w, h) => { c.fillStyle = '#1f2633'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffc533'; for (let x = -h; x < w + h; x += 32) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + 16, 0); c.lineTo(x + 32, 0); c.lineTo(x + 16, h); c.fill(); } }, [26, 1]), roughness: 0.8 }));
+  hz.rotation.x = -Math.PI / 2; hz.position.set(2.5 - XOFF / 2, 0.024, 4.38); world.add(hz);
   // curbs + sidewalk
   const curbM = mat('#e9e4da');
   box(200, 0.14, 0.35, curbM, 0, 0, 7.55, world, false);
   box(200, 0.12, 2.0, mat('#d8d2c6'), 0, 0, 13.7, world, false);
   // bay floor markings
   const yel = new THREE.MeshBasicMaterial({ color: '#f5c518' });
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < BAY_SLOTS; i++) {
     const x = bayX(i);
     [[-1.42, 0], [1.42, 0]].forEach(([dx]) => { const s = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 6.6), yel); s.rotation.x = -Math.PI / 2; s.position.set(x + dx, 0.014, BAY_Z + 1.2); world.add(s); });
   }
@@ -1768,7 +1777,7 @@ function buildWorld() {
   void sign3; // the My Cars sign now hangs in the My Cars room
   // pegboard + toolboxes along back wall between bays
   const pegM = new THREE.MeshStandardMaterial({ map: TEX.peg, roughness: 0.9 });
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < BAY_SLOTS; i++) {
     const x = bayX(i);
     const pb = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.2), pegM); pb.position.set(x, 2.2, -6.43); WALLS3D.back.add(pb);
     // tools silhouettes
@@ -1779,7 +1788,7 @@ function buildWorld() {
     }
   }
   const redM = mat('#d8312a', { roughness: 0.4, metalness: 0.2 });
-  [-10.1, 4.6].forEach((x) => { box(1.1, 1.0, 0.6, redM, x + 0.6, 0, -6.1); box(1.12, 0.06, 0.62, mat('#1f2633'), x + 0.6, 1.0, -6.1, world, false); for (let k = 0; k < 3; k++) box(1.0, 0.03, 0.02, mat('#eee'), x + 0.6, 0.25 + k * 0.28, -5.79, world, false); });
+  [LX(-10.1), 4.6].forEach((x) => { box(1.1, 1.0, 0.6, redM, x + 0.6, 0, -6.1); box(1.12, 0.06, 0.62, mat('#1f2633'), x + 0.6, 1.0, -6.1, world, false); for (let k = 0; k < 3; k++) box(1.0, 0.03, 0.02, mat('#eee'), x + 0.6, 0.25 + k * 0.28, -5.79, world, false); });
   // tire stacks
   const tireM = mat('#25272c', { roughness: 0.95 });
   [[-10.0, 3.5], [-9.4, 3.9], [5.8, 3.6]].forEach(([x, z]) => { for (let k = 0; k < randi(2, 4); k++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.16, 8, 16), tireM); t.rotation.x = Math.PI / 2; t.position.set(x, 0.16 + k * 0.3, z); t.castShadow = true; world.add(t); } });
@@ -1799,7 +1808,7 @@ function buildWorld() {
   }
   const trunkM = mat('#7a4b2a'), leafA = mat('#4fae5a'), leafB = mat('#3f9a4c');
   const treeAt = (x, z, s = 1) => { cyl(0.12 * s, 0.16 * s, 1.2 * s, trunkM, x, 0, z, 6); const c = new THREE.Mesh(new THREE.IcosahedronGeometry(1.0 * s, 0), pick([leafA, leafB])); c.position.set(x, 1.9 * s, z); c.castShadow = true; world.add(c); };
-  [[-24, 15.6], [-30, 16], [22, 15.5], [28, 16.2], [19.5, -4.2], [-26, -9.5], [24, -8.5], [39.5, -3], [-28, -3], [-33, 1.5], [44, 2]].forEach(([x, z]) => treeAt(x, z, rand(0.9, 1.3)));
+  [[-24, 15.6], [-30, 16], [22, 15.5], [28, 16.2], [19.5, -4.2], [LX(-26), -9.5], [24, -8.5], [39.5, -3], [LX(-28), -3], [LX(-33), 1.5], [44, 2]].forEach(([x, z]) => treeAt(x, z, rand(0.9, 1.3)));
   const bcols = ['#f2b880', '#9ad1d4', '#f4e3b1', '#c6a4e0', '#f08a7e', '#b7d99a'];
   for (let i = 0; i < 9; i++) {
     const x = -40 + i * 10 + rand(-1, 1), h = rand(3, 7), w = rand(6, 8.5);
@@ -1812,7 +1821,7 @@ function buildWorld() {
   }
   // lifts + bay hitboxes
   const liftM = mat('#ff5a36', { roughness: 0.45, metalness: 0.3 }), padM = mat('#3a3f4a', { roughness: 0.6, metalness: 0.5 });
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < BAY_SLOTS; i++) {
     const x = bayX(i), g = new THREE.Group(); world.add(g);
     box(0.28, 3.0, 0.28, liftM, x - 1.25, 0, BAY_Z - 0.2, g); box(0.28, 3.0, 0.28, liftM, x + 1.25, 0, BAY_Z - 0.2, g);
     box(2.8, 0.18, 0.2, liftM, x, 3.0, BAY_Z - 0.2, g, false);
@@ -1838,7 +1847,7 @@ function buildWorld() {
 /* ---- shop walls. Every side has a low wall; the part above it hides on the sides that face the camera,
    so the bays always stay in view (a cutaway, like a dollhouse). Turning the camera swaps which sides are cut. */
 const WALLS3D = { back: null, front: null, left: null, right: null, sides: [] };
-const SHOP_X0 = -10.75, SHOP_X1 = 15.6, SHOP_Z0 = -6.65, SHOP_Z1 = 4.4, WALL_LOW = 1.05, WALL_H = 4.6;
+let SHOP_X0 = -10.75; const SHOP_X1 = 15.6, SHOP_Z0 = -6.65, SHOP_Z1 = 4.4, WALL_LOW = 1.05, WALL_H = 4.6;
 const DOOR_X = 13.8; // the people door on the front wall, next to the lounge
 function buildShopWalls() {
   const wallM = new THREE.MeshStandardMaterial({ map: TEX.brick, roughness: 0.95, color: shopLook().wall }); STYLE3D.wall = wallM;
@@ -1862,11 +1871,11 @@ function buildShopWalls() {
   };
   const back = mk('back', new THREE.Vector3(0, 0, -1)), left = mk('left', new THREE.Vector3(-1, 0, 0)), right = mk('right', new THREE.Vector3(1, 0, 0)), front = mk('front', new THREE.Vector3(0, 0, 1));
   run(back, SHOP_X0, SHOP_Z0, SHOP_X1, SHOP_Z0);
-  box(26.8, 0.35, 0.7, capM, 2.5, WALL_H, -6.6, back.upper, false);
+  box(26.8 + XOFF, 0.35, 0.7, capM, 2.5 - XOFF / 2, WALL_H, -6.6, back.upper, false);
   run(left, SHOP_X0, SHOP_Z0, SHOP_X0, SHOP_Z1, [[1.0, 2.4]]);
   run(right, SHOP_X1, SHOP_Z0, SHOP_X1, SHOP_Z1);
   // front: roll-up doors over the bays, then a wall with the people door by the lounge
-  const doorsEnd = bayX(5) + 1.55;
+  const doorsEnd = bayX(BAY_SLOTS - 1) + 1.55;
   run(front, doorsEnd, SHOP_Z1, SHOP_X1, SHOP_Z1, [[DOOR_X - 0.85, DOOR_X + 0.85]]);
   run(front, SHOP_X0, SHOP_Z1, bayX(0) - 1.5, SHOP_Z1);
   box(doorsEnd - SHOP_X0, WALL_H - 3.45, 0.4, wallM, (SHOP_X0 + doorsEnd) / 2, 3.45, SHOP_Z1 - 0.15, front.upper, false); // header over the doors
@@ -2094,7 +2103,7 @@ function dressPiece(key) {
   } else if (key === 'fleet') {
     // flag poles on the roof: you have fleet clients now
     const cols = ['#2d6cdf', '#ff5a36', '#ffc533'];
-    [-9.8, -8.6, -7.4].forEach((x, k) => {
+    [LX(-9.8), LX(-8.6), LX(-7.4)].forEach((x, k) => {
       C(0.05, 0.06, 2.6, mat('#dfe5ec', { metalness: 0.8, roughness: 0.25 }), x, WALL_H + 0.3, -6.6, 8, backG);
       const fg = new THREE.Group(); fg.position.set(x, WALL_H + 2.6, -6.6); backG.add(fg);
       const fm = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.55, 6, 1), new THREE.MeshStandardMaterial({ color: cols[k], side: THREE.DoubleSide, roughness: 0.7 })); fm.position.x = 0.47; fg.add(fm);
@@ -2266,11 +2275,11 @@ function buildTown() {
   const sideM = mat('#d8d2c6'), curbM = mat('#e9e4da'), fenceM = mat('#3a4150', { roughness: 0.6, metalness: 0.3 });
   // sidewalks that wrap the shop's block, so the town sits outside them
   const hedgeM = mat('#4f9a52', { roughness: 0.9 });
-  [-13.9, 25.6].forEach((hx) => { box(0.8, 0.75, 12.6, hedgeM, hx, 0, -1.9, world, false); box(0.2, 0.16, 13.4, curbM, hx + (hx < 0 ? 0.55 : -0.55), 0, -1.6, world, false); });
-  box(40.6, 0.12, 2.2, sideM, 6.5, 0, -8.0, world, false);
+  [LX(-13.9), 25.6].forEach((hx) => { box(0.8, 0.75, 12.6, hedgeM, hx, 0, -1.9, world, false); box(0.2, 0.16, 13.4, curbM, hx + (hx < 0 ? 0.55 : -0.55), 0, -1.6, world, false); });
+  box(40.6 + XOFF, 0.12, 2.2, sideM, 6.5 - XOFF / 2, 0, -8.0, world, false);
   // back alley fence between the shop and the houses behind it
-  for (let x = -12.6; x <= 25.6; x += 2.4) box(0.1, 1.6, 0.1, fenceM, x, 0, -9.3, world, false);
-  box(38.4, 0.08, 0.06, fenceM, 6.5, 1.45, -9.3, world, false); box(38.4, 0.08, 0.06, fenceM, 6.5, 0.8, -9.3, world, false);
+  for (let x = LX(-12.6); x <= 25.6; x += 2.4) box(0.1, 1.6, 0.1, fenceM, x, 0, -9.3, world, false);
+  box(38.4 + XOFF, 0.08, 0.06, fenceM, 6.5 - XOFF / 2, 1.45, -9.3, world, false); box(38.4 + XOFF, 0.08, 0.06, fenceM, 6.5 - XOFF / 2, 0.8, -9.3, world, false);
   box(1.6, 1.3, 1.1, mat('#2f7d4a', { roughness: 0.6 }), 17.5, 0, -7.0); box(1.7, 0.1, 1.2, mat('#25603a'), 17.5, 1.3, -7.0, world, false); // dumpster
   // houses behind the alley (they hide when the camera turns to look from behind, so they never block the shop)
   const housesG = new THREE.Group(); world.add(housesG); WALLS3D.sides.push({ name: 'houses', normal: new THREE.Vector3(0, 0, -1), upper: housesG, cut: false });
@@ -2344,10 +2353,10 @@ function buildTown() {
     [[-2.2, -1.2], [2.2, -1.2], [-2.2, 1.8], [2.2, 1.8]].forEach(([dx, dz]) => { box(1.4, 0.12, 0.45, mat('#8a5a33'), x + dx, 0.42, z + dz, world, false); box(1.4, 0.4, 0.08, mat('#8a5a33'), x + dx, 0.5, z + dz + 0.22, world, false); box(0.1, 0.42, 0.4, fenceM, x + dx - 0.6, 0, z + dz, world, false); box(0.1, 0.42, 0.4, fenceM, x + dx + 0.6, 0, z + dz, world, false); });
   }
   // future shops on each side of the block
-  FUTURE.push(makeFutureShop('custom', -20, -4.2, 9, 8, 0)); // set back from the street so it has its own customer lot
+  FUTURE.push(makeFutureShop('custom', LX(-20), -4.2, 9, 8, 0)); // set back from the street so it has its own customer lot
   FUTURE.push(makeFutureShop('build', 32.5, -1.6, 9, 8, 0));
   storeLight(-6, 16.4, 9, -1, world, 3.3); // Bun Voyage
-  storeLight(-20, -0.15, 9, 1, world, 3.4); storeLight(32.5, 2.45, 9, 1, world, 3.4); // Custom and Build shops
+  storeLight(LX(-20), -0.15, 9, 1, world, 3.4); storeLight(32.5, 2.45, 9, 1, world, 3.4); // Custom and Build shops
   livenStreet(sideM, fenceM);
   syncFutureShops();
 }
@@ -2362,7 +2371,7 @@ function livenStreet(sideM, fenceM) {
   for (let k = 0; k < 7; k++) box(0.45, 0.02, 4.6, zebra, -11.6 + k * 0.8 - 2.4, 0.01, 10.15, world, false);
   // street lamps on the near side, between the far side's
   const poleM = mat('#2b313c', { roughness: 0.5, metalness: 0.4 });
-  for (const x of [-40, -27, 38.5, 51]) {
+  for (const x of [LX(-40), LX(-27), 38.5, 51]) {
     cyl(0.07, 0.09, 4.2, poleM, x, 0, 7.05, 8);
     const hm = new THREE.MeshStandardMaterial({ color: '#fff7d6', emissive: '#ffd77a', emissiveIntensity: 0.1 });
     lamps.push({ m: hm, on: 2.2, off: 0.05, street: true });
@@ -2370,13 +2379,13 @@ function livenStreet(sideM, fenceM) {
   }
   // planters with small trees along the near sidewalk
   const potM = mat('#b8743f'), leafM = [mat('#5bb35e'), mat('#46a352')], trunkM = mat('#7a4b2a');
-  [-36, -29, 29, 36, 43].forEach((x) => { box(1.1, 0.5, 1.1, potM, x, 0, 6.0, world, false); cyl(0.08, 0.1, 1.0, trunkM, x, 0.5, 6.0, 6); const c = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8, 0), leafM[(x / 7 | 0) & 1]); c.position.set(x, 1.9, 6.0); c.castShadow = true; world.add(c); });
+  [LX(-36), LX(-29), 29, 36, 43].forEach((x) => { box(1.1, 0.5, 1.1, potM, x, 0, 6.0, world, false); cyl(0.08, 0.1, 1.0, trunkM, x, 0.5, 6.0, 6); const c = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8, 0), leafM[(x / 7 | 0) & 1]); c.position.set(x, 1.9, 6.0); c.castShadow = true; world.add(c); });
   // flower boxes along the sidewalk, clear of where cars back out
   const fl = ['#ff6b8a', '#ffc533', '#ffffff', '#b07cff'];
-  [-34.4, 40].forEach((x) => { box(1.6, 0.45, 0.7, mat('#5a5f6b'), x, 0, 6.6, world, false); for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 0), mat(fl[k % 4])); f.position.set(x - 0.6 + k * 0.3, 0.55, 6.6 + (k % 2 ? 0.12 : -0.12)); world.add(f); } });
+  [LX(-34.4), 40].forEach((x) => { box(1.6, 0.45, 0.7, mat('#5a5f6b'), x, 0, 6.6, world, false); for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 0), mat(fl[k % 4])); f.position.set(x - 0.6 + k * 0.3, 0.55, 6.6 + (k % 2 ? 0.12 : -0.12)); world.add(f); } });
   // benches on the near sidewalk facing the street
   const benchM = mat('#8a5a33');
-  [[-32.5, 6.0], [32.5, 6.0], [-10, 14.0]].forEach(([x, z], i) => { const back = i < 2 ? -0.22 : 0.22; box(1.5, 0.1, 0.45, benchM, x, 0.42, z, world, false); box(1.5, 0.4, 0.08, benchM, x, 0.5, z + back, world, false); [-0.65, 0.65].forEach((q) => box(0.08, 0.42, 0.4, fenceM, x + q, 0, z, world, false)); });
+  [[LX(-32.5), 6.0], [32.5, 6.0], [-10, 14.0]].forEach(([x, z], i) => { const back = i < 2 ? -0.22 : 0.22; box(1.5, 0.1, 0.45, benchM, x, 0.42, z, world, false); box(1.5, 0.4, 0.08, benchM, x, 0.5, z + back, world, false); [-0.65, 0.65].forEach((q) => box(0.08, 0.42, 0.4, fenceM, x + q, 0, z, world, false)); });
   // bus stop on the far sidewalk
   { const x = -13.5, z = 14.2, glass = mat('#cfe8ff', { roughness: 0.1, transparent: true, opacity: 0.55 });
     [-1.4, 1.4].forEach((q) => box(0.08, 2.3, 0.08, poleM, x + q, 0, z - 0.5, world, false));
@@ -2385,12 +2394,12 @@ function livenStreet(sideM, fenceM) {
     cyl(0.05, 0.05, 2.3, poleM, x + 1.9, 0, z - 0.45, 6);
   }
   // fire hydrants, mailbox and bins
-  [[-26.6, 6.0], [30.8, 13.9]].forEach(([x, z]) => { cyl(0.16, 0.18, 0.6, mat('#e84a3c'), x, 0, z, 10); const cap = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 6), mat('#e84a3c')); cap.position.set(x, 0.62, z); world.add(cap); });
+  [[LX(-26.6), 6.0], [30.8, 13.9]].forEach(([x, z]) => { cyl(0.16, 0.18, 0.6, mat('#e84a3c'), x, 0, z, 10); const cap = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 6), mat('#e84a3c')); cap.position.set(x, 0.62, z); world.add(cap); });
   box(0.5, 0.9, 0.45, mat('#2d6cdf'), 30.2, 0, 6.0, world, false);
-  [[-38, 6.0], [-18.5, 14.0], [12.8, 14.0]].forEach(([x, z]) => cyl(0.25, 0.22, 0.75, mat('#3f8a55'), x, 0, z, 10));
+  [[LX(-38), 6.0], [-18.5, 14.0], [12.8, 14.0]].forEach(([x, z]) => cyl(0.25, 0.22, 0.75, mat('#3f8a55'), x, 0, z, 10));
   // a hedge line and a couple of trees behind the new shops so they sit in their own plots
   const hedgeM = mat('#4f9a52', { roughness: 0.9 });
-  box(10, 0.75, 0.8, hedgeM, -20, 0, -9.0, world, false); box(10, 0.75, 0.8, hedgeM, 32.5, 0, -7.0, world, false);
+  box(10, 0.75, 0.8, hedgeM, LX(-20), 0, -9.0, world, false); box(10, 0.75, 0.8, hedgeM, 32.5, 0, -7.0, world, false);
 }
 function makeFutureShop(kind, x, z, w, d, face) {
   const info = FUTURE_INFO[kind];
@@ -3257,7 +3266,7 @@ const cashPiles = [];
 let billMat = null;
 function syncCashPiles() {
   if (!billMat) billMat = new THREE.MeshStandardMaterial({ map: canvasTex(128, 64, (g, w, h) => { g.fillStyle = '#4cc276'; g.fillRect(0, 0, w, h); g.strokeStyle = '#1d5e35'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6); g.fillStyle = '#a8e6bd'; g.beginPath(); g.arc(w / 2, h / 2, 16, 0, 7); g.fill(); g.fillStyle = '#1d5e35'; g.font = 'bold 22px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('$', w / 2, h / 2 + 1); g.fillStyle = '#e9b949'; g.fillRect(w / 2 - 5, 0, 10, h); }), roughness: 0.8 });
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < BAY_SLOTS; i++) {
     const B = BAYS3D[i]; if (!B) continue; const b = S.bays[i];
     let P = cashPiles[i];
     if (!P) { const g = new THREE.Group(); g.position.set(B.x - 1.5, 0, BAY_Z + 2.6); world.add(g); const L = makeLabel('cashtag', () => collectCash(i)); L.pos.set(B.x - 1.5, 1.05, BAY_Z + 2.6); P = cashPiles[i] = { g, L, n: -1, c: -1 }; }
@@ -3384,12 +3393,12 @@ function syncLoafCorner() {
   if (!LOAF3D) {
     const g = new THREE.Group(); world.add(g);
     const bag = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), mat('#7c3aed', { roughness: 0.9 })); bag.scale.set(1, 0.45, 1); bag.position.set(LOAF_SPOT.x, 0.2, LOAF_SPOT.z); bag.castShadow = true; g.add(bag);
-    box(0.9, 0.45, 0.4, mat('#2b313c', { roughness: 0.6 }), -10.15, 0, -6.15, g); // TV stand
+    box(0.9, 0.45, 0.4, mat('#2b313c', { roughness: 0.6 }), LX(-10.15), 0, -6.15, g); // TV stand
     const scr = new THREE.MeshStandardMaterial({ color: '#111', emissive: '#4aa8ff', emissiveIntensity: 1.2, roughness: 0.3 });
     const tv = new THREE.Group(); tv.position.set(-10.15, 0.45, -6.15); tv.rotation.y = Math.PI / 4; g.add(tv);
     box(1.1, 0.68, 0.08, mat('#14161c', { roughness: 0.4 }), 0, 0, 0, tv); box(1.0, 0.58, 0.02, scr, 0, 0.05, 0.05, tv, false);
-    box(0.32, 0.07, 0.24, mat('#f4f1e8', { roughness: 0.5 }), -9.7, 0.45, -6.05, g, false); // the console
-    [['#e84a3c', -9.8, -5.6], ['#ffc21a', -9.6, -5.95]].forEach(([c, x, z]) => box(0.22, 0.03, 0.14, mat(c, { roughness: 0.6 }), x, 0, z, g, false)); // snack bags on the floor
+    box(0.32, 0.07, 0.24, mat('#f4f1e8', { roughness: 0.5 }), LX(-9.7), 0.45, -6.05, g, false); // the console
+    [['#e84a3c', LX(-9.8), -5.6], ['#ffc21a', LX(-9.6), -5.95]].forEach(([c, x, z]) => box(0.22, 0.03, 0.14, mat(c, { roughness: 0.6 }), x, 0, z, g, false)); // snack bags on the floor
     LOAF3D = { g, scr };
   }
   LOAF3D.g.visible = true;
@@ -3520,19 +3529,19 @@ function sendCrewToBay(id, i) {
 function sendCrewHome(id) {
   const ch = crewChars[id]; if (!ch) return; ch.atBay = -1; ch.helper = false;
   const home = crewHomeSpot(id), p = ch.obj.position, out = (q) => q.z > 4.6 || q.x > 16.4;
-  const atCs = (q) => q.x < -14.5 && q.z < 5.0;
+  const atCs = (q) => q.x < LX(-14.5) && q.z < 5.0;
   if (atCs(home) !== atCs(p) && sceneOf(p) === 'shop') { // to or from the custom shop: out the front, along the sidewalk and in its door
     ch.obj.visible = true; ch.station = null; endGag2(ch);
     const tok = (ch.homeTok = {}), ok = () => ch.atBay === -1 && ch.homeTok === tok;
-    const A = new THREE.Vector3(-18.4, 0, 5.6), B = new THREE.Vector3(-18.4, 0, 0.7), done = () => { ch.play('idle'); arriveHome(ch, id, false); };
-    if (atCs(home)) { const gate = new THREE.Vector3(clamp(p.x, -12, 14.5), 0, 5.6); const leg2 = () => { if (ok()) walkStraight(ch, A, () => { if (ok()) walkStraight(ch, B, () => { if (ok()) walkStraight(ch, home, done); }); }); }; if (out(p) || p.x < -12) leg2(); else walkTo(ch, gate, leg2); }
-    else walkStraight(ch, B, () => { if (ok()) walkStraight(ch, A, () => { if (ok()) walkStraight(ch, new THREE.Vector3(-12, 0, 5.6), () => { if (ok()) walkTo(ch, home, done); }); }); });
+    const A = new THREE.Vector3(LX(-18.4), 0, 5.6), B = new THREE.Vector3(LX(-18.4), 0, 0.7), done = () => { ch.play('idle'); arriveHome(ch, id, false); };
+    if (atCs(home)) { const gate = new THREE.Vector3(clamp(p.x, LX(-12), 14.5), 0, 5.6); const leg2 = () => { if (ok()) walkStraight(ch, A, () => { if (ok()) walkStraight(ch, B, () => { if (ok()) walkStraight(ch, home, done); }); }); }; if (out(p) || p.x < -12) leg2(); else walkTo(ch, gate, leg2); }
+    else walkStraight(ch, B, () => { if (ok()) walkStraight(ch, A, () => { if (ok()) walkStraight(ch, new THREE.Vector3(LX(-12), 0, 5.6), () => { if (ok()) walkTo(ch, home, done); }); }); });
     return;
   }
   if (!ch.obj.visible && crewBusy(id) !== 'trip') ch.obj.visible = true;
   const go = () => walkTo(ch, home, () => { ch.play('idle'); arriveHome(ch, id, Math.random() < 0.4); });
   if (out(p) !== out(home) && sceneOf(p) === 'shop') { // in or out through the open front of the shop, not through a wall
-    const inside = out(p) ? home : p, gate = new THREE.Vector3(clamp(inside.x, -12, 14.5), 0, 5.4);
+    const inside = out(p) ? home : p, gate = new THREE.Vector3(clamp(inside.x, LX(-12), 14.5), 0, 5.4);
     const tok = (ch.homeTok = {}); walkTo(ch, gate, () => { if (ch.atBay === -1 && ch.homeTok === tok) go(); });
   } else go();
 }
@@ -3861,7 +3870,7 @@ function collectTrip(k) {
 /* ------------------------------------------------------------------ bay labels */
 function updateBayLabels() {
   const t = now();
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < BAY_SLOTS; i++) {
     let L = bayLabels[i];
     if (!L) { L = makeLabel('', () => tapBay(i)); L.pos.set(bayX(i), 3.1, BAY_Z + 0.2); bayLabels[i] = L; }
     const B = BAYS3D[i];
@@ -3890,7 +3899,7 @@ function updateBayLabels() {
 const baySigns = [];
 function syncBaySign(i) {
   const B = BAYS3D[i]; if (!B || !WALLS3D.back) return;
-  const owned = i < S.bays.length, next = i === S.bays.length, p = BAY_PRICES[i];
+  const owned = i < S.bays.length, next = i === S.bays.length, p = bayP(i);
   const key = owned ? 'o' : next ? (p && S.level >= p.l ? 'b' + p.c : 'l' + (p ? p.l : 0)) : 'x';
   let sg = baySigns[i];
   if (!sg) {
@@ -4860,12 +4869,12 @@ ACTS.rushTrip = (k, start) => {
 };
 ACTS.collect = (i) => { collectJob(+i); closeSheet(); };
 function buyBayPrompt(i) {
-  const p = BAY_PRICES[i];
+  const p = bayP(i); if (!p) return;
   if (S.level < p.l) { toast(`Bay ${i + 1} unlocks at level ${p.l}`); return; }
   modal(`<h3>Bay ${i + 1}</h3><p>Another lift means another job running at once.</p><div class="big">$${fmt(p.c)}</div><div class="acts"><button class="btn ghost" data-act="closeModal">Not now</button><button class="btn" data-act="buyBay" data-a="${i}">Buy bay</button></div>`);
 }
 ACTS.buyBay = (i) => {
-  i = +i; const p = BAY_PRICES[i]; if (S.bays.length !== i) return;
+  i = +i; const p = bayP(i); if (!p || S.bays.length !== i) return;
   if (!spend(p.c)) return;
   S.bays.push({ job: null }); AU.buy(); closeModal(); syncBay(i); toast(`Bay ${i + 1} is open for business!`, 'good'); saveSoon();
   if (UI.view) renderSheet();
@@ -5440,7 +5449,7 @@ const UPG_LOOK = { money: ['a loyalty board out front', 'a five-star sign on the
   hustle: ['a neon coffee sign', 'an awning and a bench out front', 'a glowing gem sign', 'string lights over the lounge', 'a rooftop billboard'],
   speed: ['', '', '', 'a pit crew banner and race tires', 'a robot arm in every bay'] };
 function upgView() {
-  const bi = S.bays.length, bp = BAY_PRICES[bi]; // the next work bay to buy, if any
+  const bi = S.bays.length, bp = bayP(bi); // the next work bay to buy, if any
   const bay = bp ? `<div class="list"><div class="row ${S.level >= bp.l ? '' : 'lock'}"><span class="ic">${ICON.bay}</span><span class="mid"><b>Bay ${bi + 1}</b><small>${S.level >= bp.l ? `One more car at a time · you have ${bi}` : `Opens at level ${bp.l}`}</small></span><span class="end">${S.level >= bp.l ? `<button class="btn sm" data-act="buyBayShop" data-a="${bi}"><span class="tag c">${fmt(bp.c)}</span></button>` : `<span class="tag t">Lv ${bp.l}</span>`}</span></div></div>` : '';
   const prices = `<div class="list"><div class="row"><span class="ic">${ICON.star}</span><span class="mid"><b>Prices and reviews</b><small>Set what each job costs and see what customers say${S.reviews.length ? ` · ${revAvg().toFixed(1)} stars` : ''}</small></span><span class="end"><button class="btn sm" data-act="openPrices">Open</button></span></div></div>`;
   return `${prices}${bay}${SHOP_TREE.map((br) => {
@@ -5506,7 +5515,7 @@ function openShop(tab = 'upg', slot = null) {
 async function openReception(tab) { // Staff: a small centered window with Hire and your crew
   if (UI.view) closeSheet();
   if (!S.apps.length) fillApps();
-  staffModal(tab === 'crew' ? 'crew' : S.crew.length >= CREW_MAX || !S.apps.length ? 'crew' : 'hire');
+  staffModal(tab === 'crew' ? 'crew' : S.crew.length >= crewMax() || !S.apps.length ? 'crew' : 'hire');
 }
 // a photo card of one of your cars, to save or send to a friend
 let photoR = null, photoUrl = '', photoName = '';
@@ -5595,13 +5604,13 @@ function staffModal(tab = 'hire') {
   const card0 = $('#modalCard'), open = !$('#modal').hidden && card0.querySelector('.staffwin');
   const q = (sel) => card0.querySelector(sel);
   const keep = open && staffTabNow === tab ? { b: q('.stBody') ? q('.stBody').scrollTop : 0, c: q('.crewActs') ? q('.crewActs').scrollLeft : 0, t: q('.stbl') ? q('.stbl').scrollLeft : 0, tt: q('.stbl') ? q('.stbl').scrollTop : 0 } : null;
-  const full = S.crew.length >= CREW_MAX;
+  const full = S.crew.length >= crewMax();
   const seg = `<div class="seg"><button class="${tab === 'hire' ? 'on' : ''}" data-act="staffTab" data-a="hire">Hire${S.apps.length ? ` (${S.apps.length})` : ''}</button><button class="${tab === 'crew' ? 'on' : ''}" data-act="staffTab" data-a="crew">Crew (${S.crew.length})</button><button class="${tab === 'table' ? 'on' : ''}" data-act="staffTab" data-a="table">Stats</button><button class="${tab === 'mgr' ? 'on' : ''} ${mgrOn('staff') || mgrOn('hire') ? 'live' : ''}" data-act="staffTab" data-a="mgr">Managers</button></div>`;
   let body = '';
   if (tab === 'table') body = staffTable();
   else if (tab === 'mgr') body = mgrView();
   else if (tab === 'hire') { S.appsSeen = S.apps.map((a) => a.id); refreshNavDots();
-    body = `${full ? `<p class="note">Your crew is full (${CREW_MAX}). Let someone go to hire.</p>` : hireTimer()}${mgrOn('hire') ? `<p class="note mgrnote">🔍 Your hiring manager shows real stats for ${fmtT(mgrLeft('hire') / 1000)} more.</p>` : S.apps.length ? '<button class="mgrhint" data-act="staffTab" data-a="mgr">🔍 Rent a hiring manager to see every stat up close and get a best pick</button>' : ''}
+    body = `${full ? `<p class="note">Your crew is full (${crewMax()}). Let someone go to hire.</p>` : hireTimer()}${mgrOn('hire') ? `<p class="note mgrnote">🔍 Your hiring manager shows real stats for ${fmtT(mgrLeft('hire') / 1000)} more.</p>` : S.apps.length ? '<button class="mgrhint" data-act="staffTab" data-a="mgr">🔍 Rent a hiring manager to see every stat up close and get a best pick</button>' : ''}
     ${S.apps.length ? `<div class="hirelist">${S.apps.slice(0, HIRE_N).map((a) => `<div class="hirecard ${a.leg ? 'legend' : ''} t-${wTier(a).id}" style="--rc:${wTier(a).col}"><img class="av pic" src="${portraitOf(a)}" alt="" style="background:${a.color}"><span class="mid"><b>${a.leg ? '★ ' : ''}${esc(a.name)}</b><small>${tierTag(a)} ${STAFF_TYPES[a.type].name} · $${fmt(a.wage)}/day</small>${statLine(a, true)}${hireExtra(a)}</span><button class="btn sm gold" data-act="hireApp" data-a="${a.id}" ${full ? 'disabled' : ''}><span>Hire</span><span class="tag c">${fmt(fee(a))}</span></button></div>`).join('')}</div>` : '<div class="empty">Nobody is looking for work right now.</div>'}`;
   } else {
     if (!S.crew.includes(staffPick)) staffPick = S.crew[0];
@@ -5674,11 +5683,11 @@ function newApps(t) { // the whole desk turns over: everyone waiting leaves and 
   return a;
 }
 function hireTimer() {
-  const full = S.crew.length >= CREW_MAX, left = fmtT(Math.max(60, (S.appNext - now()) / 1000));
+  const full = S.crew.length >= crewMax(), left = fmtT(Math.max(60, (S.appNext - now()) / 1000));
   return `<div class="hireTimer"><span><small>New applicants in</small><b>${left}</b></span><span class="hireRe"><small>New faces now</small><span class="rr"><button class="btn sm gold" data-act="appReroll" data-a="cash" ${full ? 'disabled' : ''}><span class="tag c">${fmt(rerollCash())}</span></button><button class="btn sm" data-act="appReroll" data-a="gems" ${full ? 'disabled' : ''}><span class="tag g">${REROLL_GEMS}</span></button></span></span></div>`;
 }
 ACTS.appReroll = (how) => {
-  if (S.crew.length >= CREW_MAX) return;
+  if (S.crew.length >= crewMax()) return;
   if (!(how === 'gems' ? spendGems(REROLL_GEMS) : spend(rerollCash()))) return;
   const a = newApps(now()); syncApps(true); saveSoon(); refreshNavDots(); AU.coin();
   toast(a && S.apps.some((x) => x.leg) ? 'A legendary worker is in this batch!' : 'Three new people want to work for you.', 'good');
@@ -5690,8 +5699,8 @@ function fillApps() { // keep three people at the desk; a new one walks in for e
   if (added) { syncApps(true); saveSoon(); refreshNavDots(); }
 }
 function hireModal() {
-  const full = S.crew.length >= CREW_MAX;
-  modal(`<h3>Hire</h3>${full ? `<p class="note">Your crew is full (${CREW_MAX}). Let someone go to hire.</p>` : hireTimer()}
+  const full = S.crew.length >= crewMax();
+  modal(`<h3>Hire</h3>${full ? `<p class="note">Your crew is full (${crewMax()}). Let someone go to hire.</p>` : hireTimer()}
   <div class="hirelist">${S.apps.slice(0, HIRE_N).map((a) => `<div class="hirecard ${a.leg ? 'legend' : ''} t-${wTier(a).id}" style="--rc:${wTier(a).col}"><span class="av" style="background:${a.color}">${esc(a.name[0])}</span><span class="mid"><b>${a.leg ? '★ ' : ''}${esc(a.name)}</b><small>${tierTag(a)} ${STAFF_TYPES[a.type].name} · $${fmt(a.wage)}/day</small>${statLine(a, true)}${hireExtra(a)}</span><button class="btn sm gold" data-act="hireApp" data-a="${a.id}" ${full ? 'disabled' : ''}><span>Hire</span><span class="tag c">${fmt(fee(a))}</span></button></div>`).join('')}</div>
   <div class="acts"><button class="btn ghost" data-act="myCrew">My crew (${S.crew.length})</button><button class="btn" data-act="closeModal">Done</button></div>`);
 }
@@ -5732,7 +5741,8 @@ ACTS.buyDecor = async (id) => {
   shopSlot = null; camFocus(SLOTS[slot].clone(), 1.6); renderSheet(); saveSoon();
 };
 /* ---- hiring: applicants walk in to the front desk */
-const CREW_MAX = 12, PAY_EVERY = 3600e3, PAY_CAP = 4, RACE_REST = 10 * 60e3;
+const crewMax = () => shopCrew(S && S.shop);
+const CREW_BASE = 12, PAY_EVERY = 3600e3, PAY_CAP = 4, RACE_REST = 10 * 60e3;
 const deskScout = () => 60; // there's no front desk any more: everyone sees a bit of each applicant's stats, as a hiring specialist used to show
 const wagesTotal = () => S.crew.reduce((a, id) => a + (crewDef(id).wage || 0), 0) ;
 function staffName() {
@@ -5899,7 +5909,7 @@ function hireExtra(a) {
 }
 ACTS.appLook = (id) => {
   const a = S.apps.find((x) => x.id === id); if (!a || !mgrOn('hire')) return; AU.click();
-  const t = wTier(a), spec = STAFF_TYPES[a.type].stat, full = S.crew.length >= CREW_MAX, best = bestApp() === a;
+  const t = wTier(a), spec = STAFF_TYPES[a.type].stat, full = S.crew.length >= crewMax(), best = bestApp() === a;
   const bars = STAT_KEYS.filter((k) => k !== 'scout' || a.type === 'desk').map((k) => { const v = Math.round(a.st[k]); return `<div class="lkrow ${k === spec ? 'main' : ''}"><span>${STAT_NAMES[k]}</span><i><b style="width:${clamp(v, 2, 100)}%;background:${k === spec ? t.col : '#7d8796'}"></b></i><em>${gradeOf(v)} · ${v}</em></div>`; }).join('');
   modal(`<div class="staffwin"><div class="look" style="--rc:${t.col}"><img class="lkpic" src="${portraitOf(a)}" alt="" style="background:${a.color}"><h3>${a.leg ? '★ ' : ''}${esc(a.name)}</h3>
   <p>${tierTag(a)} ${STAFF_TYPES[a.type].name}</p>${best ? `<p class="lkbest"><span class="tag best">Best pick</span> ${esc(appWhy(a))}</p>` : ''}
@@ -5909,7 +5919,7 @@ ACTS.appLook = (id) => {
   <div class="acts"><button class="btn ghost" data-act="staffTab" data-a="hire">Back</button><button class="btn gold" data-act="hireApp" data-a="${a.id}" ${full ? 'disabled' : ''}><span>Hire</span><span class="tag c">${fmt(fee(a))}</span></button></div></div>`);
 };
 ACTS.hireApp = async (id) => {
-  const a = S.apps.find((x) => x.id === id); if (hiring || !a || S.crew.length >= CREW_MAX || S.crew.includes(a.id)) return;
+  const a = S.apps.find((x) => x.id === id); if (hiring || !a || S.crew.length >= crewMax() || S.crew.includes(a.id)) return;
   if (!spend(fee(a))) return;
   hiring = true; setTimeout(() => { hiring = false; }, 600);
   S.apps = S.apps.filter((x) => x !== a); delete a.leaves; delete a.arrived;
@@ -6629,7 +6639,7 @@ function moveView() {
   if (!nx) return `<div class="empty">You run ${esc(cur.name)}, the biggest shop in town. More shops are coming.</div>`;
   const ready = S.level >= nx.l && S.coins >= nx.cost;
   return `<div class="row sel"><span class="ic">${ICON.bay}</span><span class="mid"><b>Now: ${esc(cur.name)}</b><small>Shop ${S.shop + 1} · ${S.cars.length}/${maxCars()} cars${S.perks.length ? ' · perks: ' + S.perks.map((p) => PERKS.find((x) => x.id === p).name).join(', ') : ''}</small></span></div>
-  <div class="row"><span class="ic">${ICON.star}</span><span class="mid"><b>Next: ${esc(nx.name)}</b><small>A new look, customers pay ${Math.round(nx.pay * 100 - 100)}% more, and you pick a new perk.</small><small>Needs level ${nx.l} and $${fmt(nx.cost)}${ready ? '.' : ` (you have level ${S.level} and $${fmt(S.coins)}).`}</small></span></div>
+  <div class="row"><span class="ic">${ICON.star}</span><span class="mid"><b>Next: ${esc(nx.name)}</b><small>A bigger shop with room for ${shopBays(S.shop + 1)} bays and ${shopCrew(S.shop + 1)} crew, customers pay ${Math.round(nx.pay * 100 - 100)}% more, and you pick a new perk.</small><small>Needs level ${nx.l} and $${fmt(nx.cost)}${ready ? '.' : ` (you have level ${S.level} and $${fmt(S.coins)}).`}</small></span></div>
   <p class="note">Moving starts you over at level 1 with one bay and Dex: cash, upgrades, lot and lounge upgrades, decor, crew, and the custom and build shops all reset. You keep your perks, gems, ${BL_NAME} wins, black market parts, Redline exclusives and ${keepN()} of your cars. Big Lou buys the rest. Running jobs and trips are cancelled.</p>
   <button class="btn wide ${ready ? 'gold' : ''}" data-act="moveStart" ${ready ? '' : 'disabled'}>Move to ${esc(nx.name)}</button>`;
 }
@@ -7965,7 +7975,7 @@ function unlocksAt(L) {
   CREW.filter((c) => c.l === L && c.cost > 0).forEach((c) => out.push(`Crew: ${c.name}`));
   TRIPS.filter((t) => t.l === L).forEach((t) => out.push(`Trip: ${t.name}`));
   RACE_TIERS.filter((t) => t.l === L && L > 1).forEach((t) => out.push(`Race: ${t.name}`));
-  BAY_PRICES.forEach((p, i) => { if (p && p.l === L) out.push(`Bay ${i + 1} for sale`); });
+  BAY_PRICES.forEach((p, i) => { if (p && p.l === L && i < BAY_SLOTS) out.push(`Bay ${i + 1} for sale`); });
   SHOP_TREE.forEach((br) => br.tiers.forEach((t) => { if (t.l === L && t.l > 1) out.push(`Upgrade: ${t.name}`); }));
   if (L === BL_UNLOCK.level) out.push(`Race: ${BL_NAME} (after ${BL_UNLOCK.wins} wins)`);
   if (L === BL_UNLOCK2.level) out.push(`Race: ${BL_NAME} Tier 2 (after #91)`);
@@ -8137,14 +8147,14 @@ async function goScene(name, { instant = false, keepCam = false } = {}) {
 const phoneish = () => innerWidth / innerHeight < 0.8;
 const AREAS = {
   garage: () => { const n = S.bays.length; return { p: new THREE.Vector3((bayX(0) + bayX(n - 1)) / 2, 0, BAY_Z + 1.2), z: phoneish() ? (n <= 2 ? 2.4 : 1.7) : (n <= 2 ? 2.2 : 1.6) }; },
-  lot: () => ({ p: new THREE.Vector3(-15.9, 0, -0.9), z: phoneish() ? 2.0 : 1.7 }),
+  lot: () => ({ p: new THREE.Vector3(LX(-15.9), 0, -0.9), z: phoneish() ? 2.0 : 1.7 }),
   lounge: () => ({ p: new THREE.Vector3(11.9, 0, -0.8), z: phoneish() ? 2.0 : 1.7 }),
   crew: () => ({ p: new THREE.Vector3(7.6, 0, -0.6), z: phoneish() ? 2.3 : 1.9 }),
   curb: () => ({ p: new THREE.Vector3(20.4, 0, 1.6), z: phoneish() ? 2.1 : 1.8 }),
   yard: () => ({ p: new THREE.Vector3(ORDER_SPOT.x, 0, ORDER_SPOT.z - 0.5), z: phoneish() ? 2.0 : 1.7 }),
 };
 function areaAt(x, z) {
-  if (x < -11) return x > -27 && z > -0.5 && z < 5.6 && S.level >= ORDER_LEVEL ? 'yard' : null; // the Customs lot
+  if (x < LX(-11)) return x > LX(-27) && z > -0.5 && z < 5.6 && S.level >= ORDER_LEVEL ? 'yard' : null; // the Customs lot
   if (x >= 16.3 && z < 8) return 'curb';
   if (x >= 9.4 && z < 4.6) return 'lounge';
   if (x >= 6 && x < 9.4 && z < 4.6) return 'crew';
@@ -8970,7 +8980,7 @@ function miniSpot() {
     const high = h.point.y > 1.1; if (!high && Math.random() < 0.75) continue; // mostly up on things
     if (h.face && h.face.normal && h.object.matrixWorld) { const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (n.y < 0.85) continue; } // a flat place to park
     if (Array.from({ length: wzSpots() }, (_, k) => spotPos(k)).some((q) => Math.abs(q.y - h.point.y) < 1.2 && Math.hypot(q.x - h.point.x, q.z - h.point.z) < 2.2)) continue; // not where a customer will park
-    if (h.point.y < 0.6 && h.point.x > bayX(0) - 1.6 && h.point.x < bayX(5) + 1.6 && Math.abs(h.point.z - (BAY_Z + 1.2)) < 4) continue; // nor in a bay
+    if (h.point.y < 0.6 && h.point.x > bayX(0) - 1.6 && h.point.x < bayX(BAY_SLOTS - 1) + 1.6 && Math.abs(h.point.z - (BAY_Z + 1.2)) < 4) continue; // nor in a bay
     return h.point.clone();
   }
   return null;
@@ -9991,6 +10001,8 @@ function frame() {
 /* ------------------------------------------------------------------ boot */
 async function boot() {
   load();
+  BAY_SLOTS = shopBays(S.shop); XOFF = (BAY_SLOTS - 6) * 3.05; // a bigger shop for each prestige: set before the world is built
+  if (XOFF) { SHOP_X0 -= XOFF; for (const v of [CS_IN, CS_DOOR, ORDER_SPOT, LOAF_SPOT]) v.x -= XOFF; SCENES.shop.x0 -= XOFF; }
   // offline catch-up: drop curbs that expired, bays/decor/trips are timestamp based
   const away = now() - (S.lastSeen || now());
   makeTextures();
@@ -10005,7 +10017,7 @@ async function boot() {
   applyTimeOfDay(true);
   finishJobs(true); autoAssign();
   S.bays.forEach((_, i) => syncBay(i, false));
-  for (let i = S.bays.length; i < 6; i++) syncBay(i, false);
+  for (let i = S.bays.length; i < BAY_SLOTS; i++) syncBay(i, false);
   spawnCrewChars();
   syncLot(); syncDecor(); updateCurb(); updateBayLabels(); updateSlotLabels(); syncOrderCar(); syncCashPiles(); syncLounge(); syncGuests();
   bumpHud(); refreshNavDots();
@@ -10055,6 +10067,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261217y', name: 'Bigger Shop Update', d: 'Dec 12', items: ['Each prestige shop is bigger: 2 more bays and 4 more crew', 'Prestige 1 shop: up to 8 bays and 16 crew'] },
   { v: '20261217w', name: 'Chat Update', d: 'Dec 12', items: ['Friend and convoy chat works again'] },
   { v: '20261217u', name: 'Money Update', d: 'Dec 12', items: ['Cash and gems fit the top bar, up to trillions'] },
   { v: '20261217t', name: 'History Update', d: 'Dec 12', items: ['Update history in the menu', 'Every update has a name'] },
