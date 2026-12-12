@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218b';
-import * as RP from './race.js?v=20261218b';
+} from './data.js?v=20261218c';
+import * as RP from './race.js?v=20261218c';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -101,11 +101,11 @@ function perkFor(w) { // a small bonus that matches the worker's type
   if (w.type === 'mech') return ['xp', Math.round(w.st.wrench * 0.001 * 100) / 100];
   return ['none', 0];
 }
-function finishStaff(w) { const [pk, v] = w.loaf ? ['none', 0] : perkFor(w); w.perk = pk; w.v = v; if (!w.wageK) w.wageK = (SHOPS[(S && S.shop) || 0] || SHOPS[0]).pay; w.wage = w.loaf ? 3 : wageFor(w); w.bio = w.fact; w.model = w.model || 'character-male-a'; if (!w.since) w.since = now(); if (!Number.isFinite(w.ht) || !Number.isFinite(w.wt)) Object.assign(w, rollBody(w.id)); return w; }
+function finishStaff(w) { const [pk, v] = w.loaf ? ['none', 0] : perkFor(w); w.perk = pk; w.v = v; if (!w.wageK) w.wageK = (SHOPS[(S && S.shop) || 0] || SHOPS[0]).pay; w.wage = w.loaf || w.buffed ? 3 : wageFor(w); w.bio = w.fact; w.model = w.model || 'character-male-a'; if (!w.since) w.since = now(); if (!Number.isFinite(w.ht) || !Number.isFinite(w.wt)) Object.assign(w, rollBody(w.id)); return w; }
 function cleanStaff(x) {
   if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !STAFF_TYPES[x.type]) return null;
   const st = {}; for (const k of STAT_KEYS) st[k] = clamp(Math.round(Number(x.st && x.st[k]) || 0), 0, 100);
-  const w = { id: x.id.slice(0, 24), name: String(x.name || 'Worker').slice(0, 40), type: x.type, st, fact: String(x.fact || '').slice(0, 140), leg: !!x.leg, free: !!x.free, wageK: clamp(Number(x.wageK) || 1, 1, 3), color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : '#2d6cdf', model: x.model, hatC: /^#[0-9a-f]{6}$/i.test(x.hatC) ? x.hatC : undefined, raceCd: Number(x.raceCd) || 0, loaf: !!x.loaf, r: Number.isFinite(x.r) ? x.r : 0.5, since: Number(x.since) || 0, car: cleanCareer(x.car) };
+  const w = { id: x.id.slice(0, 24), name: String(x.name || 'Worker').slice(0, 40), type: x.type, st, fact: String(x.fact || '').slice(0, 140), leg: !!x.leg, free: !!x.free, wageK: clamp(Number(x.wageK) || 1, 1, 3), color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : '#2d6cdf', model: x.model, hatC: /^#[0-9a-f]{6}$/i.test(x.hatC) ? x.hatC : undefined, raceCd: Number(x.raceCd) || 0, loaf: !!x.loaf, hersho: !!(x.hersho || x.loaf), buffed: !!x.buffed, r: Number.isFinite(x.r) ? x.r : 0.5, since: Number(x.since) || 0, car: cleanCareer(x.car) };
   if (Number.isFinite(x.ht) && Number.isFinite(x.wt)) { w.ht = clamp(Math.round(x.ht), BODY_H[0], BODY_H[1]); w.wt = clamp(Math.round(x.wt), BODY_W[0], BODY_W[1]); }
   if (Number.isFinite(x.leaves)) { w.leaves = x.leaves; w.arrived = Number(x.arrived) || 0; }
   return finishStaff(w);
@@ -3850,7 +3850,9 @@ function takeCurb(key) { // the customer pulls into a bay: remove them from the 
   return { bonus: c.bonus, model: c.model, paint: c.paint, vip: c.vip };
 }
 /* ------------------------------------------------------------------ road trips */
-const tripTime = (d) => Math.round(d.t * (perk(5) ? 0.75 : 1));
+// a faster car gets back sooner: a stock starter car takes the full time, a top car about half (Dec 12, Jordan: faster cars should finish trips faster)
+const tripSpeedK = (car) => { if (!car || !carDef(car.id)) return 1; return clamp(1 - (carStats(car).pi - 180) / 1340, 0.5, 1); };
+const tripTime = (d, car) => Math.round(d.t * (perk(5) ? 0.75 : 1) * tripSpeedK(car));
 function tripReward(trip, car, crewIds) {
   const d = tripDef(trip.id || trip), cd = carDef(car.id);
   const pas = crewIds.length, seats = cd.seats - 1;
@@ -3864,7 +3866,7 @@ function startTrip(tripId, carUid, crewIds) {
   const d = tripDef(tripId), car = S.cars.find((c) => c.uid === carUid);
   if (!car || carBusy(carUid)) return;
   crewIds.forEach(takeCrew);
-  S.trips.push({ id: tripId, car: carUid, crew: crewIds.slice(), start: now(), end: now() + tripTime(d) * 1000 });
+  S.trips.push({ id: tripId, car: carUid, crew: crewIds.slice(), start: now(), end: now() + tripTime(d, car) * 1000 });
   crewIds.forEach((id) => { const ch = crewChars[id]; if (ch) { walkTo(ch, new THREE.Vector3(DOOR_X, 0, SHOP_Z1 + 1.2), () => { ch.obj.visible = false; }); } });
   const e = lotCars.get(carUid);
   if (e) {
@@ -3875,7 +3877,7 @@ function startTrip(tripId, carUid, crewIds) {
     }, 1200);
   }
   if (S.activeCar === carUid) { /* still race car, but unavailable while away */ }
-  AU.buy(); toast(`${d.name} started! Back in ${fmtT(tripTime(d))}`, 'good');
+  AU.buy(); toast(`${d.name} started! Back in ${fmtT(tripTime(d, car))}`, 'good');
   S.stats.trips++; saveSoon(); refreshNavDots();
 }
 function collectTrip(k) {
@@ -6167,11 +6169,11 @@ function tripsView(tab) {
   if (!steps.includes(tripCtx.step)) tripCtx.step = steps.find((x) => x > tripCtx.step) || 4;
   const n = steps.indexOf(tripCtx.step) + 1, head = (t) => `<div class="sec">${n > 1 ? `<button class="btn ghost sm" data-act="tripBack" style="margin-right:8px">Back</button>` : ''}Step ${n} of ${steps.length}: ${t}</div>`;
   const sum = `<div class="row" style="margin-top:10px"><span class="ic">${ICON.pin}</span><span class="mid"><b>${esc(tripDef(tripCtx.trip).name)}</b><small>${esc(cd.name)} · ${tripCtx.crew.length ? tripCtx.crew.map((id) => esc(crewDef(id).name)).join(', ') : 'solo'}</small></span><span class="end"><span class="tag c">${fmt(r.c)}</span><span class="tag x">+${r.x} XP</span></span></div>`;
-  if (tripCtx.step === 1) return `${head('Destination')}<div class="list">${TRIPS.filter((t, k) => t.l <= S.level || k === TRIPS.findIndex((x) => x.l > S.level)).map((t) => { const lock = t.l > S.level; return `<button class="row ${lock ? 'lock' : ''} ${tripCtx.trip === t.id ? 'sel' : ''}" data-act="${lock ? '' : 'tripPick'}" data-a="${t.id}"><span class="ic">${ICON.pin}</span><span class="mid"><b>${esc(t.name)}</b><small>${lock ? `Level ${t.l}` : esc(t.blurb)}</small></span><span class="end"><span class="tag t">${fmtT(tripTime(t))}</span><span class="tag c">${fmt(Math.round(t.c * moneyMult()))}+</span></span></button>`; }).join('')}</div>`;
-  if (tripCtx.step === 2) return `${head('Car')}<div class="list">${freeCars.map((c) => `<button class="row ${c.uid === tripCtx.car ? 'sel' : ''}" data-act="tripCar" data-a="${c.uid}"><span class="ic">${ICON.car}</span><span class="mid"><b>${esc(carDef(c.id).name)}</b><small>${carDef(c.id).seats} seat${carDef(c.id).seats === 1 ? '' : 's'}</small></span></button>`).join('')}</div>`;
+  if (tripCtx.step === 1) return `${head('Destination')}<div class="list">${TRIPS.filter((t, k) => t.l <= S.level || k === TRIPS.findIndex((x) => x.l > S.level)).map((t) => { const lock = t.l > S.level; return `<button class="row ${lock ? 'lock' : ''} ${tripCtx.trip === t.id ? 'sel' : ''}" data-act="${lock ? '' : 'tripPick'}" data-a="${t.id}"><span class="ic">${ICON.pin}</span><span class="mid"><b>${esc(t.name)}</b><small>${lock ? `Level ${t.l}` : esc(t.blurb)}</small></span><span class="end"><span class="tag t">${fmtT(tripTime(t, car))}</span><span class="tag c">${fmt(Math.round(t.c * moneyMult()))}+</span></span></button>`; }).join('')}</div>`;
+  if (tripCtx.step === 2) return `${head('Car')}<div class="list">${freeCars.map((c) => `<button class="row ${c.uid === tripCtx.car ? 'sel' : ''}" data-act="tripCar" data-a="${c.uid}"><span class="ic">${ICON.car}</span><span class="mid"><b>${esc(carDef(c.id).name)}</b><small>${carDef(c.id).seats} seat${carDef(c.id).seats === 1 ? '' : 's'} · PI ${carStats(c).pi}</small></span><span class="end"><span class="tag t">${fmtT(tripTime(tripDef(tripCtx.trip), c))}</span></span></button>`).join('')}</div><p class="note">Faster cars get back sooner.</p>`;
   if (tripCtx.step === 3) return `${head(`Passengers (${tripCtx.crew.length}/${seats})`)}<div class="seat">${S.crew.map((id) => { const d = crewDef(id), busy = busyFor(id), on = tripCtx.crew.includes(id); return `<button class="chip ${on ? 'on' : ''} ${busy ? 'off' : ''}" data-act="${busy ? '' : 'tripCrew'}" data-a="${id}"><span class="av" style="background:${d.color}">${esc(d.name[0])}</span>${esc(d.name)}${d.perk === 'trip' ? ` <small>+${Math.round(d.v * 100)}%</small>` : ''}</button>`; }).join('')}</div><p class="note">Each passenger adds 40%, and a full car adds 50% more. Crew on a trip can't work bays.</p>${sum}<div class="acts" style="margin-top:10px"><button class="btn ghost" data-act="tripFill">Fill seats</button><button class="btn" data-act="tripNext">Next</button></div>`;
   return `${head('Ready to go')}${sum}<p class="note">${r.full ? 'Full-car bonus!' : seats ? `${seats - tripCtx.crew.length} empty seat${seats - tripCtx.crew.length === 1 ? '' : 's'}` : 'This one is a solo ride. Bigger cars carry more friends and earn more.'}</p>
-  <button class="btn wide" style="margin-top:10px" data-act="tripGo">Hit the road · ${fmtT(tripTime(tripDef(tripCtx.trip)))}</button>`;
+  <button class="btn wide" style="margin-top:10px" data-act="tripGo">Hit the road · ${fmtT(tripTime(tripDef(tripCtx.trip), car))}</button>`;
 }
 function tripSteps() { const free = S.cars.filter((c) => !carBusy(c.uid)), car = S.cars.find((c) => c.uid === tripCtx.car); return [1, free.length > 1 ? 2 : 0, car && carDef(car.id).seats > 1 ? 3 : 0, 4].filter(Boolean); }
 function tripAdvance() { const st = tripSteps(); tripCtx.step = st[st.indexOf(tripCtx.step) + 1] || 4; AU.click(); renderSheet(); }
@@ -10041,7 +10043,7 @@ function loafArrives(gid, from) {
   if (!S.gotGifts) S.gotGifts = []; S.gotGifts.push(gid); S.gotGifts = S.gotGifts.slice(-200);
   if (S.crew.some(isLoaf)) { saveSoon(); return; }
   const id = 'loaf' + Date.now().toString(36);
-  const w = { id, name: 'Sean Hersho', type: 'mech', st: { wrench: 3, style: 2, drive: 4, speed: 1, scout: 2 }, fact: 'Says he is "streaming". Nobody has ever seen the stream.', leg: false, free: false, wageK: 1, color: '#8b5cf6', model: freeModel(), hatC: '#8b5cf6', raceCd: 0, loaf: true, r: 0.5, since: now(), car: cleanCareer(null) };
+  const w = { id, name: 'Sean Hersho', type: 'mech', st: { wrench: 3, style: 2, drive: 4, speed: 1, scout: 2 }, fact: 'Says he is "streaming". Nobody has ever seen the stream.', leg: false, free: false, wageK: 1, color: '#8b5cf6', model: freeModel(), hatC: '#8b5cf6', raceCd: 0, loaf: true, hersho: true, r: 0.5, since: now(), car: cleanCareer(null) };
   S.staff[id] = finishStaff(w); S.crew.push(id); saveSoon();
   try { spawnCrewChars(); } catch (e) {}
   resolveNames([from]);
@@ -10275,6 +10277,91 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('pagehide', save);
 setInterval(save, 10000);
+/* ---- Sean Hersho's secret (Dec 12, Jordan): once a day, a 1 in 10 chance his stream actually works, and then you spin his bonus wheel */
+const HW_PRIZES = [
+  { id: 'c5', w: 27, label: '$5K', col: '#3fae49' },
+  { id: 'c15', w: 19, label: '$15K', col: '#22b89a' },
+  { id: 'gem', w: 14, label: '15 gems', col: '#8b5cf6' },
+  { id: 'upg', w: 14, label: 'Free upgrade', col: '#ff8a2b' },
+  { id: 'c50', w: 10, label: '$50K', col: '#2d6cdf' },
+  { id: 'xp', w: 12, label: 'Big XP', col: '#e0479e' },
+  { id: 'buff', w: 3.7, label: 'All-S Sean', col: '#d8312a' },
+  { id: 'mil', w: 0.3, label: '$1M', col: '#ffcf3d' },
+];
+const hershoId = () => (S && S.crew ? S.crew.find((id) => S.staff[id] && S.staff[id].hersho) : null);
+function hershoDaily() {
+  if (!S || ADMIN.on || NET.visit || RACE.active) return;
+  const id = hershoId(); if (!id) return;
+  const day = new Date().toDateString();
+  if (!S.hersho || typeof S.hersho !== 'object') S.hersho = {};
+  const H = S.hersho;
+  if (H.day !== day) { H.day = day; H.won = Math.random() < 0.1; H.used = false; delete H.prize; saveSoon(); if (H.won) hershoStream(); }
+  else if (H.won && !H.used && !hershoDaily.shown) hershoStream();
+}
+function hershoStream() {
+  hershoDaily.shown = true; AU.levelUp(); confetti(40);
+  queueModal(() => modal(`<div class="burst" style="background:#8b5cf6">🎮</div><h3>Sean Hersho's stream went viral!</h3><p>For once, people actually watched. He's so happy he's letting you spin the <b>Sean Hersho Bonus Wheel</b>.</p><div class="acts"><button class="btn gold" data-act="hershoWheel">Spin the wheel</button></div>`) || ($('#modal').dataset.lock = '1'));
+}
+function hwSvg() {
+  const tot = HW_PRIZES.reduce((a, q) => a + q.w, 0), R = 120, C = 130; let a0 = 0, out = '';
+  const pt = (deg, r) => { const t = deg * Math.PI / 180; return `${(C + r * Math.sin(t)).toFixed(2)},${(C - r * Math.cos(t)).toFixed(2)}`; };
+  HW_PRIZES.forEach((q) => {
+    const sw = q.w / tot * 360, a1 = a0 + sw, mid = a0 + sw / 2; q.a0 = a0; q.a1 = a1;
+    out += `<path d="M${C},${C} L${pt(a0, R)} A${R},${R} 0 ${sw > 180 ? 1 : 0} 1 ${pt(a1, R)} Z" fill="${q.col}" stroke="#fff" stroke-width="${sw < 3 ? 0.4 : 2}"/>`;
+    const flip = mid > 90 && mid < 270, fs = q.label.length > 8 ? 10 : sw >= 30 ? 14 : 12; // the bottom half's words turn around so none read upside down
+    if (sw >= 14) out += `<text x="${C}" y="${flip ? C + R * 0.6 : C - R * 0.6}" transform="rotate(${(flip ? mid - 180 : mid).toFixed(2)} ${C} ${C})" text-anchor="middle" dominant-baseline="middle" font-size="${fs}" font-weight="800" fill="#fff">${q.label}</text>`;
+    else out += `<text x="${C}" y="${C - R * 0.86}" transform="rotate(${mid.toFixed(2)} ${C} ${C})" text-anchor="middle" dominant-baseline="middle" font-size="12" fill="#ffcf3d">★</text>`;
+    a0 = a1;
+  });
+  return `<svg viewBox="0 0 260 260" class="hwWheel" id="hwWheel"><g id="hwRot" style="transform-origin:130px 130px">${out}<circle cx="${C}" cy="${C}" r="20" fill="#1f2633"/><text x="${C}" y="${C + 1}" text-anchor="middle" dominant-baseline="middle" font-size="10" font-weight="800" fill="#ffcf3d">SEAN</text></g></svg>`;
+}
+ACTS.hershoWheel = () => {
+  const H = S.hersho; if (!H || !H.won || H.used) { closeModal(); return; }
+  modal(`<h3>Sean Hersho Bonus Wheel</h3><p class="note">Cash, gems, free upgrades, a big XP boost. A tiny gold sliver pays $1,000,000, and a small red slice turns Sean into an S in every stat.</p><div class="hwWrap"><div class="hwPin"></div>${hwSvg()}</div><div class="acts"><button class="btn gold wide" data-act="hwSpin" id="hwBtn">Spin</button></div>`);
+  $('#modal').dataset.lock = '1';
+};
+ACTS.hwSpin = () => {
+  const H = S.hersho; if (!H || !H.won || H.used || ACTS.hwSpin.busy) return;
+  const tot = HW_PRIZES.reduce((a, q) => a + q.w, 0); let r = Math.random() * tot, q = HW_PRIZES[0];
+  for (const x of HW_PRIZES) { if (r < x.w) { q = x; break; } r -= x.w; }
+  H.used = true; H.prize = q.id; save(); // spent the moment it spins, so a reload can't spin it twice
+  const res = hwGive(q); save();
+  if (!q.a1) hwSvg(); const land = q.a0 + (q.a1 - q.a0) * (0.2 + Math.random() * 0.6), rot = 360 * 6 + (360 - land);
+  const g = document.getElementById('hwRot'), b = document.getElementById('hwBtn'); if (b) b.disabled = true;
+  ACTS.hwSpin.busy = true; AU.ratchet(8);
+  if (g) { g.style.transition = 'transform 5s cubic-bezier(.12,.75,.12,1)'; requestAnimationFrame(() => { g.style.transform = `rotate(${rot}deg)`; }); }
+  setTimeout(() => {
+    ACTS.hwSpin.busy = false; delete $('#modal').dataset.lock;
+    const big = q.id === 'mil' || q.id === 'buff'; if (big) { AU.levelUp(); confetti(120); } else { AU.coin(); confetti(40); }
+    if (res.cash) addCoins(0, { x: innerWidth / 2, y: innerHeight * 0.45 });
+    modal(`<div class="burst" style="background:${q.col}">${big ? '★' : '🎁'}</div><h3>${esc(res.title)}</h3><p>${esc(res.text)}</p><p class="note">Sean's stream might go viral again another day.</p><div class="acts"><button class="btn" data-act="closeModal">Nice</button></div>`);
+  }, GFX.booted && g ? 5300 : 50);
+};
+function hwGive(q) {
+  const id = hershoId(), nm = 'Sean';
+  if (q.id === 'c5' || q.id === 'c15' || q.id === 'c50' || q.id === 'mil') { const n = { c5: 5000, c15: 15000, c50: 50000, mil: 1000000 }[q.id]; S.coins += n; S.stats.earned += n; bumpHud();
+    return { cash: true, title: q.id === 'mil' ? 'JACKPOT! $1,000,000!' : `You won $${fmt(n)}`, text: q.id === 'mil' ? `${nm}'s stream broke the internet. You get a million dollars.` : `$${fmt(n)} went straight into the shop's cash.` }; }
+  if (q.id === 'gem') { S.gems = (S.gems || 0) + 15; bumpHud(); return { title: 'You won 15 gems', text: '15 gems were added to your account.' }; }
+  if (q.id === 'xp') { const n = Math.max(200, Math.round(xpNeed(S.level) * 0.5)); addXp(n); return { title: `You won ${fmt(n)} XP`, text: 'That counts toward your next level.' }; }
+  if (q.id === 'upg') {
+    const br = SHOP_TREE.filter((b) => { const t = upgNext(b); return t && t.l <= S.level; });
+    if (br.length) { const b = pick(br), t = upgNext(b); ACTS.buyUpg(b.id, 0, 0, 'free'); return { title: `Free upgrade: ${t.name}`, text: `${t.name} was installed in your shop for free.` }; }
+    const car = S.cars.find((c) => c.uid === S.activeCar) || S.cars[0], u = car && UPGRADES.find((x) => (car[x.id] || 0) < x.max);
+    if (u) { car[u.id] = (car[u.id] || 0) + 1; syncLot(); return { title: `Free upgrade: ${u.name}`, text: `Your ${carDef(car.id).name} got a free ${u.name.toLowerCase()} stage.` }; }
+    S.coins += 25000; bumpHud(); return { cash: true, title: 'You won $25,000', text: 'Everything is already upgraded, so Sean paid you $25,000 instead.' };
+  }
+  if (q.id === 'buff') {
+    const w = id && S.staff[id];
+    if (!w || w.buffed) { S.coins += 100000; bumpHud(); return { cash: true, title: 'You won $100,000', text: 'Sean is already maxed out, so he paid you $100,000 instead.' }; }
+    for (const k of STAT_KEYS) w.st[k] = 90;
+    w.loaf = false; w.buffed = true; w.fact = 'Had one great stream and came back a legend. Still talks about it.'; finishStaff(w);
+    const ch = crewChars[id]; if (ch) { ch.loafSit = false; ch.obj.position.y = 0; }
+    try { autoAssign(true); sendCrewHome(id); } catch (e) { /* he walks over on the next reload */ }
+    return { title: 'Sean is now all S!', text: 'Sean Hersho has an S in every stat and gets off the beanbag to work. He still only costs $3 a day.' };
+  }
+  return { title: 'Nice', text: '' };
+}
+setInterval(() => { try { hershoDaily(); } catch (e) {} }, 30000); setTimeout(() => { try { hershoDaily(); } catch (e) {} }, 9000);
 // a phone can keep showing an old copy of the game; look for a newer one now and then and offer it
 const MY_VER = new URL(import.meta.url).searchParams.get('v') || '';
 let verBtn = null, verLast = 0;
@@ -10290,6 +10377,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261218c', name: 'Road Trip Update', d: 'Dec 12', items: ['Faster cars get back from road trips sooner. A top car takes about half the time.', 'Each car shows its trip time when you pick one.', 'Sean might not be useless?'] },
   { v: '20261218a', name: 'Custom Shop Update', d: 'Dec 12', items: ['Lugnut Customs can build up to 2 paint booths beside the main lift, each with its own worker.', 'While a booth has a worker, Paint Touch-up customers drive straight into Customs and get painted there instead of waiting for a bay.', 'Tap the cash over a booth car to get paid. Booths start over when you prestige.'] },
   { v: '20261217z', name: 'Car Binder Update', d: 'Dec 12', items: ['New Binder tab in My Cars: Classic, Muscle, Drift, Street and Off-road', 'Fill a page to get paid: Common $15,000, up to Legendary $250,000 and 40 gems', 'Finish a whole section for 50 more gems', '54 new cars, including S-tier and S+ off-road trucks', 'Cars you sold still count in your binder', 'New S+ tier for the fastest cars'] },
   { v: '20261217y', name: 'Bigger Shop Update', d: 'Dec 12', items: ['Each prestige shop is bigger: 2 more bays and 4 more crew', 'Prestige 1 shop: up to 8 bays and 16 crew'] },
