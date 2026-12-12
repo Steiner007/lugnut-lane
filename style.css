@@ -1092,3 +1092,16 @@ body.idv #ovBtn,body.idv #rotBtn,body.idv #labels,body.idv #hint,body.idv #waitB
 .hireTimer>span{display:flex;flex-direction:column}.hireTimer small{font-size:11px;opacity:.7}.hireTimer b{font-size:16px}
 .hireTimer .hireRe{flex-direction:row;align-items:center;gap:6px}.hireTimer .hireRe small{max-width:54px;line-height:1.1}
 .hireTimer>span:first-child small{white-space:nowrap}
+
+/* a friend's shop, look only */
+body.vshop #ovBtn,body.vshop #rotBtn,body.vshop #labels,body.vshop #hint,body.vshop #waitBtn,body.vshop #allBtn,body.vshop #overviewBtn,body.vshop #pvBar{display:none!important}
+#vsCard{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 86px);z-index:6;width:min(calc(100vw - 16px),460px);background:var(--paper);border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);padding:8px 10px}
+#vsCard[hidden]{display:none}
+#vsCard .vsTop{display:flex;justify-content:space-between;gap:6px;font:400 13px Bungee,sans-serif}
+#vsCard .vsCrew{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:6px}
+#vsCard .vsW{background:#f1ede2;border-radius:10px;padding:4px 6px;display:flex;flex-direction:column;min-width:0;position:relative}
+#vsCard .vsW i{position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;border:1.5px solid var(--ink)}
+#vsCard .vsW b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:10px}
+#vsCard .vsW small{font-size:10px;opacity:.7;white-space:nowrap}
+#vsCard .vsHint{margin:6px 0 0;font-size:11px;opacity:.6;text-align:center}
+#vsCard .note{grid-column:1/-1;margin:2px 0}

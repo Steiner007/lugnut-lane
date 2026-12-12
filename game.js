@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217j';
-import * as RP from './race.js?v=20261217j';
+} from './data.js?v=20261217k';
+import * as RP from './race.js?v=20261217k';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -5995,12 +5995,16 @@ function friendRaceSection() {
 const $$q = (s) => [...document.querySelectorAll(s)];
 const CASINO_LEVEL = 3;
 const CAS = { bet: 0, busy: false, bj: null };
-const casMaxBet = () => Math.max(100, S.level * 250);
-const CAS_CHIPS = [25, 100, 500, 2500, 10000, 50000];
-const casChips = () => CAS_CHIPS.filter((c) => c <= casMaxBet());
-function casBet() { const ch = casChips(); if (!CAS.bet || !ch.includes(CAS.bet)) CAS.bet = ch[Math.min(1, ch.length - 1)]; return CAS.bet; }
+// bets double from $2,500 all the way to $1M (Dec 12, Jordan: "2.5 times 2 ... 5,000 ... 10,000, then 20,000 ... just make it 1M").
+// Only the bets you can pay for show up.
+const CAS_TOP = 1e6;
+const CAS_CHIPS = (() => { const a = [25, 100, 500, 2500]; while (a[a.length - 1] * 2 < CAS_TOP) a.push(a[a.length - 1] * 2); a.push(CAS_TOP); return a; })();
+const casMaxBet = () => CAS_TOP;
+const casChips = () => { const ok = CAS_CHIPS.filter((c) => c <= S.coins); return ok.length ? ok : [CAS_CHIPS[0]]; };
+const chipTxt = (c) => (c >= 1e6 ? c / 1e6 + 'M' : c >= 1000 ? Math.round(c / 100) / 10 + 'k' : c);
+function casBet() { const ch = casChips(); if (!CAS.bet || !ch.includes(CAS.bet)) { const lo = ch.filter((c) => c <= (CAS.bet || 0)); CAS.bet = lo.length ? lo[lo.length - 1] : ch[Math.min(1, ch.length - 1)]; } return CAS.bet; }
 function casChipRow(act) {
-  return `<div class="casChips">${casChips().map((c) => `<button class="casChip ${c === casBet() ? 'on' : ''}" data-act="${act}" data-a="${c}" ${CAS.busy ? 'disabled' : ''}>$${c >= 1000 ? c / 1000 + 'k' : c}</button>`).join('')}</div>`;
+  return `<div class="casChips">${casChips().map((c) => `<button class="casChip ${c === casBet() ? 'on' : ''}" data-act="${act}" data-a="${c}" ${CAS.busy ? 'disabled' : ''}>$${chipTxt(c)}</button>`).join('')}</div>`;
 }
 const CAS_GAMES = { slots: 'Slots', bj: 'Blackjack' };
 function casG(k) { const g = S.casino.games || (S.casino.games = {}); return g[k] || (g[k] = { w: 0, l: 0, p: 0, net: 0 }); }
@@ -6019,7 +6023,7 @@ function casStatLine(k) {
 function casinoRows(away) {
   if (S.level < CASINO_LEVEL) return `<div class="row lock rcRow"><span class="rcType" style="--rt:#d4a017">${ICON.star}</span><span class="mid"><b>Lucky Lug Casino</b><small>Opens at level ${CASINO_LEVEL}</small></span><span class="end"><span class="tag t">Lv ${CASINO_LEVEL}</span></span></div>`;
   const spun = S.casino.day === todayStr();
-  return `<div class="sec">Lucky Lug Casino</div><p class="note">Play for in-game cash. Bets go up to $${fmt(casMaxBet())} at your level.${S.casino.best ? ` Your biggest win is $${fmt(S.casino.best)}.` : ''}</p><div class="casTotBox"><small>All games</small>${casStatLine()}</div><div class="list">
+  return `<div class="sec">Lucky Lug Casino</div><p class="note">Play for in-game cash. Bets run from $25 up to $1M, as much as your cash covers.${S.casino.best ? ` Your biggest win is $${fmt(S.casino.best)}.` : ''}</p><div class="casTotBox"><small>All games</small>${casStatLine()}</div><div class="list">
     <div class="row rcRow"><span class="rcType casIc" style="--rt:#d4a017">🎰</span><span class="mid"><b>Parts Slots</b><small>Line up three of a kind. Three gems pays 400 times your bet.</small>${casStatLine('slots')}</span><span class="end"><button class="btn sm gold" data-act="casSlots">Play</button></span></div>
     <div class="row rcRow"><span class="rcType casIc" style="--rt:#2f9e57">🃏</span><span class="mid"><b>Blackjack</b><small>Beat the dealer to 21. Blackjack pays 3 to 2.</small>${casStatLine('bj')}</span><span class="end"><button class="btn sm gold" data-act="casBj">Play</button></span></div>
     <div class="row rcRow ${spun ? 'done' : ''}"><span class="rcType casIc" style="--rt:#e2483d">🎡</span><span class="mid"><b>Prize Wheel</b><small>${spun ? `Spun today · next free spin tomorrow` : 'One free spin a day for cash or gems.'}</small></span><span class="end">${spun ? '<span class="tag x">Done</span>' : '<button class="btn sm gold" data-act="casWheel">Spin</button>'}</span></div>
@@ -6030,7 +6034,7 @@ function casinoMenu() {
   AU.click(); if (UI.view) closeSheet();
   if (S.level < CASINO_LEVEL) { modal(`<h3>Lucky Lug Casino</h3><p>The casino across the street lets you in at level ${CASINO_LEVEL}. It's for in-game cash only.</p><p class="note">You're level ${S.level}.</p><div class="acts"><button class="btn" data-act="closeModal">Got it</button></div>`); return; }
   const spun = S.casino.day === todayStr();
-  modal(`<h3>Lucky Lug Casino</h3><p class="note">In-game cash only. Bets go up to $${fmt(casMaxBet())} at your level.</p><div class="casTotBox"><small>All games</small>${casStatLine()}</div><div class="list">
+  modal(`<h3>Lucky Lug Casino</h3><p class="note">In-game cash only. Bets run from $25 up to $1M, as much as your cash covers.</p><div class="casTotBox"><small>All games</small>${casStatLine()}</div><div class="list">
     <button class="row" data-act="casSlots"><span class="ic casIc">🎰</span><span class="mid"><b>Parts Slots</b><small>Three of a kind pays up to 400 times your bet</small>${casStatLine('slots')}</span></button>
     <button class="row" data-act="casBj"><span class="ic casIc">🃏</span><span class="mid"><b>Blackjack</b><small>Beat the dealer to 21</small>${casStatLine('bj')}</span></button>
     <button class="row" data-act="casWheel" ${spun ? 'disabled' : ''}><span class="ic casIc">🎡</span><span class="mid"><b>Prize Wheel</b><small>${spun ? 'Spun today. Next free spin tomorrow' : 'Your free spin for today is ready'}</small></span></button>
@@ -7838,7 +7842,7 @@ canvas.addEventListener('pointerup', endPointer);
 // Pinch with two fingers anywhere over the game, even when a finger lands on a name tag or timer bubble
 // (those take the pointer for themselves, so the canvas alone would only ever see one finger and drag).
 const PINCH = { on: false, d0: 0, z0: 1 };
-const pinchSpot = (e) => !RACE.active && !MG.active && !workOn() && !csinOn() && !idvOn() && camState.scene && ![...e.touches].some((t) => t.target && t.target.closest && t.target.closest('#sheet, #modal, #nav, #diy, #mg, #hud, input'));
+const pinchSpot = (e) => !RACE.active && !MG.active && !workOn() && !csinOn() && !idvOn() && !vsOn() && camState.scene && ![...e.touches].some((t) => t.target && t.target.closest && t.target.closest('#sheet, #modal, #nav, #diy, #mg, #hud, input'));
 const touchGap = (e) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
 window.addEventListener('touchstart', (e) => {
   if (e.touches.length !== 2 || !pinchSpot(e)) return;
@@ -9056,7 +9060,8 @@ function realFriend(p) {
 }
 function profileDoc() {
   const show = [S.cars.find((c) => c.uid === S.activeCar), ...S.cars.filter((c) => c.uid !== S.activeCar).sort((a, b) => carStats(b).pi - carStats(a).pi)].filter(Boolean).slice(0, 5);
-  return { uid: NET.me, v: 1, ep: RESET_EPOCH, nm: (() => { try { return (localStorage.getItem('lugnut-name') || '').slice(0, 20); } catch (e) { return ''; } })(), lvl: S.level, bays: S.bays.length, jobs: S.bays.slice(0, 12).map((b) => (b.job && b.job.id ? String(b.job.id).slice(0, 24) : '')), decor: S.decor.map((d) => d.id).slice(0, 8), style: S.style ? { floor: S.style.floor, wall: S.style.wall } : null, brand: cleanBrand(S.brand), pokes: (S.pokes || []).slice(-10).map((x) => ({ to: x.to, k: x.k, id: x.id, t: x.t })), cars: show.map(lookOf), nCars: S.cars.length,
+  return { uid: NET.me, v: 1, ep: RESET_EPOCH, nm: (() => { try { return (localStorage.getItem('lugnut-name') || '').slice(0, 20); } catch (e) { return ''; } })(), lvl: S.level, bays: S.bays.length, jobs: S.bays.slice(0, 12).map((b) => (b.job && b.job.id ? String(b.job.id).slice(0, 24) : '')), decor: S.decor.map((d) => d.id).slice(0, 8), style: S.style ? { floor: S.style.floor, wall: S.style.wall } : null, brand: cleanBrand(S.brand), pokes: (S.pokes || []).slice(-10).map((x) => ({ to: x.to, k: x.k, id: x.id, t: x.t })), cars: show.map(lookOf), nCars: S.cars.length, rate: S.reviews.length ? Math.round(revAvg() * 10) / 10 : 0,
+    crew: S.crew.slice(0, 8).map((id) => { const d = crewDef(id); if (!d) return null; const b = bodyOf(d); return { id: String(id).slice(0, 24), m: d.model, c: d.color, hc: d.hatC || null, r: Math.round((d.r || 0) * 100) / 100, ht: b.ht, wt: b.wt, b: bayOf(id), n: String(d.name || '').replace(/ ".*?"/, '').split(' ')[0].slice(0, 16) }; }).filter(Boolean),
     st: { wins: S.stats.wins, races: S.stats.races, best: S.stats.best || null, hm: S.stats.half || null, km: S.stats.long || null, sw: sprintWins(), rl: blBest(), shows: S.stats.showWins || 0, rare: S.cars.filter((c) => carDef(c.id).special).length, tb: S.mg.tapBest || 0 } };
 }
 // friends see changes to this shop within a few seconds: publish shortly after each save (at most every 8 s)
@@ -9400,7 +9405,7 @@ async function visitLive(p) {
 }
 function endVisit(quiet) {
   if (!NET.visit) return;
-  NET.visit.cars.forEach((c) => disposeCar(c)); NET.visit = null; $('#visitBar').hidden = true; document.body.classList.remove('visiting');
+  vsLeave(); NET.visit.cars.forEach((c) => disposeCar(c)); NET.visit = null; $('#visitBar').hidden = true; document.body.classList.remove('visiting');
   applyGarageStyle(); syncLot(); if (!quiet) goScene('shop');
 }
 ACTS.endVisit = () => { AU.click(); endVisit(); };
@@ -9409,6 +9414,126 @@ ACTS.visitCars = () => {
   modal(`<h3 class="vname"></h3><div class="list">${NET.visit.list.map((c) => { const d = carDef(c.id), st = carStats(c); const parts = Object.keys(PARTS).filter((k) => c[k]).map((k) => PARTS[k].find((x) => x.id === c[k]).name); return `<div class="row"><span class="ic"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span></span><span class="mid"><b>${esc(d.name)} ${rarTag(d)}</b><small>PI ${st.pi} · ${finishDef(c.finish).name}${c.plate ? ` · plate “${esc(c.plate)}”` : ''}</small>${parts.length ? `<small>${esc(parts.join(', '))}</small>` : ''}</span><span class="end"><button class="btn sm ghost" data-act="copyLook" data-a="${esc(c.id)}">Copy look</button></span></div>`; }).join('')}</div><p class="note">Copy look puts this paint and these parts on your own car of the same model, if you have one. Costs ${fmt(copyCost())} coins.</p><div class="acts"><button class="btn" data-act="closeModal">Close</button></div>`);
   $('#modal .vname').textContent = NET.visit.name + "'s cars";
 };
+/* ---- a friend's shop, look only (Dec 12, Jordan: "when you go to visit somebody's garages and cars, I wanna be able to see their shop too").
+   Built from the card they share online: their bays and which ones are busy, their crew with each one's size, their decor, floor and walls,
+   level and rating. Nothing here can change their shop or yours. */
+const VS = { on: false, scene: null, cam: null, chars: [], cars: [], yaw: 0, t: 0, drag: null, w: 10 };
+const vsOn = () => VS.on && !!NET.visit && !RACE.active && !MG.active && !UI.view;
+const VS_BAY = 3.4;
+const vsHash = (s) => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+function vsCrewOf(p) {
+  return (Array.isArray(p.crew) ? p.crew : []).slice(0, 8).map((x) => x && typeof x === 'object' ? {
+    m: CHAR_MODELS.includes(x.m) ? x.m : 'character-male-a', c: /^#[0-9a-f]{6}$/i.test(x.c) ? x.c : '#2d6cdf', hc: /^#[0-9a-f]{6}$/i.test(x.hc) ? x.hc : undefined,
+    r: Number.isFinite(x.r) ? clamp(x.r, 0, 1) : 0.5, ht: clamp(Math.round(Number(x.ht) || 66), BODY_H[0], BODY_H[1]), wt: clamp(Math.round(Number(x.wt) || 170), BODY_W[0], BODY_W[1]),
+    b: Number.isInteger(x.b) ? clamp(x.b, -1, 11) : -1, n: String(x.n || 'Worker').replace(/[<>&"]/g, '').slice(0, 16), id: String(x.id || '').slice(0, 24) } : null).filter(Boolean);
+}
+function vsFree() {
+  VS.chars.forEach((ch) => { if (ch.obj.parent) ch.obj.parent.remove(ch.obj); freeChar(ch); }); VS.chars = [];
+  VS.cars.forEach((c) => { if (c.root.parent) c.root.parent.remove(c.root); disposeCar(c); }); VS.cars = [];
+  if (VS.scene) VS.scene.traverse((o) => { if (o.isMesh) { o.geometry && o.geometry.dispose(); const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (m && m.map && m.map.userData && m.map.userData.vs) m.map.dispose(); m && m.dispose && m.dispose(); }); } });
+  VS.scene = null;
+}
+async function vsBuild(p) {
+  const n = clamp(Number(p.bays) || 1, 1, 6), jobs = Array.isArray(p.jobs) ? p.jobs : [], crew = vsCrewOf(p);
+  const decor = (Array.isArray(p.decor) ? p.decor : []).filter((id) => decorDef(id)).slice(0, 8);
+  const carModel = (i) => CUSTOMER_MODELS[vsHash(jobs[i] + ':' + i + ':' + NET.visit.uid) % CUSTOMER_MODELS.length];
+  const keys = [...crew.map((c) => 'chr:' + c.m), ...decor.map((id) => 'dec:' + id)];
+  for (let i = 0; i < n; i++) if (jobs[i]) keys.push('car:' + carModel(i));
+  try { await need([...new Set(keys)]); } catch (e) { /* show what loaded */ }
+  if (!VS.on || !NET.visit) return;
+  vsFree();
+  const sc = new THREE.Scene(); sc.background = new THREE.Color('#bcd7ee'); VS.scene = sc;
+  sc.environment = scene.environment; sc.environmentIntensity = 0.5;
+  sc.add(new THREE.HemisphereLight('#ffffff', '#8a8070', 1.25));
+  const sun = new THREE.DirectionalLight('#fff3df', 2.0); sun.position.set(-6, 14, 9); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+  const W = n * VS_BAY + 6; VS.w = W;
+  Object.assign(sun.shadow.camera, { left: -W / 2 - 2, right: W / 2 + 2, top: 8, bottom: -8, near: 1, far: 40 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sc.add(sun, sun.target);
+  const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, ...o });
+  const fl = FLOORS.find((f) => f.id === (p.style && p.style.floor)), wl = WALLS.find((w) => w.id === (p.style && p.style.wall));
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), M('#a9c98f')); grass.rotation.x = -Math.PI / 2; grass.position.y = -0.02; grass.receiveShadow = true; sc.add(grass);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, 9.5), new THREE.MeshStandardMaterial({ map: fl ? floorTex(fl.id) : TEX.concrete, roughness: 0.75 })); floor.rotation.x = -Math.PI / 2; floor.position.z = 0.4; floor.receiveShadow = true; sc.add(floor);
+  const wallM = new THREE.MeshStandardMaterial({ map: wl ? wallTex(wl.id) : TEX.brick, roughness: 0.95 });
+  const back = new THREE.Mesh(new THREE.BoxGeometry(W, 3.8, 0.3), wallM); back.position.set(0, 1.9, -4.4); back.receiveShadow = true; sc.add(back);
+  [-1, 1].forEach((s) => { const side = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.1, 9.5), wallM); side.position.set(s * W / 2, 0.55, 0.4); side.castShadow = true; sc.add(side); });
+  const B = cleanBrand(p.brand), signT = signTex(B.name, B.c1, B.c2); signT.userData.vs = 1;
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(W - 1, 9), Math.min(W - 1, 9) / 4), new THREE.MeshStandardMaterial({ map: signT, roughness: 0.6 })); sign.position.set(0, 3.8 + Math.min(W - 1, 9) / 8 + 0.1, -4.2); sc.add(sign);
+  const liftM = M('#ff5a36', { roughness: 0.45, metalness: 0.3 }), padM = M('#3a3f4a', { roughness: 0.6, metalness: 0.5 }), yel = new THREE.MeshBasicMaterial({ color: '#f5c518' });
+  const bx = (w, h, d, m, x, y, z) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.position.set(x, y + h / 2, z); me.castShadow = true; me.receiveShadow = true; sc.add(me); return me; };
+  const bayXv = (i) => (i - (n - 1) / 2) * VS_BAY;
+  for (let i = 0; i < n; i++) {
+    const x = bayXv(i);
+    [-1.42, 1.42].forEach((dx) => { const s = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 6.6), yel); s.rotation.x = -Math.PI / 2; s.position.set(x + dx, 0.012, 0.6); sc.add(s); });
+    bx(0.28, 3.0, 0.28, liftM, x - 1.25, 0, -1.6); bx(0.28, 3.0, 0.28, liftM, x + 1.25, 0, -1.6); bx(2.8, 0.18, 0.2, liftM, x, 3.0, -1.6);
+    const busy = !!jobs[i], lift = busy ? 0.35 : 0;
+    bx(0.12, 0.08, 2.6, padM, x - 0.95, lift, -0.3); bx(0.12, 0.08, 2.6, padM, x + 0.95, lift, -0.3);
+    const num = signTex(String(i + 1), '#1f2633', '#ffc533', 256, 256); num.userData.vs = 1;
+    const nm = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.7), new THREE.MeshBasicMaterial({ map: num })); nm.position.set(x, 3.0, -4.22); sc.add(nm);
+    if (busy && ASSETS['car:' + carModel(i)]) {
+      const car = makeCar(carModel(i), { paint: PAINTS[vsHash(jobs[i] + i) % PAINTS.length] }); car.root.position.set(x, lift + 0.05, -0.3); car.root.rotation.y = Math.PI; sc.add(car.root); VS.cars.push(car);
+    }
+  }
+  // crew: whoever leads a busy bay works on its car, the rest stand by their bay or out front
+  let spare = 0;
+  crew.forEach((c, k) => {
+    if (!ASSETS['chr:' + c.m]) return;
+    const w = { id: c.id || 'v' + k, r: c.r, hatC: c.hc, color: c.c, ht: c.ht, wt: c.wt };
+    const ch = makeChar(c.m, 2.25, c.c, lookFor(w)); ch.noFx = true; sc.add(ch.obj); VS.chars.push(ch);
+    const bi = c.b >= 0 && c.b < n ? c.b : -1;
+    if (bi >= 0 && jobs[bi]) { ch.obj.position.set(bayXv(bi) + 1.75, 0, 0.3); ch.obj.rotation.y = -Math.PI / 2; ch.play('interact-right'); }
+    else if (bi >= 0) { ch.obj.position.set(bayXv(bi) + 0.9, 0, 2.6); ch.obj.rotation.y = 0; ch.play('idle'); }
+    else { ch.obj.position.set(-W / 2 + 1.2 + spare * 1.1, 0, 4.0); ch.obj.rotation.y = 0.3; ch.play('idle'); spare++; }
+  });
+  // decor along the front of the shop
+  decor.forEach((id, k) => {
+    const def = decorDef(id), src = ASSETS['dec:' + id]; if (!src) return;
+    const g = new THREE.Group(), o = src.scene.clone(true); o.scale.multiplyScalar(def.s);
+    o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+    const bb = new THREE.Box3().setFromObject(o), cc = bb.getCenter(new THREE.Vector3()); o.position.x -= cc.x; o.position.z -= cc.z;
+    if (def.base) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.7), M('#7a4b2a')); b.position.y = 0.45; g.add(b); o.position.y = 0.9; }
+    if (def.stand) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.55, 0.45), M('#1f2633')); b.position.y = 0.275; g.add(b); o.position.y = 0.55; }
+    if (def.floor) o.position.y = 0.03;
+    g.add(o); g.rotation.y = def.ry || 0;
+    const slots = Math.max(1, decor.length), x = -W / 2 + 1.4 + (W - 2.8) * (decor.length === 1 ? 0.5 : k / (slots - 1));
+    g.position.set(x, 0, -3.6); sc.add(g);
+  });
+  VS.cam = VS.cam || new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 200);
+  VS.t = 0; VS.yaw = 0.35;
+  vsCard(p, crew);
+}
+function vsCard(p, crew) {
+  let el = $('#vsCard'); if (!el) { el = document.createElement('div'); el.id = 'vsCard'; $('#app').appendChild(el); }
+  const n = clamp(Number(p.bays) || 1, 1, 12), busy = (Array.isArray(p.jobs) ? p.jobs : []).filter(Boolean).length, rate = Number(p.rate) || 0;
+  const crewHtml = crew.length ? crew.map((c) => `<span class="vsW"><i style="background:${c.c}"></i><b>${esc(c.n)}</b><small>${ftIn(c.ht)} · ${fmt(c.wt)} lb</small></span>`).join('')
+    : '<p class="note">Their crew shows up here once they open the game on the latest version.</p>';
+  el.innerHTML = `<div class="vsTop"><span>Level ${clamp(Number(p.lvl) || 1, 1, MAX_LEVEL)}</span><span>${rate ? `★ ${rate.toFixed(1)}` : 'No reviews yet'}</span><span>${busy} of ${n} bay${n === 1 ? '' : 's'} working</span></div><div class="vsCrew">${crewHtml}</div><p class="vsHint">Look only. Drag to turn the shop.</p>`;
+  el.hidden = false;
+}
+async function vsOpen() {
+  if (!NET.visit) return;
+  const p = NET.players.find((x) => x.uid === NET.visit.uid); if (!p) return;
+  VS.on = true; document.body.classList.add('vshop'); vsBtn(); AU.open();
+  await vsBuild(p);
+}
+function vsLeave() {
+  if (!VS.on) return;
+  VS.on = false; document.body.classList.remove('vshop'); const el = $('#vsCard'); if (el) el.hidden = true; vsFree(); vsBtn();
+}
+function vsBtn() { const b = $('#visitBar [data-act="visitShop"]'); if (b) b.textContent = VS.on ? 'Their lot' : 'Their shop'; }
+ACTS.visitShop = () => { AU.click(); if (VS.on) vsLeave(); else vsOpen(); };
+function vsTick(dt) {
+  VS.t += dt; if (!VS.drag) VS.yaw = lerpAngle(VS.yaw, 0.35 + Math.sin(VS.t * 0.18) * 0.25, 1 - Math.pow(0.6, dt));
+  const cardH = (() => { const c = $('#vsCard'); return c && !c.hidden ? c.offsetHeight + 12 : 0; })(), bar = $('#visitBar'), top = bar && !bar.hidden ? bar.getBoundingClientRect().bottom + 6 : 0;
+  const W = innerWidth, H = innerHeight, P = Math.max(0, cardH - top), full = H + P, cam = VS.cam;
+  cam.aspect = W / full; cam.setViewOffset(W, full, 0, P, W, H); cam.updateProjectionMatrix();
+  const vf = THREE.MathUtils.degToRad(cam.fov), hf = 2 * Math.atan(Math.tan(vf / 2) * cam.aspect);
+  const visFrac = Math.max(0.3, (H - cardH - top) / full), d = Math.max((VS.w * 0.34) / Math.tan(hf / 2), 3.4 / (Math.tan(vf / 2) * visFrac)) * (1 + 0.4 * Math.exp(-VS.t * 2));
+  cam.position.set(Math.sin(VS.yaw) * d * 0.9, d * 0.55, Math.cos(VS.yaw) * d * 0.9 + 1); cam.lookAt(0, 0.8, -0.4);
+}
+canvas.addEventListener('pointerdown', (e) => { if (!vsOn()) return; e.stopImmediatePropagation(); try { canvas.setPointerCapture(e.pointerId); } catch (_) {} VS.drag = { x: e.clientX, y0: VS.yaw }; }, { capture: true });
+canvas.addEventListener('pointermove', (e) => { if (!vsOn() || !VS.drag) return; e.stopImmediatePropagation(); VS.yaw = clamp(VS.drag.y0 + (e.clientX - VS.drag.x) * 0.008, -1.2, 1.2); VS.t = Math.max(VS.t, 0.6); }, { capture: true });
+const vsUp = (e) => { if (!VS.drag) return; VS.drag = null; if (vsOn()) e.stopImmediatePropagation(); };
+canvas.addEventListener('pointerup', vsUp, { capture: true }); canvas.addEventListener('pointercancel', vsUp, { capture: true });
+canvas.addEventListener('wheel', (e) => { if (vsOn()) e.stopImmediatePropagation(); }, { capture: true });
 const copyCost = () => 500 + S.level * 60;
 ACTS.copyLook = (id) => {
   const src = NET.visit && NET.visit.list.find((c) => c.id === id); if (!src) return;
@@ -9577,7 +9702,7 @@ function frame() {
   // shadows only need refreshing every few frames (and every frame while cars drive)
   shadowF++; if (movers.size > 0 || FB.on || TRAF.length || shadowF % 2 === 0) renderer.shadowMap.needsUpdate = true; // every frame while cars drive, so their shadows never stutter
   if (!WORK.on && !WORK.entering && UI.view && UI.view.title === 'My Cars' && /^(style|parts|perf)$/.test(UI.view.tab)) workEnter();
-  if (workOn()) { workTick(dt); draw(WORK.scene, WORK.cam); } else if (idvOn()) { idvTick(dt); draw(IDV.scene, IDV.cam); } else if (csinOn()) { csinTick(dt); draw(CSIN.scene, CSIN.cam); } else { if (WORK.on && !(UI.view && UI.view.title === 'My Cars')) workLeave(); if (CSIN.on) csinLeave(); if (IDV.on) idvLeave(); draw(scene, cam); }
+  if (workOn()) { workTick(dt); draw(WORK.scene, WORK.cam); } else if (vsOn() && VS.scene) { vsTick(dt); draw(VS.scene, VS.cam); } else if (idvOn()) { idvTick(dt); draw(IDV.scene, IDV.cam); } else if (csinOn()) { csinTick(dt); draw(CSIN.scene, CSIN.cam); } else { if (WORK.on && !(UI.view && UI.view.title === 'My Cars')) workLeave(); if (CSIN.on) csinLeave(); if (IDV.on) idvLeave(); draw(scene, cam); }
   fpsWatch(dt);
 }
 
