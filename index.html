@@ -38,7 +38,7 @@
   window.addEventListener('orientationchange', function () { setTimeout(apply, 300); });
 })();
 </script>
-<link rel="stylesheet" href="style.css?v=20261215s">
+<link rel="stylesheet" href="style.css?v=20261215t">
 </head>
 <body>
 <div id="app">
@@ -92,8 +92,7 @@
     <div class="rbottom">
       <canvas id="tach" width="300" height="190"></canvas>
       <div class="rinfo"><div class="gear"><small>Gear</small><b id="rGear">N</b></div><div class="spd"><b id="rSpd">0</b><small>mph</small></div></div>
-      <button id="rNos" hidden>NOS</button>
-      <button id="rBtn">GAS</button>
+      <span class="rShiftWrap"><button id="rNos" hidden>NOS</button><button id="rBtn">GAS</button></span>
     </div>
     <button id="rQuit" class="iconbtn" aria-label="Leave race"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
   </div>
@@ -134,7 +133,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.182.0/examples/jsm/"}}</script>
 <script src="firebase-config.js"></script>
 <script src="net-shim.js?v=20261210"></script>
-<script type="module" src="game.js?v=20261215s"></script>
+<script type="module" src="game.js?v=20261215t"></script>
 <script src="pwa.js?v=20261210"></script>
 </body>
 </html>

@@ -165,6 +165,7 @@ function sanitize(s) {
   s.brand = cleanBrand(s.brand);
   s.chatNew = s.chatNew && typeof s.chatNew === 'object' && !Array.isArray(s.chatNew) ? Object.fromEntries(Object.entries(s.chatNew).filter(([k, v]) => typeof k === 'string' && v === 1).slice(-20)) : {};
   s.wz = clamp(Math.floor(Number(s.wz) || 0), 0, 3);
+  s.minis = Math.max(0, Math.floor(Number(s.minis) || 0));
   s.ads = s.ads && typeof s.ads === 'object' && !Array.isArray(s.ads) ? Object.fromEntries(['flyers', 'radio', 'billboard'].filter((k) => Number.isFinite(s.ads[k])).map((k) => [k, s.ads[k]])) : {};
   s.twirl = typeof s.twirl === 'string' && (s.crew || []).includes(s.twirl) ? s.twirl : null;
   s.dms = (Array.isArray(s.dms) ? s.dms : []).filter((x) => typeof x === 'string' && x.length < 80).slice(-20);
@@ -5653,7 +5654,7 @@ $('#goalBtn').onclick = () => { AU.init(); AU.click(); openGoals(); };
 /* ------------------------------------------------------------------ menu / modals */
 $('#menuBtn').onclick = () => {
   AU.init(); AU.click();
-  modal(`<h3>Lugnut Lane</h3><p>Level ${S.level} · ${S.stats.jobs} jobs done · $${fmt(S.stats.earned)} earned</p>
+  modal(`<h3>Lugnut Lane</h3><p>Level ${S.level} · ${S.stats.jobs} jobs done · $${fmt(S.stats.earned)} earned${S.minis ? ` · ${S.minis} mini car${S.minis === 1 ? '' : 's'} found` : ''}</p>
   <div class="acts menuSw"><button class="btn ghost sm" data-act="toggleMute">Sound ${S.muted ? 'off' : 'on'}</button><button class="btn ghost sm" data-act="gfx">${GFX.level === 'low' ? 'Detail low' : 'Detail high'}</button>${SNOW.season ? `<button class="btn ghost sm" data-act="snow">Snow ${SNOW.pref}</button>` : ''}</div>
   <div class="acts" style="flex-direction:column"><button class="btn ghost wide" data-act="howTo">How to play</button><button class="btn ghost wide" data-act="backup">Back up or move my save</button>${window.LUGNUT_NET ? `<button class="btn ghost wide" data-act="myName">My name for friends</button>` : ''}<button class="btn ghost wide" data-act="credits">Credits</button><button class="btn red wide" data-act="resetAsk">Start over</button><button class="btn wide" data-act="closeModal">Done</button></div>`);
 };

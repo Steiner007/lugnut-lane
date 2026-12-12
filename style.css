@@ -798,4 +798,5 @@ body.toasting #hint{opacity:0;pointer-events:none}#hint{transition:opacity .2s}
 .mbub{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#e8eef6;border:2px solid var(--ink);font:900 14px Nunito,sans-serif;color:var(--ink)}
 .mbub.new{background:#1fd1b2;color:#fff}
 /* nitrous sits above the shift button, clear of the shift bar */
-#rNos{right:calc(16px + min(34vw,150px) / 2 - 38px);bottom:calc(min(34vw,150px) + 62px)}
+.rShiftWrap{position:relative;display:flex;pointer-events:auto}
+#rNos{left:50%;right:auto;margin-left:-38px;bottom:calc(100% + 54px)}
