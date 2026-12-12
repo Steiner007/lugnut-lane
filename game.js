@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
-} from './data.js?v=20261216o';
-import * as RP from './race.js?v=20261216o';
+} from './data.js?v=20261216p';
+import * as RP from './race.js?v=20261216p';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -1817,7 +1817,7 @@ function futureTick(dt) {
     }
   }
 }
-let CASINO_BULBS = null, CASINO_POS = null, CAS_FLASH = 0;
+let CASINO_BULBS = null, CASINO_POS = null, CAS_FLASH = 0, CASINO_TAG = null;
 function buildTown() {
   const sideM = mat('#d8d2c6'), curbM = mat('#e9e4da'), fenceM = mat('#3a4150', { roughness: 0.6, metalness: 0.3 });
   // sidewalks that wrap the shop's block, so the town sits outside them
@@ -8159,6 +8159,11 @@ function frame() {
   if (UI.view && UI.view.title === 'My Cars') { const e = lotCars.get(carSel); if (e && !e.car.driving) e.car.root.rotation.y += dt * 0.5; }
   else lotCars.forEach((e) => { if (!e.car.driving && Math.abs(e.car.root.rotation.y) > 0.001) e.car.root.rotation.y = lerpAngle(e.car.root.rotation.y, 0, 0.08); });
   // crew name tags
+  if (CASINO_POS) { // a little 'free spin' sign over the casino while today's wheel spin is unused
+    if (!CASINO_TAG) { CASINO_TAG = makeLabel('castag', () => { if (CASINO_POS) camFocus(CASINO_POS.clone().add(new THREE.Vector3(0, 0, -2)), 1.5); setTimeout(() => ACTS.casWheel(), 300); }); CASINO_TAG.pos.copy(CASINO_POS).setY(6.4); CASINO_TAG.set('<div class="sign sm">🎡 Free spin</div>'); }
+    const tn = performance.now(); if (tn - (CASINO_TAG.t || 0) > 1000) { CASINO_TAG.t = tn; CASINO_TAG.free = S.level >= CASINO_LEVEL && !!S.casino && S.casino.day !== todayStr(); }
+    CASINO_TAG.show = CASINO_TAG.free && camState.scene === 'shop' && !NET.visit;
+  }
   if (CASINO_BULBS && camState.scene === 'shop') { const nw = performance.now(), fl = nw < CAS_FLASH, ph = Math.floor(nw / (fl ? 90 : 180)); CASINO_BULBS.forEach((b, i) => b.material.color.set(fl ? (ph % 2 ? ['#ffcf3d', '#ff5a3d', '#4cc276', '#3da0ff'][(i + ph) % 4] : '#2a2140') : (i + ph) % 3 ? '#fff3b0' : '#ff5a3d')); }
   Object.values(crewChars).forEach((ch) => { if (ch.label) { ch.label.pos.set(ch.obj.position.x, 1.75, ch.obj.position.z); ch.label.show = ch.obj.visible && camState.zoom > 1.3; } });
   trafficT -= dt;
