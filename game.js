@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, CONVOY_MAX, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE,
-} from './data.js?v=20261216d';
-import * as RP from './race.js?v=20261216d';
+} from './data.js?v=20261216e';
+import * as RP from './race.js?v=20261216e';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -123,7 +123,7 @@ function freshState() {
     cars: [{ uid: 1, id: 'plodder', paint: '#5b8def', glow: null, ride: 'stock', rims: 'stock', eng: 0, tires: 0, gear: 0, nitro: 0 }],
     nextUid: 2, activeCar: 1,
     decor: [], decorV: 2, trips: [], curb: [], nextCurb: now() + 25000,
-    stats: { races: 0, wins: 0, jobs: 0, earned: 0, trips: 0, best: null },
+    stats: { races: 0, wins: 0, jobs: 0, earned: 0, trips: 0, best: null, half: null },
     daily: { last: todayStr(), streak: 1 },
     muted: false, tut: 0, lastSeen: now(), fuel: { n: 5, last: now() }, mg: {}, upg: {},
   };
@@ -188,6 +188,7 @@ function sanitize(s) {
   s.xp = Math.max(0, num(s.xp, 0)); s.level = clamp(Math.floor(num(s.level, 1)), 1, MAX_LEVEL);
   s.lounge = s.lounge && typeof s.lounge === 'object' ? { seat: clamp(Math.floor(num(s.lounge.seat, 0)), 0, 3), add: Object.assign({}, s.lounge.add || {}) } : { seat: 0, add: {} };
   s.stats = Object.assign(f.stats, s.stats || {}); s.fuel = Object.assign(f.fuel, s.fuel || {}); s.daily = Object.assign(f.daily, s.daily || {});
+  s.stats.half = Number(s.stats.half) > 5 && Number(s.stats.half) < 90 ? Number(s.stats.half) : null;
   if (!Array.isArray(s.bays) || !s.bays.length) s.bays = f.bays;
   s.bays = s.bays.slice(0, BAY_PRICES.length + 2).map((b) => {
     const o = { job: b && b.job && jobById(b.job.id) && Number.isFinite(b.job.end) ? b.job : null, crew: b && typeof b.crew === 'string' ? b.crew : null, repeat: b && typeof b.repeat === 'string' && jobById(b.repeat) ? b.repeat : null, cash: null };
@@ -5074,7 +5075,7 @@ function openRace(tab) {
 // the car you race with, its fuel and your record: one card at the top of every Race tab
 function raceCarRows(car, st, d, away) {
   const n = fuelNow().n, full = n >= FUEL_MAX;
-  const rec = S.stats.races ? `${S.stats.wins} win${S.stats.wins === 1 ? '' : 's'} in ${S.stats.races}${S.stats.best ? ` · best ${S.stats.best.toFixed(2)}s` : ''}` : 'No races yet';
+  const rec = S.stats.races ? `${S.stats.wins} win${S.stats.wins === 1 ? '' : 's'} in ${S.stats.races}${S.stats.half ? ` · best ${S.stats.half.toFixed(2)}s` : ''}` : 'No races yet';
   return `<div class="rcHero">
     <div class="rcCar"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span><span class="mid"><b>${esc(d.name)}</b><small><em>PI ${st.pi}</em> · ${Math.round(st.hp)} hp${away ? ' · on a road trip' : ''}</small></span><button class="btn ghost sm" data-act="raceSwap">Change</button></div>
     <div class="rcFuel"><span class="rcLbl" title="Race fuel">${ICON.bolt}</span><span class="pips">${Array.from({ length: FUEL_MAX }, (_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span><small>${full ? 'Fuel full' : `+1 in ${fmtT(fuelNext())}`}</small>${full ? '' : `<button class="btn sm gold" data-act="refuel">Fill <span class="tag g">1</span></button>`}</div>
@@ -5592,9 +5593,9 @@ function customsModal() {
   else st = `<p class="note">The shop is empty. The next custom order pulls up in about ${fmtT(Math.max(20, ((S.orderNext || 0) - t) / 1000))}.</p>`;
   const pool = S.crew.filter((id) => { const d = crewDef(id); return d && d.type !== 'desk'; });
   const chips = pool.map((id) => { const d = crewDef(id), b = busyFor(id), bad = b && b !== 'custom' && b !== 'twirl'; return `<button class="chip ${w === id ? 'on' : ''}" data-act="csSet" data-a="${esc(id)}|shop" ${bad ? 'disabled' : ''}><span class="av" style="background:${d.color}">${esc(d.name[0])}</span>${esc(csFirst(id))} <small>${gradeOf(statOf(id, 'style'))}</small></button>`; }).join('');
-  modal(`<h3>Lugnut Customs</h3><p>Customers leave their car here with a note about the look they want. Pick the paint, finish, wheels, spoiler and ride height to match it, then the car goes inside for a few minutes while it's built. The closer the match, the more they pay.</p>
+  modal(`<h3>Lugnut Customs</h3><p>Customers leave their car with a note about the look they want. Match the paint, finish, wheels, spoiler and ride height, and it goes inside for a few minutes to be built. A closer match pays more.</p>
   ${st}
-  <div class="sec">Shop worker</div><p class="note">${w ? `${esc(csFirst(w))} builds every custom order on their own.` : 'Put someone in here and they build every custom order on their own.'} Better Style means closer matches and faster builds. They don't do bay jobs while they're in here.</p>
+  <div class="sec">Shop worker</div><p class="note">${w ? `${esc(csFirst(w))} builds every custom order on their own` : 'A worker here builds every custom order on their own'} and skips bay jobs. Better Style, closer matches.</p>
   <div class="seat">${chips}<button class="chip ${w ? '' : 'on'}" data-act="csSet" data-a="|shop">Nobody</button></div>
   <div class="acts"><button class="btn" data-act="closeModal">Done</button></div>`);
 }
@@ -6730,7 +6731,10 @@ function finishRace(reason) {
   if (win && t.id === 'legend') S.stats.legendWins = (S.stats.legendWins || 0) + 1;
   if (win && t.id === 'live') S.stats.liveWins = (S.stats.liveWins || 0) + 1;
   if (R.live) { if (reason === 'jump') { R.jump = true; liveReport(); } else liveReport(); }
-  if (win) { S.stats.wins++; purse = R.cash ? cashPay(t) : t.purse; if (!S.stats.best || me.et < S.stats.best) S.stats.best = me.et; }
+  if (win) { S.stats.wins++; purse = R.cash ? cashPay(t) : t.purse; }
+  // best half-mile time, from any clean finish (the old quarter-mile best stays in the save but is no longer shown)
+  const prevBest = S.stats.half; R.newBest = false;
+  if (reason !== 'jump' && me.finished && me.et > 5 && me.et < 90 && (!prevBest || me.et < prevBest)) { S.stats.half = me.et; R.newBest = !!prevBest; }
   let frostGem = 0; if (win && t.id === 'frost' && !R.cash && S.frostDay !== todayStr()) { S.frostDay = todayStr(); frostGem = 1; } // holiday race: one gem a day
   R.reward = R.cash ? { purse, xp: win ? Math.round(t.xp * 0.25) : 0, gems: 0 } : { purse, xp: win ? t.xp : Math.round(t.xp * 0.25), gems: win ? t.gems + frostGem : 0 };
   R.reward.bet = R.wager ? (win ? R.wager : -R.wager) : 0;
@@ -6748,7 +6752,7 @@ function finishRace(reason) {
       if (blWin) { S.bl.beaten[R.bl.rank] = true; S.bl.wins[R.bl.rank] = (S.bl.wins[R.bl.rank] || 0) + 1; saveSoon(); }
       modal(`<h3>${reason === 'jump' ? 'Jump start!' : win ? 'Victory!' : 'Beaten'}</h3>
       <p>${reason === 'jump' ? 'You left before the green. Wait for it next time.' : win ? `${esc(R.oppName)} is buying the sodas.` : (gap < 0.6 ? `${esc(R.oppName)} edged you out by ${gap.toFixed(2)}s. Tighter shifts!` : `${esc(R.oppName)} won by ${gap.toFixed(1)}s. An engine or gearbox upgrade will help.`)}</p>
-      ${reason === 'jump' ? '' : `<div class="res"><span>Your time</span><span>${me.et.toFixed(3)}s</span><span>Rival time</span><span>${opEt && opEt < 90 ? opEt.toFixed(3) + 's' : '—'}</span><span>Reaction</span><span>${me.react.toFixed(3)}s</span><span>Elite shifts</span><span>${perfect} / ${me.shifts.length}</span></div>`}
+      ${reason === 'jump' ? '' : `<div class="res"><span>Your time</span><span>${me.et.toFixed(3)}s</span><span>Rival time</span><span>${opEt && opEt < 90 ? opEt.toFixed(3) + 's' : '—'}</span><span>Reaction</span><span>${me.react.toFixed(3)}s</span><span>Elite shifts</span><span>${perfect} / ${me.shifts.length}</span>${S.stats.half ? `<span>Best time</span><span>${S.stats.half.toFixed(3)}s${R.newBest ? ' <b class="newbest">New best!</b>' : ''}</span>` : ''}</div>${me.shifts.length ? `<div class="shiftrow">${me.shifts.map((g, i) => `<span class="sg ${g.toLowerCase()}" title="Gear ${i + 2}: ${g}">${i + 2}</span>`).join('')}</div>` : ''}`}
       ${win ? `<div class="big">+$${fmt(purse)}</div>` : ''}${R.wager ? `<p class="note"><b>Bet ${win ? 'won' : 'lost'}: ${win ? '+' : '-'}$${fmt(R.wager)}</b></p>` : ''}
       <div class="acts">${blWin ? `<button class="btn gold" data-act="blCards">Flip a card</button>` : `<button class="btn ghost" data-act="raceLeave">Back to garage</button>${R.live || t.id === 'ghost' || !R.bl ? '' : `<button class="btn red" data-act="raceAgain">Rematch (fuel ${fuelNow().n})</button>`}`}</div>`);
 
@@ -7370,7 +7374,7 @@ function realFriend(p) {
 function profileDoc() {
   const show = [S.cars.find((c) => c.uid === S.activeCar), ...S.cars.filter((c) => c.uid !== S.activeCar).sort((a, b) => carStats(b).pi - carStats(a).pi)].filter(Boolean).slice(0, 5);
   return { uid: NET.me, v: 1, ep: RESET_EPOCH, nm: (() => { try { return (localStorage.getItem('lugnut-name') || '').slice(0, 20); } catch (e) { return ''; } })(), lvl: S.level, bays: S.bays.length, jobs: S.bays.slice(0, 12).map((b) => (b.job && b.job.id ? String(b.job.id).slice(0, 24) : '')), decor: S.decor.map((d) => d.id).slice(0, 8), style: S.style ? { floor: S.style.floor, wall: S.style.wall } : null, brand: cleanBrand(S.brand), pokes: (S.pokes || []).slice(-10).map((x) => ({ to: x.to, k: x.k, id: x.id, t: x.t })), cars: show.map(lookOf), nCars: S.cars.length,
-    st: { wins: S.stats.wins, races: S.stats.races, best: S.stats.best || null, sw: sprintWins(), rl: blBest(), shows: S.stats.showWins || 0, rare: S.cars.filter((c) => carDef(c.id).special).length, tb: S.mg.tapBest || 0 } };
+    st: { wins: S.stats.wins, races: S.stats.races, best: S.stats.best || null, hm: S.stats.half || null, sw: sprintWins(), rl: blBest(), shows: S.stats.showWins || 0, rare: S.cars.filter((c) => carDef(c.id).special).length, tb: S.mg.tapBest || 0 } };
 }
 // friends see changes to this shop within a few seconds: publish shortly after each save (at most every 8 s)
 let pubTimer = 0, pubLast = 0;
@@ -7494,9 +7498,9 @@ function friendsView(tab) {
   }
   if (tab === 'msgs') return msgsView();
   if (tab === 'board') {
-    const kinds = [['lvl', 'Level'], ['best', 'Drag time'], ['rl', BL_NAME], ['sw', 'Sprint wins'], ['tb', 'Most taps'], ['rare', 'Rare cars']];
+    const kinds = [['lvl', 'Level'], ['best', 'Half mile'], ['rl', BL_NAME], ['sw', 'Sprint wins'], ['tb', 'Most taps'], ['rare', 'Rare cars']];
     const all = NET.players.filter(realFriend); if (NET.me) all.push({ ...profileDoc() });
-    const val = (p) => { const st = p.st || {}; return boardKind === 'lvl' ? Number(p.lvl) || 0 : boardKind === 'best' ? Number(st.best) || null : boardKind === 'sw' ? Number(st.sw) || 0 : boardKind === 'rl' ? Number(st.rl) || null : boardKind === 'tb' ? clamp(Math.floor(Number(st.tb) || 0), 0, 5000) : Number(st.rare) || 0; };
+    const val = (p) => { const st = p.st || {}; return boardKind === 'lvl' ? Number(p.lvl) || 0 : boardKind === 'best' ? (Number(st.hm) > 5 ? Number(st.hm) : null) : boardKind === 'sw' ? Number(st.sw) || 0 : boardKind === 'rl' ? Number(st.rl) || null : boardKind === 'tb' ? clamp(Math.floor(Number(st.tb) || 0), 0, 5000) : Number(st.rare) || 0; };
     const low = boardKind === 'best' || boardKind === 'rl';
     const rows = all.filter((p) => val(p) !== null && val(p) !== 0).sort((a, b) => (low ? val(a) - val(b) : val(b) - val(a))).slice(0, 30);
     const fmtV = (v) => (boardKind === 'best' ? v.toFixed(2) + 's' : boardKind === 'rl' ? '#' + v : fmt(v));
