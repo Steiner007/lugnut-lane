@@ -10,9 +10,9 @@ import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
-  BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP,
-} from './data.js?v=20261217y';
-import * as RP from './race.js?v=20261217y';
+  BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
+} from './data.js?v=20261217z';
+import * as RP from './race.js?v=20261217z';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -254,6 +254,7 @@ function sanitize(s) {
   s.cars = Array.isArray(s.cars) ? s.cars.filter((c) => c && carDef(c.id)) : [];
   if (!s.cars.length) s.cars = f.cars;
   s.got = [...new Set([...(Array.isArray(s.got) ? s.got.filter((id) => typeof id === 'string' && carDef(id)) : []), ...s.cars.map((c) => c.id)])]; // every car you've ever had, for the collection
+  { const b = s.bnd && typeof s.bnd === 'object' ? s.bnd : {}, ok = (o) => { const r = {}; if (o && typeof o === 'object') for (const k of Object.keys(o)) if (/^[a-z]+(-[a-z]+)?$/.test(k) && o[k]) r[k] = 1; return r; }; s.bnd = { p: ok(b.p), s: ok(b.s) }; }
   for (const c of s.cars) for (const k of ['eng', 'tires', 'gear', 'nitro']) c[k] = clamp(Math.floor(num(c[k], 0)), 0, 5);
   for (const c of s.cars) { for (const [k, L] of [['tint', TINTS], ['trim', TRIMS], ['hl', HEADLIGHTS], ['tl', TAILS], ['camber', CAMBERS]]) if (c[k] !== undefined && !L.some((x) => x.id === c[k])) delete c[k]; if (c.roofTone !== undefined && !ROOF_TONES.includes(c.roofTone)) delete c.roofTone; }
   for (const c of s.cars) { if (c.num !== undefined) { const nn = Math.floor(Number(c.num)); if (nn >= 0 && nn <= 99) c.num = nn; else delete c.num; } for (const k of ['hoodCol', 'decalCol']) if (c[k] !== undefined && !/^#[0-9a-f]{6}$/i.test(c[k])) delete c[k];
@@ -3324,7 +3325,7 @@ function autoTick() {
     }
   }
   S.bays.forEach((b) => { const j = b.job; if (j && j.helpers && j.helpers.length) { const hd = j.hd || (j.hd = []); j.helpers.forEach((h) => { if (!hd.includes(h)) hd.push(h); }); } });
-  for (const c of S.cars) if (!S.got.includes(c.id)) S.got.push(c.id);
+  for (const c of S.cars) if (!S.got.includes(c.id)) { S.got.push(c.id); bndNotice(c.id); }
   syncLoafCorner();
   autoHelpTick();
   csTick();
@@ -3948,6 +3949,7 @@ function tabsFade() {
 }
 function renderSheet() {
   const v = UI.view; if (!v) return;
+  if (v.title === 'My Cars') { const t = v.tab === 'binder'; if (sheet.classList.contains('tall') !== t) { sheet.classList.toggle('tall', t); requestAnimationFrame(() => { UI.sheetH = sheet.offsetHeight; UI.sheetW = sheet.offsetWidth; updateCamProj(); }); } } // the binder gets the whole screen
   const tabsEl = $('#tabs');
   if (v.tabs) {
     tabsEl.innerHTML = v.tabs.map((t) => `<button data-t="${t[0]}" class="${t[0] === v.tab ? 'on' : ''}">${esc(t[1])}</button>`).join('');
@@ -4890,7 +4892,7 @@ async function openCars(uid) {
   setNav('cars'); const my = ++navSeq;
   if (camState.scene !== 'cars') await goScene('cars');
   if (my !== navSeq) return; // another tab was tapped during the fade
-  openSheet('My Cars', (tab) => carsView(tab), { tabs: [['garage', 'My cars'], ['style', 'Paint'], ['parts', 'Parts'], ['perf', 'Tune'], ['dealer', 'Dealer']], tab: UI.view && UI.view.title === 'My Cars' ? UI.view.tab : 'garage', tall: false });
+  openSheet('My Cars', (tab) => carsView(tab), { tabs: [['garage', 'My cars'], ['style', 'Paint'], ['parts', 'Parts'], ['perf', 'Tune'], ['dealer', 'Dealer'], ['binder', 'Binder']], tab: UI.view && UI.view.title === 'My Cars' ? UI.view.tab : 'garage', tall: false });
   focusCar(); if (uid) workEnter();
 }
 function focusCar() {
@@ -4952,6 +4954,7 @@ function carsView(tab) {
         return `<div class="upg"><div class="mid"><b>${u.name}</b><br><small class="note">${u.desc}</small><div class="pips">${Array.from({ length: u.max }, (_, k) => `<i class="${k < lv ? 'on' : ''}"></i>`).join('')}</div></div>${maxed ? '<span class="tag x">Maxed</span>' : `<button class="btn sm" data-act="upg" data-a="${u.id}"><span class="tag c">${fmt(cost)}</span></button>`}</div>`;
       }).join('') + bmView(c);
   }
+  if (tab === 'binder') return binderView();
   if (tab === 'dealer') {
     const forSale = CARS.filter((x) => x.price > 0 && !x.special), firstLock = forSale.findIndex((x) => x.l > S.level);
     return `<div class="sec">Dealer</div><div class="list">${forSale.filter((x, k) => x.l <= S.level || k === firstLock).map((x) => {
@@ -5144,11 +5147,81 @@ function rareCarsView() {
     return `<div class="row rare ${own ? '' : 'unowned'}" style="--rc:${RARITY[x.rarity].col}"><span class="ic"><span class="sw" style="width:28px;height:28px;border-radius:9px;background:${x.paint}"></span></span><span class="mid"><b>${esc(x.name)} ${rarTag(x)}</b><small>${own ? esc(x.blurb) : x.how ? `${esc(x.how)} (${specialProgress(x)})` : 'Found in Barn Finds'}</small><small>${finishDef(x.finish).name} finish · ${x.hp} hp</small></span><span class="end">${end}</span></div>`;
   }).join('')}<button class="btn ghost wide sm" data-act="rareAll">${rareShowAll ? 'Hide rare cars' : 'Show all rare cars'}</button></div>`;
 }
+/* ---- the car binder (Dec 12, Jordan): every car you've ever had, sorted by section (Classic, Muscle, Drift, Street, Off-road) and
+   rarity. Each section + rarity is one page. Fill a page and it pays out; fill all four pages of a section for a bonus. */
+const RAR_ORDER = ['common', 'rare', 'epic', 'legendary'];
+const carCat = (d) => d.cat || CAR_CAT[d.id] || 'street';
+const bndKey = (cat, r) => cat + '-' + r;
+const bndCars = (cat, r) => CARS.filter((d) => carCat(d) === cat && d.rarity === r);
+const bndHave = (id) => (S.got || []).includes(id) || ownsCar(id);
+const bndFull = (cat, r) => { const l = bndCars(cat, r); return l.length > 0 && l.every((d) => bndHave(d.id)); };
+const bndSecFull = (cat) => RAR_ORDER.every((r) => !bndCars(cat, r).length || (S.bnd && S.bnd.p[bndKey(cat, r)]));
+const bndReady = () => { let n = 0; for (const c of BINDER_CATS) { for (const r of RAR_ORDER) if (bndFull(c.id, r) && !S.bnd.p[bndKey(c.id, r)]) n++; if (bndSecFull(c.id) && !S.bnd.s[c.id]) n++; } return n; };
+let bndCat = 'classic';
+const BND_SHAPES = { // little side views, one per body family
+  car: 'M6 30h52l-2-8-10-2-8-8H22l-8 8-8 2z',
+  race: 'M4 30h56l-4-7-14-3-8-6H24l-10 6-8 3z',
+  van: 'M6 30h52V16l-6-6H10l-4 6z',
+  truck: 'M4 30h56v-9H36V12H20l-6 9H6z',
+  suv: 'M6 30h52v-9l-8-2-6-8H16l-6 8-4 2z',
+};
+const bndShape = (m) => (['race', 'race-future'].includes(m) ? 'race' : ['van', 'delivery', 'ambulance', 'schoolbus', 'partybus', 'limo', 'garbage-truck', 'firetruck'].includes(m) ? 'van' : ['truck', 'tractor'].includes(m) ? 'truck' : ['suv', 'suv-luxury'].includes(m) ? 'suv' : 'car');
+function bndSvg(d, have) {
+  const fill = have ? d.paint : '#1b1d22', wheel = have ? '#1b1d22' : '#0c0d10';
+  const stripe = have && d.livery ? `<path d="M10 22h44" stroke="${d.stripeCol || '#1b1d22'}" stroke-width="2.5"/>` : '';
+  return `<svg viewBox="0 0 64 38" class="bndCar ${have ? '' : 'dark'}"><path d="${BND_SHAPES[bndShape(d.model)]}" fill="${fill}" stroke="#1b1d22" stroke-width="2" stroke-linejoin="round"/>${stripe}<circle cx="18" cy="30" r="5" fill="${wheel}" stroke="#1b1d22" stroke-width="1.5"/><circle cx="46" cy="30" r="5" fill="${wheel}" stroke="#1b1d22" stroke-width="1.5"/></svg>`;
+}
+function bndHow(d) {
+  if (d.special === 'barn') return 'Barn Find';
+  if (d.special === 'redline') return 'Redline cards';
+  if (d.special) return d.how || 'Event';
+  return d.l > S.level ? `Dealer · level ${d.l}` : `Dealer · $${fmt(carPrice(d))}`;
+}
+function binderView() {
+  if (!BINDER_CATS.some((c) => c.id === bndCat)) bndCat = BINDER_CATS[0].id;
+  const all = CARS.length, have = CARS.filter((d) => bndHave(d.id)).length;
+  const chips = BINDER_CATS.map((c) => {
+    const l = CARS.filter((d) => carCat(d) === c.id), n = l.filter((d) => bndHave(d.id)).length;
+    const ready = RAR_ORDER.some((r) => bndFull(c.id, r) && !S.bnd.p[bndKey(c.id, r)]) || (bndSecFull(c.id) && !S.bnd.s[c.id]);
+    return `<button class="bndChip ${c.id === bndCat ? 'on' : ''} ${S.bnd.s[c.id] ? 'done' : ''}" style="--bc:${c.col}" data-act="bndCat" data-a="${c.id}">${esc(c.name)}<small>${n}/${l.length}</small>${ready ? '<i class="bndDot"></i>' : ''}</button>`;
+  }).join('');
+  const cat = BINDER_CATS.find((c) => c.id === bndCat);
+  const pages = RAR_ORDER.map((r) => {
+    const l = bndCars(cat.id, r); if (!l.length) return '';
+    const n = l.filter((d) => bndHave(d.id)).length, key = bndKey(cat.id, r), claimed = !!S.bnd.p[key], full = n === l.length, pay = BINDER_PAY[r];
+    const payTxt = `$${fmt(pay.c)}${pay.g ? ` + ${pay.g} gems` : ''}`;
+    const end = claimed ? '<span class="tag x">Paid</span>' : full ? `<button class="btn sm gold" data-act="bndClaim" data-a="${key}">Collect ${payTxt}</button>` : `<span class="tag t">${n}/${l.length} · ${payTxt}</span>`;
+    const slots = l.map((d) => { const h = bndHave(d.id); return `<div class="bndSlot ${h ? 'have' : ''}">${bndSvg(d, h)}<b>${esc(d.name)}</b><small>${h ? `${tierOf(d.id).t}-tier · ${d.hp} hp` : esc(bndHow(d))}</small></div>`; }).join('');
+    return `<div class="bndPage ${claimed ? 'paid' : ''}" style="--rc:${RARITY[r].col}"><div class="bndHd"><b>${esc(cat.name)} · ${RARITY[r].name}</b>${end}</div><div class="bndGrid">${slots}</div></div>`;
+  }).join('');
+  const secClaimed = !!S.bnd.s[cat.id], secFull = bndSecFull(cat.id);
+  const sec = `<div class="bndSec">${secClaimed ? `<b>${esc(cat.name)} section complete</b><span class="tag x">Paid</span>` : secFull ? `<b>Every ${esc(cat.name)} page is done!</b><button class="btn sm gold" data-act="bndSecClaim" data-a="${cat.id}">Collect ${BINDER_SECTION.g} gems</button>` : `<span>Finish all four ${esc(cat.name)} pages for a bonus of ${BINDER_SECTION.g} gems.</span>`}</div>`;
+  return `<div class="bndTop"><b>Car binder</b><small>${have} of ${all} cars collected. Every car you've ever owned counts, even ones you sold.</small></div><div class="bndChips">${chips}</div>${pages}${sec}`;
+}
+ACTS.bndCat = (c) => { if (!BINDER_CATS.some((x) => x.id === c)) return; AU.click(); bndCat = c; renderSheet(); const bd = $('#sheetBody'); if (bd) bd.scrollTop = 0; const ch = $('.bndChip.on'); if (ch) ch.parentElement.scrollLeft = ch.offsetLeft - 40; };
+ACTS.bndClaim = (key) => {
+  const [cat, r] = String(key).split('-'); if (!BINDER_CATS.some((x) => x.id === cat) || !BINDER_PAY[r]) return;
+  if (S.bnd.p[key] || !bndFull(cat, r)) return;
+  const pay = BINDER_PAY[r]; S.bnd.p[key] = 1;
+  addCoins(pay.c, { x: innerWidth / 2, y: innerHeight * 0.4 }); if (pay.g) { S.gems += pay.g; bumpHud(); }
+  AU.bigCoin(); confetti(50); toast(`${BINDER_CATS.find((x) => x.id === cat).name} ${RARITY[r].name} page done: +$${fmt(pay.c)}${pay.g ? ` and ${pay.g} gems` : ''}`, 'good');
+  save(); renderSheet();
+};
+ACTS.bndSecClaim = (cat) => {
+  const c = BINDER_CATS.find((x) => x.id === cat); if (!c || S.bnd.s[cat] || !bndSecFull(cat)) return;
+  S.bnd.s[cat] = 1; S.gems += BINDER_SECTION.g; bumpHud();
+  AU.levelUp(); confetti(90); toast(`${c.name} section complete: +${BINDER_SECTION.g} gems`, 'good');
+  save(); renderSheet();
+};
+function bndNotice(id) { // a new car just filled a page
+  const d = carDef(id); if (!d || !S.bnd) return; const cat = carCat(d);
+  if (bndFull(cat, d.rarity) && !S.bnd.p[bndKey(cat, d.rarity)]) toast(`${BINDER_CATS.find((x) => x.id === cat).name} ${RARITY[d.rarity].name} page is full! Collect it in My Cars › Binder`, 'good');
+}
 async function grantCar(id, how) {
   const d = carDef(id);
   if (S.cars.length >= maxCars()) { const v = Math.round(d.price * 0.5); addCoins(v, { x: innerWidth / 2, y: innerHeight / 2 }); toast(`Lot is full (${maxCars()} cars). Sold the ${d.name} for $${fmt(v)}.`, 'bad'); return; }
   await need(['car:' + d.model]);
-  const c = { uid: S.nextUid++, id, paint: d.paint, finish: d.finish || 'gloss', glow: d.rarity === 'legendary' ? '#ffcf3d' : null, ride: 'stock', rims: d.rarity === 'common' ? 'stock' : 'chrome', eng: 0, tires: 0, gear: 0, nitro: 0 };
+  const c = { uid: S.nextUid++, id, paint: d.paint, finish: d.finish || 'gloss', glow: d.rarity === 'legendary' ? '#ffcf3d' : null, ride: 'stock', rims: d.rarity === 'common' ? 'stock' : 'chrome', eng: 0, tires: 0, gear: 0, nitro: 0, ...stockLook(d) };
   S.cars.push(c); carSel = c.uid; syncLot(); saveSoon();
   AU.levelUp(); confetti(60);
   modal(`<div class="burst" style="background:${RARITY[d.rarity].col}">★</div><h3>${RARITY[d.rarity].name} car!</h3><p><b>${esc(d.name)}</b><br>${esc(d.blurb)}</p><p class="note">${esc(how)} · ${finishDef(d.finish).name} finish · ${d.hp} hp</p><div class="acts"><button class="btn" data-act="closeModal">Awesome</button></div>`);
@@ -10067,6 +10140,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261217z', name: 'Car Binder Update', d: 'Dec 12', items: ['New Binder tab in My Cars: Classic, Muscle, Drift, Street and Off-road', 'Fill a page to get paid: Common $15,000, up to Legendary $250,000 and 40 gems', 'Finish a whole section for 50 more gems', '54 new cars, including S-tier and S+ off-road trucks', 'Cars you sold still count in your binder', 'New S+ tier for the fastest cars'] },
   { v: '20261217y', name: 'Bigger Shop Update', d: 'Dec 12', items: ['Each prestige shop is bigger: 2 more bays and 4 more crew', 'Prestige 1 shop: up to 8 bays and 16 crew'] },
   { v: '20261217w', name: 'Chat Update', d: 'Dec 12', items: ['Friend and convoy chat works again'] },
   { v: '20261217u', name: 'Money Update', d: 'Dec 12', items: ['Cash and gems fit the top bar, up to trillions'] },

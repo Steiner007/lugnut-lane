@@ -62,7 +62,83 @@ export const CARS = [
   { id: 'rl-viper',        rarity: 'epic', special: 'redline', name: 'Redline Viper GTi',    model: 'hatchback-sports', price: 26000, l: 1,  hp: 400, seats: 4, paint: '#b3001b', finish: 'inferno', blurb: 'Small, red and very angry.' },
   { id: 'rl-wraith',       rarity: 'legendary', special: 'redline', name: 'Redline Wraith', model: 'race',             price: 90000, l: 1,  hp: 720, seats: 2, paint: '#0d0d12', finish: 'galaxy', glow: '#f4f1ff', blurb: 'The prize nobody else has.' },
   { id: 'vector-prism',    rarity: 'legendary', special: 'legend', name: 'Vector X Prism',    model: 'race-future',      price: 150000,l: 12, hp: 880, seats: 2, paint: '#9be7ff', finish: 'prism',  blurb: 'Every color at once. Every race at once.', how: 'Win Legends Night 3 times' },
+  // Binder cars (Dec 12, Jordan): more cars so every page of the car binder has something to chase. cat = binder section
+  // street
+  { id: 'sunday', cat: 'street', rarity: 'common', name: 'Sunday Sedan',      model: 'sedan',            price: 1800,  l: 2,  hp: 125, seats: 4, paint: '#9aa3ad', blurb: 'Drives to church, the store, and nowhere else.' },
+  { id: 'minimover', cat: 'street', rarity: 'common', name: 'Mini Mover',     model: 'van',              price: 4200,  l: 4,  hp: 150, seats: 6, paint: '#5bc8f5', blurb: 'Moved forty couches. Complained about none.' },
+  { id: 'parcelpup', cat: 'street', rarity: 'common', name: 'Parcel Pup',     model: 'delivery',         price: 6000,  l: 5,  hp: 160, seats: 2, paint: '#7a4b2a', blurb: 'Leaves your package at the right door. Usually.' },
+  { id: 'nightcab', cat: 'street', rarity: 'rare', name: 'Night Shift Cab',   model: 'taxi',             price: 15000, l: 8,  hp: 280, seats: 4, paint: '#14213d', blurb: 'Knows every all-night diner in town.' },
+  // drift
+  { id: 'skidkid', cat: 'drift', rarity: 'common', name: 'Skid Kid',          model: 'hatchback-sports', price: 2000,  l: 2,  hp: 165, seats: 4, paint: '#a6e22e', blurb: 'Tiny tires, huge smoke, zero shame.' },
+  { id: 'handbrake', cat: 'drift', rarity: 'common', name: 'Handbrake Harry', model: 'sedan',            price: 3000,  l: 3,  hp: 170, seats: 4, paint: '#ff5fa2', blurb: 'The handle is worn smooth.' },
+  { id: 'sideways', cat: 'drift', rarity: 'common', name: 'Sideways Sam',     model: 'hatchback-sports', price: 4500,  l: 4,  hp: 190, seats: 4, paint: '#1fd1b2', blurb: 'Has never once driven straight.' },
+  { id: 'cornercarver', cat: 'drift', rarity: 'common', name: 'Corner Carver', model: 'sedan-sports',    price: 6500,  l: 5,  hp: 210, seats: 4, paint: '#ffc21a', blurb: 'Sees a corner, smiles, keeps the throttle down.' },
+  { id: 'smokeshow', cat: 'drift', rarity: 'common', name: 'Smoke Show',      model: 'sedan',            price: 8000,  l: 6,  hp: 220, seats: 4, paint: '#f5f5f5', blurb: 'You will smell it before you see it.' },
+  { id: 'clutchkick', cat: 'drift', rarity: 'rare', name: 'Clutch Kick',      model: 'hatchback-sports', price: 13000, l: 8,  hp: 310, seats: 4, paint: '#8b5cf6', blurb: 'Kick, flick, and hold it there.' },
+  { id: 'anglekit', cat: 'drift', rarity: 'rare', name: 'Angle Kit RS',       model: 'sedan-sports',     price: 19000, l: 10, hp: 350, seats: 4, paint: '#ff4f00', blurb: 'The front wheels turn further than seems right.' },
+  { id: 'mountainpass', cat: 'drift', rarity: 'rare', name: 'Mountain Pass',  model: 'sedan-sports',     price: 23000, l: 12, hp: 380, seats: 4, paint: '#1f6b3a', blurb: 'Lives for the twisty road up the hill.' },
+  { id: 'machdrift', cat: 'drift', rarity: 'legendary', name: 'Mach Drift Zero', model: 'race-future',   price: 210000, l: 32, hp: 890, seats: 2, paint: '#ff3df2', blurb: 'Goes sideways faster than most cars go forward.' },
+  // muscle
+  { id: 'oldthumper', cat: 'muscle', rarity: 'common', name: "Ol' Thumper",   model: 'sedan',            price: 2200,  l: 2,  hp: 150, seats: 4, paint: '#7a4b2a', livery: 'twin', stripeCol: '#e9dfc7', blurb: 'Idles like a heartbeat. A loud one.' },
+  { id: 'rumble', cat: 'muscle', rarity: 'common', name: 'Rumble Coupe',      model: 'sedan',            price: 3500,  l: 3,  hp: 165, seats: 4, paint: '#e84a3c', livery: 'twin', stripeCol: '#f5f5f5', blurb: 'Two stripes, eight cylinders, one attitude.' },
+  { id: 'bigblock', cat: 'muscle', rarity: 'common', name: 'Big Block Bob',   model: 'sedan',            price: 5000,  l: 4,  hp: 180, seats: 4, paint: '#2d3a8c', livery: 'center', stripeCol: '#ffc21a', blurb: 'The hood bulge is there for a reason.' },
+  { id: 'smoghog', cat: 'muscle', rarity: 'common', name: 'Smog Hog',         model: 'truck',            price: 6500,  l: 5,  hp: 185, seats: 3, paint: '#1b1d22', livery: 'twin', stripeCol: '#ff8a2b', blurb: 'A pickup that thinks it is a drag car.' },
+  { id: 'bruiser', cat: 'muscle', rarity: 'common', name: 'Street Bruiser',   model: 'police',           price: 7500,  l: 6,  hp: 195, seats: 4, paint: '#4a4f57', livery: 'center', stripeCol: '#e84a3c', blurb: 'Ex-cop car with a new temper.' },
+  { id: 'stripesix', cat: 'muscle', rarity: 'common', name: 'Stripe Six',     model: 'sedan-sports',     price: 8500,  l: 6,  hp: 205, seats: 4, paint: '#ffc21a', livery: 'twin', stripeCol: '#1b1d22', blurb: 'Six cylinders. Eight cylinders of confidence.' },
+  { id: 'torquebeast', cat: 'muscle', rarity: 'rare', name: 'Torque Beast',   model: 'sedan-sports',     price: 17000, l: 9,  hp: 330, seats: 4, paint: '#b3001b', livery: 'twin', stripeCol: '#1b1d22', blurb: 'Lights up the rear tires in third gear.' },
+  { id: 'camshaker', cat: 'muscle', rarity: 'rare', name: 'Cam Shaker',       model: 'police',           price: 20000, l: 10, hp: 345, seats: 4, paint: '#1b1d22', livery: 'twin', stripeCol: '#ffc21a', blurb: 'The whole car shakes at a red light.' },
+  { id: 'quartermile', cat: 'muscle', rarity: 'rare', name: 'Quarter Miler',  model: 'sedan-sports',     price: 24000, l: 12, hp: 365, seats: 4, paint: '#f5f5f5', livery: 'twin', stripeCol: '#2d3a8c', blurb: 'Built for one straight line. Very good at it.' },
+  { id: 'stallion', cat: 'muscle', rarity: 'epic', name: 'Supercharged Stallion', model: 'sedan-sports', price: 68000, l: 18, hp: 600, seats: 4, paint: '#ff8a2b', livery: 'twin', stripeCol: '#1b1d22', blurb: 'The supercharger whine scares birds.' },
+  { id: 'widow', cat: 'muscle', rarity: 'epic', name: 'Black Widow 427',      model: 'race',             price: 82000, l: 21, hp: 640, seats: 2, paint: '#1b1d22', livery: 'center', stripeCol: '#e84a3c', blurb: 'Black paint, one red stripe, no mercy.' },
+  { id: 'hellfire', cat: 'muscle', rarity: 'legendary', name: 'Thunderhead Hellfire', model: 'sedan-sports', price: 180000, l: 30, hp: 860, seats: 4, paint: '#b3001b', livery: 'twin', stripeCol: '#ffc21a', blurb: 'The Thunderhead, with the volume past ten.' },
+  { id: 'goliath', cat: 'muscle', rarity: 'legendary', name: 'Goliath V12',   model: 'race',             price: 300000, l: 36, hp: 950, seats: 2, paint: '#4b1d6b', livery: 'twin', stripeCol: '#c9a227', blurb: 'Twelve cylinders. Every one of them is shouting.' },
+  { id: 'blower', cat: 'muscle', rarity: 'legendary', special: 'barn', name: 'Big Daddy Blower', model: 'sedan-sports', price: 70000, l: 12, hp: 900, seats: 4, paint: '#14213d', finish: 'metal', livery: 'twin', stripeCol: '#cfd6df', blurb: 'Found under a tarp with the blower still on top.' },
+  // classic
+  { id: 'grandpa', cat: 'classic', rarity: 'common', name: 'Grandpa Glide',   model: 'sedan',            price: 1500,  l: 2,  hp: 115, seats: 4, paint: '#e9dfc7', blurb: 'Floats over bumps like a cloud. A beige cloud.' },
+  { id: 'woody', cat: 'classic', rarity: 'common', name: 'Woody Wagon',       model: 'van',              price: 3000,  l: 3,  hp: 125, seats: 6, paint: '#7a4b2a', blurb: 'Real wood panels. Real splinters.' },
+  { id: 'milkfloat', cat: 'classic', rarity: 'common', name: 'Milk Float',    model: 'delivery',         price: 4000,  l: 4,  hp: 105, seats: 2, paint: '#f5f5f5', blurb: 'Fresh milk at 6 AM, top speed at 6:30.' },
+  { id: 'rustbucket', cat: 'classic', rarity: 'common', name: 'Rust Bucket Pickup', model: 'truck',      price: 5000,  l: 5,  hp: 140, seats: 3, paint: '#c9a227', blurb: 'Seventy percent truck, thirty percent rust.' },
+  { id: 'sundaybest', cat: 'classic', rarity: 'common', name: 'Sunday Best',  model: 'sedan',            price: 6500,  l: 6,  hp: 135, seats: 4, paint: '#ffb3c7', blurb: 'Two-tone dreams from a simpler time.' },
+  { id: 'diner', cat: 'classic', rarity: 'rare', name: 'Diner Cruiser',       model: 'sedan',            price: 14000, l: 8,  hp: 230, seats: 4, paint: '#5bc8f5', blurb: 'Parks itself at the drive-in.' },
+  { id: 'oldpatrol', cat: 'classic', rarity: 'rare', name: 'Old Patrol',      model: 'police',           price: 18000, l: 10, hp: 260, seats: 4, paint: '#1b1d22', blurb: 'Black and white, from the days of whistles.' },
+  { id: 'surfvan', cat: 'classic', rarity: 'rare', name: 'Surf Van',          model: 'van',              price: 21000, l: 11, hp: 215, seats: 6, paint: '#ffc21a', blurb: 'Always smells a little like the beach.' },
+  { id: 'chromefin', cat: 'classic', rarity: 'rare', special: 'barn', name: 'Chrome Fin 59', model: 'sedan',    price: 9000,  l: 3,  hp: 250, seats: 4, paint: '#cfd6df', finish: 'chrome', blurb: 'Tail fins tall enough to steer by.' },
+  { id: 'ballroom', cat: 'classic', rarity: 'epic', name: 'Royal Ballroom',   model: 'limo',             price: 52000, l: 16, hp: 360, seats: 8, trip: 0.4, paint: '#4b1d6b', blurb: 'Built for a king. Driven by you. Trips pay 40% more.' },
+  { id: 'showroom', cat: 'classic', rarity: 'epic', name: 'Showroom 55',      model: 'sedan',            price: 58000, l: 18, hp: 420, seats: 4, paint: '#ff5fa2', blurb: 'Still has the plastic on the seats.' },
+  { id: 'founder', cat: 'classic', rarity: 'legendary', name: "Founder's Taxi", model: 'taxi',           price: 170000, l: 30, hp: 650, seats: 4, paint: '#c9a227', blurb: 'The first cab in town, rebuilt with a big new heart.' },
+  { id: 'goldenera', cat: 'classic', rarity: 'legendary', special: 'barn', name: 'Golden Era Grand', model: 'limo', price: 65000, l: 10, hp: 720, seats: 8, trip: 0.5, paint: '#ffd04a', finish: 'gold', blurb: 'Gold trim, velvet seats, and a hidden supercharger. Trips pay 50% more.' },
+  { id: 'ghostcoupe', cat: 'classic', rarity: 'legendary', special: 'barn', name: 'Midnight Ghost Coupe', model: 'sedan', price: 60000, l: 9, hp: 780, seats: 4, paint: '#202228', finish: 'pearl', blurb: 'Nobody knows who parked it in the barn. Or when.' },
+  // off-road
+  { id: 'mudpup', cat: 'offroad', rarity: 'common', name: 'Mud Pup',          model: 'suv',              price: 2800,  l: 3,  hp: 170, seats: 5, paint: '#7a4b2a', blurb: 'Happiest when it needs a wash.' },
+  { id: 'farmhand', cat: 'offroad', rarity: 'common', name: 'Farm Hand',      model: 'truck',            price: 4800,  l: 4,  hp: 160, seats: 3, paint: '#6b8e23', blurb: 'Hay in the bed, mud on the doors.' },
+  { id: 'dirtnap', cat: 'offroad', rarity: 'common', name: 'Dirt Nap',        model: 'van',              price: 6000,  l: 5,  hp: 150, seats: 6, paint: '#9aa3ad', blurb: 'A camper van that took a wrong turn on purpose.' },
+  { id: 'gravel', cat: 'offroad', rarity: 'common', name: 'Gravel Grinder',   model: 'suv',              price: 8500,  l: 6,  hp: 195, seats: 5, paint: '#ff8a2b', blurb: 'Back roads, every weekend.' },
+  { id: 'rockhopper', cat: 'offroad', rarity: 'rare', name: 'Rock Hopper',    model: 'suv',              price: 17000, l: 9,  hp: 330, seats: 5, paint: '#3fae49', blurb: 'Climbs boulders for fun.' },
+  { id: 'dunerunner', cat: 'offroad', rarity: 'rare', name: 'Dune Runner',    model: 'suv-luxury',       price: 22000, l: 11, hp: 310, seats: 5, paint: '#e9dfc7', blurb: 'Leather seats, sand everywhere.' },
+  { id: 'bogboss', cat: 'offroad', rarity: 'rare', special: 'barn', name: 'Bog Boss', model: 'truck',    price: 9000,  l: 4,  hp: 350, seats: 3, paint: '#1f6b3a', finish: 'matte', blurb: 'Pulled out of a swamp. Went right back in.' },
+  { id: 'bajabandit', cat: 'offroad', rarity: 'epic', name: 'Baja Bandit',    model: 'truck',            price: 64000, l: 18, hp: 600, seats: 3, paint: '#ffc21a', blurb: 'Long travel suspension, longer jumps. S-tier.' },
+  { id: 'canyonking', cat: 'offroad', rarity: 'epic', name: 'Canyon King',    model: 'suv-luxury',       price: 70000, l: 20, hp: 580, seats: 5, paint: '#b3001b', blurb: 'Rules the canyon, heated seats on. S-tier.' },
+  { id: 'mountaingoat', cat: 'offroad', rarity: 'epic', name: 'Mountain Goat', model: 'suv',             price: 78000, l: 22, hp: 620, seats: 5, paint: '#f5f5f5', blurb: 'If there is a peak, it is going up it. S-tier.' },
+  { id: 'predator', cat: 'offroad', rarity: 'legendary', name: 'Apex Predator 6x6', model: 'truck',      price: 190000, l: 31, hp: 880, seats: 3, paint: '#4a4f57', blurb: 'Six wheels, no roads needed.' },
+  { id: 'summit', cat: 'offroad', rarity: 'legendary', name: 'Summit Crusher', model: 'suv-luxury',      price: 240000, l: 34, hp: 930, seats: 5, paint: '#1fd1b2', blurb: 'Drives over the mountain instead of around it.' },
+  { id: 'megamauler', cat: 'offroad', rarity: 'legendary', name: 'Mega Mauler', model: 'truck',          price: 320000, l: 38, hp: 1000, seats: 3, paint: '#ff4f00', blurb: 'Tires as tall as you. Crushes small cars for breakfast.' },
 ];
+
+// the car binder: which section each older car goes in (new cars carry cat themselves)
+export const CAR_CAT = {
+  plodder: 'street', vanilla: 'street', burrito: 'street', trashpanda: 'street', weewoo: 'street', yellowbus: 'street', 'burrito-taco': 'street', monarch: 'street', partybus: 'street', pumper: 'street', 'monarch-onyx': 'street', vector: 'street', zenith: 'street', 'pumper-inferno': 'street', 'vector-prism': 'street',
+  zippa: 'drift', vexo: 'drift', 'zippa-chrome': 'drift', falcata: 'drift', 'vexo-carbon': 'drift', 'rl-phantom': 'drift', 'rl-viper': 'drift', 'falcata-pearl': 'drift', apex: 'drift', 'rl-wraith': 'drift',
+  interceptor: 'muscle', thunder: 'muscle', 'interceptor-x': 'muscle',
+  cabbie: 'classic', 'cabbie-midnight': 'classic', 'plodder-gold': 'classic', stretch: 'classic',
+  trailhound: 'offroad', furrow: 'offroad', hank: 'offroad', 'trailhound-ghost': 'offroad', titan: 'offroad', 'furrow-midas': 'offroad',
+};
+export const BINDER_CATS = [
+  { id: 'classic', name: 'Classic', col: '#c9a227' }, { id: 'muscle', name: 'Muscle', col: '#e84a3c' }, { id: 'drift', name: 'Drift', col: '#8b5cf6' },
+  { id: 'street', name: 'Street', col: '#2d6cdf' }, { id: 'offroad', name: 'Off-road', col: '#3fae49' },
+];
+// finishing a page (one section, one rarity) pays this; finishing all four pages of a section adds the section bonus
+export const BINDER_PAY = { common: { c: 15000, g: 0 }, rare: { c: 40000, g: 5 }, epic: { c: 100000, g: 15 }, legendary: { c: 250000, g: 40 } };
+export const BINDER_SECTION = { g: 50 };
 
 export const CUSTOMER_MODELS = ['sedan', 'taxi', 'hatchback-sports', 'van', 'suv', 'sedan-sports', 'suv-luxury', 'truck', 'delivery', 'police'];
 
@@ -392,7 +468,7 @@ export const CARD_RULES = { pick: 1, slipOdds: 1 / 3, pityWins: 3 };
 /* ---------------- car tiers (by stock power) */
 export const TIERS = [
   { t: 'F', max: 130, col: '#9aa3ad' }, { t: 'D', max: 200, col: '#7a8191' }, { t: 'C', max: 300, col: '#3fae49' },
-  { t: 'B', max: 400, col: '#2d6cdf' }, { t: 'A', max: 550, col: '#8b5cf6' }, { t: 'S', max: 1e9, col: '#ff5a36' },
+  { t: 'B', max: 400, col: '#2d6cdf' }, { t: 'A', max: 550, col: '#8b5cf6' }, { t: 'S', max: 850, col: '#ff5a36' }, { t: 'S+', max: 1e9, col: '#ffcf3d' },
 ];
 export const MAX_CARS = 10; // cars you can own in one run (one shop)
 
