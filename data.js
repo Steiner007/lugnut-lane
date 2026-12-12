@@ -274,6 +274,21 @@ export const BL_TIER4 = [
   { rank: 61, type: 'street',  name: 'Vivian Steele', car: 'apex',        eng: 4, tires: 3, gear: 3, nitro: 1, ai: AB4, cash: 24000, bm: 'quad',      paint: '#d8312a', boss: true, line: 'Everyone above me is a rumor.' },
 ];
 export const BL_UNLOCK4 = { level: 20 }; // what opens #70 (after #71 is beaten)
+// Tier 5: #60 to #51. Opens once #61 is beaten and you reach BL_UNLOCK5.level. The boss drives a Zenith and drops the Ion Injector.
+const A9 = [0.105, 0.143, 0.95, 0.43], A10 = [0.1, 0.138, 0.955, 0.46], AB5 = [0.095, 0.132, 0.965, 0.5];
+export const BL_TIER5 = [
+  { rank: 60, type: 'street',  name: 'Orla Fitch',    car: 'apex',        eng: 2, tires: 3, gear: 3, nitro: 1, ai: A9,  cash: 18000, bm: 'blower',     paint: '#3da0ff', line: 'Welcome to the part of the list nobody talks about.' },
+  { rank: 59, type: 'offroad', name: 'Marcus Bell',   car: 'titan',       eng: 5, tires: 3, gear: 3, nitro: 1, ai: A9,  cash: 19000, bm: 'hyper',      paint: '#2b2f3a', line: 'I took the long way here. Through a quarry.' },
+  { rank: 58, type: 'drift',   name: 'Yuki Arata',    car: 'vector',      eng: 5, tires: 3, gear: 3, nitro: 1, ai: A9,  cash: 20000, bm: 'ghost',      paint: '#ffffff', line: 'I learned to drive in a parking garage. Going down.' },
+  { rank: 57, type: 'street',  name: 'Tomas Reed',    car: 'apex',        eng: 3, tires: 3, gear: 3, nitro: 1, ai: A9,  cash: 21000, bm: 'blower',      paint: '#ffcf3d', line: 'Yellow is the color of the car in front of you.' },
+  { rank: 56, type: 'drift',   name: 'Petra Holm',    car: 'vector',      eng: 5, tires: 3, gear: 3, nitro: 1, ai: A10, cash: 22500, bm: 'hyper',       paint: '#4cc276', line: 'Four wheels, four turbos, no patience.' },
+  { rank: 55, type: 'drift',   name: 'Desmond Kane',  car: 'vector',      eng: 5, tires: 3, gear: 3, nitro: 1, ai: A10, cash: 24000, bm: 'quad',  paint: '#ff5a3d', line: 'Every tire I own has a story. Short ones.' },
+  { rank: 54, type: 'street',  name: 'Ana Sorensen',  car: 'apex',        eng: 3, tires: 3, gear: 3, nitro: 1, ai: A10, cash: 25500, bm: 'hyper',       paint: '#8b5cf6', line: 'I do not lose. I just finish second sometimes. Never.' },
+  { rank: 53, type: 'offroad', name: 'Felix Grady',   car: 'titan',       eng: 5, tires: 3, gear: 3, nitro: 1, ai: A10, cash: 27000, bm: 'quad',       paint: '#c0392b', line: 'Roads are a suggestion.' },
+  { rank: 52, type: 'street',  name: 'Nightjar',      car: 'apex',        eng: 4, tires: 3, gear: 3, nitro: 1, ai: A10, cash: 29000, bm: 'quad',       paint: '#1b1d22', line: 'Cyrus is waiting. He does not like waiting.' },
+  { rank: 51, type: 'street',  name: 'Cyrus Vane',    car: 'zenith',      eng: 2, tires: 3, gear: 3, nitro: 1, ai: AB5, cash: 40000, bm: 'ion',        paint: '#ff5fa2', boss: true, line: 'Fifty names above me. None of them sleep easy.' },
+];
+export const BL_UNLOCK5 = { level: 26 }; // what opens #60 (after #61 is beaten)
 // Black market parts: only from Redline 100 card flips. One fitted per car.
 export const BLACK_MARKET = {
   feather:    { name: 'Featherweight Hood', desc: '+5% power' },
@@ -290,6 +305,7 @@ export const BLACK_MARKET = {
   blower:     { name: 'Roots Blower', desc: '+14% power' },
   hyper:      { name: 'Hypercharger', desc: '+16% power' },
   quad:       { name: 'Quad Turbo Kit', desc: '+18% power' },
+  ion:        { name: 'Ion Injector', desc: '+20% power' },
 };
 // Card flip after a Redline win. Easy to change: how many cards you may flip, pink slip odds, guaranteed slip by this many wins against one racer.
 export const CARD_RULES = { pick: 1, slipOdds: 1 / 3, pityWins: 3 };
