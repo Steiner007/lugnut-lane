@@ -1293,3 +1293,4 @@ body.visiting #inboxBtn{top:calc(var(--st) + 168px)}
 .neonSw{display:inline-block;width:26px;height:26px;border-radius:50%;border:2px solid #1f2633}
 .neonRow .mid small{display:block}
 .neonSlots{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.neonSw.sq{border-radius:7px}

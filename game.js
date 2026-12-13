@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218j';
-import * as RP from './race.js?v=20261218j';
+} from './data.js?v=20261218k';
+import * as RP from './race.js?v=20261218k';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -1987,6 +1987,8 @@ function buildCarsRoomLv(lv) {
     wallM = mat('#f4f4f2', { roughness: 0.7 }); trim = '#1fd1b2';
   }
   const R = buildRoom(cx, cz, W, D, { wallMat: wallM, floorMat: floor, trim, doorFront: cx });
+  CARS3D.floor = floor; CARS3D.wall = wallM; CARS3D.key = '';
+  CARS3D.fd = { map: floor.map, r: floor.roughness, m: floor.metalness, c: floor.color.clone() }; CARS3D.wd = { map: wallM.map, c: wallM.color.clone() };
   // parking spots
   const lineM = new THREE.MeshBasicMaterial({ color: lv === 0 ? '#d9cfb8' : '#f4f1e8', transparent: lv === 0, opacity: lv === 0 ? 0.55 : 1 });
   const half = LOT.length / 2;
@@ -2133,12 +2135,16 @@ const NEON_SIGNS = [
   { id: 'throttle', name: 'FULL THROTTLE', txt: 'FULL THROTTLE', col: '#ffb020', c: 8000, l: 8 },
   { id: 'lugnut', name: 'LUGNUT LANE', txt: 'LUGNUT LANE', col: '#1fd1b2', c: 10000, l: 10 },
 ];
+var GS_L = null;
+function gsBuild() { return { floor: [{ id: 'stock', name: 'Stock floor', c: 0, l: 1, sw: '#8f887b' }, ...[['concrete', '#d9d5cc'], ['checker', 'repeating-conic-gradient(#2a2e36 0 25%,#f1efe9 0 50%) 0 0/12px 12px'], ['epoxyBlue', '#2f6fd6'], ['epoxyRed', '#d23b2a'], ['diamond', 'linear-gradient(135deg,#a9b0b8,#e3e7ec,#a9b0b8)']].map(([id, sw]) => { const f = FLOORS_ALL().find((x) => x.id === id); return { id, name: f.name, c: f.price, l: f.l, sw }; })], wall: [{ id: 'stock', name: 'Stock walls', c: 0, l: 1, sw: '#c9b48a' }, ...[['brick', '#ec6a52'], ['mint', '#9fe3cf'], ['tile', 'repeating-linear-gradient(#f7f8fa 0 6px,#c9ced6 6px 7px)'], ['charcoal', 'linear-gradient(#353a45 58%,#ff5a36 58% 74%,#ffc533 74%)']].map(([id, sw]) => { const w = WALLS_ALL().find((x) => x.id === id); return { id, name: w.name, c: w.price, l: w.l, sw }; })] }; }
+var CARS3D = {};
 var NEON = { g: null, strip: [], halo: [], light: null, signs: [null, null], signKey: ['', ''], pv: null, slot: 0, hue: 0, tex: {} };
 function neonState() {
   let n = S.neon;
   if (!n || typeof n !== 'object') n = S.neon = {};
   if (!Array.isArray(n.own)) n.own = [];
-  n.own = n.own.filter((id) => typeof id === 'string' && (NEON_STRIPS.some((x) => 'strip:' + x.id === id) || NEON_SIGNS.some((x) => 'sign:' + x.id === id)));
+  n.own = n.own.filter((id) => typeof id === 'string' && (NEON_STRIPS.some((x) => 'strip:' + x.id === id) || NEON_SIGNS.some((x) => 'sign:' + x.id === id) || gsList('floor').some((x) => 'floor:' + x.id === id) || gsList('wall').some((x) => 'wall:' + x.id === id)));
+  for (const k of ['floor', 'wall']) if (n[k] && !(gsList(k).some((x) => x.id === n[k]) && neonOwns(k, n[k]))) n[k] = null;
   if (n.strip && !n.own.includes('strip:' + n.strip)) n.strip = null;
   if (!Array.isArray(n.signs)) n.signs = [null, null];
   n.signs = [0, 1].map((k) => (n.signs[k] && n.own.includes('sign:' + n.signs[k]) ? n.signs[k] : null));
@@ -2146,8 +2152,8 @@ function neonState() {
 }
 // what the wall shows right now: what you own and put up, with a try-on on top
 function neonEff() {
-  const n = neonState(), e = { strip: n.strip || null, signs: n.signs.slice() };
-  if (NEON.pv) { if (NEON.pv.kind === 'strip') e.strip = NEON.pv.id; else { const o = e.signs.indexOf(NEON.pv.id); if (o >= 0) e.signs[o] = null; e.signs[NEON.pv.slot] = NEON.pv.id; } }
+  const n = neonState(), e = { strip: n.strip || null, signs: n.signs.slice(), floor: n.floor || null, wall: n.wall || null };
+  if (NEON.pv) { if (NEON.pv.kind === 'strip') e.strip = NEON.pv.id; else if (NEON.pv.kind === 'floor' || NEON.pv.kind === 'wall') e[NEON.pv.kind] = NEON.pv.id; else { const o = e.signs.indexOf(NEON.pv.id); if (o >= 0) e.signs[o] = null; e.signs[NEON.pv.slot] = NEON.pv.id; } }
   return e;
 }
 function neonGlowTex() {
@@ -2210,6 +2216,7 @@ function neonBuild() {
 function neonSync() {
   if (!NEON.g || !S) return;
   const e = neonEff(), st = NEON_STRIPS.find((x) => x.id === e.strip);
+  gsApply(e);
   NEON.strip.concat(NEON.halo).forEach((m) => { m.visible = !!st; });
   if (st && st.col !== 'rainbow') { NEON.tubeM.color.set(st.col); NEON.haloM.color.set(st.col); }
   NEON.light.intensity = st ? 7 : 0; if (st && st.col !== 'rainbow') NEON.light.color.set(st.col);
@@ -2245,7 +2252,25 @@ function neonCam(on) {
     camFocus(new THREE.Vector3(CARS_X, 2.2, -garageD() / 2 + 2.4), clamp(Math.min(1, 16.4 / garageW()) * (innerWidth / innerHeight < 0.8 ? 1.7 : 1.5), 0.9, 1.8));
   } else if (!on && UI.neonCam) { neonCancel(true); const y = UI.neonCam.yaw; UI.neonCam = null; camState.wantYaw = y; camBack(); }
 }
-function neonItem(kind, id) { return (kind === 'strip' ? NEON_STRIPS : NEON_SIGNS).find((x) => x.id === id); }
+function gsList(kind) { if (!GS_L) GS_L = gsBuild(); return GS_L[kind === 'floor' ? 'floor' : 'wall']; }
+function neonItem(kind, id) { return (kind === 'strip' ? NEON_STRIPS : kind === 'sign' ? NEON_SIGNS : gsList(kind)).find((x) => x.id === id); }
+// free styles, ones bought here, and floors or walls you already bought for the shop are all yours
+function neonOwns(kind, id) {
+  const it = neonItem(kind, id); if (!it) return false;
+  if (!it.c) return true;
+  const n = S.neon; if (n && Array.isArray(n.own) && n.own.includes(kind + ':' + id)) return true;
+  return (kind === 'floor' || kind === 'wall') && !!(S.style && Array.isArray(S.style.own) && S.style.own.includes(id));
+}
+function gsApply(e) {
+  if (!CARS3D.floor) return; const key = (e.floor || '') + '|' + (e.wall || ''); if (CARS3D.key === key) return; CARS3D.key = key;
+  const F = CARS3D.floor, f = e.floor && e.floor !== 'stock' ? e.floor : null;
+  if (f) { F.map = floorTex(f); F.color.set('#ffffff'); F.roughness = f.startsWith('epoxy') ? 0.35 : 0.75; F.metalness = f === 'diamond' ? 0.5 : 0; }
+  else { F.map = CARS3D.fd.map; F.color.copy(CARS3D.fd.c); F.roughness = CARS3D.fd.r; F.metalness = CARS3D.fd.m; }
+  F.needsUpdate = true;
+  const Wm = CARS3D.wall, w = e.wall && e.wall !== 'stock' ? e.wall : null;
+  if (w) { Wm.map = wallTex(w); Wm.color.set('#ffffff'); } else { Wm.map = CARS3D.wd.map; Wm.color.copy(CARS3D.wd.c); }
+  Wm.needsUpdate = true;
+}
 function neonBar() {
   let b = $('#pvBar');
   document.body.classList.toggle('previewing', !!NEON.pv || !!PV);
@@ -2256,18 +2281,26 @@ function neonBar() {
   b.hidden = false; bindActions(b);
 }
 function neonCancel(quiet) { if (!NEON.pv) return; NEON.pv = null; neonBar(); neonSync(); if (!quiet) { AU.click(); if (UI.view) renderSheet(); } }
-function neonLabel(kind, it, slot) { return kind === 'strip' ? `${it.name} light strips` : `${it.name} sign${slot != null ? (slot ? ' (right)' : ' (left)') : ''}`; }
+function neonLabel(kind, it, slot) { return kind === 'floor' ? (it.id === 'stock' ? it.name : `${it.name} floor`) : kind === 'wall' ? (it.id === 'stock' ? it.name : `${it.name} walls`) : kind === 'strip' ? `${it.name} light strips` : `${it.name} sign${slot != null ? (slot ? ' (right)' : ' (left)') : ''}`; }
 function neonView() {
   const n = neonState(), e = neonEff();
+  const gsRow = (kind, it) => {
+    const own = neonOwns(kind, it.id), lock = it.l > S.level, on = (n[kind] || 'stock') === it.id;
+    const shopOwn = it.c && !(n.own || []).includes(kind + ':' + it.id) && own;
+    const right = lock ? `<span class="tag">Level ${it.l}</span>` : on ? '<span class="tag x">In use</span>' : own ? '<span class="tag">Use</span>' : `<span class="tag c">$${fmt(it.c)}</span>`;
+    return `<button class="row neonRow ${on ? 'sel' : ''} ${lock ? 'lock' : ''}" data-act="neonTry" data-a="${kind}" data-b="${it.id}"><span class="ic"><span class="neonSw sq" style="background:${it.sw}"></span></span><span class="mid"><b>${esc(it.name)}</b><small>${it.id === 'stock' ? 'The look your garage came with' : shopOwn ? 'Free, you bought it for the shop' : own ? 'Yours, free to use' : lock ? 'Locked' : 'Tap to try it in your garage'}</small></span>${right}</button>`;
+  };
   const row = (kind, it) => {
     const own = n.own.includes(kind + ':' + it.id), lock = it.l > S.level;
     const on = kind === 'strip' ? n.strip === it.id : n.signs[NEON.slot] === it.id;
     const elsewhere = kind === 'sign' && !on && n.signs.includes(it.id);
     const sw = it.col === 'rainbow' ? 'background:linear-gradient(90deg,#ff3b3b,#ffc21f,#3dff7a,#2f8bff,#a45bff)' : `background:${it.col};box-shadow:0 0 8px ${it.col}`;
-    const right = lock ? `<span class="tag">Level ${it.l}</span>` : on ? '<span class="tag x">Up</span>' : own ? `<span class="tag c">${elsewhere ? 'Move here' : 'Put up'}</span>` : `<span class="tag c">$${fmt(it.c)}</span>`;
+    const right = lock ? `<span class="tag">Level ${it.l}</span>` : on ? '<span class="tag x">Up</span>' : own ? `<span class="tag">${elsewhere ? 'Move here' : 'Put up'}</span>` : `<span class="tag c">$${fmt(it.c)}</span>`;
     return `<button class="row neonRow ${on ? 'sel' : ''} ${lock ? 'lock' : ''}" data-act="neonTry" data-a="${kind}" data-b="${it.id}"><span class="ic"><span class="neonSw" style="${sw}"></span></span><span class="mid"><b>${esc(kind === 'strip' ? it.name : it.name)}</b><small>${own ? (on ? 'Tap to take it down' : 'Yours, free to put up') : lock ? 'Locked' : 'Tap to try it on the wall'}</small></span>${right}</button>`;
   };
-  return `<p class="note">Tap one to see it on your garage wall first. Buy it only if you like it.</p>
+  return `<p class="note">Tap one to see it in your garage first. Buy it only if you like it.</p>
+    <div class="sec">Floor</div><div class="list">${gsList('floor').map((x) => gsRow('floor', x)).join('')}</div>
+    <div class="sec">Walls</div><div class="list">${gsList('wall').map((x) => gsRow('wall', x)).join('')}</div>
     <div class="sec">Light strips</div><div class="list">${NEON_STRIPS.map((x) => row('strip', x)).join('')}</div>
     <div class="sec">Neon signs</div>
     <div class="opts neonSlots">${[0, 1].map((k) => `<button class="opt ${NEON.slot === k ? 'on' : ''}" data-act="neonSlot" data-a="${k}">${k ? 'Right' : 'Left'} spot${e.signs[k] ? ': ' + esc(neonItem('sign', e.signs[k]).name) : ''}</button>`).join('')}${n.signs[NEON.slot] ? `<button class="opt" data-act="neonOff" data-a="${NEON.slot}">Take down</button>` : ''}</div>
@@ -4488,8 +4521,9 @@ ACTS.neonTry = (kind, id) => {
   if (NET.visit) return; const it = neonItem(kind, id); if (!it) return;
   if (it.l > S.level) { toast(`Unlocks at level ${it.l}`); return; }
   const n = neonState();
-  if (n.own.includes(kind + ':' + id)) { // owned: put it up or take it down, free
-    if (kind === 'strip') n.strip = n.strip === id ? null : id;
+  if (neonOwns(kind, id)) { // owned: put it up or take it down, free
+    if (kind === 'floor' || kind === 'wall') n[kind] = id === 'stock' ? null : id;
+    else if (kind === 'strip') n.strip = n.strip === id ? null : id;
     else { const k = NEON.slot; if (n.signs[k] === id) n.signs[k] = null; else { const o = n.signs.indexOf(id); if (o >= 0) n.signs[o] = null; n.signs[k] = id; } }
     neonCancel(true); AU.click(); neonSync(); renderSheet(); saveSoon(); return;
   }
@@ -4502,9 +4536,9 @@ ACTS.neonBuy = () => {
   const p = NEON.pv; if (!p) return; const it = neonItem(p.kind, p.id); if (!it) return neonCancel(true);
   if (!spend(it.c)) { neonBar(); return; }
   const n = neonState(); n.own.push(p.kind + ':' + p.id);
-  if (p.kind === 'strip') n.strip = p.id; else { const o = n.signs.indexOf(p.id); if (o >= 0) n.signs[o] = null; n.signs[p.slot] = p.id; }
+  if (p.kind === 'floor' || p.kind === 'wall') n[p.kind] = p.id; else if (p.kind === 'strip') n.strip = p.id; else { const o = n.signs.indexOf(p.id); if (o >= 0) n.signs[o] = null; n.signs[p.slot] = p.id; }
   NEON.pv = null; neonBar(); neonSync(); AU.buy(); addXp(Math.round(it.c / 100));
-  toast(`${neonLabel(p.kind, it)} are up!`.replace('sign are', 'sign is'), 'good');
+  toast(p.kind === 'strip' ? `${neonLabel(p.kind, it)} are up!` : p.kind === 'sign' ? `${neonLabel(p.kind, it)} is up!` : `New ${neonLabel(p.kind, it)}!`, 'good');
   confetti(); renderSheet(); saveSoon();
 };
 ACTS.neonOff = (k) => { const n = neonState(); n.signs[Number(k) ? 1 : 0] = null; neonCancel(true); AU.click(); neonSync(); renderSheet(); saveSoon(); };
@@ -5337,7 +5371,7 @@ async function openCars(uid) {
   setNav('cars'); const my = ++navSeq;
   if (camState.scene !== 'cars') await goScene('cars');
   if (my !== navSeq) return; // another tab was tapped during the fade
-  openSheet('My Cars', (tab) => carsView(tab), { tabs: [['garage', 'My cars'], ['style', 'Paint'], ['parts', 'Parts'], ['perf', 'Tune'], ['dealer', 'Dealer'], ['neon', 'Neon'], ['binder', 'Binder']], tab: UI.view && UI.view.title === 'My Cars' ? UI.view.tab : 'garage', tall: false });
+  openSheet('My Cars', (tab) => carsView(tab), { tabs: [['garage', 'My cars'], ['style', 'Paint'], ['parts', 'Parts'], ['perf', 'Tune'], ['dealer', 'Dealer'], ['neon', 'Decor'], ['binder', 'Binder']], tab: UI.view && UI.view.title === 'My Cars' ? UI.view.tab : 'garage', tall: false });
   focusCar(); if (uid) workEnter();
 }
 function focusCar() {
@@ -6500,6 +6534,8 @@ function openDecorInfo(slot) {
 
 
 /* ------------------------------------------------------------------ garage styles (floor + walls) */
+function FLOORS_ALL() { return FLOORS; }
+function WALLS_ALL() { return WALLS; }
 const FLOORS = [
   { id: 'concrete', name: 'Shop concrete', price: 0, l: 1 },
   { id: 'checker', name: 'Checkered tile', price: 2500, l: 4 },
@@ -10929,6 +10965,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261218k', name: 'Garage Decor Update', d: 'Dec 13', items: ['The Neon tab in My Cars is now Decor, and it has floors and walls for your garage too.', 'Try a checkered floor, epoxy, diamond plate, brick, mint, subway tile or charcoal stripes in your garage before you buy.', 'Any floor or wall you already bought for the shop is free in your garage.'] },
   { v: '20261218j', name: 'Christmas Update', d: 'Dec 12', items: ['The park has a big Christmas tree with twinkling lights, a gold star and presents, and two snowmen stand guard.', 'Wreaths hang over every workbench in the shop.', 'My Cars has its own little tree and a wreath on the wall.'] },
   { v: '20261218i', name: 'Garage Neon Update', d: 'Dec 12', items: ['My Cars has a new Neon tab with light strips in 8 colors, rainbow included, and 9 neon signs.', 'Tap one to see it glowing on your garage wall first, then buy it only if you like it.', 'Signs go in a left and a right spot. Anything you bought goes up or comes down for free.'] },
   { v: '20261218h', name: 'Build Shop Fix', d: 'Dec 12', items: ['Building a car part by part: the list of options now scrolls all the way down, and the Back and Next buttons stay in place.'] },
