@@ -121,6 +121,13 @@ export const CARS = [
   { id: 'mountaingoat', cat: 'offroad', rarity: 'epic', name: 'Mountain Goat', model: 'suv',             price: 78000, l: 22, hp: 620, seats: 5, paint: '#f5f5f5', blurb: 'If there is a peak, it is going up it. S-tier.' },
   { id: 'predator', cat: 'offroad', rarity: 'legendary', name: 'Apex Predator 6x6', model: 'truck',      price: 190000, l: 31, hp: 880, seats: 3, paint: '#4a4f57', blurb: 'Six wheels, no roads needed.' },
   { id: 'summit', cat: 'offroad', rarity: 'legendary', name: 'Summit Crusher', model: 'suv-luxury',      price: 240000, l: 34, hp: 930, seats: 5, paint: '#1fd1b2', blurb: 'Drives over the mountain instead of around it.' },
+  // new rides (Dec 13, Jordan): built from simple shapes, made-up names
+  { id: 'scrambler', cat: 'offroad', rarity: 'common', name: 'Mud Scrambler 250', model: 'dirtbike', price: 5000, l: 3, hp: 190, seats: 1, paint: '#ff7a00', blurb: 'Two wheels, one rider, all the mud.' },
+  { id: 'viperst', cat: 'street', rarity: 'rare', name: 'Viper Street 1000', model: 'streetbike', price: 9500, l: 5, hp: 280, seats: 2, paint: '#e8322a', blurb: 'Leans into every corner. Wheelies into every parking lot.' },
+  { id: 'voltglide', cat: 'street', rarity: 'rare', name: 'Volt Glide S', model: 'evsedan', price: 31000, l: 9, hp: 430, seats: 5, paint: '#f2f2f2', blurb: 'No engine noise, no gas, no patience at a green light.' },
+  { id: 'bigfrank', cat: 'classic', rarity: 'epic', name: 'Big Frank', model: 'hotdog', price: 48000, l: 13, hp: 240, seats: 4, trip: 0.4, paint: '#d8312a', blurb: 'A hot dog on wheels. Everyone waves. Road trips pay 40% more.' },
+  { id: 'shard', cat: 'offroad', rarity: 'epic', name: 'Shard Pickup', model: 'shardtruck', price: 88000, l: 18, hp: 660, seats: 5, paint: '#c9cfd6', blurb: 'Drawn with a ruler. Built like a vault.' },
+  { id: 'vulcano', cat: 'drift', rarity: 'legendary', name: 'Toro Vulcano V12', model: 'supercar', price: 185000, l: 22, hp: 870, seats: 2, paint: '#8fd11f', blurb: 'Doors go up, chins drop.' },
   { id: 'megamauler', cat: 'offroad', rarity: 'legendary', name: 'Mega Mauler', model: 'truck',          price: 320000, l: 38, hp: 1000, seats: 3, paint: '#ff4f00', blurb: 'Tires as tall as you. Crushes small cars for breakfast.' },
 ];
 
@@ -140,7 +147,7 @@ export const BINDER_CATS = [
 export const BINDER_PAY = { common: { c: 15000, g: 0 }, rare: { c: 40000, g: 5 }, epic: { c: 100000, g: 15 }, legendary: { c: 250000, g: 40 } };
 export const BINDER_SECTION = { g: 50 };
 
-export const CUSTOMER_MODELS = ['sedan', 'taxi', 'hatchback-sports', 'van', 'suv', 'sedan-sports', 'suv-luxury', 'truck', 'delivery', 'police'];
+export const CUSTOMER_MODELS = ['sedan', 'taxi', 'hatchback-sports', 'van', 'suv', 'sedan-sports', 'suv-luxury', 'truck', 'delivery', 'police', 'evsedan', 'streetbike', 'hotdog'];
 
 export const PAINTS = ['#e84a3c', '#b3001b', '#ff8a2b', '#ffc21a', '#e8e15a', '#a6e22e', '#3fae49', '#1f6b3a', '#1fd1b2', '#5bc8f5', '#5b8def', '#2d3a8c', '#14213d', '#8b5cf6', '#4b1d6b', '#ff5fa2', '#ffb3c7', '#f5f5f5', '#e9dfc7', '#9aa3ad', '#4a4f57', '#1b1d22', '#7a4b2a', '#c9a227', '#6b8e23', '#ff4f00'];
 export const PAINT_NAMES = { '#e84a3c': 'Red', '#ff8a2b': 'Orange', '#ffc21a': 'Yellow', '#3fae49': 'Green', '#1fd1b2': 'Teal', '#5b8def': 'Sky blue', '#2d3a8c': 'Navy', '#8b5cf6': 'Purple', '#ff5fa2': 'Pink', '#f5f5f5': 'White', '#9aa3ad': 'Silver', '#1b1d22': 'Black', '#7a4b2a': 'Brown', '#c9a227': 'Gold' };
@@ -653,6 +660,7 @@ export const MODEL_FIT = {
   'suv-luxury': ['ok', 'great', 'poor'], 'garbage-truck': ['poor', 'ok', 'poor'], ambulance: ['ok', 'ok', 'poor'],
   firetruck: ['poor', 'ok', 'poor'], race: ['great', 'poor', 'great'], 'race-future': ['great', 'poor', 'ok'],
   schoolbus: ['poor', 'poor', 'poor'], partybus: ['poor', 'ok', 'poor'], limo: ['ok', 'poor', 'poor'],
+  supercar: ['great', 'poor', 'great'], evsedan: ['great', 'poor', 'ok'], shardtruck: ['ok', 'great', 'poor'], streetbike: ['great', 'poor', 'ok'], dirtbike: ['poor', 'great', 'ok'], hotdog: ['ok', 'poor', 'poor'],
 };
 export const fitFor = (model, type) => { const f = MODEL_FIT[model]; return f ? f[['street', 'offroad', 'drift'].indexOf(type)] || 'ok' : 'ok'; };
 

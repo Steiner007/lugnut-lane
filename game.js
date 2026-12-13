@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -11,9 +12,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218r';
-import * as RP from './race.js?v=20261218r';
-import { US_STATES } from './usmap.js?v=20261218r';
+} from './data.js?v=20261218s';
+import * as RP from './race.js?v=20261218s';
+import { US_STATES } from './usmap.js?v=20261218s';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -884,6 +885,150 @@ const DERIVED = {
   'car:partybus': { base: 'car:van', sz: 1.6, sy: 1.06, sx: 1.04, wf: 1.5, wb: 1.4, mid: false },
   'car:limo': { base: 'car:suv-luxury', sz: 1.55, sy: 0.92, sx: 1, wf: 1.25, wb: 1.5, mid: false },
 };
+// new rides built from simple shapes (Dec 13, Jordan): a supercar, an electric sedan, a sharp steel pickup, a street bike, a dirt bike
+// and a hot dog on wheels. Every shape samples the shared Kenney color sheet, so paint, finishes and looks work like on any other car.
+// cells on the color sheet: [column, row]
+const PC = { paint: [0, 1], paint2: [1, 1], glass: [1, 3], light: [3, 3], tail: [5, 3], trim: [11, 3], dark: [8, 3], dark2: [9, 3], grey: [12, 3], white: [0, 3], bun: [6, 2], bun2: [7, 2] };
+function procGeo(geo, cell, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1]) {
+  let g = geo.index ? geo.toNonIndexed() : geo.clone();
+  if (!g.attributes.normal) g.computeVertexNormals();
+  const n = g.attributes.position.count, uv = new Float32Array(n * 2), u = (cell[0] + 0.5) / 16, v = (cell[1] + 0.5) / 4;
+  for (let i = 0; i < n; i++) { uv[i * 2] = u; uv[i * 2 + 1] = v; }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  const m = new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(...s));
+  g.applyMatrix4(m);
+  return g;
+}
+// a side profile (points as [z, y], front is +z) pushed out to a width, centered on x = 0
+function profGeo(pts, w) {
+  const sh = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y)));
+  const g = new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: false });
+  g.translate(0, 0, -w / 2); g.rotateY(-Math.PI / 2);
+  return g;
+}
+const PBox = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const PCyl = (r0, r1, h, n = 12) => new THREE.CylinderGeometry(r0, r1, h, n);
+const PSph = (r, a = 14, b = 10) => new THREE.SphereGeometry(r, a, b);
+const PCap = (r, l) => new THREE.CapsuleGeometry(r, l, 6, 14);
+// line between two [x,y,z] points as a rod
+function PRod(a, b, r, cell) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), mid = A.clone().add(B).multiplyScalar(0.5), len = A.distanceTo(B);
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
+  const g = procGeo(PCyl(r, r, len, 8), cell); g.applyMatrix4(new THREE.Matrix4().compose(mid, q, new THREE.Vector3(1, 1, 1)));
+  return g;
+}
+const PROC = {
+  // low wedge supercar: sharp nose, cab pushed forward, big side intakes
+  'car:supercar': { wheels: [[0.42, 0.78, 1], [0.44, -0.82, 1.08]], parts: () => {
+    const P = [];
+    P.push(procGeo(profGeo([[-1.32, 0.2], [-1.32, 0.6], [-0.85, 0.68], [-0.38, 0.9], [0.02, 0.92], [0.55, 0.62], [1.3, 0.42], [1.38, 0.26], [1.22, 0.16], [-1.2, 0.16]], 1.36), PC.paint));
+    P.push(procGeo(profGeo([[-0.6, 0.69], [-0.32, 0.86], [0.0, 0.88], [0.42, 0.66]], 1.38), PC.glass));
+    P.push(procGeo(PBox(1.18, 0.012, 0.6), PC.glass, [0, 0.79, 0.29], [-0.52, 0, 0]));
+    for (const sx of [-1, 1]) {
+      P.push(procGeo(profGeo([[-0.62, 0.3], [-0.2, 0.3], [-0.38, 0.58]], 0.06), PC.dark, [sx * 0.67, 0, 0])); // side intake
+      P.push(procGeo(PBox(0.14, 0.1, 0.62), PC.paint2, [sx * 0.68, 0.58, 0.78])); // fender tops
+      P.push(procGeo(PBox(0.14, 0.1, 0.66), PC.paint2, [sx * 0.68, 0.62, -0.82]));
+      P.push(procGeo(PBox(0.34, 0.04, 0.1), PC.light, [sx * 0.42, 0.42, 1.28], [-0.25, sx * 0.25, 0]));
+    }
+    P.push(procGeo(PBox(1.2, 0.06, 0.04), PC.tail, [0, 0.52, -1.33]));
+    P.push(procGeo(PBox(0.9, 0.14, 0.05), PC.dark, [0, 0.3, -1.33]));
+    P.push(procGeo(PBox(1.3, 0.05, 0.2), PC.dark2, [0, 0.66, -1.2])); // rear lip
+    return P;
+  } },
+  // smooth electric fastback with a glass roof and a light bar across the back. No grille
+  'car:evsedan': { wheels: [[0.42, 0.8, 1], [0.42, -0.8, 1]], parts: () => {
+    const P = [];
+    P.push(procGeo(profGeo([[-1.3, 0.22], [-1.33, 0.62], [-1.05, 0.72], [-0.45, 1.06], [0.25, 1.08], [0.78, 0.74], [1.28, 0.62], [1.36, 0.44], [1.28, 0.22], [-1.2, 0.2]], 1.4), PC.paint));
+    P.push(procGeo(profGeo([[-0.95, 0.75], [-0.45, 1.03], [0.24, 1.05], [0.72, 0.75]], 1.42), PC.glass));
+    P.push(procGeo(PBox(1.12, 0.015, 0.7), PC.glass, [0, 1.085, -0.1]));
+    P.push(procGeo(PBox(1.16, 0.012, 0.56), PC.glass, [0, 0.92, 0.52], [-0.58, 0, 0]));
+    P.push(procGeo(PBox(1.3, 0.05, 0.04), PC.tail, [0, 0.64, -1.33]));
+    for (const sx of [-1, 1]) {
+      P.push(procGeo(PBox(0.36, 0.05, 0.06), PC.light, [sx * 0.45, 0.56, 1.34], [0, sx * 0.2, 0]));
+      P.push(procGeo(PBox(0.12, 0.08, 0.66), PC.paint2, [sx * 0.7, 0.6, 0.8]));
+      P.push(procGeo(PBox(0.12, 0.08, 0.66), PC.paint2, [sx * 0.7, 0.6, -0.8]));
+    }
+    return P;
+  } },
+  // sharp steel pickup: one big flat-sided triangle, light bars front and back, black wheel arches
+  'car:shardtruck': { wheels: [[0.5, 0.98, 1.15], [0.5, -0.92, 1.15]], parts: () => {
+    const P = [];
+    P.push(procGeo(profGeo([[-1.6, 0.34], [-1.6, 0.98], [0.02, 1.5], [1.6, 0.98], [1.62, 0.56], [1.45, 0.34]], 1.56), PC.paint));
+    P.push(procGeo(profGeo([[-0.52, 1.14], [0.02, 1.4], [0.9, 1.1], [0.62, 0.98], [-0.42, 0.98]], 1.58), PC.glass));
+    P.push(procGeo(PBox(1.5, 0.035, 0.03), PC.light, [0, 0.99, 1.6]));
+    P.push(procGeo(PBox(1.5, 0.04, 0.03), PC.tail, [0, 0.95, -1.61]));
+    for (const sx of [-1, 1]) for (const z of [0.98, -0.92]) {
+      P.push(procGeo(profGeo([[z - 0.48, 0.42], [z - 0.32, 0.74], [z + 0.32, 0.74], [z + 0.48, 0.42], [z + 0.4, 0.42], [z + 0.26, 0.66], [z - 0.26, 0.66], [z - 0.4, 0.42]], 0.05), PC.dark, [sx * 0.79, 0, 0]));
+    }
+    return P;
+  } },
+  // street bike: two wheels on the center line, a sharp fairing, tank, seat and a chrome pipe
+  'car:streetbike': { bike: true, wheels: [[0, 0.82, 1, 0.5], [0, -0.74, 1.02, 0.62]], parts: () => {
+    const P = [];
+    P.push(procGeo(profGeo([[0.36, 0.72], [0.62, 0.66], [0.98, 0.82], [0.9, 1.0], [0.62, 1.02], [0.34, 0.96]], 0.34), PC.paint)); // nose fairing
+    P.push(procGeo(profGeo([[-0.12, 0.86], [0.38, 0.96], [0.4, 0.74], [0.0, 0.66]], 0.32), PC.paint2)); // tank
+    P.push(procGeo(profGeo([[-0.62, 0.86], [-0.12, 0.86], [-0.12, 0.92], [-0.55, 0.94]], 0.26), PC.dark)); // seat
+    P.push(procGeo(profGeo([[-1.0, 1.0], [-0.55, 0.9], [-0.52, 0.8], [-0.95, 0.9]], 0.2), PC.paint)); // tail
+    P.push(procGeo(PBox(0.12, 0.04, 0.03), PC.tail, [0, 0.95, -1.0]));
+    P.push(procGeo(PBox(0.3, 0.26, 0.4), PC.grey, [0, 0.45, 0.05])); // engine
+    P.push(procGeo(PBox(0.2, 0.08, 0.1), PC.light, [0, 0.86, 0.97], [0.5, 0, 0]));
+    P.push(procGeo(PBox(0.24, 0.02, 0.2), PC.glass, [0, 1.04, 0.74], [-0.7, 0, 0]));
+    P.push(PRod([0.11, 0.3, 0.82], [0.11, 0.95, 0.56], 0.025, PC.trim), PRod([-0.11, 0.3, 0.82], [-0.11, 0.95, 0.56], 0.025, PC.trim)); // forks
+    P.push(PRod([-0.3, 1.0, 0.52], [0.3, 1.0, 0.52], 0.02, PC.dark)); // bars
+    P.push(PRod([0.08, 0.3, -0.74], [0.08, 0.42, 0.02], 0.035, PC.dark), PRod([-0.08, 0.3, -0.74], [-0.08, 0.42, 0.02], 0.035, PC.dark)); // swingarm
+    P.push(PRod([0.17, 0.36, -0.1], [0.17, 0.6, -0.9], 0.05, PC.trim)); // exhaust
+    P.push(procGeo(PCyl(0.07, 0.07, 0.14, 10), PC.dark, [0.17, 0.61, -0.95], [Math.PI / 2 + 0.3, 0, 0]));
+    return P;
+  } },
+  // dirt bike: tall and thin, high fenders, a number plate and a long flat seat
+  'car:dirtbike': { bike: true, wheels: [[0, 0.86, 1.18, 0.45], [0, -0.78, 1.12, 0.55]], parts: () => {
+    const P = [];
+    P.push(procGeo(PBox(0.16, 0.035, 0.5), PC.paint, [0, 0.78, 0.92], [-0.12, 0, 0])); // front fender
+    P.push(procGeo(profGeo([[0.42, 0.92], [0.5, 1.2], [0.56, 1.2], [0.5, 0.9]], 0.3), PC.white)); // number plate
+    P.push(procGeo(profGeo([[-0.05, 1.0], [0.42, 1.06], [0.44, 0.86], [0.02, 0.8]], 0.3), PC.paint)); // tank
+    P.push(procGeo(profGeo([[-0.95, 1.1], [-0.02, 1.04], [-0.02, 1.1], [-0.9, 1.15]], 0.2), PC.dark)); // seat
+    P.push(procGeo(profGeo([[-1.1, 1.08], [-0.6, 1.02], [-0.55, 0.94], [-1.05, 1.02]], 0.22), PC.paint2)); // rear fender
+    P.push(procGeo(PBox(0.24, 0.24, 0.32), PC.grey, [0, 0.55, 0.0]));
+    P.push(PRod([0.1, 0.36, 0.86], [0.1, 1.12, 0.5], 0.028, PC.trim), PRod([-0.1, 0.36, 0.86], [-0.1, 1.12, 0.5], 0.028, PC.trim));
+    P.push(PRod([-0.32, 1.18, 0.48], [0.32, 1.18, 0.48], 0.02, PC.dark));
+    P.push(PRod([0.07, 0.36, -0.78], [0.07, 0.56, 0.0], 0.03, PC.dark), PRod([-0.07, 0.36, -0.78], [-0.07, 0.56, 0.0], 0.03, PC.dark));
+    P.push(PRod([0.15, 0.6, 0.12], [0.15, 0.9, -0.85], 0.04, PC.trim));
+    return P;
+  } },
+  // a giant hot dog on a car: the paint is the hot dog, the bun stays bun colored, with a mustard zigzag on top
+  'car:hotdog': { paintCell: [0, 1], wheels: [[0.42, 1.0, 1], [0.42, -1.0, 1]], parts: () => {
+    const P = [];
+    P.push(procGeo(PCap(0.42, 2.7), [4, 2], [0, 1.05, 0], [Math.PI / 2, 0, 0], [1, 1, 1])); // the hot dog itself always stays hot dog colored
+    for (const sx of [-1, 1]) P.push(procGeo(PCap(0.34, 2.3), sx < 0 ? PC.bun : PC.bun2, [sx * 0.34, 0.72, 0], [Math.PI / 2, 0, 0], [1, 1, 1.05])); // bun halves
+    P.push(procGeo(PBox(1.0, 0.3, 2.6), [9, 2], [0, 0.56, 0]));
+    for (let k = 0; k < 9; k++) P.push(procGeo(PCap(0.035, 0.34), [2, 3], [0, 1.46, -1.2 + k * 0.3], [0, (k % 2 ? 1 : -1) * 0.95, Math.PI / 2]));
+    P.push(procGeo(PBox(0.62, 0.26, 0.04), PC.glass, [0, 1.0, 1.58], [-0.75, 0, 0])); // windshield in the front of the hot dog
+    for (const sx of [-1, 1]) { P.push(procGeo(PBox(0.05, 0.22, 0.6), PC.glass, [sx * 0.66, 0.9, 0.9])); P.push(procGeo(PBox(0.14, 0.06, 0.04), PC.light, [sx * 0.3, 0.6, 1.62])); P.push(procGeo(PBox(0.14, 0.06, 0.04), PC.tail, [sx * 0.3, 0.6, -1.62])); }
+    P.push(procGeo(PBox(0.94, 0.14, 2.8), PC.paint, [0, 0.3, 0])); // the car under the hot dog takes the paint
+    for (const sx of [-1, 1]) P.push(procGeo(PBox(0.04, 0.08, 2.2), PC.paint, [sx * 0.68, 0.58, 0]));
+    return P;
+  } },
+};
+const BIKE_MODELS = ['streetbike', 'dirtbike'];
+function procCar(key) {
+  const D = PROC[key], src = ASSETS['car:sedan'].scene;
+  const body0 = src.getObjectByName('body'), mesh0 = body0.isMesh ? body0 : body0.getObjectByProperty('isMesh', true);
+  const geo = mergeGeometries(D.parts().map((g) => { const out = new THREE.BufferGeometry(); ['position', 'normal', 'uv'].forEach((a) => out.setAttribute(a, g.attributes[a])); return out; }), false);
+  geo.computeBoundingBox(); geo.computeBoundingSphere();
+  const sc = new THREE.Group();
+  const body = new THREE.Mesh(geo, mesh0.material); body.name = 'body'; sc.add(body);
+  const wl = src.getObjectByName('wheel-front-left'), wr = src.getObjectByName('wheel-front-right');
+  // a Kenney wheel's mesh sits 0.125 off its node toward the outside, so a center-line bike wheel is nudged back by that
+  D.wheels.forEach(([x, z, s, sw], k) => {
+    for (const side of x ? [1, -1] : [1]) {
+      const w = (side > 0 ? wl : wr).clone(true); const wsx = sw || 1;
+      w.name = 'wheel-' + (z > 0 ? 'front' : 'back') + '-' + (side > 0 ? 'left' : 'right') + (x ? '' : '-' + k);
+      w.scale.set(s * wsx, s, s); w.position.set(x ? side * x : -0.125 * s * wsx, 0.3 * s, z);
+      sc.add(w);
+    }
+  });
+  return { scene: sc, animations: [] };
+}
 function deriveCar(key) {
   const D = DERIVED[key], src = ASSETS[D.base];
   const sc = src.scene.clone(true);
@@ -895,6 +1040,7 @@ function deriveCar(key) {
 function need(keys) {
   return Promise.all(keys.map((key) => {
     if (ASSETS[key]) return ASSETS[key];
+    if (!loading.has(key) && PROC[key]) loading.set(key, need(['car:sedan']).then(() => (ASSETS[key] = procCar(key))).catch((e) => { console.warn('asset failed', key, e); loading.delete(key); }));
     if (!loading.has(key) && DERIVED[key]) loading.set(key, need([DERIVED[key].base]).then(() => (ASSETS[key] = deriveCar(key))).catch((e) => { console.warn('asset failed', key, e); loading.delete(key); }));
     if (!loading.has(key)) loading.set(key, loadGLB(assetPath(key)).then((g) => (ASSETS[key] = g)).catch((e) => { console.warn('asset failed', key, e); loading.delete(key); }));
     return loading.get(key);
@@ -953,6 +1099,7 @@ function paintInfo(model) {
     const sc = w * (0.35 + sat) * (0.3 + mx); if (sc > bw) { bw = sc; best = k; }
   });
   if (!best) best = [...acc.keys()][0];
+  { const pd = PROC['car:' + model]; if (pd && pd.paintCell) best = pd.paintCell.join(','); } // a built ride can name its paint cell
   const [col, row] = best.split(',').map(Number);
   const avg = (cc) => avgAt(cc, row);
   const base = avg(col); const cols = [col];
@@ -3886,7 +4033,7 @@ function gagTick(ch, dt) {
   else if (g.kind === 'stretch') { const k = (t % 6) < 2 ? Math.sin(((t % 6) / 2) * Math.PI) : 0; if (armR) armR.rotation.x = -k * 2.8; if (armL) armL.rotation.x = -k * 2.8; ch.root.rotation.x = -k * 0.08; }
 }
 const CREW_DX = 1.42, CREW_DZ = 0.7; // beside the front wheel, in the middle of the gap between cars
-const crewSpot = (i) => new THREE.Vector3(BAYS3D[i].x + CREW_DX, 0, BAY_Z + CREW_DZ);
+const crewSpot = (i) => { const m = S.bays[i] && S.bays[i].job && S.bays[i].job.model, bike = BIKE_MODELS.includes(m); return new THREE.Vector3(BAYS3D[i].x + (bike ? 0.62 : CREW_DX), 0, BAY_Z + (bike ? 0.5 : CREW_DZ)); }; // right up to a bike, which is narrow
 const helperSpot = (i, k) => (k === 0 ? new THREE.Vector3(BAYS3D[i].x - CREW_DX, 0, BAY_Z + CREW_DZ) : new THREE.Vector3(BAYS3D[i].x + (k === 1 ? -0.75 : 1.2), 0, BAY_Z + 2.45));
 function sendHelperToBay(id, i, k) {
   const ch = crewChars[id]; if (!ch) return; ch.atBay = i; ch.obj.visible = true; ch.helper = true; ch.station = null; endGag2(ch);
@@ -5706,7 +5853,7 @@ const BND_SHAPES = { // little side views, one per body family
   truck: 'M4 30h56v-9H36V12H20l-6 9H6z',
   suv: 'M6 30h52v-9l-8-2-6-8H16l-6 8-4 2z',
 };
-const bndShape = (m) => (['race', 'race-future'].includes(m) ? 'race' : ['van', 'delivery', 'ambulance', 'schoolbus', 'partybus', 'limo', 'garbage-truck', 'firetruck'].includes(m) ? 'van' : ['truck', 'tractor'].includes(m) ? 'truck' : ['suv', 'suv-luxury'].includes(m) ? 'suv' : 'car');
+const bndShape = (m) => (['race', 'race-future', 'supercar'].includes(m) ? 'race' : ['van', 'delivery', 'ambulance', 'schoolbus', 'partybus', 'limo', 'garbage-truck', 'firetruck'].includes(m) ? 'van' : ['truck', 'tractor', 'shardtruck'].includes(m) ? 'truck' : ['suv', 'suv-luxury'].includes(m) ? 'suv' : 'car');
 function bndSvg(d, have) {
   const fill = have ? d.paint : '#1b1d22', wheel = have ? '#1b1d22' : '#0c0d10';
   const stripe = have && d.livery ? `<path d="M10 22h44" stroke="${d.stripeCol || '#1b1d22'}" stroke-width="2.5"/>` : '';
@@ -7712,7 +7859,7 @@ function orderRow() {
   const o = ORDERS[S.order.k];
   return `<div class="sec">Custom order</div><button class="row sel" data-act="orderOpen"><span class="ic">${ICON.person}</span><span class="mid"><b>${esc(o.who)} wants a custom ${carNameFor(o.model)}</b><small>"${esc(o.text)}"</small></span><span class="end"><span class="tag c">Up to $${fmt(orderPay(100))}</span></span></button>`;
 }
-const carNameFor = (m) => ({ delivery: 'delivery van', 'garbage-truck': 'garbage truck', taxi: 'taxi', tractor: 'tractor', police: 'police car', ambulance: 'ambulance', firetruck: 'fire truck', truck: 'truck', 'sedan-sports': 'sports sedan', 'hatchback-sports': 'hot hatch', van: 'van', 'suv-luxury': 'luxury SUV', sedan: 'sedan', suv: 'SUV' })[m] || 'car';
+const carNameFor = (m) => ({ delivery: 'delivery van', 'garbage-truck': 'garbage truck', taxi: 'taxi', tractor: 'tractor', police: 'police car', ambulance: 'ambulance', firetruck: 'fire truck', truck: 'truck', 'sedan-sports': 'sports sedan', 'hatchback-sports': 'hot hatch', van: 'van', 'suv-luxury': 'luxury SUV', sedan: 'sedan', suv: 'SUV', supercar: 'supercar', evsedan: 'electric car', shardtruck: 'steel pickup', streetbike: 'motorcycle', dirtbike: 'dirt bike', hotdog: 'hot dog car' })[m] || 'car';
 const orderPay = (score) => Math.round((450 + S.level * 120) * SHOPS[S.shop].pay * (0.3 + score / 100 * 1.2) / 10) * 10;
 ACTS.orderOpen = async () => {
   if (!S.order) return; const o = ORDERS[S.order.k];
@@ -11558,6 +11705,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261218s', name: 'New Rides', d: 'Dec 13', items: ['Six new rides in the dealer: Toro Vulcano V12 (a wedge supercar), Volt Glide S (an electric sedan), Shard Pickup (a sharp steel truck), Viper Street 1000 and Mud Scrambler 250 (a street bike and a dirt bike), and Big Frank, a hot dog on wheels that pays 40% more on road trips.', 'Some customers now roll in on bikes, electric sedans and the odd hot dog. Mechanics kneel in close for bikes.'] },
   { v: '20261218r', name: 'Shop Songs', d: 'Dec 13', items: ['Two new 8-bit shop songs with heavy 808s: Rainy Garage, a slow sad one, and Snow Day, a Christmas one with sleigh bells.', 'Pick your song in the Menu, under the Shop music slider. The old song is still there as Chill Shop.'] },
   { v: '20261218q', name: 'Crew Cleanup', d: 'Dec 13', items: ['Mechanics now kneel right beside the wheel they are working on, in the middle of the gap, instead of bumping into the next car.', 'The floor jack waits by the side of the bay and rolls under the car when the job starts.', 'The crew got a cleanup: bigger heads and eyes so you can see their faces, thicker arms and legs, and hats that sit up off their eyes.'] },
   { v: '20261218p', name: 'Zone Takeover', d: 'Dec 13', items: ['The Race button opens a map of the 50 states. Pick your home state, then take it from the racer who holds it.', 'The best time holds a zone. Take one and the states next to it open up. Racers get tougher the farther you go, from easy to boss.', 'Friends see your zones and can race your time to take them. You get a note when one does.', 'Every zone you hold pays cash once a day. The Redline 100 and Daily races are in their own tabs.'] },
