@@ -12,9 +12,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   STICKERS, STK_SLOTS, SPJOBS, PERSONAS, CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261219o';
-import * as RP from './race.js?v=20261219o';
-import { US_STATES } from './usmap.js?v=20261219o';
+} from './data.js?v=20261219p';
+import * as RP from './race.js?v=20261219p';
+import { US_STATES } from './usmap.js?v=20261219p';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -2909,7 +2909,11 @@ const SDECO = [
   { id: 'neon', name: 'Neon OPEN Sign', c: 8000, l: 6, desc: 'A glowing sign on the lounge wall, brightest at night.' },
   { id: 'flags', name: 'Checkered Roof Flags', c: 12000, l: 8, desc: 'Two big race flags waving on the back corners.' },
   { id: 'nut', name: 'Giant Gold Lugnut', c: 20000, l: 10, desc: 'A huge gold lugnut turning on top of the back wall.' },
-  { id: 'carpole', name: 'Car on a Pole', c: 30000, l: 12, desc: 'A classic roadside sign: a car up on a tall pole behind the lounge.' },
+  { id: 'carpole', name: 'Car on a Pole', c: 30000, l: 12, desc: 'A classic roadside sign: a car up on a tall pole behind the lounge.' },  { id: 'tube', name: 'Wacky Tube Guy', c: 5000, l: 4, desc: 'An air-blown tube guy dancing by the customer parking.' },
+  { id: 'dish', name: 'Satellite Dish', c: 9000, l: 7, desc: 'A big dish and antenna up on the back wall, for the lounge TV.' },
+  { id: 'palms', name: 'Palm Trees', c: 15000, l: 9, desc: 'Two tall palms swaying behind the shop.' },
+  { id: 'mascot', name: 'Giant Mechanic', c: 40000, l: 14, desc: 'A huge roadside mechanic holding a wrench, standing on the back wall.' },
+  { id: 'blimp', name: 'Lugnut Blimp', c: 60000, l: 18, desc: 'Your own blimp slowly circling high over the shop.' },
 ];
 let SDPV = null;
 const sdOwn = () => (S && Array.isArray(S.sdeco) ? S.sdeco : (S ? (S.sdeco = []) : []));
@@ -2977,6 +2981,79 @@ function sdPiece(id, g, backG, B, C, ink, gold) {
     [[-0.65, 0.48], [0.65, 0.48], [-0.65, -0.48], [0.65, -0.48]].forEach(([wx, wz]) => { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.14, 14), rub); t.rotation.x = Math.PI / 2; t.position.set(wx, 0, wz); car.add(t); });
     DRESS.anim.push((dt, T) => { car.rotation.y = Math.sin(T * 0.5) * 0.35; });
     return new THREE.Vector3(x, top, z);
+  }
+  if (id === 'tube') {
+    // a dancing air tube on a blower, by the customer parking
+    const x = SHOP_X1 + 0.75, z = SHOP_Z1 + 0.9, skin = mat('#ff5a36', { roughness: 0.6 }), dark = mat('#c23a1e', { roughness: 0.6 });
+    B(0.6, 0.4, 0.6, ink, x, 0, z, g, true); C(0.22, 0.22, 0.06, mat('#9aa3ad', { metalness: 0.6, roughness: 0.3 }), x, 0.4, z, 14);
+    const segs = [], n = 6; let par = g;
+    for (let k = 0; k < n; k++) { const sg = new THREE.Group(); sg.position.set(k ? 0 : x, k ? 0.42 : 0.46, k ? 0 : z); par.add(sg);
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.44, 10), k % 2 ? dark : skin); m.position.y = 0.21; sg.add(m); segs.push(sg); par = sg;
+      if (k === 2) [-1, 1].forEach((sd) => { const arm = new THREE.Group(); arm.position.set(sd * 0.16, 0.36, 0); sg.add(arm); const a = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.7, 8), skin); a.position.y = 0.35; arm.add(a); segs.push(arm); arm.userData.arm = sd; }); }
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), skin); head.position.y = 0.5; par.add(head);
+    [-1, 1].forEach((sd) => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), mat('#ffffff')); e.position.set(sd * 0.08, 0.55, 0.17); par.add(e); const pu = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), ink); pu.position.set(sd * 0.08, 0.55, 0.22); par.add(pu); });
+    DRESS.anim.push((dt, T) => { segs.forEach((sg, k) => { if (sg.userData.arm) { sg.rotation.z = sg.userData.arm * (1.2 + Math.sin(T * 7 + sg.userData.arm) * 0.8); return; } sg.rotation.z = Math.sin(T * 5.5 - k * 0.9) * (0.12 + k * 0.05); sg.rotation.x = Math.sin(T * 3.7 - k * 0.7) * 0.1; }); });
+    return new THREE.Vector3(x, 1.4, z);
+  }
+  if (id === 'dish') {
+    const x = 7.6, y = WALL_H, z = -6.6, dish = new THREE.Group(); dish.position.set(x, y + 1.0, z); backG.add(dish);
+    B(0.5, 0.25, 0.5, ink, x, y, z, backG); C(0.06, 0.08, 1.0, chrome, x, y + 0.05, z, 8, backG);
+    const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.85, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.32), new THREE.MeshStandardMaterial({ color: '#eef1f5', roughness: 0.5, side: THREE.DoubleSide }));
+    bowl.rotation.x = -Math.PI / 2 - 0.5; dish.add(bowl);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.8, 6), ink); arm.rotation.x = 1.07; arm.position.set(0, 0.18, 0.35); dish.add(arm);
+    const lnb = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), mat('#e8b93a', { roughness: 0.4 })); lnb.position.set(0, 0.35, 0.7); dish.add(lnb);
+    C(0.025, 0.03, 2.2, chrome, x + 0.9, y, z, 6, backG); const tip = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), glowMat('#ff3b3b', 2.4, 0.4)); tip.position.set(x + 0.9, y + 2.25, z); backG.add(tip);
+    DRESS.anim.push((dt, T) => { dish.rotation.y = Math.sin(T * 0.25) * 0.5; tip.visible = Math.sin(T * 3) > -0.2; });
+    return new THREE.Vector3(x, y + 1, z);
+  }
+  if (id === 'palms') {
+    const trunk = mat('#9a6b3f', { roughness: 0.9 }), leaf = new THREE.MeshStandardMaterial({ color: '#2f9a4a', roughness: 0.7, side: THREE.DoubleSide }), leaf2 = new THREE.MeshStandardMaterial({ color: '#45b45d', roughness: 0.7, side: THREE.DoubleSide });
+    const frondG = new THREE.PlaneGeometry(0.5, 2.0, 1, 4); { const pp = frondG.attributes.position; for (let i = 0; i < pp.count; i++) { const yy = pp.getY(i) + 1.0; pp.setY(i, yy); pp.setZ(i, -0.18 * yy * yy); pp.setX(i, pp.getX(i) * (1 - yy / 2.4)); } frondG.computeVertexNormals(); }
+    [[SHOP_X0 + 2.2, -7.7, 0], [SHOP_X1 - 2.0, -7.9, 1]].forEach(([x, z, k]) => {
+      const tr = new THREE.Group(); tr.position.set(x, 0, z); backG.add(tr); let top = new THREE.Vector3();
+      for (let i = 0; i < 9; i++) { const sg = new THREE.Mesh(new THREE.CylinderGeometry(0.2 - i * 0.008, 0.23 - i * 0.008, 0.85, 8), trunk); sg.position.set(Math.sin(i * 0.18) * 0.35 * (k ? -1 : 1), 0.42 + i * 0.8, 0); sg.castShadow = true; tr.add(sg); top.set(sg.position.x, sg.position.y + 0.4, 0); }
+      const crown = new THREE.Group(); crown.position.copy(top); tr.add(crown);
+      for (let f = 0; f < 8; f++) { const fr = new THREE.Mesh(frondG, f % 2 ? leaf : leaf2); fr.rotation.order = 'YXZ'; fr.rotation.set(1.1, f * Math.PI / 4, 0); crown.add(fr); }
+      [0, 2, 4].forEach((a) => { const nut = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), mat('#5a3d22')); nut.position.set(Math.cos(a) * 0.18, -0.15, Math.sin(a) * 0.18); crown.add(nut); });
+      DRESS.anim.push((dt, T) => { crown.rotation.z = Math.sin(T * 0.9 + k * 2) * 0.06; crown.rotation.x = Math.sin(T * 0.7 + k) * 0.05; });
+    });
+    return new THREE.Vector3(SHOP_X0 + 2.2, 5, -7.7);
+  }
+  if (id === 'mascot') {
+    // a roadside giant: blue coveralls, cap, a big wrench that slowly salutes
+    const x = -4.2, y = WALL_H + 0.05, z = -6.75, man = new THREE.Group(); man.position.set(x, y, z); backG.add(man);
+    const blue = mat('#2d6cdf', { roughness: 0.6 }), skinM = mat('#e7b48a', { roughness: 0.7 }), red = mat('#d8312a', { roughness: 0.5 }), boot = mat('#3a2a1d');
+    B(1.6, 0.25, 0.8, ink, 0, 0, 0, man);
+    [-0.3, 0.3].forEach((dx) => { B(0.42, 0.3, 0.55, boot, dx, 0.25, 0.05, man); B(0.36, 1.4, 0.36, blue, dx, 0.55, 0, man, true); });
+    B(1.05, 1.35, 0.55, blue, 0, 1.95, 0, man, true); B(0.4, 0.4, 0.05, mat('#ffffff'), 0.25, 2.75, 0.28, man);
+    B(1.1, 0.14, 0.58, mat('#1f2633'), 0, 1.95, 0, man);
+    const hd = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), skinM); hd.position.set(0, 3.68, 0); man.add(hd);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.44, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), red); cap.position.set(0, 3.78, 0); man.add(cap);
+    B(0.5, 0.06, 0.4, red, 0, 3.8, 0.35, man);
+    [-0.14, 0.14].forEach((dx) => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), ink); e.position.set(dx, 3.72, 0.38); man.add(e); });
+    const mo = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.03, 6, 12, Math.PI), ink); mo.rotation.z = Math.PI; mo.position.set(0, 3.52, 0.39); man.add(mo);
+    B(0.3, 1.1, 0.3, blue, -0.68, 2.15, 0, man); const hl = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), skinM); hl.position.set(-0.68, 2.08, 0); man.add(hl);
+    const arm = new THREE.Group(); arm.position.set(0.68, 3.15, 0); man.add(arm);
+    const up = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.0, 0.3), blue); up.position.y = 0.45; arm.add(up);
+    const hr = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), skinM); hr.position.y = 1.0; arm.add(hr);
+    const wr = new THREE.Group(); wr.position.y = 1.05; arm.add(wr); const sh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.5, 0.08), chrome); sh.position.y = 0.6; wr.add(sh);
+    const jaw = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.07, 6, 12, Math.PI * 1.4), chrome); jaw.position.y = 1.45; jaw.rotation.z = -0.3; wr.add(jaw);
+    DRESS.anim.push((dt, T) => { arm.rotation.z = -0.35 + Math.sin(T * 0.8) * 0.18; man.rotation.y = Math.sin(T * 0.3) * 0.08; });
+    return new THREE.Vector3(x, y + 2.5, z);
+  }
+  if (id === 'blimp') {
+    const orbit = new THREE.Group(); orbit.position.set(2.4, 13.5, -1); g.add(orbit);
+    const bl = new THREE.Group(); bl.position.set(11, 0, 0); bl.scale.setScalar(1.6); orbit.add(bl);
+    const tex = canvasTex(512, 128, (c, w, h) => { c.fillStyle = '#1f2633'; c.font = '900 58px Bungee, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(cleanBrand(S.brand).name.slice(0, 14), w / 2, h * 0.42); });
+    const env = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 16), mat('#f4f1e8', { roughness: 0.55 })); env.scale.set(1.05, 1.05, 3.2); bl.add(env);
+    const bandM = mat('#ff5a36', { roughness: 0.5 }), band = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.05, 6, 28), bandM); band.position.z = 1.2; band.scale.set(1.06, 1.06, 1); bl.add(band);
+    [-1, 1].forEach((sd) => { const pl = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.85), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, transparent: true })); pl.position.set(sd * 1.07, 0.05, -0.1); pl.rotation.y = sd * Math.PI / 2; bl.add(pl); });
+    const finM = mat('#ff5a36', { roughness: 0.5 });
+    [[0.7, 0, 1], [-0.7, 0, 1], [0, 0.7, 0], [0, -0.7, 0]].forEach(([fx, fy, up]) => { const f = new THREE.Mesh(new THREE.BoxGeometry(up ? 0.08 : 0.9, up ? 0.9 : 0.08, 0.9), finM); f.position.set(fy ? 0 : 0, 0, -2.9); f.position.x = up ? 0 : fy; f.position.y = up ? fx : 0; bl.add(f); });
+    const gon = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.32, 1.1), mat('#1f2633')); gon.position.set(0, -1.12, 0.3); bl.add(gon);
+    const prop = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.06, 0.06), ink); prop.position.set(0, 0, -3.35); bl.add(prop);
+    DRESS.anim.push((dt, T) => { orbit.rotation.y = -T * 0.05; bl.position.y = Math.sin(T * 0.6) * 0.3; prop.rotation.z = T * 14; });
+    return new THREE.Vector3(13.4, 13.5, -1);
   }
   return null;
 }
@@ -4244,13 +4321,6 @@ ACTS_LATE.push(() => {
   ACTS.openWz = () => openWaitZone();
   ACTS.autoSort = () => { S.autoSort = !S.autoSort; if (S.autoSort) autoAssign(true); AU.click(); renderSheet(); saveSoon(); };
   ACTS.goCurb = () => { closeSheet(); zoomArea('curb'); };
-  ACTS.recepUp = () => {
-    const nx = RECEP[S.recep.lv + 1]; if (!nx) return;
-    if (S.level < nx.l) { toast(`Needs level ${nx.l}`, 'bad'); return; }
-    if (!spend(nx.c)) return;
-    if (!S.recep.model) S.recep.model = freeModel();
-    S.recep.lv++; AU.levelUp(); toast(S.recep.lv === 1 ? 'Rosa is handling customers now!' : `Front desk upgraded. Customers wait about ${fmtT(RECEP[S.recep.lv].wait)} now.`, 'good'); renderSheet(); saveSoon();
-  };
 });
 // the receptionist sits at the front desk in Reception
 let recepChar = null;
@@ -5603,7 +5673,6 @@ function openBay(i) {
       ${free ? '' : '<p class="note">All your crew are busy, but you can do a job yourself.</p>'}<div class="sec">Jobs</div><div class="list">${nextLockOnly(JOBS).map((j) => jobRow(j, pickLead(j))).join('')}</div>`;
   });
 }
-ACTS.pickCrew = (id) => { bayCtx.crew = id; AU.click(); renderSheet(); };
 // tap a job: choose who leads, who helps, or do it yourself
 let jobCtx = null;
 ACTS.pickJob = (id) => { const job = jobById(id); if (!job || job.l > S.level) return; jobCtx = { i: bayCtx.i, id, lead: pickLead(job), helpers: [] }; AU.click(); crewModal(); };
@@ -6143,7 +6212,6 @@ ACTS.rushTrip = (k, start) => {
   if (!spendGems(rushGems(rem))) { closeModal(); return; }
   t.end = now(); AU.buy(); closeModal(); toast('Back from the road. Tap Collect.', 'good'); renderSheet(); saveSoon();
 };
-ACTS.collect = (i) => { collectJob(+i); closeSheet(); };
 function buyBayPrompt(i) {
   const p = bayP(i); if (!p) return;
   if (S.level < p.l) { toast(`Bay ${i + 1} unlocks at level ${p.l}`); return; }
@@ -7397,7 +7465,6 @@ ACTS.hireApp = async (id) => {
   spawnCrewChars(); const ch = crewChars[a.id]; if (ch && from) { ch.obj.position.copy(from); walkTo(ch, crewHomeSpot(a.id), () => { ch.play('idle'); arriveHome(ch, a.id, true); }); }
   AU.levelUp(); if (a.leg) confetti(); toast(`${a.name} joined the crew!`, 'good'); autoAssign(); syncApps(); if (!$('#modal').hidden && $('#modalCard .staffwin')) { staffPick = a.id; staffModal('crew'); } else if (!$('#modal').hidden && $('#modalCard .hirelist')) closeModal(); else renderSheet(); refreshNavDots(); saveSoon();
 };
-ACTS.passApp = (id) => { S.apps = S.apps.filter((x) => x.id !== id); AU.click(); syncApps(); renderSheet(); refreshNavDots(); saveSoon(); };
 ACTS.fireAsk = (id) => { const d = crewDef(id); if (!d) return;
   if (d.loaf) { modal(`<h3>${esc(d.name)} isn't leaving</h3><p>He says he's "between opportunities". The only way to get rid of him is to pay him $1,000,000 to go.</p><div class="acts"><button class="btn ghost" data-act="closeModal">Let him stay</button><button class="btn red" data-act="fireLoaf" data-a="${id}" ${S.coins < 1e6 ? 'disabled' : ''}>Pay $1,000,000</button></div>`); return; } modal(`<h3>Let ${esc(d.name)} go?</h3><p>They leave today and you stop paying their $${fmt(d.wage)} a day. You don't get the signing fee back.</p>${crewBusy(id) === 'bay' ? `<p class="note">They're on a job. It stays in the bay with its progress kept, and the next free worker (or you) finishes it.</p>` : ''}<div class="acts"><button class="btn ghost" data-act="closeModal">Keep them</button><button class="btn red" data-act="fireYes" data-a="${id}">Let go</button></div>`); };
 ACTS.fireLoaf = (id) => { if (!isLoaf(id) || !spend(1e6)) return; S.staff[id].loaf = false; ACTS.fireYes(id); toast('He took the million and left. The corner is quiet now.', 'good'); };
@@ -9829,7 +9896,6 @@ function cvDeliverCustom() {
   const secs = csStart({ k: ctx.k, who: cvTpl(ctx.id).who, model: o.model, cv: ctx.code, d: orderDraft, by: csCrew() || 'you', h: true, car });
   AU.click(); toast(`It went into the shop. Ready in ${fmtT(secs)}.`, 'good');
 }
-ACTS.cvBuildAgain = (code) => { closeModal(); ACTS.cvBuild(code); };
 ACTS.cvClaim = async (code) => {
   const x = S.cv.list.find((q) => q.code === code); if (!x || x.claimed || !cvFull(x)) return; const t = cvTpl(x.id);
   x.claimed = true; S.cv.done.push(code); S.cv.list = S.cv.list.filter((q) => q !== x); if (CV.subs[code]) { CV.subs[code](); delete CV.subs[code]; }
@@ -9964,7 +10030,6 @@ ACTS.priceUp = (id) => priceStep(id, 1);
 ACTS.priceDn = (id) => priceStep(id, -1);
 ACTS.priceReset = () => { S.prices = {}; AU.click(); renderSheet(); saveSoon(); };
 function openReviews(tab = 'rev') { openSheet('Reviews', (t) => reviewsView(t), { tabs: [['rev', 'Reviews'], ['prices', 'Prices']], tab, tall: true }); }
-ACTS.openReviews = () => openReviews('rev');
 ACTS.openPrices = () => openReviews('prices');
 
 /* ------------------------------------------------------------------ car show */
@@ -10165,7 +10230,7 @@ function menuSettings() {
   modal(`<h3>Settings</h3>
   <div class="setList">${row('🔈', 'Sound', 'toggleMute', !S.muted)}${row('🗣️', 'Voices', 'toggleVoice', S.voice !== false)}${row('🔔', 'Phone alerts', 'toggleAlerts', alertsOn())}${row('✨', 'Detail', 'gfx', GFX.level !== 'low', 'High', 'Low')}${row('🚨', 'Robberies', 'robTog', robState().on)}${SNOW.season ? row('❄️', 'Snow', 'snow', SNOW.pref === 'on') : ''}</div>
   <label class="musicSl">🔊 Sound effects<input type="range" min="0" max="100" step="5" value="${Math.round((Number.isFinite(S.sfx) ? S.sfx : 1) * 100)}" data-sfx><small>${S.sfx === 0 ? 'Off' : Math.round((Number.isFinite(S.sfx) ? S.sfx : 1) * 100) + '%'}</small></label>
-  <div class="acts" style="flex-direction:column">${window.LUGNUT_NET ? `<button class="btn ghost wide" data-act="myName">My name for friends</button>` : ''}<button class="btn red wide" data-act="resetAsk">Start over</button></div>
+  <div class="acts" style="flex-direction:column">${window.LUGNUT_NET ? `<button class="btn ghost wide" data-act="myName">My name for friends</button>` : ''}<button class="btn ghost wide" data-act="credits">Credits</button><button class="btn red wide" data-act="resetAsk">Start over</button></div>
   <div class="acts"><button class="btn ghost" data-act="menuBack">Back</button><button class="btn" data-act="closeModal">Done</button></div>`);
 }
 function menuRefresh() { if (MENU_PAGE === 'settings') menuSettings(); else menuMain(); }
@@ -12949,6 +13014,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261219p', name: 'More Decor', d: 'Dec 13', items: ['Five new Shop decor pieces in Store > Upgrades: a wacky tube guy, a satellite dish, palm trees, a giant mechanic on the back wall, and your own blimp circling over the shop.', 'Tap any of them to see it on your shop before you buy.', 'Credits are back in Menu > Settings.'] },
   { v: '20261219o', name: 'Guards On Duty', d: 'Dec 13', items: ['Your security guard now runs at the robbers. When they stop the robbery, they tackle the robbers to the floor and you get the bounty.', 'When the robbers get past your guard, the guard chases them out and gets cash back: half with a Night watchman, 70% with Two guards. Nobody on your crew gets hurt while a guard is on duty.'] },
   { v: '20261219n', name: 'Dressed Up', d: 'Dec 13', items: ['Lugnut Customs looks like a real custom shop now: a dark sparkle floor, a gold ring where the car sits, purple neon, a wheel wall, wrap rolls, spray guns and light stands.', 'Inside Customs: neon along the walls, posters, a wrap roll rack, a floor logo and a little lounge with a couch and a TV.', 'New Shop decor in Store > Upgrades: a vintage gas pump, a checkered floor stripe, a spinning rim tower, a neon OPEN sign, checkered roof flags, a giant gold lugnut and a car on a pole. Tap Preview to see each one on your shop before you buy.', 'Your own crew now steps in at Customs and on the wing bays when the assigned worker is away, so the shop is never empty while a job runs.'] },
   { v: '20261219m', name: 'Your Crew On The Job', d: 'Dec 13', items: ['Customs always has someone working on the car now. When nobody is assigned there, or your Customs worker is in the hospital, a free worker from your crew steps in.', 'The workers on the Lugnut Builds line and in the custom wing bays are your own hired crew, with their own looks. They head back when a bay needs them.', 'Parking lines are brighter, with dark edges and numbered spots.'] },
