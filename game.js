@@ -12,9 +12,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   STICKERS, STK_SLOTS, SPJOBS, PERSONAS, CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261219k';
-import * as RP from './race.js?v=20261219k';
-import { US_STATES } from './usmap.js?v=20261219k';
+} from './data.js?v=20261219l';
+import * as RP from './race.js?v=20261219l';
+import { US_STATES } from './usmap.js?v=20261219l';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -214,7 +214,7 @@ function sanitize(s) {
   { const c = s.cs && typeof s.cs === 'object' ? s.cs : {}, j = c.job;
     const okJob = j && typeof j === 'object' && Number.isInteger(j.k) && j.k >= 0 && j.k < ORDERS.length && Number.isFinite(j.end) && j.d && typeof j.d === 'object';
     s.cs = { crew: typeof c.crew === 'string' && (s.crew || []).includes(c.crew) && c.crew !== s.twirl ? c.crew : null,
-      job: okJob ? { k: j.k, who: String(j.who || ORDERS[j.k].who).slice(0, 30), model: ORDERS[j.k].model, cv: typeof j.cv === 'string' ? j.cv.slice(0, 20) : '', d: { paint: String(j.d.paint || '#9aa3ad').slice(0, 9), finish: String(j.d.finish || 'gloss').slice(0, 12), rims: String(j.d.rims || 'stock').slice(0, 12), spoiler: String(j.d.spoiler || 'none').slice(0, 12), ride: String(j.d.ride || 'stock').slice(0, 12) }, sc: clamp(Math.round(Number(j.sc) || 0), 0, 100), by: typeof j.by === 'string' ? j.by.slice(0, 30) : 'you', st: Number(j.st) || 0, end: j.end, told: !!j.told, h: !!j.h } : null };
+      job: okJob ? { k: j.k, who: String(j.who || ORDERS[j.k].who).slice(0, 30), model: ordModel(j), cv: typeof j.cv === 'string' ? j.cv.slice(0, 20) : '', d: { paint: String(j.d.paint || '#9aa3ad').slice(0, 9), finish: String(j.d.finish || 'gloss').slice(0, 12), rims: String(j.d.rims || 'stock').slice(0, 12), spoiler: String(j.d.spoiler || 'none').slice(0, 12), ride: String(j.d.ride || 'stock').slice(0, 12) }, sc: clamp(Math.round(Number(j.sc) || 0), 0, 100), by: typeof j.by === 'string' ? j.by.slice(0, 30) : 'you', st: Number(j.st) || 0, end: j.end, told: !!j.told, h: !!j.h } : null };
     // paint booths (Dec 12): up to PB_MAX more spots in the custom shop, each with its own worker, doing Paint Touch-up jobs
     const pbIn = Array.isArray(c.pb) ? c.pb.slice(0, 2) : [], usedPb = new Set([s.cs.crew]);
     s.cs.pb = pbIn.map((b) => { b = b && typeof b === 'object' ? b : {}; const cr = typeof b.crew === 'string' && (s.crew || []).includes(b.crew) && b.crew !== s.twirl && !usedPb.has(b.crew) ? b.crew : null; if (cr) usedPb.add(cr);
@@ -313,6 +313,8 @@ function sanitize(s) {
   s.music = Number.isFinite(s.music) ? clamp(s.music, 0, 1) : 0.5;
   s.song = SONG_IDS.includes(s.song) ? s.song : 'chill';
   s.sfx = Number.isFinite(s.sfx) ? clamp(s.sfx, 0, 1) : 1; s.voice = s.voice !== false;
+  { const m = s.smgr && typeof s.smgr === 'object' ? s.smgr : {}, used = new Set(); s.smgr = {};
+    for (const k of ['service', 'custom', 'build']) { const x = m[k]; if (x && typeof x === 'object' && typeof x.id === 'string' && (s.crew || []).includes(x.id) && !used.has(x.id) && Number.isFinite(x.due)) { used.add(x.id); s.smgr[k] = { id: x.id, due: x.due }; } } }
   { const m = s.mgr && typeof s.mgr === 'object' ? s.mgr : {}; s.mgr = { staff: Number.isFinite(m.staff) ? m.staff : 0, hire: Number.isFinite(m.hire) ? m.hire : 0, staffOff: !!m.staffOff, staffTold: !!m.staffTold, hireTold: !!m.hireTold }; }
   s.bm = s.bm && Array.isArray(s.bm.owned) ? { owned: [...new Set(s.bm.owned.filter((id) => BLACK_MARKET[id]))], fit: s.bm.fit && typeof s.bm.fit === 'object' ? s.bm.fit : {} } : f.bm;
   const cv = s.cv && typeof s.cv === 'object' ? s.cv : {};
@@ -1826,7 +1828,7 @@ function makeToonChar(model, scale = 2, color = '#2d6cdf', look = null) {
   const leg = (sd) => {
     const th = G(sd < 0 ? 'thigh-left' : 'thigh-right', sd * 0.088 * (1 + (f - 1) * 0.7), -0.03, 0, hips);
     add(cap(0.086, 0.21), suit, 0, -0.17 * kL, 0, th, f ** 0.75, kL, f ** 0.75);
-    const kn = G('knee', 0, -0.37 * kL, 0, th);
+    const kn = G('knee', 0, -0.37 * kL, 0, th); add(new THREE.SphereGeometry(0.081, 12, 10), suit, 0, 0, 0, kn, fa, fa, fa); // fills the gap at the knee
     add(cap(0.078, 0.2), suit, 0, -0.16 * kL, 0, kn, fa, kL, fa);
     add(cap(0.082, 0.1), boot, 0, -0.33 * kL, 0.05, kn, 1.05, 0.62, 1.4);
     return { th, kn };
@@ -1834,12 +1836,12 @@ function makeToonChar(model, scale = 2, color = '#2d6cdf', look = null) {
   const lg = leg(-1), rg = leg(1);
   // body
   const torso = G('torso', 0, 0.1, 0, hips);
-  add(cap(0.165, 0.17), suit, 0, 0.19, 0, torso, 1.2 * sw * f, 1, 0.82 * f * (f > 1.3 ? 1.08 : 1));
+  add(cap(0.165, 0.17), suit, 0, 0.19, 0, torso, 1.2 * sw * f, 1, 0.82 * f * (f > 1.3 ? 1.08 : 1)); add(new THREE.SphereGeometry(0.17, 18, 12), suit, 0, 0.3, -0.005, torso, 1.22 * sw * fo, 0.36, 0.78 * f); // squarer shoulders
   if (f > 1.2) add(new THREE.SphereGeometry(0.17, 20, 14), suit, 0, 0.1, 0.03 + 0.05 * f, torso, 1.05 * f, 0.9 + 0.12 * f, 0.85 * f); // a big round belly
   add(new THREE.BoxGeometry(0.2 * sw, 0.15, 0.03), suitD, 0, 0.2, f > 1.2 ? 0.2 + 0.08 * f : 0.13 * f, torso); // bib pocket
   add(new THREE.BoxGeometry(0.08, 0.035, 0.012), white, 0.07 * f, 0.3, 0.135 * f, torso); // name patch
   add(new THREE.CylinderGeometry(0.075, 0.095, 0.05, 14), white, 0, 0.36, 0, torso, fa, 1, fa); // t-shirt collar
-  add(new THREE.CylinderGeometry(0.05, 0.055, 0.09, 12), skin, 0, 0.41, 0, torso, f ** 0.6, 1, f ** 0.6); // neck
+  add(new THREE.CylinderGeometry(0.05, 0.058, 0.11, 12), skin, 0, 0.42, 0, torso, f ** 0.6, 1, f ** 0.6); // neck
   const arm = (sd) => {
     const sh = G(sd < 0 ? 'arm-left' : 'arm-right', sd * 0.215 * sw * fo, 0.33, 0, torso);
     add(new THREE.SphereGeometry(0.084, 14, 10), suit, 0, 0, 0, sh, fa, fa, fa);
@@ -1847,7 +1849,7 @@ function makeToonChar(model, scale = 2, color = '#2d6cdf', look = null) {
     const el = G('elbow', 0, -0.26 * kA, 0, sh);
     add(cap(0.063, 0.13), skin, 0, -0.1 * kA, 0, el, 1, kA, 1); // rolled-up sleeves
     add(new THREE.CylinderGeometry(0.078, 0.078, 0.055, 12), suit, 0, -0.005, 0, el); // the cuff
-    add(new THREE.SphereGeometry(0.078, 12, 10), glove, 0, -0.235 * kA, 0.008, el, 1, 1.08, 0.92);
+    add(new THREE.SphereGeometry(0.072, 12, 10), glove, 0, -0.235 * kA, 0.008, el, 0.9, 1.15, 0.8); add(cap(0.022, 0.04), glove, sd * 0.05, -0.21 * kA, 0.04, el).rotation.z = sd * 0.7; // a thumb
     const hand = G('hand', 0, -0.25 * kA, 0.02, el);
     return { sh, el, hand };
   };
@@ -1856,9 +1858,9 @@ function makeToonChar(model, scale = 2, color = '#2d6cdf', look = null) {
   const head = G('head', 0, 0.44, 0, torso);
   add(new THREE.SphereGeometry(0.15, 24, 18), skin, 0, 0.12, 0, head, 1, 1.07, 0.98);
   for (const x of [-0.148, 0.148]) add(new THREE.SphereGeometry(0.035, 10, 8), skinD, x, 0.11, -0.005, head, 0.6, 1, 1);
-  for (const x of [-0.055, 0.055]) { add(new THREE.SphereGeometry(0.034, 14, 10), white, x, 0.132, 0.126, head, 0.9, 1.2, 0.55); add(new THREE.SphereGeometry(0.02, 12, 10), ink, x * 0.96, 0.128, 0.14, head, 0.9, 1.25, 0.6); add(new THREE.SphereGeometry(0.0075, 8, 6), white, x + 0.006, 0.138, 0.151, head); }
+  for (const x of [-0.055, 0.055]) { add(new THREE.SphereGeometry(0.03, 14, 10), white, x, 0.13, 0.128, head, 1, 0.9, 0.5); add(new THREE.SphereGeometry(0.017, 12, 10), ink, x * 0.97, 0.128, 0.14, head, 0.9, 1, 0.6); add(new THREE.SphereGeometry(0.006, 8, 6), white, x + 0.005, 0.135, 0.15, head); add(new THREE.SphereGeometry(0.031, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.36), skin, x, 0.136, 0.127, head, 1.02, 0.7, 0.58); }
   for (const x of [-0.055, 0.055]) { const b = add(new THREE.BoxGeometry(0.052, 0.014, 0.014), hairM, x, 0.188, 0.135, head); b.rotation.z = x < 0 ? 0.06 : -0.06; }
-  add(new THREE.SphereGeometry(0.022, 10, 8), skinD, 0, 0.1, 0.152, head);
+  add(new THREE.SphereGeometry(0.026, 10, 8), skinD, 0, 0.098, 0.15, head, 0.85, 1.15, 1.1); add(new THREE.SphereGeometry(0.118, 18, 12), skin, 0, 0.055, 0.022, head, 1, 0.78, 1); // nose and a jaw so the face isn't a ball
   const mouth = add(new THREE.TorusGeometry(0.03, 0.0075, 6, 14, Math.PI), M('#7a2f2a'), 0, 0.065, 0.135, head); mouth.rotation.z = Math.PI;
   if (fem) { for (const x of [-0.08, 0.08]) add(new THREE.SphereGeometry(0.022, 10, 8), M('#ff9aa2', { transparent: true, opacity: 0.55 }), x, 0.09, 0.13, head, 1, 0.6, 0.4); }
   // hair
@@ -1882,7 +1884,7 @@ function makeToonChar(model, scale = 2, color = '#2d6cdf', look = null) {
     else if (look.hat === 'beanie') { const bn = G('beanie', 0, 0.15, -0.02, head); bn.rotation.x = -0.3; add(new THREE.SphereGeometry(0.17, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.46), hm, 0, 0, 0, bn, 1, 1.05, 1); add(new THREE.TorusGeometry(0.165, 0.025, 6, 22), hd, 0, 0.03, 0, bn).rotation.x = Math.PI / 2; add(new THREE.SphereGeometry(0.035, 8, 6), hd, 0, 0.185, 0, bn); }
     else if (look.hat === 'band') { add(new THREE.TorusGeometry(0.158, 0.02, 6, 24), hm, 0, 0.2, -0.01, head, 1, 1, 0.98).rotation.x = Math.PI / 2 - 0.3; }
   }
-  head.scale.setScalar(kH * 1.28); head.position.y = 0.43;
+  head.scale.setScalar(kH * 1.1); head.position.y = 0.45; // closer to real proportions (Dec 13)
   obj.scale.setScalar(scale / 2.25 * u);
   const ch = { s0: scale / 2.25 * hs, sc: scale / 2.25 * u, kL, obj, root, toon: true, hips, torso, head, la, ra, lg, rg, hand: ra.hand, mouth, tool: null, toolLv: -1, cur: 'idle', t: Math.random() * 10, ph: Math.random() * 6, work: { swing: 0, pump: 0 }, yesT: 0, look, model, P: null, lookYaw: 0, lookT: 0 };
   ch.play = (name) => { const n = name === 'work' ? 'interact-right' : name; if (n === 'emote-yes') ch.yesT = 1.4; ch.cur = ['idle', 'walk', 'interact-right', 'emote-yes', 'sit'].includes(n) ? n : 'idle'; };
@@ -2048,7 +2050,7 @@ const LOT = []; // parking spots inside the My Cars garage
 const SLOTS = [];
 DECOR.forEach((d) => SLOTS.push(new THREE.Vector3(d.x, 0, d.z))); // each lounge piece has its own spot
 const CURB = [new THREE.Vector3(18.1, 0, 1.4), new THREE.Vector3(20.7, 0, 1.4), new THREE.Vector3(23.3, 0, 1.4)]; // customer parking, right of the shop
-// the waiting zone grows upward: each tier adds a floor of 3 spots, reached by a car lift at the front
+// the waiting zone grows upward: each tier adds a floor of 3 spots, reached by a spiral ramp behind the garage
 const WZ = [
   { name: 'Parking lot', c: 0, l: 1, floors: 1, wait: 20 },
   { name: 'Parking deck', c: 2500, l: 3, floors: 2, wait: 35 },
@@ -2056,6 +2058,7 @@ const WZ = [
   { name: 'Drive-in garage', c: 25000, l: 10, floors: 4, wait: 75 },
 ];
 const WZ_H = 2.4;
+const HEDGE_R = []; // the hedge beside the garage; it makes room for the ramp lane once the garage has a second floor
 const wzTier = () => WZ[clamp(Math.floor((S && S.wz) || 0), 0, WZ.length - 1)];
 const wzSpots = () => wzTier().floors * 3;
 const spotPos = (s) => { const c = CURB[s % 3]; return new THREE.Vector3(c.x, Math.floor(s / 3) * WZ_H, c.z); };
@@ -2978,7 +2981,7 @@ function buildTown() {
   const sideM = mat('#d8d2c6'), curbM = mat('#e9e4da'), fenceM = mat('#3a4150', { roughness: 0.6, metalness: 0.3 });
   // sidewalks that wrap the shop's block, so the town sits outside them
   const hedgeM = mat('#4f9a52', { roughness: 0.9 });
-  [LX(-13.9), 25.6].forEach((hx) => { const L = hx < 0; box(0.8, 0.75, L ? 9.2 : 12.6, hedgeM, hx, 0, L ? -3.6 : -1.9, world, false); box(0.2, 0.16, L ? 9.1 : 13.4, curbM, hx + (L ? 0.55 : -0.55), 0, L ? -3.75 : -1.6, world, false); });
+  [LX(-13.9), 25.6].forEach((hx) => { const L = hx < 0; const h1 = box(0.8, 0.75, L ? 9.2 : 12.6, hedgeM, hx, 0, L ? -3.6 : -1.9, world, false); if (!L) { HEDGE_R.push(h1); h1.visible = wzTier().floors < 2; } box(0.2, 0.16, L ? 9.1 : 13.4, curbM, hx + (L ? 0.55 : -0.55), 0, L ? -3.75 : -1.6, world, false); });
   buildFrontPad();
   box(40.6 + XOFF, 0.12, 2.2, sideM, 6.5 - XOFF / 2, 0, -8.0, world, false);
   // back alley fence between the shop and the houses behind it
@@ -3579,7 +3582,7 @@ function jobDuration(job, crewId, helpers = []) {
   k *= persK(crewId, job);
   return Math.max(5, Math.round(job.t * k * speedMult()));
 }
-function jobPay(job, crewId, bonus = 0, pm) { return Math.round(job.c * (1 + crewBonus('coin', [crewId]) + bonus) * moneyMult() * (typeof pm === "number" && pm > 0 ? pm : priceMult(job.id))); }
+function jobPay(job, crewId, bonus = 0, pm) { const sm = S && S.smgr && smgrId('service') ? leadOf(crewDef(smgrId('service'))) / 1000 : 0; return Math.round(job.c * (1 + crewBonus('coin', [crewId]) + bonus + sm) * moneyMult() * (typeof pm === "number" && pm > 0 ? pm : priceMult(job.id))); }
 function jobXp(job, crewId) { return Math.round(job.x * (1 + crewBonus('xp', [crewId]))); }
 function onTimeWindow(t) { return clamp(t * 0.1, 20, 360) * (perk(1) ? 2 : 1); }
 function crewBusy(id) {
@@ -4083,7 +4086,7 @@ function autoTick() {
   {
     const t = now();
     for (const c of curbLine()) {
-      if (t - c.arrived < (c.spot >= 3 ? 9000 : 4500)) continue; // still parking
+      if (t - c.arrived < (c.spot >= 3 ? 8000 + Math.floor(c.spot / 3) * 4500 : 4500)) continue; // still parking (upper floors take the ramp)
       const i = bestBayFor(jobById(c.job)); if (i >= 0) { startCurbInBay(c.key, i); break; }
     }
   }
@@ -4412,6 +4415,7 @@ function buildWaitZone() {
     col: mat('#c9c4b9'), slab: mat('#b9b4aa'), span: mat('#d8d3c8'), accent: mat('#ff7a1a'), dark: mat('#3b4250'), steel: mat('#5d6675', { roughness: 0.5, metalness: 0.4 }),
     stop: mat('#ffc533'), wall: mat('#c96f4f'), glass: mat('#8fd3ff', { roughness: 0.2, metalness: 0.1, emissive: '#3a7fb0', emissiveIntensity: 0.25 }),
     light: new THREE.MeshBasicMaterial({ color: '#fff6d8' }), line: new THREE.MeshBasicMaterial({ color: '#f4f1e8' }),
+    arrow: new THREE.MeshBasicMaterial({ transparent: true, map: canvasTex(128, 48, (g, w, h) => { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(44, 4); g.lineTo(44, 16); g.lineTo(w, 16); g.lineTo(w, 32); g.lineTo(44, 32); g.lineTo(44, h - 4); g.fill(); }) }), ramp: mat('#a9a49a'), curbR: mat('#e9e4d8'),
     haz: new THREE.MeshStandardMaterial({ roughness: 0.7, map: canvasTex(256, 32, (g, w, h) => { g.fillStyle = '#ffc533'; g.fillRect(0, 0, w, h); g.fillStyle = '#1f2633'; for (let x = -h; x < w + h; x += 32) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 16, h); g.lineTo(x + 16 + h, 0); g.lineTo(x + h, 0); g.fill(); } }, [6, 1]) }),
     blade: new THREE.MeshStandardMaterial({ roughness: 0.5, emissive: '#1b4fd8', emissiveIntensity: 0.12, map: canvasTex(160, 720, (g, w, h) => {
       g.fillStyle = '#1b4fd8'; g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, 22); g.fill(); g.lineWidth = 8; g.strokeStyle = '#1f2633'; g.stroke();
@@ -4431,13 +4435,17 @@ function buildWaitZone() {
   if (fl > 1) {
     const top = (k === 3 ? fl : fl - 1) * WZ_H;
     // square concrete columns between the spaces
-    for (const x of [x0, 19.4, 22.0, x1]) for (const z of [z0 + 0.12, z1 - 0.12]) box(0.3, top + (k === 3 ? 0.9 : 0.75), 0.3, M.col, x, 0, z, WZG);
+    for (const x of [x0, 19.4, 22.0, x1]) box(0.3, top + (k === 3 ? 0.9 : 0.75), 0.3, M.col, x, 0, z1 - 0.12, WZG);
+    box(0.3, top + (k === 3 ? 0.9 : 0.75), 0.3, M.col, UX0 + 0.12, 0, UZ0 + 0.12, WZG);
     for (let f = 1; f <= (k === 3 ? fl : fl - 1); f++) {
       const y = f * WZ_H, roof = f === fl;
-      box(W + 0.3, 0.26, D + 0.3, M.slab, cx, y - 0.26, cz, WZG); // deck
-      // low concrete walls round the back and sides, with an orange stripe
-      box(W + 0.36, 1.0, 0.18, M.span, cx, y - 0.26, z0 - 0.06, WZG, false); box(W + 0.4, 0.12, 0.2, M.accent, cx, y + 0.42, z0 - 0.06, WZG, false);
-      for (const sx of [x0 - 0.06, x1 + 0.06]) { box(0.18, 1.0, D + 0.3, M.span, sx, y - 0.26, cz, WZG, false); box(0.2, 0.12, D + 0.34, M.accent, sx, y + 0.42, cz, WZG, false); }
+      box(x1 - UX0 + 0.3, 0.26, z1 - UZ0 + 0.3, M.slab, (UX0 + x1) / 2, y - 0.26, (UZ0 + z1) / 2, WZG); // deck, out to the ramp at the back
+      // low concrete walls round the back and sides, with an orange stripe; the back stays open where the ramp meets the deck
+      const bw = RAMP_GAP - UX0; box(bw, 1.0, 0.18, M.span, UX0 + bw / 2, y - 0.26, UZ0 - 0.06, WZG, false); box(bw + 0.04, 0.12, 0.2, M.accent, UX0 + bw / 2, y + 0.42, UZ0 - 0.06, WZG, false);
+      box(0.18, 1.0, z1 - UZ0 + 0.3, M.span, UX0 - 0.06, y - 0.26, (UZ0 + z1) / 2, WZG, false); box(0.2, 0.12, z1 - UZ0 + 0.34, M.accent, UX0 - 0.06, y + 0.42, (UZ0 + z1) / 2, WZG, false);
+      box(0.18, 1.0, D + 0.3, M.span, x1 + 0.06, y - 0.26, cz, WZG, false); box(0.2, 0.12, D + 0.34, M.accent, x1 + 0.06, y + 0.42, cz, WZG, false);
+      // painted arrows on the aisle point the way round
+      for (const ax of [17.2, 19.9, 22.6]) plane(0.9, 0.34, M.arrow, ax, y + 0.012, -2.8, true);
       // striped edge where cars roll on, and lights under the deck
       box(W + 0.3, 0.3, 0.06, M.haz, cx, y - 0.3, z1 + 0.18, WZG, false);
       for (const c of CURB) box(1.3, 0.05, 0.14, M.light, c.x, y - 0.33, 1.4, WZG, false);
@@ -4452,20 +4460,21 @@ function buildWaitZone() {
     // a tall blue PARKING sign on the front corner
     const hb = Math.min(top - 0.4, 6.4); plane(0.8, hb, M.blade, x1 + 0.28, top - hb - 0.1 + hb / 2 + 0.6, z1 + 0.2); box(0.08, 0.08, 0.5, M.steel, x1 + 0.28, top + 0.2, z1 - 0.05, WZG, false);
     if (k >= 2) { // a stair tower in the back corner, glass up the front
-      const th = top + 1.3; box(1.5, th, 1.3, M.span, 17.55, 0, -1.75, WZG); box(1.6, 0.18, 1.4, M.dark, 17.55, th, -1.75, WZG);
-      box(0.5, th - 1.3, 0.04, M.glass, 17.55, 1.1, -1.08, WZG, false); box(0.8, 1.0, 0.04, M.dark, 17.55, 0, -1.08, WZG, false);
+      const th = top + 1.3; box(1.3, th, 1.4, M.span, UX0 - 0.8, 0, UZ0 + 0.9, WZG); box(1.4, 0.18, 1.5, M.dark, UX0 - 0.8, th, UZ0 + 0.9, WZG);
+      box(0.5, th - 1.3, 0.04, M.glass, UX0 - 0.8, 1.1, UZ0 + 1.62, WZG, false); box(0.8, 1.0, 0.04, M.dark, UX0 - 0.8, 0, UZ0 + 1.62, WZG, false);
     }
   }
   if (k === 3) { // brick across the back, and the garage's name on the roof
-    box(W + 0.6, fl * WZ_H - 0.3, 0.2, M.wall, cx, 0, z0 - 0.28, WZG);
+    box(RAMP_GAP - UX0, fl * WZ_H - 0.3, 0.2, M.wall, (UX0 + RAMP_GAP) / 2, 0, UZ0 - 0.3, WZG);
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 1.2), new THREE.MeshStandardMaterial({ map: signTex('DRIVE-IN GARAGE', '#1f2633', '#ffc533', 1024, 160), roughness: 0.5, emissive: '#ffc533', emissiveIntensity: 0.15 }));
     sg.position.set(cx, fl * WZ_H + 1.45, z1 + 0.32); WZG.add(sg); box(7.8, 1.4, 0.1, M.steel, cx, fl * WZ_H + 0.75, z1 + 0.24, WZG, false);
   } else if (fl > 1) {
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.7), new THREE.MeshStandardMaterial({ map: signTex(k === 1 ? 'PARKING DECK' : 'PARKING GARAGE', '#ff7a1a', '#ffffff', 1024, 200), roughness: 0.6 }));
     sg.position.set(cx, (fl - 1) * WZ_H + 1.25, z1 + 0.2); WZG.add(sg);
   }
-  // the car elevator out front: striped posts and a beam across the top
-  if (fl > 1) { const lh = (fl - 1) * WZ_H + 0.8; for (const x of [16.75, 24.65]) box(0.22, lh, 0.22, M.haz, x, 0, 6.2, WZG); box(24.65 - 16.75 + 0.22, 0.24, 0.24, M.steel, 20.7, lh, 6.2, WZG); }
+  // a spiral ramp behind the garage: cars drive round and round to reach the upper decks
+  if (fl > 1) buildRamp(WZG, M, fl - 1, k === 3 ? fl : fl - 1);
+  HEDGE_R.forEach((o) => { o.visible = fl < 2; });
   for (const [kk, hb] of CURB_HB.entries()) hb.position.y = spotPos(kk).y + 0.8;
   syncBillboard();
   if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
@@ -4536,7 +4545,7 @@ function updateCurb() {
       car.root.position.set(44, 0, 11.2);
       const road = [new THREE.Vector3(44, 0, 11.2), new THREE.Vector3(p.x + 5, 0, 11.2), new THREE.Vector3(p.x + 1.2, 0, 9.4), new THREE.Vector3(p.x, 0, 6.2)];
       if (!up) driveAlong(car.root, [...road.slice(0, 3), new THREE.Vector3(p.x, 0, 6.4), new THREE.Vector3(p.x, 0, 3.6), p.clone()], { speed: 8, car, face: true });
-      else driveAlong(car.root, road, { speed: 8, car, face: true, onDone: () => liftCar(car, p.y, () => driveAlong(car.root, [new THREE.Vector3(p.x, p.y, 6.2), new THREE.Vector3(p.x, p.y, 4.2), p.clone()], { speed: 4, car })) });
+      else driveAlong(car.root, rampUpPath(Math.round(p.y / WZ_H)), { speed: 7, car, face: true, onDone: () => deckIn(car, p) });
     } else { car.root.position.copy(p); car.root.rotation.y = Math.PI; }
     const label = makeLabel(c.vip ? 'vipTag' : '', () => tapCurb(c.key)); label.pos.set(p.x, p.y + 2.1, p.z);
     curbCars.set(c.key, { car, label, spot: c.spot });
@@ -4552,19 +4561,55 @@ function syncWaitBtn() {
   waitBtn.hidden = !n || RACE.active || !!UI.view;
   document.body.classList.toggle('haswait', !waitBtn.hidden);
 }
-// a car lift: the car rises (or drops) straight up on a yellow platform
-function liftCar(car, y1, onDone) {
-  const pad = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 4.4), gagMat('lift', '#ffc533')); pad.position.y = -0.06; car.root.add(pad);
-  const m = { obj: car.root, rise: { y0: car.root.position.y, y1, dur: 1.2 + Math.abs(y1 - car.root.position.y) * 0.35 }, age: 0, onDone: () => { car.root.remove(pad); pad.geometry.dispose(); onDone && onDone(); } };
-  for (const o of movers) if (o.obj === car.root) movers.delete(o);
-  movers.add(m); AU.tone && AU.tone(140, 0.25, 'sawtooth', 0.02);
+// the spiral ramp: centre behind the garage's east end; F is where it meets every deck
+const RAMP_C = new THREE.Vector2(23.9, -5.7), RAMP_R = 2.3, RAMP_T0 = Math.PI / 2, UX0 = 15.75, UZ0 = -3.6, RAMP_GAP = 22.55;
+const rampPt = (th) => new THREE.Vector3(RAMP_C.x + RAMP_R * Math.cos(th), ((th - RAMP_T0) / (Math.PI * 2)) * WZ_H, RAMP_C.y + RAMP_R * Math.sin(th));
+const RAMP_F = (y) => new THREE.Vector3(RAMP_C.x, y, RAMP_C.y + RAMP_R);
+function buildRamp(G, M, turns, topFloor) {
+  const N = 24, dth = (Math.PI * 2) / N, segL = RAMP_R * dth * 1.12, rise = WZ_H / N;
+  const slope = Math.atan2(rise, RAMP_R * dth), wallR = RAMP_R + 1.12;
+  const segG = new THREE.BoxGeometry(segL, 0.22, 2.2), wallG = new THREE.BoxGeometry(wallR * dth * 1.1, 0.7, 0.16), stripG = new THREE.BoxGeometry(wallR * dth * 1.1, 0.1, 0.2);
+  for (let i = 0; i < turns * N; i++) {
+    const th = RAMP_T0 + (i + 0.5) * dth, c = Math.cos(th), sn = Math.sin(th), y = ((i + 0.5) / N) * WZ_H;
+    const put = (geo, m, r, yy) => { const o = new THREE.Mesh(geo, m); o.position.set(RAMP_C.x + r * c, yy, RAMP_C.y + r * sn); o.rotation.order = 'YXZ'; o.rotation.set(0, -th - Math.PI / 2, slope); o.castShadow = o.receiveShadow = true; G.add(o); return o; };
+    put(segG, M.ramp, RAMP_R, y - 0.11);
+    put(wallG, M.curbR, wallR, y + 0.25); put(stripG, i % 2 ? M.accent : M.stop, wallR, y + 0.62);
+  }
+  // the centre column and a roof cap at the top
+  const h = topFloor * WZ_H + 1.2; cyl(1.0, 1.0, h, M.col, RAMP_C.x, 0, RAMP_C.y, 20, G);
+  for (let f = 1; f <= turns; f++) { const t = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), new THREE.MeshBasicMaterial({ map: canvasTex(96, 96, (g, w, hh) => { g.fillStyle = '#1f2633'; g.beginPath(); g.roundRect(4, 4, w - 8, hh - 8, 14); g.fill(); g.fillStyle = '#ffc533'; g.font = '400 50px Bungee, Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('P' + (f + 1), w / 2, hh / 2 + 3); }) }));
+    t.position.set(RAMP_C.x, f * WZ_H + 0.9, RAMP_C.y + 1.02); G.add(t); }
+  box(2.3, 0.2, 2.3, M.dark, RAMP_C.x, h, RAMP_C.y, G);
+}
+// the way in: off the road, down the side lane, then round the ramp to floor f
+function rampUpPath(f) {
+  const pts = [new THREE.Vector3(44, 0, 11.2), new THREE.Vector3(28.6, 0, 11.2), new THREE.Vector3(26.3, 0, 9.0), new THREE.Vector3(25.95, 0, 5.4), new THREE.Vector3(25.95, 0, -1.4), new THREE.Vector3(25.55, 0, -2.85), new THREE.Vector3(24.7, 0, -3.36)];
+  for (let th = RAMP_T0, end = RAMP_T0 + f * Math.PI * 2; th <= end + 1e-6; th += Math.PI / 8) pts.push(rampPt(th));
+  return pts;
+}
+// off the ramp at floor y: pull forward past the space, then back into it
+function deckIn(car, p, onDone) {
+  const y = p.y, F = RAMP_F(y), ex = Math.max(p.x - 1.9, UX0 + 1.3), E = new THREE.Vector3(ex, y, -2.7);
+  driveAlong(car.root, [F, new THREE.Vector3((F.x + ex) / 2, y, -3.15), E], { speed: 4, car, onDone: () =>
+    driveAlong(car.root, [E, new THREE.Vector3(p.x - 0.6, y, -1.7), new THREE.Vector3(p.x, y, -0.3), p.clone()], { speed: 2.6, reverse: true, car, onDone }) });
+}
+// from a space on floor y back to the ramp, then round and down and out to the road
+function deckOut(car, p) {
+  const y = p.y, F = RAMP_F(y), down = () => {
+    const f = Math.round(y / WZ_H), pts = [];
+    for (let th = RAMP_T0 + f * Math.PI * 2; th >= RAMP_T0 - 1e-6; th -= Math.PI / 8) pts.push(rampPt(th));
+    pts.push(new THREE.Vector3(24.9, 0, -3.35), new THREE.Vector3(25.7, 0, -2.4), new THREE.Vector3(25.95, 0, -0.6), new THREE.Vector3(25.95, 0, 5.2), new THREE.Vector3(26.7, 0, 7.6), new THREE.Vector3(28.8, 0, 8.75), new THREE.Vector3(50, 0, 8.75));
+    driveAlong(car.root, pts, { speed: 6, car, onDone: () => disposeCar(car) });
+  };
+  if (F.x - p.x >= 1.8) { driveAlong(car.root, [p.clone(), new THREE.Vector3(p.x, y, -0.6), new THREE.Vector3(p.x + 1.0, y, -2.3), new THREE.Vector3(p.x + 2.3, y, -3.0), F], { speed: 3.4, car, onDone: down }); return; }
+  // the space next to the ramp is too tight to swing round: nose out, back up along the aisle, then go
+  const B = new THREE.Vector3(p.x - 3.0, y, -2.95);
+  driveAlong(car.root, [p.clone(), new THREE.Vector3(p.x, y, -0.7), new THREE.Vector3(p.x - 0.8, y, -2.1), new THREE.Vector3(p.x - 1.7, y, -2.7)], { speed: 2.8, car, onDone: () =>
+    driveAlong(car.root, [new THREE.Vector3(p.x - 1.7, y, -2.7), B], { speed: 2.2, reverse: true, car, onDone: () =>
+      driveAlong(car.root, [B, new THREE.Vector3((B.x + F.x) / 2, y, -3.2), F], { speed: 3.4, car, onDone: down }) }) });
 }
 function driveOff(car, spot) {
-  if (car.root.position.y > 0.3) { // up on the deck: back out to the lift, ride down, then leave like everyone else
-    const p = car.root.position.clone();
-    driveAlong(car.root, [p, new THREE.Vector3(p.x, p.y, 4.2), new THREE.Vector3(p.x, p.y, 6.2)], { speed: 3.2, reverse: true, car, onDone: () => liftCar(car, 0, () => driveAlong(car.root, [new THREE.Vector3(p.x, 0, 6.2), new THREE.Vector3(p.x + 3, 0, 7.4), new THREE.Vector3(p.x + 7, 0, 8.75), new THREE.Vector3(50, 0, 8.75)], { speed: 9, car, onDone: () => disposeCar(car) })) });
-    return;
-  }
+  if (car.root.position.y > 0.3) { deckOut(car, car.root.position.clone()); return; } // up on a deck: round the ramp and down
   const p = car.root.position.clone();
   driveAlong(car.root, [p, new THREE.Vector3(p.x, 0, 3.8), new THREE.Vector3(p.x - 0.3, 0, 5.4), new THREE.Vector3(p.x - 1.3, 0, 6.3), new THREE.Vector3(p.x - 2.6, 0, 6.5)], { speed: 3.2, reverse: true, car, onDone: () => {
     driveAlong(car.root, [new THREE.Vector3(p.x - 2.6, 0, 6.5), new THREE.Vector3(p.x + 0.4, 0, 6.6), new THREE.Vector3(p.x + 3.6, 0, 7.8), new THREE.Vector3(p.x + 7, 0, 8.75), new THREE.Vector3(50, 0, 8.75)], { speed: 9, car, onDone: () => disposeCar(car) });
@@ -5190,7 +5235,7 @@ function bsSpot() {
   return new THREE.Vector3(f.x + BL_ST_X[i] - 0.4, 0, f.z + BL_Z + 1.85);
 }
 function bsMult(id) { return id && crewDef(id) ? (1.3 - 0.6 * Math.min(100, statOf(id, 'wrench')) / 100) * (1.1 - 0.2 * Math.min(100, statOf(id, 'speed')) / 100) : 1; }
-const bsSecs = (secs, id) => Math.max(60, Math.round(secs * bsMult(id)));
+const bsSecs = (secs, id) => Math.max(60, Math.round(secs * bsMult(id) * smgrSpeed('build')));
 function bsWorkTick() {
   const id = bsCrew(), ch = id && crewChars[id]; if (!ch || ch.atBay !== -1 || !ch.obj.visible) return;
   const sp = bsSpot(); if (!sp || ch.obj.position.distanceTo(sp) > 0.5 || [...movers].some((m) => m.ch === ch || m.obj === ch.obj)) return;
@@ -6741,7 +6786,7 @@ function staffModal(tab = 'hire') {
   const q = (sel) => card0.querySelector(sel);
   const keep = open && staffTabNow === tab ? { b: q('.stBody') ? q('.stBody').scrollTop : 0, c: q('.crewActs') ? q('.crewActs').scrollLeft : 0, t: q('.stbl') ? q('.stbl').scrollLeft : 0, tt: q('.stbl') ? q('.stbl').scrollTop : 0 } : null;
   const full = S.crew.length >= crewMax();
-  const seg = `<div class="seg"><button class="${tab === 'hire' ? 'on' : ''}" data-act="staffTab" data-a="hire">Hire${S.apps.length ? ` (${S.apps.length})` : ''}</button><button class="${tab === 'crew' ? 'on' : ''}" data-act="staffTab" data-a="crew">Crew (${S.crew.length})</button><button class="${tab === 'table' ? 'on' : ''}" data-act="staffTab" data-a="table">Stats</button><button class="${tab === 'mgr' ? 'on' : ''} ${mgrOn('staff') || mgrOn('hire') ? 'live' : ''}" data-act="staffTab" data-a="mgr">Managers</button></div>`;
+  const seg = `<div class="seg"><button class="${tab === 'hire' ? 'on' : ''}" data-act="staffTab" data-a="hire">Hire${S.apps.length ? ` (${S.apps.length})` : ''}</button><button class="${tab === 'crew' ? 'on' : ''}" data-act="staffTab" data-a="crew">Crew (${S.crew.length})</button><button class="${tab === 'table' ? 'on' : ''}" data-act="staffTab" data-a="table">Stats</button><button class="${tab === 'mgr' ? 'on' : ''} ${mgrOn('staff') || mgrOn('hire') || Object.keys(S.smgr || {}).length ? 'live' : ''}" data-act="staffTab" data-a="mgr">Managers</button></div>`;
   let body = '';
   if (tab === 'table') body = staffTable();
   else if (tab === 'mgr') body = mgrView();
@@ -6755,9 +6800,8 @@ function staffModal(tab = 'hire') {
     <div class="crewActs">${S.crew.map((id) => { const x = crewDef(id); if (!x) return ''; const pic = lazyPic(x); return `<button class="caChip ${id === staffPick ? 'on' : ''}" data-act="staffSee" data-a="${esc(id)}" style="--rc:${wTier(x).col}"><img data-pid="${esc(id)}" class="${pic ? 'in' : ''}" src="${pic || 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='}" alt="" style="background:${x.color}"><b>${x.leg ? '★ ' : ''}${esc(x.name.split(' ')[0])}</b>${actTag(id)}</button>`; }).join('')}</div>
     ${d ? `<div class="idcard" style="--ic:${STAFF_TYPES[d.type].color || d.color}"><div class="idtop"><span>${esc(cleanBrand(S.brand).name)}</span><span>STAFF ID</span></div>
       <div class="idmain"><img class="idpic" src="${portraitOf(d)}" alt="" style="background:${d.color}"><div class="idinfo"><b>${d.leg ? '★ ' : ''}${esc(d.name)}</b><small>${tierTag(d)} ${STAFF_TYPES[d.type].name} <button class="infob" data-act="statHelp" data-a="${d.type}" aria-label="What the stats do">?</button></small><small>${d.free ? 'Works for a share' : `$${fmt(d.wage)} a day`}</small>${actTag(d.id)}</div></div>
-      ${d.pers ? `<small class="perk">${persTag(d)} ${PERSONAS[d.pers].blurb}</small>` : ''}${statLine(d, false)}${d.perk !== 'none' && d.v ? `<small class="perk">+${Math.round(d.v * 100)}% ${PERK_TXT[d.perk]}</small>` : ''}<p class="bio">"${esc(d.fact)}"</p></div><button class="btn sm gold ivSee" data-act="idvSee" data-a="${esc(d.id)}">See ${esc(csFirst(d.id))} up close</button>` : ''}
-    ${d && d.type !== 'desk' && S.level >= ORDER_LEVEL ? (S.cs.crew === d.id ? `<button class="btn sm ghost" data-act="csSet" data-a="|staff">Bring ${esc(csFirst(d.id))} back from the custom shop</button>` : `<button class="btn sm" data-act="csSet" data-a="${esc(d.id)}|staff" ${busy === 'bay' || busy === 'trip' ? 'disabled' : ''}>Put ${esc(csFirst(d.id))} in the custom shop</button>${busy === 'bay' || busy === 'trip' ? '<p class="note">Free once their current job is done.</p>' : ''}`) : ''}
-    ${d && S.crew.length > 1 ? (busy === 'trip' ? `<p class="note">${esc(d.name.split(' ')[0])} is on a road trip. You can let them go when they're back.</p>` : `<button class="btn sm ghost letgo" data-act="fireAsk" data-a="${esc(d.id)}">Let ${esc(d.name.split(' ')[0])} go</button>`) : ''}`;
+      ${statLine(d, false).replace(/<\/div>$/, `<span class="st mg ${canManage(d) ? '' : 'q'}" title="Manager grade"><i>MANAGER</i>${gradeOf(leadOf(d))}</span></div>`)}${(() => { const bits = []; if (smgrOf(d.id)) bits.push(`Runs ${SMGR[smgrOf(d.id)].shop}`); if (d.perk !== 'none' && d.v) bits.push(`+${Math.round(d.v * 100)}% ${PERK_TXT[d.perk]}`); if (d.pers) bits.push(`${persTag(d)} ${PERSONAS[d.pers].blurb}`); return bits.length ? `<small class="perk">${bits.join(' · ')}</small>` : ''; })()}<p class="bio">"${esc(d.fact)}"</p></div>` : ''}
+    ${d ? `<div class="crewBtns"><button class="btn sm gold" data-act="idvSee" data-a="${esc(d.id)}">Up close</button>${d.type !== 'desk' && S.level >= ORDER_LEVEL ? (S.cs.crew === d.id ? `<button class="btn sm ghost" data-act="csSet" data-a="|staff">Out of Customs</button>` : `<button class="btn sm" data-act="csSet" data-a="${esc(d.id)}|staff" ${busy === 'bay' || busy === 'trip' ? 'disabled' : ''}>To Customs</button>`) : ''}${S.crew.length > 1 && busy !== 'trip' ? `<button class="btn sm ghost letgo" data-act="fireAsk" data-a="${esc(d.id)}">Let go</button>` : ''}</div>${busy === 'trip' ? `<p class="note">${esc(csFirst(d.id))} is on a road trip. You can let them go when they're back.</p>` : busy === 'bay' && d.type !== 'desk' && S.level >= ORDER_LEVEL && S.cs.crew !== d.id ? '<p class="note">Can move to Customs once the current job is done.</p>' : ''}` : ''}`;
   }
   modal(`<div class="staffwin"><h3>Staff</h3>${seg}<div class="stBody t-${tab}">${body}</div><div class="acts"><button class="btn" data-act="closeModal">Done</button></div></div>`, { onBind: (el) => { const sel = el.querySelector('#staffSel'); if (sel) sel.onchange = () => { staffPick = sel.value; AU.click(); staffModal('crew'); }; } });
   card0.classList.add('stcard'); staffTabNow = tab;
@@ -6767,13 +6811,14 @@ function staffModal(tab = 'hire') {
 }
 ACTS.staffTab = (t) => { AU.click(); staffModal(t); };
 // Stats table: every worker on one sheet, like a spreadsheet. Tap a column to sort by it (tap again to flip), tap a row to open that person.
-const TBL_COLS = [['name', 'Name'], ['tier', 'Tier'], ['type', 'Job'], ...STAT_KEYS.map((k) => [k, STAT_NAMES[k]]), ['total', 'Total'], ['wage', 'Wage']];
+const TBL_COLS = [['name', 'Name'], ['tier', 'Tier'], ['type', 'Job'], ...STAT_KEYS.map((k) => [k, STAT_NAMES[k]]), ['lead', 'Manager'], ['total', 'Total'], ['wage', 'Wage']];
 let tblSort = { k: 'total', dir: -1 };
 function tblVal(w, k, app) {
   if (k === 'name') return w.name.toLowerCase();
   if (k === 'type') return STAFF_TYPES[w.type].name;
   if (k === 'tier') return WRARITY.indexOf(wTier(w));
   if (k === 'wage') return app ? fee(w) : w.free ? 0 : w.wage;
+  if (k === 'lead') return app ? -1 : leadOf(w);
   const one = (kk) => { if (!app) return w.st[kk] || 0; const g = seenStat(w, kk); if (g === '?') return -1; const ix = g.split('–').map((x) => GRADES.findIndex((q) => q[0] === x)); return (ix[0] + ix[ix.length - 1]) / 2 * 16 + 8; };
   if (k === 'total') { const v = STAT_KEYS.filter((kk) => kk !== 'scout' || w.type === 'desk').map(one); return v.some((x) => x < 0) && app ? v.filter((x) => x >= 0).reduce((a, b) => a + b, 0) - 0.5 : v.reduce((a, b) => a + b, 0); }
   return one(k);
@@ -6787,6 +6832,7 @@ function staffTable() {
     if (kk === 'tier') return `<td class="tier" style="--rc:${wTier(w).col}">${wTier(w).name}</td>`;
     if (kk === 'type') return `<td class="job" style="--jc:${STAFF_TYPES[w.type].color}">${({ mech: 'Mech', custom: 'Custom', racer: 'Racer', desk: 'Hiring' })[w.type] || STAFF_TYPES[w.type].name}</td>`;
     if (kk === 'wage') return `<td>${app ? `$${fmt(fee(w))}` : w.free ? 'share' : `$${fmt(w.wage)}`}</td>`;
+    if (kk === 'lead') { if (app) return '<td class="q">?</td>'; const v = leadOf(w); return `<td class="${v < 20 ? 'na' : ''}">${v}<small>${gradeOf(v)}</small></td>`; }
     const main = kk === STAFF_TYPES[w.type].stat;
     if (kk === 'scout' && w.type !== 'desk') return '<td class="na">–</td>';
     if (app) { const g = kk === 'total' ? '' : seenStat(w, kk); return `<td class="${main ? 'main' : ''} ${g === '?' ? 'q' : ''}">${kk === 'total' ? '' : g}</td>`; }
@@ -6801,6 +6847,7 @@ function staffTable() {
 ACTS.statHelp = (type) => {
   AU.click(); const back = $('#modalCard .staffwin') ? 1 : 0;
   modal(`<h3>What the stats do</h3><div class="shelp">${STAT_KEYS.map((k) => `<p><b>${STAT_NAMES[k]}</b> ${esc(STAT_HELP[k])}</p>`).join('')}
+    <p><b>Manager</b> How well they run a shop as its manager. D or better can manage; it boosts the people working under them.</p>
     <p class="note">Grades: F under 20, D from 20, C from 35, B from 50, A from 65, S from 80. Every worker's main skill is the one for their job.</p>
     <div class="sec">Jobs</div>${Object.entries(STAFF_TYPES).map(([k, t]) => `<p class="${k === type ? 'on' : ''}"><b style="color:${t.color}">${t.name}</b> Main skill ${STAT_NAMES[t.stat]}. ${esc(t.does)}.</p>`).join('')}
     <div class="sec">Tiers</div><p>${WRARITY.map((t) => `<span class="rar" style="--rc:${t.col}">${t.name}</span>`).join(' ')}</p><p class="note">The tier comes from the main skill: Common under C, Uncommon C, Rare B, Epic A or S, Legendary is the rare star find with top stats all round.</p></div>
@@ -6960,6 +7007,98 @@ function payTick() {
 }
 let hiring = false;
 /* ---- managers you rent for a few hours: a staffing manager who puts everyone in the right spot, and a hiring manager who shows applicants up close */
+/* ---- shop managers (Dec 13, Jordan): each shop can have one of your crew as its manager. You pay a fee up front and
+   a monthly fee (every 30 paydays). The manager decides who does what there; how close the work comes to what the
+   customer asked for depends on the worker's Style, boosted by the manager's Style and Manager grade. Below a D can't manage. */
+function leadOf(w) {
+  if (!w) return 0; if (Number.isFinite(w.lead)) return clamp(w.lead, 0, 100);
+  let h = 2166136261; for (const ch of String(w.id || w.name || '')) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const r = ((h >>> 0) % 1000) / 1000, tier = Math.max(0, WRARITY.indexOf(wTier(w)));
+  return clamp(Math.round(6 + r * 72 + tier * 5 + (w.leg ? 10 : 0) + (w.type === 'desk' ? 8 : 0)), 2, 99);
+}
+const canManage = (w) => !!w && gradeIdx(leadOf(w)) >= 1; // D or better
+const SMGR = {
+  service: { name: 'Service manager', icon: '🔧', shop: 'Service shop', base: 2500, does: 'Puts the right worker on every bay job and keeps the line moving. Customers tip a little more.' },
+  custom: { name: 'Customs manager', icon: '🎨', shop: 'Customs', base: 3500, does: 'Takes each custom order, picks who builds it and has them design it. How close it comes to the wishes depends on that worker\'s Style, plus this manager\'s Style and Manager grade.' },
+  build: { name: 'Builds manager', icon: '🏭', shop: 'Lugnut Builds', base: 5000, does: 'Keeps your best builder on the line and runs it faster. Better Manager grade, faster builds.' },
+};
+const SMGR_MONTH = 30 * 3600e3; // 30 paydays
+const smgrFee = (k) => Math.round((SMGR[k].base + S.level * 250) * (SHOPS[S.shop] || SHOPS[0]).pay / 100) * 100;
+const smgrMonthly = (k) => Math.round(smgrFee(k) * 0.4 / 50) * 50;
+const smgrOpen = (k) => (k === 'service' ? true : k === 'custom' ? S.level >= ORDER_LEVEL : S.level >= KIND_LEVEL.build);
+function smgrId(k) { const x = S && S.smgr && S.smgr[k]; return x && S.crew.includes(x.id) && crewDef(x.id) ? x.id : null; }
+const smgrOf = (id) => Object.keys(SMGR).find((k) => smgrId(k) === id) || null;
+// how often a worker gets each wish right when they design it (you always get it exactly as you pick)
+function designAcc(by) {
+  if (!by || by === 'you' || !crewDef(by)) return 1;
+  let a = 0.3 + statOf(by, 'style') * 0.0045 + (persOf(by) === 'artist' ? 0.05 : 0);
+  const m = smgrId('custom'); if (m) a += statOf(m, 'style') * 0.0008 + leadOf(crewDef(m)) * 0.0012;
+  return clamp(a, 0.25, 0.96);
+}
+function autoDesign(o, by) {
+  const acc = designAcc(by), opts = {
+    paint: PAINTS, finish: FINISHES.filter((f) => !f.rare && f.id !== 'chrome').map((f) => f.id), rims: RIMS.filter((r) => !r.rl).map((r) => r.id),
+    spoiler: PARTS.spoiler.map((x) => x.id), ride: RIDES.filter((r) => !r.l || r.l <= S.level).map((r) => r.id) };
+  const d = {};
+  for (const k of Object.keys(opts)) { const want = o.want[k].filter((v) => opts[k].includes(v)), wrong = opts[k].filter((v) => !want.includes(v)); d[k] = want.length && (Math.random() < acc || !wrong.length) ? pick(want) : pick(wrong); }
+  return d;
+}
+function smgrTick() {
+  if (!S || !S.smgr) return;
+  const t = now();
+  for (const k of Object.keys(SMGR)) {
+    const x = S.smgr[k]; if (!x) continue;
+    if (!smgrId(k)) { delete S.smgr[k]; continue; }
+    if (t < x.due) continue;
+    const m = smgrMonthly(k);
+    if (S.coins >= m) { S.coins -= m; x.due = Math.max(x.due + SMGR_MONTH, t + 60e3); bumpHud(); toast(`Paid ${csFirst(x.id)} $${fmt(m)} for another month as ${SMGR[k].name.toLowerCase()}`); }
+    else { delete S.smgr[k]; toast(`${csFirst(x.id)} stepped down as ${SMGR[k].name.toLowerCase()}. You were short $${fmt(m - S.coins)} for the monthly pay.`, 'bad'); }
+    saveSoon();
+  }
+  if (MG && MG.kind) return;
+  // the service manager keeps the right people on the bays
+  if (smgrId('service')) { if (!S.autoSort) S.autoSort = true; autoAssign(true); }
+  // the builds manager keeps a builder on the line
+  if (smgrId('build') && !bsCrew()) {
+    const pool = S.crew.filter((id) => { const d = crewDef(id); return d && d.type !== 'desk' && !d.loaf && !crewBusy(id) && S.cs.crew !== id && pbOf(id) < 0 && S.twirl !== id && !(d.hosp > t); }).sort((a, z) => statOf(z, 'wrench') + statOf(z, 'speed') * 0.5 - statOf(a, 'wrench') - statOf(a, 'speed') * 0.5);
+    if (pool[0]) ACTS.bsSet(pool[0]);
+  }
+  // the customs manager takes the waiting order and hands it to the best stylist
+  if (smgrId('custom') && S.order && !S.order.cv && !orderCar && !orderCtx && !sheet.classList.contains('open') && t - (S.order.arrived || 0) > 8000 && (!S.cs.job || xbFree() >= 0)) {
+    if (!csCrew()) { const best = S.crew.filter((id) => { const d = crewDef(id); return d && d.type !== 'desk' && !d.loaf && !crewBusy(id) && !bsOf(id) && pbOf(id) < 0 && S.twirl !== id; }).sort((a, z) => statOf(z, 'style') - statOf(a, 'style'))[0]; if (best) csAssign(best, true); }
+    const by = csCrew(); if (by) orderBegin(autoDesign(ORDERS[S.order.k], by), by, true);
+  }
+}
+const smgrSpeed = (k) => (smgrId(k) ? 1 - leadOf(crewDef(smgrId(k))) * 0.0015 : 1); // up to about 15% faster
+ACTS.smgrPick = (k) => {
+  if (!SMGR[k] || !smgrOpen(k)) return; AU.click();
+  const cur = smgrId(k), pool = S.crew.filter((id) => crewDef(id));
+  const chip = (id) => { const d = crewDef(id), g = gradeOf(leadOf(d)), ok = canManage(d), other = smgrOf(id); return `<button class="mgpick ${id === cur ? 'on' : ''}" data-act="smgrSet" data-a="${k}|${esc(id)}" ${ok && !(other && other !== k) ? '' : 'disabled'}><img src="${portraitOf(d)}" alt="" style="background:${d.color}"><b>${esc(csFirst(id))}</b><span class="g g${g}">${g}</span><small>${!ok ? 'Below D' : other && other !== k ? SMGR[other].shop : k === 'custom' ? `Style ${gradeOf(statOf(id, 'style'))}` : STAFF_TYPES[d.type].name}</small></button>`; };
+  modal(`<div class="staffwin"><h3>${SMGR[k].icon} Pick a ${SMGR[k].name.toLowerCase()}</h3><p class="note">The letter is their Manager grade. Anyone below a D can't manage. ${cur ? '' : `Costs $${fmt(smgrFee(k))} now, then $${fmt(smgrMonthly(k))} every 30 days.`}</p>
+    <div class="mgpicks">${pool.map(chip).join('')}</div><div class="acts"><button class="btn" data-act="staffTab" data-a="mgr">Back</button></div></div>`);
+};
+ACTS.smgrSet = (a) => {
+  const [k, id] = String(a).split('|'), d = crewDef(id); if (!SMGR[k] || !d || !S.crew.includes(id) || !canManage(d) || !smgrOpen(k)) return;
+  const other = smgrOf(id); if (other && other !== k) { toast(`${csFirst(id)} already runs ${SMGR[other].shop}`, 'bad'); AU.error(); return; }
+  S.smgr ||= {}; const cur = S.smgr[k];
+  if (cur && smgrId(k)) { cur.id = id; } // a new face in the same job: the month you paid carries over
+  else { if (!spend(smgrFee(k))) return; S.smgr[k] = { id, due: now() + SMGR_MONTH }; }
+  AU.buy(); toast(`${csFirst(id)} now runs ${SMGR[k].shop}`, 'good'); saveSoon(); smgrTick(); staffModal('mgr');
+};
+ACTS.smgrOff = (k) => { if (!S.smgr || !S.smgr[k]) return; const id = smgrId(k); delete S.smgr[k]; AU.click(); toast(`${id ? csFirst(id) : 'Your manager'} is back to regular work. No more monthly pay.`); saveSoon(); staffModal('mgr'); };
+function smgrView() {
+  const card = (k) => {
+    const m = SMGR[k], id = smgrId(k), d = id && crewDef(id), x = (S.smgr || {})[k];
+    if (!smgrOpen(k)) return `<div class="mgrcard lock"><div class="mgrtop"><span class="mgric">${m.icon}</span><b>${m.name}</b><span class="tag t">Lv ${k === 'custom' ? ORDER_LEVEL : KIND_LEVEL.build}</span></div></div>`;
+    if (!d) return `<div class="mgrcard"><div class="mgrtop"><span class="mgric">${m.icon}</span><b>${m.name}</b></div><p>${m.does}</p>
+      <div class="mgrbuy"><small>$${fmt(smgrMonthly(k))} every 30 days after</small><button class="btn sm gold" data-act="smgrPick" data-a="${k}"><span>Pick one</span><span class="tag c">${fmt(smgrFee(k))}</span></button></div></div>`;
+    const extra = k === 'custom' ? `Their stylists get about ${Math.round((designAcc(csCrew() || id) ) * 100)}% of wishes right` : k === 'build' ? `Builds run ${Math.round((1 - smgrSpeed('build')) * 100)}% faster` : `Tips up ${Math.round(leadOf(d) / 10)}%`;
+    return `<div class="mgrcard on"><div class="mgrtop"><span class="mgric">${m.icon}</span><b>${m.name}</b><span class="tag x">On</span></div>
+      <div class="mgwho"><img src="${portraitOf(d)}" alt="" style="background:${d.color}"><span><b>${esc(d.name)}</b><small>Manager ${gradeOf(leadOf(d))} · Style ${gradeOf(statOf(id, 'style'))} · ${extra}</small><small>$${fmt(smgrMonthly(k))} due in ${fmtT(Math.max(0, (x.due - now()) / 1000))}</small></span></div>
+      <div class="acts"><button class="btn sm" data-act="smgrPick" data-a="${k}">Change</button><button class="btn sm ghost" data-act="smgrOff" data-a="${k}">Let them step down</button></div></div>`;
+  };
+  return `<div class="sec">Shop managers</div>${card('service')}${card('custom')}${card('build')}`;
+}
 const MGR_RENT = 4 * 3600e3, MGR_CAP = 12 * 3600e3;
 const MGRS = {
   staff: { name: 'Staffing manager', icon: '📋', does: 'Puts every worker where their stats fit best: your best mechanics in the bays, your best stylist in the custom shop and your best driver behind the wheel. Keeps it that way as jobs finish.', cash: () => Math.round((2000 + S.level * 300) / 100) * 100, gems: 6 },
@@ -7003,7 +7142,7 @@ function mgrTick() {
   for (const k of ['staff', 'hire']) {
     if (S.mgr[k] && now() >= S.mgr[k] && !S.mgr[k + 'Told']) { S.mgr[k + 'Told'] = true; toast(`Your ${MGRS[k].name.toLowerCase()}'s time is up. You can rent again in Staff > Managers.`); saveSoon(); }
   }
-  if (mgrOn('staff') && now() - mgrT > 5000 && !(MG && MG.kind)) { mgrT = now(); staffNow(false); }
+  if (now() - mgrT > 5000) { mgrT = now(); if (mgrOn('staff') && !(MG && MG.kind)) staffNow(false); smgrTick(); }
 }
 ACTS.mgrRent = (k, how) => {
   const m = MGRS[k]; if (!m) return;
@@ -7026,7 +7165,7 @@ function mgrView() {
     ${on && k === 'hire' ? `<div class="acts"><button class="btn sm" data-act="staffTab" data-a="hire">See applicants</button></div>` : ''}
     <div class="mgrbuy"><small>${on ? 'Add 4 hours' : 'Rent for 4 hours'}</small><button class="btn sm gold" data-act="mgrRent" data-a="${k}" data-b="cash" ${full ? 'disabled' : ''}><span class="tag c">${fmt(m.cash())}</span></button><button class="btn sm" data-act="mgrRent" data-a="${k}" data-b="gems" ${full ? 'disabled' : ''}><span class="tag g">${m.gems}</span></button></div></div>`;
   };
-  return `<p class="note">Rent a manager for 4 hours with cash or gems. Rent again to add time, up to 12 hours.</p>${card('staff')}${card('hire')}${S.level < KIND_LEVEL.build ? '' : '<p class="note">The build shop gets staffed too once it has its own crew.</p>'}`;
+  return `${smgrView()}<details class="mgrrent"><summary>Helpers you can rent for a few hours</summary><p class="note">Rent for 4 hours with cash or gems, up to 12 hours.</p>${card('staff')}${card('hire')}</details>`;
 }
 // the hiring manager's pick: the applicant who adds the most to your crew
 function appFit(a) {
@@ -7685,7 +7824,7 @@ ACTS.casSpin = async () => {
   if ($('#modal').hidden || !$('#modalCard .cwheelBox')) { toast(`Prize Wheel: ${pick.c ? '$' + fmt(pick.c) : pick.g + ' gems'}`, 'good'); return; }
   $('#modalCard .casMsg').textContent = pick.big ? `JACKPOT! $${fmt(pick.c)}` : `You won ${pick.c ? '$' + fmt(pick.c) : pick.g + ' gems'}!`;
   $('#modalCard .acts').innerHTML = '<button class="btn gold" data-act="closeModal">Sweet!</button>'; bindActions($('#modalCard .acts'));
-  if (!$('#sheet').hidden && raceTab === 'games') renderSheet();
+  if (sheet.classList.contains('open') && raceTab === 'games') renderSheet();
 };
 
 /* ---- cash runs: race again and again for coins. No fuel, no entry fee, a win pays CASH_CUT of the purse */
@@ -8357,13 +8496,20 @@ async function runMoveScene(name, total, boost) {
 /* ------------------------------------------------------------------ custom orders: build a customer's car to match a vague request */
 let orderCar = null, orderDraft = null, orderHB = null;
 const ORDER_SPOT = new THREE.Vector3(-16.8, 0, 2.4); // the right-hand spot of the Customs lot, clear of its door
+const ORDER_MODELS = new Set(ORDERS.flatMap((o) => [o.model, ...(o.models || [])]));
+const ordModel = (j) => (typeof j.model === 'string' && ORDER_MODELS.has(j.model) ? j.model : ORDERS[j.k].model);
 function newOrder() {
   // a live custom convoy sends some of the customers; the rest are regular custom orders
   const cv = (S.cv && S.cv.list || []).filter((x) => cvTpl(x.id).kind === 'custom' && cvLive(x) && !cvFull(x));
   if (cv.length && Math.random() < 0.6) { const x = pick(cv), t = cvTpl(x.id); S.order = { k: t.order, who: t.who, model: ORDERS[t.order].model, cv: x.code, arrived: now() }; saveSoon(); toast(`A car for the ${t.who} convoy just pulled up out front.`, 'good'); syncOrderCar(true); return; }
-  const k = randi(0, ORDERS.length - 1), o = ORDERS[k];
-  S.order = { k, who: o.who, model: o.model, arrived: now() }; saveSoon();
-  toast(`${o.who} pulled up with a custom order. Tap their car out front.`, 'good');
+  // no repeats of the last few orders; the same note can come with a different car and a different customer
+  const hist = Array.isArray(S.orderHist) ? S.orderHist.filter(Number.isInteger).slice(-8) : [];
+  const pool = ORDERS.map((_, i) => i).filter((i) => !hist.includes(i));
+  const k = pick(pool.length ? pool : ORDERS.map((_, i) => i)), o = ORDERS[k];
+  S.orderHist = [...hist, k].slice(-8);
+  const model = o.models && Math.random() < 0.4 ? pick(o.models) : o.model, who = Math.random() < 0.65 ? o.who : pick(FIRST_NAMES.filter((n) => n !== o.who));
+  S.order = { k, who, model, arrived: now() }; saveSoon();
+  toast(`${who} pulled up with a custom order. Tap their car out front.`, 'good');
   syncOrderCar(true);
 }
 // the custom order customer's car waits out front until you build it
@@ -8405,12 +8551,12 @@ const cvLevel = (t) => Math.max(t.l, KIND_LEVEL[t.kind] || 1);
 function orderRow() {
   if (!S.order) return '';
   const o = ORDERS[S.order.k];
-  return `<div class="sec">Custom order</div><button class="row sel" data-act="orderOpen"><span class="ic">${ICON.person}</span><span class="mid"><b>${esc(o.who)} wants a custom ${carNameFor(o.model)}</b><small>"${esc(o.text)}"</small></span><span class="end"><span class="tag c">Up to $${fmt(orderPay(100))}</span></span></button>`;
+  return `<div class="sec">Custom order</div><button class="row sel" data-act="orderOpen"><span class="ic">${ICON.person}</span><span class="mid"><b>${esc(S.order.who)} wants a custom ${carNameFor(S.order.model)}</b><small>"${esc(o.text)}"</small></span><span class="end"><span class="tag c">Up to $${fmt(orderPay(100))}</span></span></button>`;
 }
 const carNameFor = (m) => ({ delivery: 'delivery van', 'garbage-truck': 'garbage truck', taxi: 'taxi', tractor: 'tractor', police: 'police car', ambulance: 'ambulance', firetruck: 'fire truck', truck: 'truck', 'sedan-sports': 'sports sedan', 'hatchback-sports': 'hot hatch', van: 'van', 'suv-luxury': 'luxury SUV', sedan: 'sedan', suv: 'SUV', supercar: 'supercar', evsedan: 'electric car', shardtruck: 'steel pickup', streetbike: 'motorcycle', dirtbike: 'dirt bike', hotdog: 'hot dog car', icecream: 'ice cream truck', buggy: 'dune buggy', microcar: 'bubble car', camper: 'camper van' })[m] || 'car';
 const orderPay = (score) => Math.round((450 + S.level * 120) * SHOPS[S.shop].pay * (0.3 + score / 100 * 1.2) / 10) * 10;
 ACTS.orderOpen = async () => {
-  if (!S.order) return; const o = ORDERS[S.order.k];
+  if (!S.order) return; const o = { ...ORDERS[S.order.k], model: S.order.model || ORDERS[S.order.k].model };
   await need(['car:' + o.model]);
   if (orderWait) orderWait.root.visible = false;
   orderDraft = { paint: '#9aa3ad', finish: 'gloss', rims: 'stock', spoiler: 'none', ride: 'stock' };
@@ -8421,7 +8567,7 @@ ACTS.orderOpen = async () => {
 };
 let orderCtx = null; // set while building a car for a custom convoy
 function orderView() {
-  const o = ORDERS[orderCtx ? orderCtx.k : S.order ? S.order.k : 0], d = orderDraft;
+  const o0 = ORDERS[orderCtx ? orderCtx.k : S.order ? S.order.k : 0], d = orderDraft, o = { ...o0, who: !orderCtx && S.order ? S.order.who : o0.who };
   const chips = (key, list, label) => `<div class="sec">${label}</div><div class="seat">${list.map(([id, name, sw]) => `<button class="chip ${d[key] === id ? 'on' : ''}" data-act="od" data-a="${key}:${id}">${sw ? `<span class="sw" style="width:16px;height:16px;border-radius:5px;background:${sw};display:inline-block;vertical-align:middle"></span><small class="swn">${esc(PAINT_NAMES[sw] || '')}</small>` : esc(name)}${key !== 'paint' && csPartSecs(key, id) ? ` <small class="ptime">+${csPartSecs(key, id)}s</small>` : ''}</button>`).join('')}</div>`;
   return `<div class="row sel"><span class="ic">${ICON.person}</span><span class="mid"><b>${esc(o.who)}</b><small>"${esc(o.text)}"</small></span></div>
   ${orderWants(o, d)}
@@ -8433,7 +8579,8 @@ function orderView() {
   ${chips('ride', RIDES.filter((r) => !r.l || r.l <= S.level).map((r) => [r.id, r.name]), 'Ride height')}
   <p class="note">Customers pay more the closer you get. Parts and paint for orders are free. Fancier parts take longer to put on.</p>
   ${orderCtx ? `<p class="note">A 60% match or better counts toward the ${esc(cvTpl(orderCtx.id).who)} convoy.</p>` : ''}
-  <button class="btn wide gold" data-act="orderDeliver">Start the build</button>`;
+  <button class="btn wide gold" data-act="orderDeliver">Start the build</button>
+  ${!orderCtx && csCrew() ? `<button class="btn wide ghost" data-act="orderLet">Let ${esc(csFirst(csCrew()))} design it <small>(gets about ${Math.round(designAcc(csCrew()) * 100)}% of wishes right)</small></button>` : ''}`;
 }
 ACTS.csPickCrew = () => { AU.click(); const pool = S.crew.filter((id) => { const q = crewDef(id); return q && q.type !== 'desk'; }), w = csCrew();
   modal(`<h3>Who builds it?</h3><p class="note">Better Style and Speed build faster.</p><div class="seat">${pool.map((id) => { const q = crewDef(id), b = busyFor(id), bad = b && b !== 'custom' && b !== 'twirl'; return `<button class="chip ${w === id ? 'on' : ''}" data-act="csSet" data-a="${esc(id)}|order" ${bad ? 'disabled' : ''}><span class="av" style="background:${q.color}">${esc(q.name[0])}</span>${esc(csFirst(id))} <small>${gradeOf(statOf(id, 'style'))}</small></button>`; }).join('')}<button class="chip ${w ? '' : 'on'}" data-act="csSet" data-a="|order">Me</button></div><div class="acts"><button class="btn" data-act="closeModal">Done</button></div>`); };
@@ -8478,20 +8625,30 @@ function orderScore(o, d) {
 ACTS.orderDeliver = () => {
   if (orderCtx) { cvDeliverCustom(); return; }
   if (!S.order || !orderDraft) return;
+  orderBegin(orderDraft, csCrew() || 'you', false);
+};
+// a worker designs it from the customer's note: quick, but they can miss some wishes
+ACTS.orderLet = () => {
+  if (orderCtx || !S.order || !csCrew()) return;
+  orderBegin(autoDesign(ORDERS[S.order.k], csCrew()), csCrew(), false, true);
+};
+function orderBegin(design, by, auto, let_) {
   const xi = S.cs.job ? xbFree() : -1;
-  if (S.cs.job && xi < 0) { toast('Every custom bay is busy. Collect a finished car first.', 'bad'); AU.error(); return; }
+  if (S.cs.job && xi < 0) { if (!auto) { toast('Every custom bay is busy. Collect a finished car first.', 'bad'); AU.error(); } return false; }
   const o = S.order; S.order = null; S.orderNext = now() + (xbList().length ? 80000 : 150000);
-  closeSheet();
+  if (!auto) closeSheet();
   const car = orderCar; orderCar = null; if (orderWait) { disposeCar(orderWait); orderWait = null; } syncOrderCar();
+  const who = by !== 'you' ? esc(csFirst(by)) : '', how = auto ? `Your customs manager gave it to ${who}` : let_ ? `${who} is designing it` : '';
   if (xi >= 0) { // the main bay is busy: this one goes to a free bay in the wing
     if (car) disposeCar(car);
-    const secs = xbStart(xi, { k: o.k, who: o.who, model: o.model, d: orderDraft, by: csCrew() || 'you', h: true });
-    AU.click(); toast(`${esc(o.who)}'s ${carNameFor(o.model)} is pulling into custom bay ${xi + 2}. Ready in ${fmtT(secs)}.`, 'good');
-    camFocus(xbIn(xi).clone().setZ(-1.5), innerWidth / innerHeight < 0.8 ? 2.2 : 1.9); return;
+    const secs = xbStart(xi, { k: o.k, who: o.who, model: o.model, d: design, by, h: true });
+    AU.click(); toast(`${how ? how + '. ' : ''}${esc(o.who)}'s ${carNameFor(o.model)} is going into custom bay ${xi + 2}. Ready in ${fmtT(secs)}.`, 'good');
+    if (!auto) camFocus(xbIn(xi).clone().setZ(-1.5), innerWidth / innerHeight < 0.8 ? 2.2 : 1.9); return true;
   }
-  const secs = csStart({ k: o.k, who: o.who, model: o.model, d: orderDraft, by: csCrew() || 'you', h: true, car });
-  AU.click(); toast(`${csCrew() ? esc(csFirst(csCrew())) + ' is' : "You're"} building ${esc(o.who)}'s ${carNameFor(o.model)}. Ready in ${fmtT(secs)}.`, 'good');
-};
+  const secs = csStart({ k: o.k, who: o.who, model: o.model, d: design, by, h: true, car });
+  AU.click(); toast(`${how ? how + '. ' : ''}${by !== 'you' ? who + ' is' : "You're"} building ${esc(o.who)}'s ${carNameFor(o.model)}. Ready in ${fmtT(secs)}.`, 'good');
+  return true;
+}
 function orderFace(score) {
   const mouth = score >= 60 ? 'M14 30 Q24 40 34 30' : score >= 35 ? 'M15 33 H33' : 'M14 36 Q24 27 34 36';
   return `<svg viewBox="0 0 48 48" width="84" height="84"><circle cx="24" cy="24" r="21" fill="${score >= 60 ? '#ffc533' : score >= 35 ? '#ffd98a' : '#ff8a6a'}" stroke="#1f2633" stroke-width="3"/><circle cx="17" cy="19" r="2.8" fill="#1f2633"/><circle cx="31" cy="19" r="2.8" fill="#1f2633"/><path d="${mouth}" stroke="#1f2633" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
@@ -8637,7 +8794,7 @@ const xbFree = () => xbList().findIndex((b) => !b.job);
 function csJobClean(j) {
   const ok = j && typeof j === 'object' && Number.isInteger(j.k) && j.k >= 0 && j.k < ORDERS.length && Number.isFinite(j.end) && j.d && typeof j.d === 'object';
   if (!ok) return null;
-  return { k: j.k, who: String(j.who || ORDERS[j.k].who).slice(0, 30), model: ORDERS[j.k].model, cv: '', d: { paint: String(j.d.paint || '#9aa3ad').slice(0, 9), finish: String(j.d.finish || 'gloss').slice(0, 12), rims: String(j.d.rims || 'stock').slice(0, 12), spoiler: String(j.d.spoiler || 'none').slice(0, 12), ride: String(j.d.ride || 'stock').slice(0, 12) }, sc: clamp(Math.round(Number(j.sc) || 0), 0, 100), by: typeof j.by === 'string' ? j.by.slice(0, 30) : 'you', st: Number(j.st) || 0, end: j.end, told: !!j.told, h: !!j.h };
+  return { k: j.k, who: String(j.who || ORDERS[j.k].who).slice(0, 30), model: ordModel(j), cv: '', d: { paint: String(j.d.paint || '#9aa3ad').slice(0, 9), finish: String(j.d.finish || 'gloss').slice(0, 12), rims: String(j.d.rims || 'stock').slice(0, 12), spoiler: String(j.d.spoiler || 'none').slice(0, 12), ride: String(j.d.ride || 'stock').slice(0, 12) }, sc: clamp(Math.round(Number(j.sc) || 0), 0, 100), by: typeof j.by === 'string' ? j.by.slice(0, 30) : 'you', st: Number(j.st) || 0, end: j.end, told: !!j.told, h: !!j.h };
 }
 function buildXBays() {
   // Dec 13 (Jordan: "add more bays for the custom shop so make it bigger"): one long wing built onto Lugnut Customs, same walls and trim,
@@ -11962,12 +12119,13 @@ function robState() {
   if (!S.rob || typeof S.rob !== 'object') S.rob = {};
   const r = S.rob; r.on = !!r.on; r.next = Number(r.next) || 0; r.g = clamp(Math.floor(Number(r.g) || 0), 0, GUARD_TIERS.length);
   for (const k of ['n', 'stopped', 'lost', 'bounty']) r[k] = Math.max(0, Math.floor(Number(r[k]) || 0));
+  if (!r.set) { r.set = 1; if (!r.on && !r.next) { r.on = true; r.next = now() + rand(3, 6) * 60e3; } } // robberies come on by themselves once; a save that switched them off stays off
   return r;
 }
 const robBounty = () => 500 + S.level * 60;
 const robLoss = () => (S.coins < 200 ? 0 : Math.min(Math.round(S.coins * rand(0.05, 0.1)), 2000 + S.level * 400));
 ACTS.robTog = () => {
-  const r = robState(); r.on = !r.on; if (r.on && r.next < now() + 5 * 60e3) r.next = now() + rand(8, 15) * 60e3;
+  const r = robState(); r.on = !r.on; r.set = 1; if (r.on && r.next < now() + 3 * 60e3) r.next = now() + rand(3, 6) * 60e3;
   AU.click(); saveSoon(); toast(r.on ? 'Robberies are on. Guards in Store › Upgrades stop them for a bounty.' : 'Robberies are off.', r.on ? 'bad' : 'good'); menuRefresh();
 };
 function secTree() {
@@ -12010,7 +12168,7 @@ function robGuards() {
   while (ROB.guards.length < n) { const ch = guardChar(ROB.guards.length); ch.obj.position.copy(guardSpot(ROB.guards.length)); ch.obj.rotation.y = 0.2; world.add(ch.obj); ROB.guards.push(ch); }
 }
 function robReady() {
-  return GFX.booted && S.crew.length && S.level >= 2 && camState.scene === 'shop' && !RACE.active && !MG.active && !NET.visit && !PV && $('#modal').hidden && $('#sheet').hidden && !document.hidden && !document.body.classList.contains('previewing');
+  return GFX.booted && S.crew.length && S.level >= 2 && camState.scene === 'shop' && !RACE.active && !MG.active && !NET.visit && !PV && $('#modal').hidden && !sheet.classList.contains('open') && !document.hidden && !document.body.classList.contains('previewing');
 }
 function robVan(paint, extra) {
   const car = makeCar('van', { paint, rims: 'black', ride: 'stock' }); world.add(car.root);
@@ -12029,7 +12187,7 @@ const ROAD = (x) => new THREE.Vector3(x, 0, 8.75);
 async function robStart(force, o = {}) {
   if (ROB.ev) return false;
   const r = robState(); if (!force && (!r.on || !robReady())) return false;
-  ROB.ev = { phase: 'drive', t: 0 }; r.next = now() + rand(40, 80) * 60e3; saveSoon();
+  ROB.ev = { phase: 'drive', t: 0 }; r.next = now() + rand(20, 35) * 60e3; saveSoon();
   await need(['car:van']);
   const stop = 'stop' in o ? !!o.stop && r.g > 0 : r.g > 0 && Math.random() < GUARD_TIERS[r.g - 1].stop;
   const pool = S.crew.filter((id) => !busyFor(id) && crewChars[id] && crewChars[id].obj.visible && !(crewDef(id).hosp > now()));
@@ -12544,6 +12702,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261219l', name: 'Shop Managers', d: 'Dec 13', items: ['Hire a manager for each shop in Staff > Managers. They cost a one-time fee plus pay every 30 days. Everyone has a Manager grade, and anyone below a D can\'t manage.', 'Your Customs manager takes custom orders and hands them to your best stylist. When you design an order yourself, you always get it right. A worker gets closer the better their Style and their manager are.', 'Upper parking floors have a spiral ramp now. Cars drive up and around and back into their spot, with no lift.', 'Robberies work again. The first one can come a few minutes in.', '36 new kinds of custom orders, from school buses to ice cream trucks.', 'Workers look more like real people, and the Crew tab is tidier.'] },
   { v: '20261219k', name: 'Convoy Fix', d: 'Dec 13', items: ['Tapping a convoy on the board starts it right away, even on a slow connection.', 'Custom convoys have a Build one button, so you don\'t wait for a car to pull up.', 'No more pop-up when you collect money.'] },
   { v: '20261219j', name: 'Spring Cleaning', d: 'Dec 13', items: ['The game loads a little lighter: old code and unused models are gone.', 'A big round of bot tests ran with no errors.'] },
   { v: '20261219i', name: 'Customs Bays Fixed', d: 'Dec 13', items: ['Lugnut Customs and its bays are one room now, with no wall between them.', 'The bays have their own parking lot out front, with a lane painted to each door.', 'Bays you haven\'t built yet have their door shut, with the level they open at on the door.', 'A worker stands in every busy bay and works on the car.'] },
