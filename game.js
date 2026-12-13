@@ -10,11 +10,11 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
-  STICKERS, STK_SLOTS, CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
+  STICKERS, STK_SLOTS, SPJOBS, CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218z';
-import * as RP from './race.js?v=20261218z';
-import { US_STATES } from './usmap.js?v=20261218z';
+} from './data.js?v=20261219a';
+import * as RP from './race.js?v=20261219a';
+import { US_STATES } from './usmap.js?v=20261219a';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -36,7 +36,15 @@ function fmtT(sec) {
   return m ? `${h}h ${String(m).padStart(2, '0')}m` : `${h}h`;
 }
 const buzz = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { /* */ } };
-const jobById = (id) => JOBS.find((j) => j.id === id);
+const jobById = (id) => JOBS.find((j) => j.id === id) || SPJOBS.find((j) => j.id === id);
+// special jobs look the part: soaked, wrecked, dressed for a wedding, or a rusty clunker
+function spLook(id) {
+  if (id === 'flood') return { finish: 'matte' };
+  if (id === 'crash') return { finish: 'matte', livery: 'twin', spoiler: 'big', decal: 'num', num: 13 };
+  if (id === 'limo') return { rims: 'chrome', plate: 'JUSTWED', stk: { door: 'heart', trunk: 'heart', hood: 'heart' } };
+  if (id === 'monster') return { finish: 'matte', rims: 'black' };
+  return null;
+}
 // holiday race, Dec 1 to Jan 6 only
 if (winterSeason() && !RACE_TIERS.some((t) => t.id === 'frost')) RACE_TIERS.splice(RACE_TIERS.findIndex((t) => t.l > 2), 0, { id: 'frost', type: 'street', name: 'Frosty Night Run', l: 2, pi: [150, 420], purse: 350, xp: 30, fee: 0, gems: 0, ai: [0.2, 0.42, 0.42], season: true });
 const carDef = (id) => CARS.find((c) => c.id === id);
@@ -1057,6 +1065,7 @@ async function loadAll(onProgress) {
   // only what the current save shows; everything else streams in after the shop opens
   const keys = new Set([
     ...CUSTOMER_MODELS.map((m) => 'car:' + m),
+    ...S.bays.filter((b) => b.job && typeof b.job.model === 'string').map((b) => 'car:' + b.job.model), ...S.curb.filter((c) => typeof c.model === 'string').map((c) => 'car:' + c.model),
     ...S.cars.map((c) => 'car:' + carDef(c.id).model),
     ...S.decor.map((d) => 'dec:' + d.id),
     ...[...new Set(['character-male-a', ...S.crew.map((id) => { try { return crewDef(id).model; } catch (e) { return ''; } }).filter((m) => CHAR_MODELS.includes(m))])].map((m) => 'chr:' + m),
@@ -3776,8 +3785,8 @@ function syncBay(i, animate) {
     if (B.car) { const old = B.car; B.car = null; if (B.incoming === old) B.incoming = null; if (animate && B.leaving !== old) { leaveBay(i, old); } else disposeCar(old); }
     B.carKey = key;
     if (job) {
-      const car = makeCar(job.model, { paint: job.paint, rims: job.rims });
-      world.add(car.root); B.car = car;
+      const sl = spLook(job.id), car = makeCar(job.model, { paint: job.paint, rims: job.rims, ...(sl || {}), ...(job.id === 'monster' && now() >= job.start + (job.end - job.start) * 0.6 ? { wsz: 'monster', ride: 'lifted' } : {}) });
+      world.add(car.root); B.car = car; B.monster = job.id === 'monster' && now() >= job.start + (job.end - job.start) * 0.6;
       const end = new THREE.Vector3(B.x, 0, BAY_Z);
       if (animate && nextBayFrom) {
         const from = nextBayFrom; nextBayFrom = null; B.incoming = car;
@@ -3841,6 +3850,7 @@ function collectJob(i) {
   setTimeout(() => addXp(xp, new THREE.Vector3(BAYS3D[i].x, 3.2, BAY_Z)), 160);
   if (onTime) setTimeout(() => toast('On-time bonus! +10% cash, +25% XP', 'good'), 100);
   AU.coin(); buzz(10);
+  if (job.bye) setTimeout(() => toast(job.bye, 'good'), onTime ? 1400 : 300);
   S.stats.jobs++; cvOnJob(); wCarAdd(j.crew, 'j'); wCarAdd(j.crew, 'm', pay); jobHelpers(j).forEach((h) => wCarAdd(h, 'h'));
   const crew = j.crew, helpers = j.helpers || [];
   bay.job = null;
@@ -4458,6 +4468,7 @@ function updateCurb() {
     }
     S.nextCurb += (rand(55, 120) * (perk(2) ? 500 : 1000)) / adBoost() / starBoost() / cheapBoost();
   }
+  spCustomer(t);
   syncWaitBtn(); syncRevBtn();
   // sync visuals
   const keys = new Set(S.curb.map((c) => c.key));
@@ -4465,7 +4476,7 @@ function updateCurb() {
   CURB_HB.forEach((hb, k) => { hb.userData.off = !S.curb.some((c) => c.spot === k); });
   S.curb.forEach((c) => {
     if (curbCars.has(c.key)) return; // the car just waits at the curb; tap it to start its job
-    const car = makeCar(c.model, { paint: c.paint }); world.add(car.root);
+    const car = makeCar(c.model, { paint: c.paint, ...(spLook(c.job) || {}) }); world.add(car.root);
     const p = spotPos(c.spot), up = p.y > 0;
     const fresh = t - c.arrived < 4000;
     if (fresh) {
@@ -4553,6 +4564,21 @@ function tapCurb(key) {
 function curbFreeBay() { const free = S.bays.findIndex((b) => !b.job); if (free < 0) { toast('No free bay. Collect or buy another bay.', 'bad'); AU.error(); } return free; }
 const CURB_HOLD = {}; // a spot stays empty for a few seconds while its car pulls out, so the next customer doesn't park on top of it
 const curbOpen = (s) => !S.curb.some((c) => c.spot === s) && !((CURB_HOLD[s] || 0) > now());
+function spCustomer(t) { // now and then a special job pulls up: a flooded car, a wedding limo, a wrecked race car, a clunker to make a monster truck
+  if (!GFX.booted || RACE.active || spCustomer.busy) return;
+  const av = SPJOBS.filter((j) => j.l <= S.level); if (!av.length) return;
+  if (!S.spNext) { S.spNext = t + rand(8, 14) * 60e3; return; }
+  if (t < S.spNext || S.curb.some((x) => jobById(x.job) && SPJOBS.includes(jobById(x.job))) || S.curb.length >= wzSpots()) return;
+  const all = Array.from({ length: wzSpots() }, (_, k) => k).filter(curbOpen); if (!all.length) return;
+  const job = pick(av), model = pick(job.models), paint = job.paint || pick(PAINTS);
+  S.spNext = t + rand(18, 30) * 60e3; spCustomer.busy = true;
+  need(['car:' + model]).then(() => {
+    spCustomer.busy = false; const free = Array.from({ length: wzSpots() }, (_, k) => k).filter(curbOpen); if (!free.length) { S.spNext = now() + 60e3; return; }
+    const tt = now();
+    S.curb.push({ pm: 1, key: 'sp' + tt + Math.random().toString(36).slice(2, 6), spot: free[0], job: job.id, bonus: job.rush ? 1.0 : 0.6, expires: tt + (job.rush ? 240e3 : Math.max(wzTier().wait * 60e3, 600e3)), model, paint, arrived: tt, q: tt - 1800e3 });
+    AU.honk(); toast(job.hi, 'good'); updateCurb(); saveSoon();
+  }).catch(() => { spCustomer.busy = false; });
+}
 function takeCurb(key) { // the customer pulls into a bay: remove them from the curb and hand back their details
   const c = S.curb.find((x) => x.key === key); if (!c) return null;
   CURB_HOLD[c.spot] = now() + 7000;
@@ -10509,7 +10535,10 @@ function updateFx(dt) {
   const t = now();
   S.bays.forEach((b, i) => {
     const j = b.job; if (!j || t >= j.end) return; const B = BAYS3D[i]; if (!B.car || [...movers].some((m) => m.obj === B.car.root)) return;
-    if (SUDS_JOBS.has(j.id)) { if (Math.random() < dt * 6) emit(new THREE.Vector3(B.x + rand(-0.8, 0.8), B.lift + rand(0.6, 1.3), BAY_Z + rand(-1.2, 1.2)), 'suds'); }
+    if (j.id === 'monster' && !B.monster && t >= j.start + (j.end - j.start) * 0.6) { B.monster = true; styleCar(B.car, { paint: j.paint, rims: j.rims, ...spLook('monster'), wsz: 'monster', ride: 'lifted' }); sparkle(B.car.root.position); }
+    if (j.id === 'flood') { if (Math.random() < dt * 5) emit(new THREE.Vector3(B.x + rand(-0.7, 0.7), B.lift + rand(0.2, 0.5), BAY_Z + rand(-1.1, 1.1)), 'mist', '#7fc8ff'); }
+    else if (j.id === 'crash') { if (Math.random() < dt * 4) emit(new THREE.Vector3(B.x + rand(-0.3, 0.3), B.lift + 1.0, BAY_Z + 0.9), 'mist', '#8d939c'); if (Math.random() < dt * 2) for (let k = 0; k < 3; k++) emit(new THREE.Vector3(B.x + 1.0, B.lift + 0.7, BAY_Z + 0.6), 'spark'); }
+    else if (SUDS_JOBS.has(j.id)) { if (Math.random() < dt * 6) emit(new THREE.Vector3(B.x + rand(-0.8, 0.8), B.lift + rand(0.6, 1.3), BAY_Z + rand(-1.2, 1.2)), 'suds'); }
     else if (Math.random() < dt * 3) { for (let k = 0; k < 3; k++) emit(new THREE.Vector3(B.x + 1.0, B.lift + 0.7, BAY_Z + 0.6), 'spark'); }
   });
   for (const p of FX) {
@@ -12199,6 +12228,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261219a', name: 'Special Jobs', d: 'Dec 13', items: ['Now and then a special customer pulls up with a job you can\'t pick from the list.', 'Flooded Car (level 5): it drips lake water the whole time. Wedding Limo Rush (level 7): big tip, but they only wait 4 minutes. Race Car Rebuild (level 10): smoke and sparks.', 'Monster Truck Build (level 12): a rusty clunker comes in, and partway through the job it gets monster truck tires and drives off lifted.', 'They pay more than normal jobs of the same length.'] },
   { v: '20261218z', name: 'Sticker Wraps', d: 'Dec 13', items: ['Stickers in the Parts tab. Pick a spot on the car (hood, roof, trunk, front sides, doors or back sides), then pick a sticker.', 'Twelve to start: Lugnut Oil, Torque Monkey, Sparky Plugs, Gator Grip Tires, Blitz Cola, Big Wrench Co., Turbo Taco, Zoom Juice, a gold star, a lightning bolt, a heart and an eight ball.', 'Each spot holds one sticker, so you can mix brands all over the car. Every brand is made up.'] },
   { v: '20261218y', name: 'Wild Add-ons', d: 'Dec 13', items: ['New Wild add-ons in the Parts tab: googly eyes, a shark fin, longhorns, a giant rubber duck, rocket boosters with real flames, and a hot tub on the back.', 'Monster truck tires in Wheel size (level 5). They lift the whole car.', 'New paint finish: Color shift (level 10). It changes color as you turn the car.', 'Like everything else, you preview it on your car first, then buy.'] },
   { v: '20261218x', name: 'Build Orders', d: 'Dec 13', items: ['The Build shop now takes customer orders. Up to 3 wait on the board, each with the car, tires and engine they want.', 'Take an order, build it to their note, and they pay when you hand it over. Paint it the color they asked for and they pay 20% more.', 'You can still build your own cars. Tap Build my own car on the order board.'] },

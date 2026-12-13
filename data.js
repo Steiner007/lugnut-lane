@@ -19,6 +19,14 @@ export const JOBS = [
   { id: 'rocket',  name: 'Rocket Boost Kit',   t: 64800, c: 11000, x: 1150, l: 28, blurb: 'Strictly for parade use' },
 ];
 
+// Special jobs: they only come as one-off customers now and then, never from the job list
+export const SPJOBS = [
+  { id: 'flood',   name: 'Flooded Car',        t: 900,  c: 560,  x: 75,  l: 5,  models: ['sedan', 'suv', 'hatchback-sports', 'van'], blurb: 'Drove into a lake. Says the map told them to.', hi: 'A soggy customer pulled up. Their car is full of lake water.', bye: 'Dried out, no fish left inside. They promised to stay out of lakes.' },
+  { id: 'limo',    name: 'Wedding Limo Rush',  t: 600,  c: 950,  x: 95,  l: 7,  models: ['limo'], paint: '#f5f5f5', rush: 1, blurb: 'The wedding starts soon. No pressure.', hi: 'Wedding limo emergency! The bride and groom need it fixed fast, and they won\'t wait long.', bye: 'The limo made it to the wedding on time. Everybody cried.' },
+  { id: 'crash',   name: 'Race Car Rebuild',   t: 2400, c: 1600, x: 175, l: 10, models: ['race', 'sedan-sports'], blurb: 'Met a wall at 140. The wall won.', hi: 'A racer limped in with a smashed-up race car. Big job, big pay.', bye: 'The race car is back in one piece and already doing donuts in the lot.' },
+  { id: 'monster', name: 'Monster Truck Build', t: 3600, c: 2600, x: 270, l: 12, models: ['truck'], paint: '#7a4b2a', blurb: 'Turn a rusty clunker into a monster truck.', hi: 'Somebody wants their rusty old clunker turned into a monster truck.', bye: 'The clunker left as a monster truck. It drove over the curb on purpose.' },
+];
+
 // Cars you can own. hp drives race performance, seats drives road trips.
 export const CARS = [
   { id: 'plodder', rarity: 'common',   name: 'Plodder 4-Door',    model: 'sedan',            price: 0,     l: 1,  hp: 110, seats: 4, paint: '#5b8def', blurb: 'Beige soul, blue paint. It starts every time.' },
@@ -739,6 +747,10 @@ export const JOB_SKILL = {
   turbo:   { stat: 'wrench', need: 60, help: 3 },
   rebuild: { stat: 'wrench', need: 65, help: 3 },
   jet:     { stat: 'wrench', need: 80, help: 3 },
+  flood:   { stat: 'wrench', need: 35, help: 2 },
+  limo:    { stat: 'style',  need: 35, help: 2 },
+  crash:   { stat: 'wrench', need: 55, help: 3 },
+  monster: { stat: 'wrench', need: 55, help: 3 },
 };
 export const FIRST_NAMES = ['Benny', 'Marisol', 'Tito', 'Gwen', 'Ozzie', 'Priya', 'Dante', 'Lulu', 'Hank', 'Noor', 'Rocco', 'Trish', 'Jojo', 'Imani', 'Clem', 'Yuki', 'Moose', 'Bea', 'Sal', 'Kiki', 'Duke', 'Wren', 'Pablo', 'Fern', 'Ike', 'Tamsin', 'Boone', 'Rhea', 'Cyrus', 'Dot', 'Mack', 'Zelda', 'Raffi', 'Opal', 'Teddy', 'Esme', 'Vik', 'Pearl', 'Gordo', 'Lena'];
 export const LAST_NAMES = ['Sprocket', 'Malone', 'Ruiz', 'Okafor', 'Pistonberg', 'Quill', 'Hatch', 'Delgado', 'Nakamura', 'Fenwick', 'Grease', 'Barlow', 'Tran', 'Kowalski', 'Bright', 'Castellano', 'Wexley', 'Dunmore', 'Adeyemi', 'Lugsworth', 'Carver', 'Pham', 'Ballard', 'Moreno', 'Strickland', 'Vance', 'Holloway', 'Sato', 'Torque', 'Mbeki'];
