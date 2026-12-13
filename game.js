@@ -12,9 +12,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218v';
-import * as RP from './race.js?v=20261218v';
-import { US_STATES } from './usmap.js?v=20261218v';
+} from './data.js?v=20261218w';
+import * as RP from './race.js?v=20261218w';
+import { US_STATES } from './usmap.js?v=20261218w';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -201,6 +201,7 @@ function sanitize(s) {
   s.revN = Math.max(0, Math.floor(Number(s.revN) || 0));
   s.ads = s.ads && typeof s.ads === 'object' && !Array.isArray(s.ads) ? Object.fromEntries(['flyers', 'radio', 'billboard'].filter((k) => Number.isFinite(s.ads[k])).map((k) => [k, s.ads[k]])) : {};
   s.twirl = typeof s.twirl === 'string' && (s.crew || []).includes(s.twirl) ? s.twirl : null;
+  s._xb = s.cs && typeof s.cs === 'object' && Array.isArray(s.cs.xb) ? s.cs.xb : [];
   { const c = s.cs && typeof s.cs === 'object' ? s.cs : {}, j = c.job;
     const okJob = j && typeof j === 'object' && Number.isInteger(j.k) && j.k >= 0 && j.k < ORDERS.length && Number.isFinite(j.end) && j.d && typeof j.d === 'object';
     s.cs = { crew: typeof c.crew === 'string' && (s.crew || []).includes(c.crew) && c.crew !== s.twirl ? c.crew : null,
@@ -211,6 +212,8 @@ function sanitize(s) {
       const q = b.job, ok = q && typeof q === 'object' && typeof q.model === 'string' && CUSTOMER_MODELS.includes(q.model) && Number.isFinite(q.end) && Number.isFinite(q.st);
       return { crew: cr, next: Number.isFinite(b.next) ? b.next : 0, job: ok ? { model: q.model, from: String(q.from || '#9aa3ad').slice(0, 9), to: String(q.to || '#e84a3c').slice(0, 9), st: q.st, end: q.end, pay: clamp(Math.round(Number(q.pay) || 0), 0, 1e7), xp: clamp(Math.round(Number(q.xp) || 0), 0, 1e5), by: typeof q.by === 'string' ? q.by.slice(0, 30) : 'you', told: !!q.told } : null };
     }); }
+  s.cs.xb = s._xb.slice(0, 2).map((b) => ({ job: csJobClean(b && b.job) })); // extra custom bays (Dec 13)
+  delete s._xb;
   s.dms = (Array.isArray(s.dms) ? s.dms : []).filter((x) => typeof x === 'string' && x.length < 80).slice(-20);
   s.cvInv = (Array.isArray(s.cvInv) ? s.cvInv : []).filter((x) => x && /^[A-Z0-9]{6}$/.test(x.code) && typeof x.from === 'string' && now() - (x.t || 0) < 3 * 864e5).slice(-6);
   s.pokes = (Array.isArray(s.pokes) ? s.pokes : []).filter((x) => x && typeof x.to === 'string' && typeof x.id === 'string' && now() - (x.t || 0) < 864e5).slice(-10);
@@ -2014,7 +2017,7 @@ function buildWorld() {
   }
   const trunkM = mat('#7a4b2a'), leafA = mat('#4fae5a'), leafB = mat('#3f9a4c');
   const treeAt = (x, z, s = 1) => { cyl(0.12 * s, 0.16 * s, 1.2 * s, trunkM, x, 0, z, 6); const c = new THREE.Mesh(new THREE.IcosahedronGeometry(1.0 * s, 0), pick([leafA, leafB])); c.position.set(x, 1.9 * s, z); c.castShadow = true; world.add(c); };
-  [[-24, 15.6], [-30, 16], [22, 15.5], [28, 16.2], [19.5, -4.2], [LX(-26), -9.5], [24, -8.5], [39.5, -3], [LX(-28), -3], [LX(-33), 1.5], [44, 2]].forEach(([x, z]) => treeAt(x, z, rand(0.9, 1.3)));
+  [[-24, 15.6], [-30, 16], [22, 15.5], [28, 16.2], [19.5, -4.2], [LX(-26), -9.5], [24, -8.5], [39.5, -3], [LX(-37), -3.5], [LX(-37.5), 1.8], [44, 2]].forEach(([x, z]) => treeAt(x, z, rand(0.9, 1.3)));
   const bcols = ['#f2b880', '#9ad1d4', '#f4e3b1', '#c6a4e0', '#f08a7e', '#b7d99a'];
   for (let i = 0; i < 9; i++) {
     const x = -40 + i * 10 + rand(-1, 1), h = rand(3, 7), w = rand(6, 8.5);
@@ -2759,6 +2762,8 @@ const CS_IN = new THREE.Vector3(-20, 0, -2.8), CS_DOOR = new THREE.Vector3(-19.1
 // paint booths beside the main lift (Dec 12, Jordan: more bays and workers in the custom shop, paint jobs go there)
 const PB_DX = 2.9, PB_Z = -3.4, PB_MAX = 2;
 const PB_PRICES = [{ c: 8000, l: 6 }, { c: 30000, l: 12 }];
+const XB_MAX = 2, XB_PRICES = [{ c: 15000, l: 8 }, { c: 45000, l: 14 }]; // more custom bays, in a wing next to Lugnut Customs
+const xbIn = (i) => new THREE.Vector3(LX(i ? -32.0 : -28.6), 0, -2.8);
 const pbIn = (i) => new THREE.Vector3(CS_IN.x + (i ? PB_DX : -PB_DX), 0, PB_Z);
 const pbSpot = (i) => new THREE.Vector3(CS_IN.x + (i ? 1.45 : -1.45), 0, i ? -3.6 : -1.3);
 // the build shop's assembly line (Dec 12, Jordan: a long building with an assembly line, and builds need a worker), in the building's own space
@@ -2865,7 +2870,8 @@ function buildTown() {
   }
   // future shops on each side of the block
   FUTURE.push(makeFutureShop('custom', LX(-20), -4.2, 9, 8, 0)); // set back from the street so it has its own customer lot
-  FUTURE.push(makeFutureShop('build', 36, -1.6, 16, 8, 0)); // long, for the assembly line (Dec 12)
+  FUTURE.push(makeFutureShop('build', 36, -1.6, 16, 8, 0));
+  buildXBays();
   storeLight(-6, 16.4, 9, -1, world, 3.3); // Bun Voyage
   storeLight(LX(-20), -0.15, 9, 1, world, 3.4); storeLight(36, 2.45, 16, 1, world, 3.4); // Custom and Build shops
   livenStreet(sideM, fenceM);
@@ -2890,13 +2896,13 @@ function livenStreet(sideM, fenceM) {
   }
   // planters with small trees along the near sidewalk
   const potM = mat('#b8743f'), leafM = [mat('#5bb35e'), mat('#46a352')], trunkM = mat('#7a4b2a');
-  [LX(-36), LX(-29), 29, 36, 43].forEach((x) => { box(1.1, 0.5, 1.1, potM, x, 0, 6.0, world, false); cyl(0.08, 0.1, 1.0, trunkM, x, 0.5, 6.0, 6); const c = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8, 0), leafM[(x / 7 | 0) & 1]); c.position.set(x, 1.9, 6.0); c.castShadow = true; world.add(c); });
+  [LX(-36), 29, 36, 43].forEach((x) => { box(1.1, 0.5, 1.1, potM, x, 0, 6.0, world, false); cyl(0.08, 0.1, 1.0, trunkM, x, 0.5, 6.0, 6); const c = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8, 0), leafM[(x / 7 | 0) & 1]); c.position.set(x, 1.9, 6.0); c.castShadow = true; world.add(c); });
   // flower boxes along the sidewalk, clear of where cars back out
   const fl = ['#ff6b8a', '#ffc533', '#ffffff', '#b07cff'];
   [LX(-34.4), 40].forEach((x) => { box(1.6, 0.45, 0.7, mat('#5a5f6b'), x, 0, 6.6, world, false); for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 0), mat(fl[k % 4])); f.position.set(x - 0.6 + k * 0.3, 0.55, 6.6 + (k % 2 ? 0.12 : -0.12)); world.add(f); } });
   // benches on the near sidewalk facing the street
   const benchM = mat('#8a5a33');
-  [[LX(-32.5), 6.0], [32.5, 6.0], [-10, 14.0]].forEach(([x, z], i) => { const back = i < 2 ? -0.22 : 0.22; box(1.5, 0.1, 0.45, benchM, x, 0.42, z, world, false); box(1.5, 0.4, 0.08, benchM, x, 0.5, z + back, world, false); [-0.65, 0.65].forEach((q) => box(0.08, 0.42, 0.4, fenceM, x + q, 0, z, world, false)); });
+  [[LX(-32.5), 6.0], [32.5, 6.0], [-10, 14.0]].forEach(([x, z], i) => { if (i === 0) return; const back = i < 2 ? -0.22 : 0.22; box(1.5, 0.1, 0.45, benchM, x, 0.42, z, world, false); box(1.5, 0.4, 0.08, benchM, x, 0.5, z + back, world, false); [-0.65, 0.65].forEach((q) => box(0.08, 0.42, 0.4, fenceM, x + q, 0, z, world, false)); });
   // bus stop on the far sidewalk
   { const x = -13.5, z = 14.2, glass = mat('#cfe8ff', { roughness: 0.1, transparent: true, opacity: 0.55 });
     [-1.4, 1.4].forEach((q) => box(0.08, 2.3, 0.08, poleM, x + q, 0, z - 0.5, world, false));
@@ -7908,7 +7914,7 @@ function leaveCustoms(c) {
 }
 function tapOrderCar() {
   if (!S.order) return; AU.click();
-  if (S.cs && S.cs.job) { const j = S.cs.job, left = j.end - now();
+  if (S.cs && S.cs.job && (S.order.cv || xbFree() < 0)) { const j = S.cs.job, left = j.end - now();
     modal(`<h3>${esc(S.order.who)} is waiting</h3><p>Your custom shop is ${left > 0 ? `building ${esc(j.who)}'s ${carNameFor(j.model)}. It's ready in ${fmtT(left / 1000)}` : `done with ${esc(j.who)}'s ${carNameFor(j.model)}. Hand it over to make room`}. ${esc(S.order.who)} will wait until the shop is free.</p><div class="acts">${left > 0 ? '' : '<button class="btn gold" data-act="csCollect">Collect</button>'}<button class="btn ${left > 0 ? '' : 'ghost'}" data-act="closeModal">OK</button></div>`); return; }
   if (S.order.cv) { const x = S.cv.list.find((q) => q.code === S.order.cv); if (!x || !cvLive(x)) { S.order = null; S.orderNext = now() + 60000; syncOrderCar(); return; } ACTS.cvBuild(S.order.cv); return; }
   ACTS.orderOpen();
@@ -7993,10 +7999,17 @@ function orderScore(o, d) {
 ACTS.orderDeliver = () => {
   if (orderCtx) { cvDeliverCustom(); return; }
   if (!S.order || !orderDraft) return;
-  if (S.cs.job) { toast('The custom shop is busy. Collect the car inside first.', 'bad'); AU.error(); return; }
-  const o = S.order; S.order = null; S.orderNext = now() + 150000;
+  const xi = S.cs.job ? xbFree() : -1;
+  if (S.cs.job && xi < 0) { toast('Every custom bay is busy. Collect a finished car first.', 'bad'); AU.error(); return; }
+  const o = S.order; S.order = null; S.orderNext = now() + (xbList().length ? 80000 : 150000);
   closeSheet();
   const car = orderCar; orderCar = null; if (orderWait) { disposeCar(orderWait); orderWait = null; } syncOrderCar();
+  if (xi >= 0) { // the main bay is busy: this one goes to a free bay in the wing
+    if (car) disposeCar(car);
+    const secs = xbStart(xi, { k: o.k, who: o.who, model: o.model, d: orderDraft, by: csCrew() || 'you', h: true });
+    AU.click(); toast(`${esc(o.who)}'s ${carNameFor(o.model)} is pulling into custom bay ${xi + 2}. Ready in ${fmtT(secs)}.`, 'good');
+    camFocus(xbIn(xi).clone().setZ(-1.5), innerWidth / innerHeight < 0.8 ? 2.2 : 1.9); return;
+  }
   const secs = csStart({ k: o.k, who: o.who, model: o.model, d: orderDraft, by: csCrew() || 'you', h: true, car });
   AU.click(); toast(`${csCrew() ? esc(csFirst(csCrew())) + ' is' : "You're"} building ${esc(o.who)}'s ${carNameFor(o.model)}. Ready in ${fmtT(secs)}.`, 'good');
 };
@@ -8053,7 +8066,7 @@ async function syncCsCar() {
 }
 function csDoorTick(dt) {
   const D = CS3D; if (!D.fresh.visible) return;
-  let near = false; for (const k in crewChars) { const c = crewChars[k]; if (c.obj.visible && Math.abs(c.obj.position.x + 20) < 2.6 && Math.abs(c.obj.position.z + 0.6) < 1.9) { near = true; break; } }
+  let near = false; for (const k in crewChars) { const c = crewChars[k]; if (c.obj.visible && Math.abs(c.obj.position.x - CS_IN.x) < 2.6 && Math.abs(c.obj.position.z + 0.6) < 1.9) { near = true; break; } }
   D.want = (S.cs && S.cs.job) || D.moving > 0 || near ? 1 : 0;
   if (Math.abs(D.open - D.want) > 0.001) D.open += Math.sign(D.want - D.open) * Math.min(Math.abs(D.want - D.open), dt * 0.9);
   const pnl = D.door.userData.panel, k = 1 - D.open; pnl.scale.y = Math.max(0.03, k); pnl.visible = k > 0.03;
@@ -8077,7 +8090,7 @@ function csWorkTick() {
   const face = Math.atan2(CS_IN.x - ch.obj.position.x, CS_IN.z - ch.obj.position.z); ch.obj.rotation.y = lerpAngle(ch.obj.rotation.y, face, 0.15);
 }
 function csTick() {
-  if (!CS3D || !S.cs || S.level < ORDER_LEVEL || NET.visit) { if (CS3D) CS3D.L.show = false; pbHide(); return; }
+  if (!CS3D || !S.cs || S.level < ORDER_LEVEL || NET.visit) { if (CS3D) CS3D.L.show = false; pbHide(); xbTick(); return; }
   const t = now(), j = S.cs.job, jj0 = j;
   // a convoy car whose convoy ended drives off; other cars wait for you to pick the look
   if (!j && S.order && S.order.cv && !orderCar && !orderCtx) { const x = S.cv.list.find((q) => q.code === S.order.cv); if (!x || !cvLive(x)) { S.order = null; S.orderNext = t + 60000; syncOrderCar(); } }
@@ -8088,7 +8101,7 @@ function csTick() {
   if (!jj && S.order && orderWait && orderLabel && orderLabel.show) syncOrderCar();
   CS3D.L.set(!jj ? '' : t >= jj.end ? `<div class="bubble cash">${ICON.coin}<b>$${fmt(csPay(jj))}</b></div>` : `<div class="sign sm">Building · ${fmtT((jj.end - t) / 1000)}</div>`);
   CS3D.L.show = !!jj && camState.scene === 'shop';
-  pbTick();
+  pbTick(); xbTick();
 }
 function csPay(j) {
   if (j.cv) return j.sc >= 60 ? Math.round(orderPay(j.sc) * 0.4 / 10) * 10 : 0;
@@ -8096,13 +8109,17 @@ function csPay(j) {
 }
 function tapCustomsTag() { AU.click(); if (S.cs.job && now() >= S.cs.job.end) ACTS.csCollect(); else csinEnter(); }
 ACTS.csCollect = () => {
-  const j = S.cs.job; if (!j || now() < j.end) return; const o = ORDERS[j.k];
-  const score = j.sc, by = j.by && j.by !== 'you' && crewDef(j.by) ? j.by : null;
-  let pay = csPay(j), counts = false, x = null;
-  if (j.cv) { x = S.cv.list.find((q) => q.code === j.cv); counts = score >= 60 && !!x && cvLive(x); if (!counts) pay = 0; }
+  const j = S.cs.job; if (!j || now() < j.end) return;
   S.cs.job = null;
   const car = CS3D && CS3D.car; if (CS3D) { CS3D.car = null; CS3D.carKey = ''; }
   if (car) { styleCar(car, j.d); CS3D.moving++; setTimeout(() => { leaveCustoms(car); setTimeout(() => { CS3D.moving = Math.max(0, CS3D.moving - 1); }, 2600); }, 400); }
+  csReward(j);
+};
+function csReward(j) {
+  const o = ORDERS[j.k];
+  const score = j.sc, by = j.by && j.by !== 'you' && crewDef(j.by) ? j.by : null;
+  let pay = csPay(j), counts = false, x = null;
+  if (j.cv) { x = S.cv.list.find((q) => q.code === j.cv); counts = score >= 60 && !!x && cvLive(x); if (!counts) pay = 0; }
   closeModal();
   if (pay) addCoins(pay, { x: innerWidth / 2, y: innerHeight * 0.45 });
   if (by) { wCarAdd(by, 'c'); wCarAdd(by, 'm', pay); }
@@ -8114,7 +8131,7 @@ ACTS.csCollect = () => {
   if (j.cv) modal(`<h3>${counts ? `Counts! ${cvTotal(x)} / ${t.goal}` : 'Not close enough'}</h3><p>Match ${score}%. ${builder} ${counts ? `${esc(t.who)} took it and paid $${fmt(pay)}.` : `It needs 60% or better to count. Their note: "${esc(o.text)}"`}</p><div class="acts"><button class="btn" data-act="closeModal">Done</button></div>`);
   else modal(`<div style="text-align:center">${orderFace(score)}</div><h3>${esc(j.who)}: "${say}"</h3><p>Match ${score}%. ${builder} They paid $${fmt(pay)}.</p><div class="acts"><button class="btn" data-act="closeModal">${score >= 60 ? 'Nice' : 'OK'}</button></div>`);
   saveSoon();
-};
+}
 function customsModal() {
   if (S.level < ORDER_LEVEL) return;
   const j = S.cs.job, w = csCrew(), t = now();
@@ -8130,8 +8147,120 @@ function customsModal() {
   ${st}
   <div class="sec">Shop worker</div><p class="note">${w ? `${esc(csFirst(w))} builds` : 'A worker here builds'} the looks you pick and skips bay jobs. Better Style and Speed build faster.</p>
   <div class="seat">${chips}<button class="chip ${w ? '' : 'on'}" data-act="csSet" data-a="|shop">Nobody</button></div>
+  ${xbSection()}
   ${pbSection()}
   <div class="acts"><button class="btn" data-act="closeModal">Done</button></div>`);
+}
+/* ---- extra custom bays (Dec 13): a wing next to Lugnut Customs with up to two more lifts, so more custom orders build at once */
+const XB3D = { g: null, hb: null, lanes: [], cars: [null, null], keys: ['', ''], loading: ['', ''], moving: [0, 0], look: ['', ''], L: [] };
+const xbList = () => (S && S.cs && Array.isArray(S.cs.xb) ? S.cs.xb : []);
+const xbFree = () => xbList().findIndex((b) => !b.job);
+function csJobClean(j) {
+  const ok = j && typeof j === 'object' && Number.isInteger(j.k) && j.k >= 0 && j.k < ORDERS.length && Number.isFinite(j.end) && j.d && typeof j.d === 'object';
+  if (!ok) return null;
+  return { k: j.k, who: String(j.who || ORDERS[j.k].who).slice(0, 30), model: ORDERS[j.k].model, cv: '', d: { paint: String(j.d.paint || '#9aa3ad').slice(0, 9), finish: String(j.d.finish || 'gloss').slice(0, 12), rims: String(j.d.rims || 'stock').slice(0, 12), spoiler: String(j.d.spoiler || 'none').slice(0, 12), ride: String(j.d.ride || 'stock').slice(0, 12) }, sc: clamp(Math.round(Number(j.sc) || 0), 0, 100), by: typeof j.by === 'string' ? j.by.slice(0, 30) : 'you', st: Number(j.st) || 0, end: j.end, told: !!j.told, h: !!j.h };
+}
+function buildXBays() {
+  const g = new THREE.Group(); world.add(g); g.visible = false; XB3D.g = g; XB3D.lanes = [];
+  const cx = LX(-30.3), cz = -4.2, w = 8.0, d = 8.0, H = 3.6, zb = cz - d / 2, zf = cz + d / 2;
+  const wallM = mat('#f4f1e8', { roughness: 0.8 }), brandM = mat('#7c3aed', { roughness: 0.5 }), dark = mat('#2b3240', { roughness: 0.7 }), padM = mat('#cbb8f5', { roughness: 0.7 }), yel = mat('#ffc533');
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.3, d - 0.3), new THREE.MeshStandardMaterial({ map: TEX.concrete, color: '#e2dcf0', roughness: 0.6 })); fl.rotation.x = -Math.PI / 2; fl.position.set(cx, 0.025, cz); fl.receiveShadow = true; g.add(fl);
+  box(w, H, 0.3, wallM, cx, 0, zb + 0.15, g); box(w + 0.06, 0.32, 0.36, brandM, cx, H - 0.32, zb + 0.15, g, false);
+  for (const sx of [cx - w / 2 + 0.15, cx + w / 2 - 0.15]) { box(0.3, 1.05, d, wallM, sx, 0, cz, g); box(0.36, 0.12, d + 0.04, brandM, sx, 1.05, cz, g, false); }
+  for (const px of [cx - w / 2 + 0.2, cx, cx + w / 2 - 0.2]) box(0.34, H, 0.34, dark, px, 0, zf - 0.2, g);
+  box(w, 0.5, 0.3, dark, cx, H - 0.5, zf - 0.2, g, false);
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.7), new THREE.MeshStandardMaterial({ map: signTex('CUSTOM BAYS', '#7c3aed', '#ffffff', 1024, 160), roughness: 0.6 })); sg.position.set(cx, H + 0.3, zf - 0.03); g.add(sg); box(4.7, 0.8, 0.08, dark, cx, H - 0.1, zf - 0.1, g, false);
+  const lampM = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#f1e6ff', emissiveIntensity: 1.2 });
+  for (let i = 0; i < XB_MAX; i++) {
+    const lg = new THREE.Group(); g.add(lg); lg.visible = false; XB3D.lanes.push(lg);
+    const x = xbIn(i).x;
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 5.6), new THREE.MeshStandardMaterial({ color: '#d9ccf7', roughness: 0.7 })); pad.rotation.x = -Math.PI / 2; pad.position.set(x, 0.03, -2.7); pad.receiveShadow = true; lg.add(pad);
+    for (const ex of [-1.35, 1.35]) box(0.08, 0.02, 5.6, brandM, x + ex, 0.03, -2.7, lg, false);
+    for (const ex of [-1.3, 1.3]) { box(0.22, 1.6, 0.22, dark, x + ex, 0, -2.8, lg); box(0.5, 0.08, 0.16, yel, x + ex * 0.8, 0.12, -2.8, lg, false); }
+    box(0.12, 0.08, 3.6, lampM, x, 3.15, -3.0, lg, false); for (const hz of [-4.6, -1.4]) box(0.03, 0.45, 0.03, dark, x, 3.2, hz, lg, false);
+    const nm = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.48), new THREE.MeshStandardMaterial({ map: signTex(`BAY ${i + 2}`, '#1f2633', '#ffc533', 512, 160), roughness: 0.6 })); nm.position.set(x, 2.3, zb + 0.31); lg.add(nm);
+    cyl(0.18, 0.18, 0.7, mat('#9aa3ad', { metalness: 0.5, roughness: 0.4 }), x + (i ? -1.0 : 1.0), 0, zb + 0.6, 12, lg);
+    const L = makeLabel('cashtag', () => xbTap(i)); L.pos.set(x, 3.3, -0.3); L.show = false; XB3D.L.push(L);
+  }
+  XB3D.hb = hitbox(w, 3.6, d, new THREE.Vector3(cx, 0, cz), { type: 'xbays' }); XB3D.hb.userData.off = true;
+}
+function xbTap(i) { AU.click(); const q = xbList()[i] && xbList()[i].job; if (q && now() >= q.end) ACTS.xbCollect(i); else customsModal(); }
+function xbStart(i, src) {
+  const b = S.cs.xb[i], o = ORDERS[src.k], by = src.by || 'you', secs = Math.max(30, Math.round(csSecs(src.d, by) * 1.1)), t = now();
+  b.job = { k: src.k, who: src.who, model: src.model, cv: '', d: { ...src.d }, sc: orderScore(o, src.d), by, h: !!src.h, st: t, end: t + secs * 1000, told: false, fresh: true };
+  saveSoon(); return secs;
+}
+function xbLook(j, t) { // the look goes on step by step, like in the main bay
+  const f = (t - j.st) / Math.max(1, j.end - j.st);
+  return { paint: f > 0.25 ? j.d.paint : CS_BASE, finish: f > 0.4 ? j.d.finish : 'gloss', rims: f > 0.55 ? j.d.rims : 'stock', spoiler: f > 0.7 ? j.d.spoiler : 'none', ride: f > 0.85 ? j.d.ride : 'stock' };
+}
+async function xbSyncCar(i) {
+  const j = xbList()[i] && xbList()[i].job;
+  if (!j && XB3D.cars[i] && !XB3D.moving[i]) { disposeCar(XB3D.cars[i]); XB3D.cars[i] = null; XB3D.keys[i] = ''; }
+  if (!j || XB3D.cars[i]) return;
+  const key = j.st + ''; if (XB3D.loading[i] === key) return; XB3D.loading[i] = key;
+  try { await need(['car:' + j.model]); } catch (e) { XB3D.loading[i] = ''; return; }
+  XB3D.loading[i] = '';
+  const jj = xbList()[i] && xbList()[i].job; if (!jj || jj.st + '' !== key || XB3D.cars[i]) return;
+  const t = now(), look = t >= jj.end ? jj.d : xbLook(jj, t), car = makeCar(jj.model, look); world.add(car.root);
+  XB3D.cars[i] = car; XB3D.keys[i] = key; XB3D.look[i] = JSON.stringify(look);
+  const at = xbIn(i);
+  if (jj.fresh && GFX.booted) { // drives in off the street
+    delete jj.fresh; const from = new THREE.Vector3(-50, 0, 8.75); car.root.position.copy(from); XB3D.moving[i]++;
+    driveAlong(car.root, [from, new THREE.Vector3(at.x - 4.5, 0, 8.75), new THREE.Vector3(at.x - 0.6, 0, 7.0), new THREE.Vector3(at.x, 0, 5.2), new THREE.Vector3(at.x, 0, 1.0), at.clone()], { speed: 9, car, face: true, onDone: () => { XB3D.moving[i] = Math.max(0, XB3D.moving[i] - 1); car.root.rotation.y = Math.PI; } });
+  } else { delete jj.fresh; car.root.position.copy(at); car.root.rotation.y = Math.PI; }
+}
+function xbTick() {
+  if (!XB3D.g) return;
+  const L = xbList(), on = !!(S && S.cs && S.level >= ORDER_LEVEL && !NET.visit && L.length);
+  XB3D.g.visible = on; if (XB3D.hb) XB3D.hb.userData.off = !on;
+  XB3D.lanes.forEach((lg, i) => { lg.visible = on && i < L.length; });
+  const t = now(), scn = camState.scene === 'shop' && !RACE.active;
+  for (let i = 0; i < XB_MAX; i++) {
+    const b = L[i], j = on && b ? b.job : null, car = XB3D.cars[i], lab = XB3D.L[i];
+    if (!on) { if (car) car.root.visible = false; if (lab) lab.show = false; continue; }
+    if (car) car.root.visible = true;
+    if (j && !car) xbSyncCar(i);
+    if (!j && car && !XB3D.moving[i]) xbSyncCar(i);
+    if (j && car && !XB3D.moving[i] && t < j.end) {
+      const look = xbLook(j, t), key = JSON.stringify(look);
+      if (key !== XB3D.look[i]) { XB3D.look[i] = key; styleCar(car, look); if (scn && GFX.booted) AU.ratchet(2); }
+      if (scn && Math.random() < 0.15) emit(car.root.position.clone().add(new THREE.Vector3(rand(-0.9, 0.9), rand(0.4, 1.3), rand(-1.6, 1.6))), 'mist', j.d.paint);
+    }
+    if (j && t >= j.end && !j.told) { j.told = true; if (car) { styleCar(car, j.d); XB3D.look[i] = JSON.stringify(j.d); } if (GFX.booted && !RACE.active) toast(`${esc(j.who)}'s ${carNameFor(j.model)} is done in custom bay ${i + 2}. Tap the cash.`, 'good'); saveSoon(); }
+    if (lab) { lab.set(!j ? '' : t >= j.end ? `<div class="bubble cash">${ICON.coin}<b>$${fmt(csPay(j))}</b></div>` : `<div class="sign sm">Bay ${i + 2} · ${fmtT((j.end - t) / 1000)}</div>`); lab.show = !!j && scn && !!car && !XB3D.moving[i]; }
+  }
+}
+ACTS.xbCollect = (i) => {
+  i = +i; const b = xbList()[i], j = b && b.job; if (!j || now() < j.end) return;
+  b.job = null;
+  const car = XB3D.cars[i]; XB3D.cars[i] = null; XB3D.keys[i] = '';
+  if (car) { styleCar(car, j.d); XB3D.moving[i]++; setTimeout(() => { leaveCustoms(car); setTimeout(() => { XB3D.moving[i] = Math.max(0, XB3D.moving[i] - 1); }, 2600); }, 400); }
+  if (S.order && S.orderNext > now() + 60000) S.orderNext = now() + 60000;
+  csReward(j);
+};
+ACTS.xbBuy = () => {
+  const n = xbList().length, p = XB_PRICES[n]; if (!p || n >= XB_MAX) return;
+  if (S.level < p.l) { toast(`Custom bay ${n + 2} unlocks at level ${p.l}`, 'bad'); AU.error(); return; }
+  if (!spend(p.c)) return;
+  S.cs.xb.push({ job: null }); xbTick(); AU.levelUp(); confetti(30); closeModal();
+  if (!S.order && (S.orderNext || 0) > now() + 45000) S.orderNext = now() + 45000;
+  camFocus(xbIn(n).clone().setZ(-1.5), innerWidth / innerHeight < 0.8 ? 2.2 : 1.9);
+  toast(`Custom bay ${n + 2} is built! Now ${n + 2} custom orders can build at the same time.`, 'good'); saveSoon();
+};
+function xbSection() {
+  const t = now(), L = xbList(), who = csCrew() ? esc(csFirst(csCrew())) : 'You';
+  const rows = L.map((b, i) => {
+    const j = b.job;
+    if (j && t >= j.end) return `<div class="row sel"><span class="ic">${ICON.coin}</span><span class="mid"><b>Bay ${i + 2}: ${esc(j.who)}'s ${carNameFor(j.model)} is done</b><small>Match ${j.sc}% · $${fmt(csPay(j))}</small></span><span class="end"><button class="btn sm gold" data-act="xbCollect" data-a="${i}">Collect</button></span></div>`;
+    if (j) { const pc = clamp(Math.round((t - j.st) / Math.max(1, j.end - j.st) * 100), 0, 100);
+      return `<div class="row"><span class="ic">${ICON.person}</span><span class="mid"><b>Bay ${i + 2}: building ${esc(j.who)}'s ${carNameFor(j.model)}</b><small>Ready in ${fmtT((j.end - t) / 1000)}</small><span class="bar" style="display:block;height:6px;border-radius:3px;background:#e6e8ee;margin-top:6px;overflow:hidden"><i style="display:block;height:100%;width:${pc}%;background:#7c3aed"></i></span></span></div>`; }
+    const can = S.order && !S.order.cv && S.cs.job;
+    return `<div class="row"><span class="ic">${ICON.person}</span><span class="mid"><b>Bay ${i + 2}: empty</b><small>${can ? `${esc(S.order.who)} can go in here.` : 'Your next custom order can go in here.'}</small></span>${can ? '<span class="end"><button class="btn sm" data-act="csDesign">Build it</button></span>' : ''}</div>`;
+  }).join('');
+  const nx = XB_PRICES[L.length];
+  const buy = !nx ? '' : S.level < nx.l ? `<p class="note">Custom bay ${L.length + 2} unlocks at level ${nx.l} for $${fmt(nx.c)}.</p>` : `<button class="btn wide" data-act="xbBuy">Build custom bay ${L.length + 2} · $${fmt(nx.c)}</button>`;
+  return `<div class="sec">Custom bays</div><p class="note">More bays build more custom orders at the same time. ${who} ${csCrew() ? 'runs' : 'run'} every bay.</p>${rows}${buy}`;
 }
 /* ---- paint booths: each one has its own worker, and Paint Touch-up customers drive straight in to it instead of waiting for a bay */
 const PB3D = [];
@@ -9394,6 +9523,7 @@ function tapAt(x, y) {
   const d = hits[0].object.userData.pick;
   if (d.type === 'bay') tapBay(d.i);
   else if (d.type === 'slot') tapSlot(d.i);
+  else if (d.type === 'xbays') { AU.click(); customsModal(); }
   else if (d.type === 'frontpad') { if (FPAD.uid != null && S.cars.some((c) => c.uid === FPAD.uid)) { AU.click(); openCars(FPAD.uid); } }
   else if (d.type === 'podium') { if (PODIUM.uid != null && S.cars.some((c) => c.uid === PODIUM.uid)) { AU.click(); openCars(PODIUM.uid); } }
   else if (d.type === 'lot') { const c = S.cars[d.i]; if (c) { AU.click(); openCars(c.uid); } }
@@ -11645,7 +11775,7 @@ function frame() {
 /* ------------------------------------------------------------------ boot */
 async function boot() {
   load();
-  BAY_SLOTS = shopBays(S.shop); XOFF = (BAY_SLOTS - 6) * 3.05; // a bigger shop for each prestige: set before the world is built
+  BAY_SLOTS = shopBays(S.shop); XOFF = (BAY_SLOTS - 6) * 3.05; CS_IN.x = -20 - XOFF; CS_DOOR.x = -19.1 - XOFF; ORDER_SPOT.x = -16.8 - XOFF; // a bigger shop for each prestige: set before the world is built
   if (XOFF) { SHOP_X0 -= XOFF; for (const v of [CS_IN, CS_DOOR, ORDER_SPOT, LOAF_SPOT]) v.x -= XOFF; SCENES.shop.x0 -= XOFF; }
   // offline catch-up: drop curbs that expired, bays/decor/trips are timestamp based
   const away = now() - (S.lastSeen || now());
@@ -11728,6 +11858,7 @@ function alertList() {
   (S.trips || []).forEach((tr) => { const d = tripDef(tr.id), c = S.cars.find((x) => x.uid === tr.car), cd = c && carDef(c.id); add(tr.end, 'trip' + tr.start, 'Road trip done', `${cd ? 'Your ' + cd.name : 'Your car'} is back from ${d ? d.name : 'its trip'}. Your pay is waiting.`); });
   (S.bays || []).forEach((b, i) => { const j = b.job; if (!j || !Number.isFinite(j.end)) return; const jd = jobById(j.id); add(j.end, 'bay' + i + ':' + j.start, `Bay ${i + 1} is done`, `${jd ? jd.name : 'The job'} is finished. Come collect the cash.`); });
   if (S.cs && S.cs.job && Number.isFinite(S.cs.job.end)) add(S.cs.job.end, 'cs' + S.cs.job.st, 'Custom order done', `${S.cs.job.who || 'Your customer'}'s car is ready at the Custom shop.`);
+  (S.cs && Array.isArray(S.cs.xb) ? S.cs.xb : []).forEach((b, i) => { const q = b.job; if (q && Number.isFinite(q.end)) add(q.end, 'xb' + i + ':' + q.st, 'Custom order done', `${q.who || 'Your customer'}'s car is ready in custom bay ${i + 2}.`); });
   if (S.build && S.build.job && Number.isFinite(S.build.job.end)) add(S.build.job.end, 'bld' + S.build.job.st, 'Build finished', 'Your new build is ready in the Build shop.');
   return out.sort((a, b) => a.t - b.t).slice(0, 25);
 }
@@ -11880,6 +12011,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261218w', name: 'Custom Bays', d: 'Dec 13', items: ['Lugnut Customs can build more than one custom order at a time. Build Custom Bay 2 (level 8) and Custom Bay 3 (level 14) from the Customs menu.', 'The new bays sit in a purple wing next to the shop. When the main bay is busy, the next customer pulls into a free bay, and you can watch the look go on step by step.', 'Tap the cash over a bay to hand the car back. Your Customs worker runs every bay.', 'Fixed: after moving to a bigger shop, cars in Customs now sit inside the building.'] },
   { v: '20261218v', name: 'Parking Garage', d: 'Dec 13', items: ['The waiting area now grows into a real parking garage: a lot with a P sign, then a parking deck, then a parking garage with a stair tower, then the full Drive-In Garage.', 'Each level has concrete walls with an orange stripe, P1 to P4 signs, wheel stops, lights under the decks and a tall blue PARKING sign out front.', 'The car elevator out front got striped posts. Your upgrades and waiting cars stay as they were.'] },
   { v: '20261218u', name: 'Cleaner Menu', d: 'Dec 13', items: ['The Menu is shorter: your shop music up top, then Settings, Save backup, How to play and Updates.', 'Sound, voices, detail, robberies, snow, sound effects, your name and Start over now sit under Settings.', 'Save backup is back in the Menu, so your backup code is one tap away.', 'Phone alerts are coming: there is a switch under Settings, and it starts working once the alert sender is set up.'] },
   { v: '20261218t', name: 'Favorite Pad', d: 'Dec 13', items: ['A turntable out front, at the shop\'s left corner by the Customs building, shows off your favorite car. It sits empty while that car is out on a trip.', 'Pick the car in My Cars with Make favorite. You no longer need a Showroom for that. Tap the pad to open the car.', 'Friends who visit your shop see your favorite car spinning out front too.'] },
