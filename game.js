@@ -12,9 +12,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218t';
-import * as RP from './race.js?v=20261218t';
-import { US_STATES } from './usmap.js?v=20261218t';
+} from './data.js?v=20261218u';
+import * as RP from './race.js?v=20261218u';
+import { US_STATES } from './usmap.js?v=20261218u';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -9065,15 +9065,31 @@ bindActions($('#visitBar'));
 $('#goalBtn').onclick = () => { AU.init(); AU.click(); openGoals(); };
 
 /* ------------------------------------------------------------------ menu / modals */
-$('#menuBtn').onclick = () => {
-  AU.init(); AU.click();
+/* the Menu (Dec 13, Jordan: "The main menu is cluttered again clean it up"): music, then four big buttons.
+   Every on/off switch, sound effects, your name and Start over live one tap in, under Settings. */
+let MENU_PAGE = 'main';
+function menuMain() {
+  MENU_PAGE = 'main';
   modal(`<h3>Lugnut Lane</h3><p>Level ${S.level} · ${S.stats.jobs} jobs done · $${fmt(S.stats.earned)} earned${S.minis ? ` · ${S.minis} mini car${S.minis === 1 ? '' : 's'} found` : ''}</p>
-  <div class="acts menuSw"><button class="btn ghost sm" data-act="toggleMute">Sound ${S.muted ? 'off' : 'on'}</button><button class="btn ghost sm" data-act="toggleVoice">Voices ${S.voice === false ? 'off' : 'on'}</button><button class="btn ghost sm" data-act="gfx">${GFX.level === 'low' ? 'Detail low' : 'Detail high'}</button><button class="btn ghost sm" data-act="robTog">Robberies ${robState().on ? 'on' : 'off'}</button></div>
-  <label class="musicSl">🎵 Shop music<input type="range" min="0" max="100" step="5" value="${Math.round(MUSIC.level() * 100)}" data-music><small>${MUSIC.level() ? Math.round(MUSIC.level() * 100) + '%' : 'Off'}</small></label>
+  <div class="menuBox"><div class="menuLbl">🎵 Shop music</div>
   <div class="songPick">${SONG_IDS.map((id) => `<button class="btn sm ${S.song === id ? '' : 'ghost'}" data-act="pickSong" data-a="${id}">${{ chill: '😎', sad: '🌧️', xmas: '🎄' }[id]} ${SONGS[id].name}</button>`).join('')}</div>
+  <label class="musicSl">Volume<input type="range" min="0" max="100" step="5" value="${Math.round(MUSIC.level() * 100)}" data-music><small>${MUSIC.level() ? Math.round(MUSIC.level() * 100) + '%' : 'Off'}</small></label></div>
+  <div class="menuGrid"><button class="btn ghost" data-act="menuSettings">⚙️ Settings</button><button class="btn ghost" data-act="backup">💾 Save backup</button><button class="btn ghost" data-act="howTo">❓ How to play</button><button class="btn ghost" data-act="wnAll">📰 Updates</button></div>
+  <div class="acts"><button class="btn wide" data-act="closeModal">Done</button></div>`);
+}
+function menuSettings() {
+  MENU_PAGE = 'settings';
+  const row = (ic, name, act, on, onTxt = 'On', offTxt = 'Off') => `<div class="setRow"><b>${ic} ${name}</b><button class="btn sm ${on ? '' : 'ghost'}" data-act="${act}">${on ? onTxt : offTxt}</button></div>`;
+  modal(`<h3>Settings</h3>
+  <div class="setList">${row('🔈', 'Sound', 'toggleMute', !S.muted)}${row('🗣️', 'Voices', 'toggleVoice', S.voice !== false)}${row('🔔', 'Phone alerts', 'toggleAlerts', alertsOn())}${row('✨', 'Detail', 'gfx', GFX.level !== 'low', 'High', 'Low')}${row('🚨', 'Robberies', 'robTog', robState().on)}${SNOW.season ? row('❄️', 'Snow', 'snow', SNOW.pref === 'on') : ''}</div>
   <label class="musicSl">🔊 Sound effects<input type="range" min="0" max="100" step="5" value="${Math.round((Number.isFinite(S.sfx) ? S.sfx : 1) * 100)}" data-sfx><small>${S.sfx === 0 ? 'Off' : Math.round((Number.isFinite(S.sfx) ? S.sfx : 1) * 100) + '%'}</small></label>
-  <div class="acts" style="flex-direction:column"><button class="btn ghost wide" data-act="howTo">How to play</button><button class="btn ghost wide" data-act="wnAll">Update history</button>${window.LUGNUT_NET ? `<button class="btn ghost wide" data-act="myName">My name for friends</button>` : ''}<button class="btn red wide" data-act="resetAsk">Start over</button><button class="btn wide" data-act="closeModal">Done</button></div>`);
-};
+  <div class="acts" style="flex-direction:column">${window.LUGNUT_NET ? `<button class="btn ghost wide" data-act="myName">My name for friends</button>` : ''}<button class="btn red wide" data-act="resetAsk">Start over</button></div>
+  <div class="acts"><button class="btn ghost" data-act="menuBack">Back</button><button class="btn" data-act="closeModal">Done</button></div>`);
+}
+function menuRefresh() { if (MENU_PAGE === 'settings') menuSettings(); else menuMain(); }
+ACTS.menuSettings = () => { AU.click(); menuSettings(); };
+ACTS.menuBack = () => { AU.click(); menuMain(); };
+$('#menuBtn').onclick = () => { AU.init(); AU.click(); menuMain(); };
 $('#lvl').onclick = () => { if (adminTap()) return; AU.init(); AU.click(); const need = xpNeed(S.level); const next = unlocksAt(S.level + 1); modal(`<div class="burst">${S.level}</div><h3>Level ${S.level}</h3><p>${S.level >= MAX_LEVEL ? 'Max level. Legend status.' : `${fmt(need - S.xp)} XP to level ${S.level + 1}`}</p>${next.length ? `<p>Next level unlocks:</p><ul>${next.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="acts"><button class="btn ghost" data-act="openPrestige">${S.moves ? `Prestige ${S.moves}` : 'Prestige'}</button><button class="btn" data-act="closeModal">Got it</button></div>`); };
 
 ACTS.myName = () => { closeModal(); if (window.LUGNUT_NET) window.LUGNUT_NET.askName(true); };
@@ -9094,10 +9110,10 @@ ACTS.loadSave = () => {
     location.reload();
   } catch (e) { toast("That code didn't work", 'bad'); AU.error(); }
 };
-ACTS.gfx = () => { const lv = GFX.level === 'low' ? 'high' : 'low'; GFX.pref = lv; try { localStorage.setItem('lugnut-gfx', lv); } catch (e) { /* */ } setGfx(lv); AU.click(); $('#menuBtn').click(); };
-ACTS.toggleVoice = () => { S.voice = S.voice === false; if (!S.voice) { try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* none */ } } AU.click(); saveSoon(); $('#menuBtn').click(); };
-ACTS.pickSong = (id) => { if (!SONG_IDS.includes(id)) return; S.song = id; if (!S.music) S.music = 0.5; AU.init(); MUSIC.start(); saveSoon(); toast(`Now playing: ${SONGS[id].name}`); $('#menuBtn').click(); };
-ACTS.toggleMute = () => { S.muted = !S.muted; AU.setMuted(S.muted); saveSoon(); $('#menuBtn').click(); };
+ACTS.gfx = () => { const lv = GFX.level === 'low' ? 'high' : 'low'; GFX.pref = lv; try { localStorage.setItem('lugnut-gfx', lv); } catch (e) { /* */ } setGfx(lv); AU.click(); menuRefresh(); };
+ACTS.toggleVoice = () => { S.voice = S.voice === false; if (!S.voice) { try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* none */ } } AU.click(); saveSoon(); menuRefresh(); };
+ACTS.pickSong = (id) => { if (!SONG_IDS.includes(id)) return; S.song = id; if (!S.music) S.music = 0.5; AU.init(); MUSIC.start(); saveSoon(); toast(`Now playing: ${SONGS[id].name}`); menuMain(); };
+ACTS.toggleMute = () => { S.muted = !S.muted; AU.setMuted(S.muted); saveSoon(); menuRefresh(); };
 ACTS.howTo = () => modal(`<h3>How to play</h3><ul>
 <li>Tap a bay or a waiting customer to start a job. Tap the cash by the bay when it's done.</li>
 <li>Store: shop upgrades, and lounge decor that earns while you're away. Tap your gems to swap them for cash.</li>
@@ -11178,7 +11194,7 @@ function snowTick(dt) {
   }
   c.fill();
 }
-ACTS.snow = () => { SNOW.pref = SNOW.pref === 'on' ? 'off' : 'on'; try { localStorage.setItem('lugnut-snow', SNOW.pref); } catch (e) { /* */ } AU.click(); $('#menuBtn').click(); };
+ACTS.snow = () => { SNOW.pref = SNOW.pref === 'on' ? 'off' : 'on'; try { localStorage.setItem('lugnut-snow', SNOW.pref); } catch (e) { /* */ } AU.click(); menuRefresh(); };
 /* ------------------------------------------------------------------ Santa's sleigh (Dec 12): in the winter season Santa flies over the shop now and then and drops a present to tap */
 const SANTA = { g: null, on: false, x: 0, dropX: 0, dropped: false, gift: null, L: null, fall: null, bellT: 0 };
 const SANTA_MAX = 4; // presents a day
@@ -11255,7 +11271,7 @@ const robBounty = () => 500 + S.level * 60;
 const robLoss = () => (S.coins < 200 ? 0 : Math.min(Math.round(S.coins * rand(0.05, 0.1)), 2000 + S.level * 400));
 ACTS.robTog = () => {
   const r = robState(); r.on = !r.on; if (r.on && r.next < now() + 5 * 60e3) r.next = now() + rand(8, 15) * 60e3;
-  AU.click(); saveSoon(); toast(r.on ? 'Robberies are on. Guards in Store › Upgrades stop them for a bounty.' : 'Robberies are off.', r.on ? 'bad' : 'good'); $('#menuBtn').click();
+  AU.click(); saveSoon(); toast(r.on ? 'Robberies are on. Guards in Store › Upgrades stop them for a bounty.' : 'Robberies are off.', r.on ? 'bad' : 'good'); menuRefresh();
 };
 function secTree() {
   const r = robState(), n = r.g;
@@ -11646,6 +11662,90 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('pagehide', save);
 setInterval(save, 10000);
+/* ---- phone alerts (Dec 13, Jordan: "Yes, build alerts"). Turned on per device from the Menu.
+   The phone keeps a short list of when trips, bay jobs, custom orders and builds finish in its own online folder
+   (data/users/<id>/push). A GitHub timer (.github/workflows/alerts.yml) checks every few minutes and sends a push
+   for anything that has finished. iPhone only allows this from the Home Screen copy of the game. */
+const ALERTS_LS = 'lugnut-alerts';
+const PUSHX = { sub: null, ref: null, last: '', busy: false };
+const alertsOn = () => lsGet(ALERTS_LS) === '1';
+const alertsCan = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const iosBrowser = () => (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) && !(navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+function b64Key(s) { const p = '='.repeat((4 - (s.length % 4)) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, (c) => c.charCodeAt(0)); }
+async function alertsKey() {
+  for (const u of ['vapid-public.txt?' + Date.now(), 'https://raw.githubusercontent.com/Steiner007/lugnut-lane/main/vapid-public.txt?' + Date.now()]) {
+    try { const r = await fetch(u, { cache: 'no-store' }); if (r.ok) { const k = (await r.text()).trim(); if (/^[A-Za-z0-9_-]{80,100}$/.test(k)) return k; } } catch (e) { /* try the next */ }
+  }
+  return '';
+}
+async function alertsRef() {
+  if (PUSHX.ref) return PUSHX.ref;
+  try {
+    const c = window.claude; if (!c || typeof c.use !== 'function') return null;
+    const [db, user] = await Promise.all([c.use('db'), c.use('user')]); if (!db || !user) return null;
+    const id = await withTimeout(user.id(), 10000); if (!id) return null;
+    PUSHX.ref = db.collection('data/users/' + id).doc('push'); return PUSHX.ref;
+  } catch (e) { return null; }
+}
+// what finishes in the next three days, in real time (the debug clock skew taken off)
+function alertList() {
+  const off = now() - Date.now(), t0 = Date.now() + 30000, t1 = Date.now() + 3 * 864e5, out = [];
+  const add = (end, k, title, body) => { const t = Math.round(end - off); if (t > t0 && t < t1) out.push({ t, k: String(k).slice(0, 40), title: title.slice(0, 60), body: body.slice(0, 140) }); };
+  (S.trips || []).forEach((tr) => { const d = tripDef(tr.id), c = S.cars.find((x) => x.uid === tr.car), cd = c && carDef(c.id); add(tr.end, 'trip' + tr.start, 'Road trip done', `${cd ? 'Your ' + cd.name : 'Your car'} is back from ${d ? d.name : 'its trip'}. Your pay is waiting.`); });
+  (S.bays || []).forEach((b, i) => { const j = b.job; if (!j || !Number.isFinite(j.end)) return; const jd = jobById(j.id); add(j.end, 'bay' + i + ':' + j.start, `Bay ${i + 1} is done`, `${jd ? jd.name : 'The job'} is finished. Come collect the cash.`); });
+  if (S.cs && S.cs.job && Number.isFinite(S.cs.job.end)) add(S.cs.job.end, 'cs' + S.cs.job.st, 'Custom order done', `${S.cs.job.who || 'Your customer'}'s car is ready at the Custom shop.`);
+  if (S.build && S.build.job && Number.isFinite(S.build.job.end)) add(S.build.job.end, 'bld' + S.build.job.st, 'Build finished', 'Your new build is ready in the Build shop.');
+  return out.sort((a, b) => a.t - b.t).slice(0, 25);
+}
+async function alertsSync(force) {
+  if (!alertsOn() || !PUSHX.sub || PUSHX.busy || NET.visit) return;
+  const due = alertList(), key = due.map((d) => d.k + '@' + Math.round(d.t / 30000)).join('|');
+  if (!force && key === PUSHX.last) return;
+  PUSHX.busy = true;
+  try { const ref = await alertsRef(); if (ref) { await withTimeout(ref.set({ v: 1, sub: PUSHX.sub, due, at: Date.now() }), 10000); PUSHX.last = key; } } catch (e) { /* next check tries again */ }
+  PUSHX.busy = false;
+}
+async function alertsBoot() {
+  if (!alertsOn() || !alertsCan()) return;
+  try {
+    const reg = await navigator.serviceWorker.register('sw.js');
+    const sub = await reg.pushManager.getSubscription();
+    if (!sub || Notification.permission !== 'granted') { lsSet(ALERTS_LS, '0'); return; }
+    PUSHX.sub = sub.toJSON(); alertsSync(true);
+  } catch (e) { /* leave it */ }
+}
+ACTS.toggleAlerts = () => {
+  if (alertsOn()) {
+    lsSet(ALERTS_LS, '0');
+    (async () => { try { const ref = await alertsRef(); if (ref) await ref.set({ v: 1, off: true, at: Date.now() }); const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) { /* fine */ } })();
+    PUSHX.sub = null; toast('Phone alerts off on this device'); menuRefresh(); return;
+  }
+  if (!alertsCan()) {
+    closeModal();
+    modal(iosBrowser() ? `<h3>Alerts need the Home Screen app</h3><p>On iPhone and iPad, alerts only work from the copy of Lugnut Lane on your Home Screen. Add it to your Home Screen, open it from there, then turn alerts on in the Menu.</p><div class="acts"><button class="btn" data-act="closeModal">Got it</button></div>`
+      : `<h3>Alerts aren't available here</h3><p>This browser can't show alerts while the game is closed. Chrome on Android, or the Home Screen copy on iPhone, can.</p><div class="acts"><button class="btn" data-act="closeModal">Got it</button></div>`);
+    return;
+  }
+  const ask = Notification.requestPermission(); // straight from the tap, so the phone shows its Allow prompt
+  (async () => {
+    let perm = 'default'; try { perm = await ask; } catch (e) { perm = Notification.permission; }
+    if (perm !== 'granted') { toast(perm === 'denied' ? 'Alerts are blocked for this game in your phone settings' : 'Alerts stay off'); return; }
+    const key = await alertsKey();
+    if (!key) { toast('Alerts aren\'t switched on for the game yet. Try again soon.'); return; }
+    try {
+      const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (sub) { const cur = sub.options && sub.options.applicationServerKey; let same = false; try { same = !!cur && btoa(String.fromCharCode(...new Uint8Array(cur))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') === key; } catch (e) { same = false; } if (!same) { await sub.unsubscribe(); sub = null; } }
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64Key(key) });
+      PUSHX.sub = sub.toJSON(); lsSet(ALERTS_LS, '1'); PUSHX.last = ''; await alertsSync(true);
+      toast('Phone alerts on. You\'ll hear when trips and jobs finish.', 'good'); if ($('#modal') && !$('#modal').hidden && MENU_PAGE === 'settings') menuSettings();
+    } catch (e) { toast('Couldn\'t turn alerts on here. Try again in a bit.'); }
+  })();
+};
+setInterval(() => alertsSync(false), 20000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) alertsSync(false); });
+setTimeout(alertsBoot, 4000);
+
 /* ---- Sean Hersho's secret (Dec 12, Jordan): once a day, a 1 in 10 chance his stream actually works, and then you spin his bonus wheel */
 const HW_PRIZES = [
   { id: 'c5', w: 27, label: '$5K', col: '#3fae49' },
@@ -11746,6 +11846,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261218u', name: 'Cleaner Menu', d: 'Dec 13', items: ['The Menu is shorter: your shop music up top, then Settings, Save backup, How to play and Updates.', 'Sound, voices, detail, robberies, snow, sound effects, your name and Start over now sit under Settings.', 'Save backup is back in the Menu, so your backup code is one tap away.', 'Phone alerts are coming: there is a switch under Settings, and it starts working once the alert sender is set up.'] },
   { v: '20261218t', name: 'Favorite Pad', d: 'Dec 13', items: ['A turntable out front, at the shop\'s left corner by the Customs building, shows off your favorite car. It sits empty while that car is out on a trip.', 'Pick the car in My Cars with Make favorite. You no longer need a Showroom for that. Tap the pad to open the car.', 'Friends who visit your shop see your favorite car spinning out front too.'] },
   { v: '20261218s', name: 'New Rides', d: 'Dec 13', items: ['Six new rides in the dealer: Toro Vulcano V12 (a wedge supercar), Volt Glide S (an electric sedan), Shard Pickup (a sharp steel truck), Viper Street 1000 and Mud Scrambler 250 (a street bike and a dirt bike), and Big Frank, a hot dog on wheels that pays 40% more on road trips.', 'Some customers now roll in on bikes, electric sedans and the odd hot dog. Mechanics kneel in close for bikes.'] },
   { v: '20261218r', name: 'Shop Songs', d: 'Dec 13', items: ['Two new 8-bit shop songs with heavy 808s: Rainy Garage, a slow sad one, and Snow Day, a Christmas one with sleigh bells.', 'Pick your song in the Menu, under the Shop music slider. The old song is still there as Chill Shop.'] },

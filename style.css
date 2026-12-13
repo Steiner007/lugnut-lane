@@ -785,7 +785,7 @@ body.raceBusy #nav,body.raceBusy #hud,body.raceBusy #sheet,body.raceBusy #waitBt
 .mid .tag.sk{align-self:flex-start;width:auto}
 /* sticky pop-up buttons blend into the cream card instead of a white band */
 #modal .card .acts:last-child{bottom:-14px;background:none;margin-bottom:-4px}#modal .card.scrolls .acts:last-child{background:linear-gradient(rgba(244,239,227,0),#f4efe3 10px)}
-.menuSw{flex-wrap:nowrap}.menuSw .btn{flex:1 1 0;min-width:0;padding-left:6px;padding-right:6px;font-size:12px;white-space:nowrap}
+.menuSw{flex-wrap:wrap}.menuSw .btn{flex:1 1 30%;min-width:0;padding-left:6px;padding-right:6px;font-size:12px;white-space:nowrap}
 body.toasting #hint{opacity:0;pointer-events:none}#hint{transition:opacity .2s}
 @media (max-width:374px){#tabs{gap:4px;padding-left:10px;padding-right:10px}#tabs button{padding:6px 7px;font-size:12px}}
 
@@ -1335,3 +1335,8 @@ body.visiting #inboxBtn{top:calc(var(--st) + 168px)}
 .znRes{font-size:14px}
 /* shop song picker (Dec 13) */
 .songPick{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:0 0 10px}.songPick .btn{font-size:12px;padding:6px 10px}
+
+/* menu cleanup (Dec 13) */
+.menuBox{background:rgba(31,38,51,.06);border-radius:14px;padding:8px 10px 4px;margin:8px 0}.menuLbl{font-weight:800;font-size:14px;margin:0 0 6px}.menuBox .songPick{margin-bottom:2px}.menuBox .musicSl{margin:4px 0 0}
+.menuGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 4px}.menuGrid .btn{width:100%;padding:11px 6px;font-size:14px;white-space:nowrap}
+.setList{margin:6px 0 8px}.setRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 2px;border-bottom:1.5px solid rgba(31,38,51,.08)}.setRow:last-child{border-bottom:0}.setRow b{font-size:15px}.setRow .btn{min-width:70px}

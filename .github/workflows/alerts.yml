@@ -1,0 +1,39 @@
+# Lugnut Lane phone alerts: every few minutes, send a push for trips and jobs that have finished.
+# Needs the repo secret FIREBASE_KEY (Firebase service account key). Without it the run just skips.
+name: Phone alerts
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['alerts/**', '.github/workflows/alerts.yml']
+permissions:
+  contents: write
+concurrency:
+  group: phone-alerts
+  cancel-in-progress: false
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install sender
+        run: cd alerts && npm install --no-audit --no-fund --silent firebase-admin@12.7.0 web-push@3.6.7
+      - name: Send alerts
+        env:
+          FIREBASE_KEY: ${{ secrets.FIREBASE_KEY }}
+        run: node alerts/send.mjs
+      - name: Save the public alert key for the game
+        run: |
+          if [ -f vapid-public.txt ] && [ -n "$(git status --porcelain vapid-public.txt)" ]; then
+            git config user.name "lugnut-alerts"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add vapid-public.txt
+            git commit -m "Phone alerts key"
+            git pull --rebase -q origin main && git push -q origin HEAD:main
+          fi
