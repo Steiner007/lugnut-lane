@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218l';
-import * as RP from './race.js?v=20261218l';
+} from './data.js?v=20261218m';
+import * as RP from './race.js?v=20261218m';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -9049,7 +9049,7 @@ async function startRace0(tier, opts = {}) {
   await need(['car:' + md.model, 'car:' + oppDef.model]);
   R = {
     drv, tier, phase: 'pre', t: 0, light: -1, me: makeRacer(ms.hp * myFit.mult * dMult, me.tires, me.gear, me.nitro, null, bmOf(me)), op: bl ? makeRacer(ohp * FIT[fitFor(oppDef.model, rtype)].mult, bl.tires, bl.gear, bl.nitro, bl.ai, bl.bm) : makeRacer(ohp, look ? look.tires : otires, look ? look.gear : ogear, look ? look.nitro || 0 : onitro, tier.ai), bl,
-    live: opts.live ? { ...opts.live } : null, cash: !!opts.cash && !opts.bl && !opts.live, wager: opts.opp && !opts.bl ? wagerOk(opts.wager) : 0,
+    slip: opts.live && opts.slip ? { look: opts.slip, uid: me.uid } : null, live: opts.live ? { ...opts.live } : null, cash: !!opts.cash && !opts.bl && !opts.live, wager: opts.opp && !opts.bl ? wagerOk(opts.wager) : 0,
     oppName: bl ? `#${bl.rank} ${bl.name}` : opts.opp ? opts.opp.name : pick(RIVALS), oppPi: opi, jump: false, greenAt: 0, result: null, msgT: 0,
   };
   R.me.harder = tier.harder || 1; RP.newZone(R.me); RP.newZone(R.op);
@@ -9305,7 +9305,7 @@ function updateRace(dt) {
   if (R.phase === 'run' && R.light === 3 && me.launched && me.rpm > perfectZone(me)[0] && me.g < me.ng && me.shifting <= 0) $('#rBtn').classList.add('hot'); else $('#rBtn').classList.remove('hot');
   // finish check: once both done or me done & op far
   if (R.live) {
-    if (R.phase === 'run' && me.finished) { R.live.wait = (R.live.wait || 0) + dt; if (op.finished || R.live.wait > 15 || (R.live.gone || 0) > 4) finishRace(); }
+    if (R.phase === 'run' && me.finished) { R.live.wait = (R.live.wait || 0) + dt; if (op.finished || R.live.wait > (R.slip ? 60 : 15) || (R.live.gone || 0) > 4) finishRace(); }
     else if (R.phase === 'run' && (R.t - R.greenAt > 75 || (R.live.gone || 0) > 8)) finishRace();
   } else if (R.phase === 'run' && me.finished) {
     if (me.doneAt == null) me.doneAt = R.t;
@@ -9380,6 +9380,21 @@ function zoneBar(r, z) {
   $('#zE').style.left = pct(z.elo) + '%'; $('#zE').style.width = (pct(z.ehi) - pct(z.elo)) + '%';
   $('#zN').style.left = pct(r.shifting > 0 ? lo : r.rpm) + '%';
 }
+// the car only changes hands when both games know the result; a dropped connection or someone leaving cancels it
+function slipSettle(won, lost) {
+  const sl = R.slip;
+  if (won) {
+    const d = carDef(sl.look.id); sl.res = 'won'; sl.name = d.name;
+    if (S.cars.length >= maxCars()) { const v = Math.round(d.price * 0.8); addCoins(v); sl.sold = v; }
+    else { S.cars.push({ ...sl.look, uid: S.nextUid++, slip: 'friend' }); if (!S.got.includes(d.id)) S.got.push(d.id); need(['car:' + d.model]).then(() => syncLot()); }
+  } else if (lost) {
+    const k = S.cars.findIndex((c) => c.uid === sl.uid); if (k < 0 || S.cars.length < 2) { sl.res = 'kept'; return; }
+    const c = S.cars[k]; sl.res = 'lost'; sl.name = carDef(c.id).name;
+    S.cars.splice(k, 1); if (S.activeCar === c.uid) S.activeCar = S.cars[0].uid; if (S.fav === c.uid) S.fav = null; if (typeof carSel !== 'undefined' && carSel === c.uid) carSel = S.activeCar;
+    setTimeout(() => syncLot(), 50);
+  } else sl.res = 'off';
+  saveSoon();
+}
 function finishRace(reason) {
   { const gb = $("#rGun"); if (gb) gb.hidden = true; if (R) R.gunOn = false; }
   if (R.phase === 'done') return; R.phase = 'done';
@@ -9402,6 +9417,7 @@ function finishRace(reason) {
   let frostGem = 0; if (win && t.id === 'frost' && !R.cash && S.frostDay !== todayStr()) { S.frostDay = todayStr(); frostGem = 1; } // holiday race: one gem a day
   R.reward = R.cash ? { purse, xp: win ? Math.round(t.xp * 0.25) : 0, gems: 0 } : { purse, xp: win ? t.xp : Math.round(t.xp * 0.25), gems: win ? t.gems + frostGem : 0 };
   R.reward.bet = R.wager ? (win ? R.wager : -R.wager) : 0;
+  if (R.slip && !R.slip.res) slipSettle(win && op.finished, reason === 'jump' || (me.finished && op.finished && !win));
   setTimeout(() => {
     if (!R) return;
     AU.stopEngine();
@@ -9418,7 +9434,7 @@ function finishRace(reason) {
       modal(`<h3>${reason === 'jump' ? 'Jump start!' : win ? 'Victory!' : 'Beaten'}</h3>
       <p>${reason === 'jump' ? 'You left before the green. Wait for it next time.' : R.bl ? `<span class="tline">“${esc(blTalkLine(R.bl, win ? 'lose' : 'gloat'))}” <small>${esc(R.bl.name)}</small></span>` : win ? `${esc(R.oppName)} is buying the sodas.` : (gap < 0.6 ? `${esc(R.oppName)} edged you out by ${gap.toFixed(2)}s. Tighter shifts!` : `${esc(R.oppName)} won by ${gap.toFixed(1)}s. ${t.circuit && R.cornerMiss ? 'Tap DOWNSHIFT right as you reach each corner.' : 'An engine or gearbox upgrade will help.'}`)}</p>
       ${reason === 'jump' ? '' : `<div class="res"><span>Your time</span><span>${me.et.toFixed(3)}s</span><span>Rival time</span><span>${opEt && opEt < 90 ? opEt.toFixed(3) + 's' : '—'}</span><span>Reaction</span><span>${me.react.toFixed(3)}s</span><span>Elite shifts</span><span>${perfect} / ${me.shifts.length}</span>${S.stats.half ? `<span>Best time</span><span>${S.stats.half.toFixed(3)}s${R.newBest ? ' <b class="newbest">New best!</b>' : ''}</span>` : ''}</div>${me.shifts.length ? `<div class="shiftrow">${me.shifts.map((g, i) => `<span class="sg ${g.toLowerCase()}" title="Gear ${i + 2}: ${g}">${i + 2}</span>`).join('')}</div>` : ''}`}
-      ${win ? `<div class="big">+$${fmt(purse)}</div>` : ''}${R.wager ? `<p class="note"><b>Bet ${win ? 'won' : 'lost'}: ${win ? '+' : '-'}$${fmt(R.wager)}</b></p>` : ''}
+      ${win ? `<div class="big">+$${fmt(purse)}</div>` : ''}${R.wager ? `<p class="note"><b>Bet ${win ? 'won' : 'lost'}: ${win ? '+' : '-'}$${fmt(R.wager)}</b></p>` : ''}${R.slip && R.slip.res === 'won' ? `<p class="note slipRes"><b>Pink slip won! ${R.slip.sold ? `Your lot is full, so you sold their ${esc(R.slip.name)} for $${fmt(R.slip.sold)}.` : `Their ${esc(R.slip.name)} is in your garage.`}</b></p>` : R.slip && R.slip.res === 'lost' ? `<p class="note slipRes"><b>Pink slip lost. Your ${esc(R.slip.name)} went to ${esc(R.oppName)}.</b></p>` : R.slip && R.slip.res === 'off' ? '<p class="note">The race didn\'t finish cleanly, so no pink slips changed hands.</p>' : ''}
       <div class="acts">${blWin ? `<button class="btn gold" data-act="blCards">Flip a card</button>` : `<button class="btn ghost" data-act="raceLeave">Back to garage</button>${R.live || t.id === 'ghost' || !R.bl ? '' : `<button class="btn red" data-act="raceAgain">Rematch (fuel ${fuelNow().n})</button>`}`}</div>`);
 
     }, reason === 'jump' ? 1300 : 3400);
@@ -10083,7 +10099,7 @@ function onPeersChanged(peers) {
     }
     // my challenge was accepted
     const acc = p.presence.acc;
-    if (NET.myChal && acc && acc.id === NET.myChal.id && acc.to === NET.myPeer && !RACE.active) { const id = NET.myChal.id, w = wagerOk(NET.myChal.w); NET.myChal = null; setPresence({ chal: null }); beginLive(p, id, wagerOk(acc.w) === w ? w : 0); }
+    if (NET.myChal && acc && acc.id === NET.myChal.id && acc.to === NET.myPeer && !RACE.active) { const id = NET.myChal.id, w = wagerOk(NET.myChal.w); setPresence({ chal: null }); const sl = NET.myChal.slip && acc.slip ? acc.look : null; NET.myChal = null; beginLive(p, id, wagerOk(acc.w) === w ? w : 0, sl); }
   }
   if (UI.view && UI.view.title === 'Friends' && UI.view.tab === 'online' && !UI.pressing) renderSheet();
   refreshFriendDot();
@@ -10093,7 +10109,7 @@ function showChallenge(p, id) {
   if (RACE.active || MG.active) return;
   AU.beep(true);
   const pc = p.presence.car && carDef(p.presence.car.id);
-  queueModal(() => modal(`<div class="burst">⚑</div><h3>Race challenge!</h3><p><b class="pname"></b> wants a live drag race${pc ? ` in their ${esc(pc.name)} (PI ${Number(p.presence.car.pi) || '?'})` : ''}.</p>${wagerOk(p.presence.chal && p.presence.chal.w) ? `<p><b>Bet: $${fmt(wagerOk(p.presence.chal.w))}</b> in-game cash, winner takes it.</p>` : ''}<p class="note">No fuel needed. Winner takes the purse.</p><div class="acts"><button class="btn ghost" data-act="closeModal">Not now</button><button class="btn red" data-act="acceptLive" data-a="${esc(p.peer)}" data-b="${esc(id)}">Race!</button></div>`));
+  queueModal(() => modal(`<div class="burst">⚑</div><h3>Race challenge!</h3><p><b class="pname"></b> wants a live drag race${pc ? ` in their ${esc(pc.name)} (PI ${Number(p.presence.car.pi) || '?'})` : ''}.</p>${wagerOk(p.presence.chal && p.presence.chal.w) ? `<p><b>Bet: $${fmt(wagerOk(p.presence.chal.w))}</b> in-game cash, winner takes it.</p>` : ''}${p.presence.chal && p.presence.chal.slip ? `<p><b>Pink slips!</b> Winner keeps the loser's race car.${slipCar() ? ` You'd put up your <b>${esc(carDef(slipCar().id).name)}</b>.` : ''}</p>${slipBlock() ? `<p class="note">${slipBlock()}</p>` : ''}` : ''}<p class="note">No fuel needed. Winner takes the purse.</p><div class="acts"><button class="btn ghost" data-act="closeModal">Not now</button><button class="btn red" data-act="acceptLive" data-a="${esc(p.peer)}" data-b="${esc(id)}">Race!</button></div>`));
   setTimeout(() => { const el = $('#modal .pname'); if (el) el.textContent = peerName(p); }, 30);
 }
 ACTS.challenge = (peer) => {
@@ -10102,10 +10118,21 @@ ACTS.challenge = (peer) => {
   if (carBusy(S.activeCar)) { toast('Your race car is on a road trip', 'bad'); return; }
   wagerPick(`Race ${peerName(p)} live`, 'challengeGo', peer);
 };
+// pink slips with a friend: the winner keeps the loser's race car. Each player's own game adds or removes the car in its own save.
+const slipCar = () => S.cars.find((c) => c.uid === S.activeCar);
+function slipBlock() { if (S.cars.length < 2) return 'You need at least 2 cars to bet a pink slip.'; if (carBusy(S.activeCar)) return 'Your race car is on a road trip.'; return ''; }
+ACTS.slipAsk = (peer) => {
+  const p = onlinePeers().find((x) => x.peer === peer); if (!p) { closeModal(); toast('They just left'); return; }
+  const no = slipBlock(); if (no) { toast(no, 'bad'); AU.error(); return; }
+  const d = carDef(slipCar().id);
+  modal(`<h3>Pink slips?</h3><p>Winner keeps the loser's race car. You'd bet your <b>${esc(d.name)}</b>. Your other cars are safe.</p><p class="note">If either of you leaves before the finish, nothing changes hands.</p><div class="acts"><button class="btn ghost" data-act="closeModal">Not now</button><button class="btn red" data-act="challengeGo" data-a="${esc(peer)}" data-b="slip">Bet my ${esc(d.name)}</button></div>`);
+};
 ACTS.challengeGo = (peer, w) => {
+  const slip = w === 'slip';
   closeModal(); w = wagerOk(w); const p = onlinePeers().find((x) => x.peer === peer); if (!p) { toast('They just left'); return; }
   if (w > S.coins) { toast('Not enough cash for that bet', 'bad'); return; }
-  NET.myChal = { id: Math.random().toString(36).slice(2, 10), to: peer, t: Date.now(), w };
+  if (slip && slipBlock()) { toast(slipBlock(), 'bad'); return; }
+  NET.myChal = { id: Math.random().toString(36).slice(2, 10), to: peer, t: Date.now(), w, ...(slip ? { slip: 1, look: cleanCar(slipCar()) } : {}) };
   setPresence({ chal: NET.myChal }); AU.click(); toast('Challenge sent! Waiting for them to accept…');
   setTimeout(() => { if (NET.myChal && NET.myChal.to === peer) { NET.myChal = null; setPresence({ chal: null }); toast('No answer. Try again later.'); } }, 45e3);
 };
@@ -10114,13 +10141,15 @@ ACTS.acceptLive = (peer, id) => {
   if (carBusy(S.activeCar)) { toast('Your race car is on a road trip', 'bad'); return; }
   const w = wagerOk(p.presence.chal && p.presence.chal.id === id ? p.presence.chal.w : 0);
   if (w > S.coins) { toast(`You need $${fmt(w)} to take that bet`, 'bad'); return; }
-  setPresence({ acc: { id, to: peer, w } }); beginLive(p, id, w);
+  const ch = p.presence.chal && p.presence.chal.id === id ? p.presence.chal : null, slip = !!(ch && ch.slip && cleanCar(ch.look));
+  if (slip && slipBlock()) { toast(slipBlock(), 'bad'); return; }
+  setPresence({ acc: { id, to: peer, w, ...(slip ? { slip: 1, look: cleanCar(slipCar()) } : {}) } }); beginLive(p, id, w, slip ? ch.look : null);
 };
-async function beginLive(p, id, w = 0) {
+async function beginLive(p, id, w = 0, slipLook = null) {
   closeSheet();
   const pc = p.presence.car && carDef(p.presence.car.id) ? p.presence.car : { id: 'plodder', pi: 200 };
-  const tier = { ...LIVE_TIER, purse: 250 + S.level * 25 };
-  await startRace(tier, { opp: { name: peerName(p), look: cleanCar({ id: pc.id }), pi: Number(pc.pi) || 200 }, live: { id, peer: p.peer }, wager: Math.min(wagerOk(w), S.coins) });
+  const tier = { ...LIVE_TIER, purse: 250 + S.level * 25 }, sl = cleanCar(slipLook);
+  await startRace(tier, { opp: { name: peerName(p), look: sl || cleanCar({ id: pc.id }), pi: Number(pc.pi) || 200 }, live: { id, peer: p.peer }, wager: Math.min(wagerOk(w), S.coins), slip: sl });
 }
 // remote racer: follow what the other player's page reports
 function liveOpponent(dt) {
@@ -10274,7 +10303,8 @@ ACTS.chatCv = async (code) => { const x = S.cv.list.find((c) => c.code === code)
 const WAGERS = [0, 100, 500, 1000, 5000];
 function wagerPick(title, actGo, a) {
   const opts = WAGERS.filter((w) => w <= S.coins);
-  modal(`<h3>${esc(title)}</h3><p>Put some cash on it? Winner takes the bet on top of the purse. In-game cash only.</p><div class="opts">${opts.map((w) => `<button class="opt" data-act="${actGo}" data-a="${esc(a)}" data-b="${w}">${w ? '$' + fmt(w) : 'No bet'}</button>`).join('')}</div><div class="acts"><button class="btn ghost" data-act="closeModal">Not now</button></div>`);
+  const slip = actGo === 'challengeGo' ? `<button class="opt slipOpt" data-act="slipAsk" data-a="${esc(a)}">Pink slips</button>` : '';
+  modal(`<h3>${esc(title)}</h3><p>Put some cash on it? Winner takes the bet on top of the purse. In-game cash only.</p><div class="opts">${opts.map((w) => `<button class="opt" data-act="${actGo}" data-a="${esc(a)}" data-b="${w}">${w ? '$' + fmt(w) : 'No bet'}</button>`).join('')}${slip}</div><div class="acts"><button class="btn ghost" data-act="closeModal">Not now</button></div>`);
 }
 const wagerOk = (w) => { w = Math.max(0, Math.round(+w || 0)); return WAGERS.includes(w) ? w : 0; };
 ACTS.ghost = (uid) => { const p = NET.players.find((x) => x.uid === uid); if (!p) return; if (carBusy(S.activeCar)) { toast('Your race car is on a road trip', 'bad'); return; } wagerPick(`Race ${nameOf(uid)}'s ghost`, 'ghostGo', uid); };
@@ -11020,6 +11050,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261218m', name: 'Pink Slip Update', d: 'Dec 13', items: ['Race a friend live for pink slips: pick Pink slips when you challenge them, and the winner keeps the loser\'s race car.', 'You bet the car you race with, and your other cars are safe. You need at least 2 cars to bet one.', 'If either of you leaves before the finish, nothing changes hands.'] },
   { v: '20261218l', name: 'Circuit Update', d: 'Dec 13', items: ['Circuit races: two laps with corners. Tap DOWNSHIFT right at the corner to keep your speed, then shift back up.', 'Three new circuit races in Daily and Cash runs: Lugnut Loop (level 4), Harbor Hairpins (level 12) and Grand Prix Night (level 20).', 'Cars lean through the turns, and your best circuit time is kept on its own.'] },
   { v: '20261218k', name: 'Garage Decor Update', d: 'Dec 13', items: ['The Neon tab in My Cars is now Decor, and it has floors and walls for your garage too.', 'Try a checkered floor, epoxy, diamond plate, brick, mint, subway tile or charcoal stripes in your garage before you buy.', 'Any floor or wall you already bought for the shop is free in your garage.'] },
   { v: '20261218j', name: 'Christmas Update', d: 'Dec 12', items: ['The park has a big Christmas tree with twinkling lights, a gold star and presents, and two snowmen stand guard.', 'Wreaths hang over every workbench in the shop.', 'My Cars has its own little tree and a wreath on the wall.'] },

@@ -1296,3 +1296,4 @@ body.visiting #inboxBtn{top:calc(var(--st) + 168px)}
 .neonSw.sq{border-radius:7px}
 #rEvt[data-k="corner"]{background:#e23b3b;color:#fff;padding:16px 28px;font-size:26px}
 .rcCirc{color:#e23b3b;font-weight:700}
+.slipOpt{background:#ff3d9a!important;color:#fff!important;border-color:#1f2633!important}
