@@ -12,9 +12,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218s';
-import * as RP from './race.js?v=20261218s';
-import { US_STATES } from './usmap.js?v=20261218s';
+} from './data.js?v=20261218t';
+import * as RP from './race.js?v=20261218t';
+import { US_STATES } from './usmap.js?v=20261218t';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -2228,6 +2228,33 @@ function buildCarsRoomLv(lv) {
     const plaque = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.4), new THREE.MeshStandardMaterial({ map: signTex('FAVORITE', '#1fd1b2', '#1f2633', 512, 128), roughness: 0.5 })); plaque.position.set(px, 0.15, pz + 2.17); world.add(plaque);
   } else PODIUM.disc = null;
 }
+/* ---- the favorite car pad out front (Dec 13, Jordan's list: "favorite car pad in front of the shop").
+   A low turntable at the shop's front corner that shows your favorite car (your race car unless you pick another).
+   It sits empty while that car is out on a trip. Tap it to open the car. */
+const FPAD = { disc: null, car: null, key: '', uid: null, ring: null };
+function buildFrontPad() {
+  const px = LX(-13.7), pz = 3.75;
+  const B = cleanBrand(S && S.brand);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.98, 0.22, 40), mat('#1f2633', { roughness: 0.35, metalness: 0.55 })); base.position.set(px, 0.11, pz); base.castShadow = true; base.receiveShadow = true; world.add(base);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 0.04, 40), mat('#d9dde4', { roughness: 0.4, metalness: 0.3 })); top.position.set(px, 0.24, pz); top.receiveShadow = true; world.add(top);
+  const rm = new THREE.MeshStandardMaterial({ color: B.c1, emissive: B.c1, emissiveIntensity: 1.6 });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.86, 0.045, 8, 56), rm); ring.rotation.x = Math.PI / 2; ring.position.set(px, 0.22, pz); world.add(ring); FPAD.ring = rm;
+  const disc = new THREE.Group(); disc.position.set(px, 0.26, pz); world.add(disc); FPAD.disc = disc;
+  const plaque = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.2), new THREE.MeshStandardMaterial({ map: signTex('FAVORITE', B.c1, '#1f2633', 512, 80), roughness: 0.5 })); plaque.position.set(px, 0.11, pz + 1.99); world.add(plaque);
+  hitbox(3.7, 1.8, 3.7, new THREE.Vector3(px, 0, pz), { type: 'frontpad' });
+}
+function syncFrontPad() {
+  if (!FPAD.disc) return;
+  const c = NET.visit ? null : (S.cars.find((x) => x.uid === S.fav) || S.cars.find((x) => x.uid === S.activeCar) || S.cars[0]);
+  const away = !c || carBusy(c.uid), key = away ? '' : c.uid + '|' + lotKey(c);
+  if (FPAD.key === key && (key || !FPAD.car)) return;
+  if (away) { if (FPAD.car) { disposeCar(FPAD.car); FPAD.car = null; } FPAD.key = ''; FPAD.uid = null; return; }
+  const d = carDef(c.id);
+  if (!ASSETS['car:' + d.model]) { need(['car:' + d.model]).then(() => { FPAD.key = 'x'; syncFrontPad(); }); return; }
+  if (FPAD.car) disposeCar(FPAD.car);
+  FPAD.car = makeCar(d.model, c); FPAD.car.root.scale.multiplyScalar(0.9); FPAD.disc.add(FPAD.car.root); FPAD.key = key; FPAD.uid = c.uid;
+}
+function frontPadTick(dt) { if (FPAD.disc && camState.scene === 'shop') FPAD.disc.rotation.y += dt * 0.3; }
 // the podium shows your favorite car (your race car unless you pick another)
 function syncPodium() {
   if (!PODIUM.disc || NET.visit) { if (PODIUM.car) { disposeCar(PODIUM.car); PODIUM.car = null; PODIUM.key = ''; } return; }
@@ -2756,7 +2783,8 @@ function buildTown() {
   const sideM = mat('#d8d2c6'), curbM = mat('#e9e4da'), fenceM = mat('#3a4150', { roughness: 0.6, metalness: 0.3 });
   // sidewalks that wrap the shop's block, so the town sits outside them
   const hedgeM = mat('#4f9a52', { roughness: 0.9 });
-  [LX(-13.9), 25.6].forEach((hx) => { box(0.8, 0.75, 12.6, hedgeM, hx, 0, -1.9, world, false); box(0.2, 0.16, 13.4, curbM, hx + (hx < 0 ? 0.55 : -0.55), 0, -1.6, world, false); });
+  [LX(-13.9), 25.6].forEach((hx) => { const L = hx < 0; box(0.8, 0.75, L ? 9.2 : 12.6, hedgeM, hx, 0, L ? -3.6 : -1.9, world, false); box(0.2, 0.16, L ? 9.1 : 13.4, curbM, hx + (L ? 0.55 : -0.55), 0, L ? -3.75 : -1.6, world, false); });
+  buildFrontPad();
   box(40.6 + XOFF, 0.12, 2.2, sideM, 6.5 - XOFF / 2, 0, -8.0, world, false);
   // back alley fence between the shop and the houses behind it
   for (let x = LX(-12.6); x <= 25.6; x += 2.4) box(0.1, 1.6, 0.1, fenceM, x, 0, -9.3, world, false);
@@ -2902,7 +2930,8 @@ function makeFutureShop(kind, x, z, w, d, face) {
     const ps = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.7), new THREE.MeshStandardMaterial({ map: signTex('CUSTOMS', info.color, '#ffffff', 1024, 400), roughness: 0.6 })); ps.position.set(-w / 2 - 0.9, 2.3, lz + 0.05); lo.add(ps);
     lotG.userData.lot = true;
   } else { const walk = new THREE.Mesh(new THREE.PlaneGeometry(3.6, front - d / 2), mat('#e6dcc6', { roughness: 1 })); walk.rotation.x = -Math.PI / 2; walk.position.set(0, 0.024, (front + d / 2) / 2); lotG.add(walk); }
-  [-w / 2 - 0.6, w / 2 + 0.6].forEach((dx) => { box(0.9, 0.45, 0.9, mat('#8f877a'), dx, 0, front - 0.7, lotG, false); const fl = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 0), mat(info.color)); fl.position.set(dx, 0.68, front - 0.7); lotG.add(fl); });
+  [-w / 2 - 0.6, w / 2 + 0.6].filter((dx) => !(kind === 'custom' && dx > 0)).forEach((dx) => { box(0.9, 0.45, 0.9, mat('#8f877a'), dx, 0, front - 0.7, lotG, false); // the right one gave way to the favorite car pad (Dec 13)
+    const fl = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 0), mat(info.color)); fl.position.set(dx, 0.68, front - 0.7); lotG.add(fl); });
   const wallOld = mat('#cdc6b8', { roughness: 0.95 }), trimOld = mat('#8f877a'), ply = mat('#c89a5e', { roughness: 0.9 }), plyDark = mat('#a87c45');
   box(w, 4.2, d, wallOld, 0, 0, 0, old, false); box(w + 0.3, 0.3, d + 0.3, trimOld, 0, 4.2, 0, old, false); box(w + 0.04, 0.6, d + 0.04, trimOld, 0, 0, 0, old, false);
   box(3.4, 2.9, 0.08, ply, 0, 0, d / 2 + 0.05, old, false); box(3.4, 0.12, 0.1, plyDark, 0, 1.45, d / 2 + 0.1, old, false); // the big door, boarded
@@ -4081,9 +4110,9 @@ function sendCrewHome(id) {
   if (atCs(home) !== atCs(p) && sceneOf(p) === 'shop') { // to or from the custom shop: out the front, along the sidewalk and in its door
     ch.obj.visible = true; ch.station = null; endGag2(ch);
     const tok = (ch.homeTok = {}), ok = () => ch.atBay === -1 && ch.homeTok === tok;
-    const A = new THREE.Vector3(LX(-18.4), 0, 5.6), B = new THREE.Vector3(LX(-18.4), 0, 0.7), done = () => { ch.play('idle'); arriveHome(ch, id, false); };
-    if (atCs(home)) { const gate = new THREE.Vector3(clamp(p.x, LX(-12), 14.5), 0, 5.6); const leg2 = () => { if (ok()) walkStraight(ch, A, () => { if (ok()) walkStraight(ch, B, () => { if (ok()) walkStraight(ch, home, done); }); }); }; if (out(p) || p.x < -12) leg2(); else walkTo(ch, gate, leg2); }
-    else walkStraight(ch, B, () => { if (ok()) walkStraight(ch, A, () => { if (ok()) walkStraight(ch, new THREE.Vector3(LX(-12), 0, 5.6), () => { if (!ok()) return; if (atBs(home)) walkStraight(ch, new THREE.Vector3(home.x, 0, 5.6), () => { if (ok()) walkStraight(ch, home, done); }); else walkTo(ch, home, done); }); }); });
+    const A = new THREE.Vector3(LX(-18.4), 0, 6.15), B = new THREE.Vector3(LX(-18.4), 0, 0.7), done = () => { ch.play('idle'); arriveHome(ch, id, false); };
+    if (atCs(home)) { const gate = new THREE.Vector3(clamp(p.x, LX(-12), 14.5), 0, 6.15); const leg2 = () => { if (ok()) walkStraight(ch, A, () => { if (ok()) walkStraight(ch, B, () => { if (ok()) walkStraight(ch, home, done); }); }); }; if (out(p) || p.x < -12) leg2(); else walkTo(ch, gate, leg2); }
+    else walkStraight(ch, B, () => { if (ok()) walkStraight(ch, A, () => { if (ok()) walkStraight(ch, new THREE.Vector3(LX(-12), 0, 6.15), () => { if (!ok()) return; if (atBs(home)) walkStraight(ch, new THREE.Vector3(home.x, 0, 5.6), () => { if (ok()) walkStraight(ch, home, done); }); else walkTo(ch, home, done); }); }); });
     return;
   }
   if (atBs(home) !== atBs(p) && sceneOf(p) === 'shop') { // to or from the build shop: along the sidewalk, never through the shop's side wall
@@ -4128,7 +4157,7 @@ function syncLot() {
     L.show = !!L.html;
   });
   for (const [uid, e] of lotCars) if (!seen.has(uid)) { disposeCar(e.car); lotCars.delete(uid); const L = lotLabels.get(uid); if (L) { L.remove(); lotLabels.delete(uid); } }
-  syncPodium(); neonSync();
+  syncPodium(); syncFrontPad(); neonSync();
 }
 
 /* ------------------------------------------------------------------ decor */
@@ -5597,7 +5626,7 @@ function carsView(tab) {
   const d = carDef(c.id);
   if (tab === 'garage') {
     return `<div class="list">${S.cars.map((x) => { const xd = carDef(x.id), st = carStats(x); return `<button class="row ${x.uid === carSel ? 'sel' : ''}" data-act="selCar" data-a="${x.uid}"><span class="ic"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span></span><span class="mid"><b>${esc(xd.name)} ${rarTag(xd)}</b><small>PI ${st.pi} · ${xd.seats} seat${xd.seats === 1 ? '' : 's'}${carBusy(x.uid) ? ' · on a trip' : ''}${x.finish && x.finish !== 'gloss' ? ` · ${finishDef(x.finish).name}` : ''}</small></span><span class="end">${x.uid === S.activeCar ? '<span class="tag x">Race car</span>' : ''}<span class="sw" style="width:22px;height:22px;border-radius:7px;background:${x.paint}"></span></span></button>`; }).join('')}</div>
-      <div class="acts" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">${c.uid !== S.activeCar ? `<button class="btn" data-act="setActive">Use for racing</button>` : ''}${garageLv() >= 2 && (S.fav || S.activeCar) !== c.uid ? `<button class="btn ghost" data-act="favCar" data-a="${c.uid}">Put on podium</button>` : ''}<button class="btn ghost" data-act="carPhoto">Photo</button>${S.cars.length > 1 && !carBusy(c.uid) ? `<button class="btn ghost" data-act="sellCar">Sell for $${fmt(Math.round(d.price * 0.5))}</button>` : ''}</div>
+      <div class="acts" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">${c.uid !== S.activeCar ? `<button class="btn" data-act="setActive">Use for racing</button>` : ''}${(S.fav || S.activeCar) !== c.uid ? `<button class="btn ghost" data-act="favCar" data-a="${c.uid}">Make favorite</button>` : ''}<button class="btn ghost" data-act="carPhoto">Photo</button>${S.cars.length > 1 && !carBusy(c.uid) ? `<button class="btn ghost" data-act="sellCar">Sell for $${fmt(Math.round(d.price * 0.5))}</button>` : ''}</div>
       ${S.cars.length > LOT.length ? `<p class="note">Your lot shows ${LOT.length} cars. The rest wait in storage.</p>` : ''}`;
   }
   if (tab === 'style') {
@@ -6252,7 +6281,7 @@ ACTS.buyUpg = (id, _b, _el, free) => {
   toast(fresh ? `${t.name} installed! Look at the shop.` : `${t.name} installed!`, 'good');
   renderSheet(); refreshNavDots(); saveSoon();
 };
-ACTS.favCar = (uid) => { uid = +uid; if (!S.cars.some((c) => c.uid === uid)) return; S.fav = uid; PODIUM.key = ''; syncPodium(); AU.click(); toast(garageLv() >= 2 ? 'On the podium now' : 'Set as your favorite. It goes on the podium once you have a Showroom', 'good'); renderSheet(); saveSoon(); };
+ACTS.favCar = (uid) => { uid = +uid; if (!S.cars.some((c) => c.uid === uid)) return; S.fav = uid; PODIUM.key = ''; syncPodium(); FPAD.key = 'x'; syncFrontPad(); AU.click(); toast(garageLv() >= 2 ? 'Your favorite now: on the pad out front and on the podium' : 'Your favorite now: it sits on the pad out front', 'good'); renderSheet(); saveSoon(); };
 ACTS.buyGarage = () => {
   const nx = GARAGE[garageLv() + 1]; if (!nx) return;
   if (nx.l > S.level) { toast(`Unlocks at level ${nx.l}`, 'bad'); AU.error(); return; }
@@ -9315,6 +9344,7 @@ function tapAt(x, y) {
   const d = hits[0].object.userData.pick;
   if (d.type === 'bay') tapBay(d.i);
   else if (d.type === 'slot') tapSlot(d.i);
+  else if (d.type === 'frontpad') { if (FPAD.uid != null && S.cars.some((c) => c.uid === FPAD.uid)) { AU.click(); openCars(FPAD.uid); } }
   else if (d.type === 'podium') { if (PODIUM.uid != null && S.cars.some((c) => c.uid === PODIUM.uid)) { AU.click(); openCars(PODIUM.uid); } }
   else if (d.type === 'lot') { const c = S.cars[d.i]; if (c) { AU.click(); openCars(c.uid); } }
   else if (d.type === 'curb') { const c = S.curb.find((k) => k.spot === d.i); if (c) tapCurb(c.key); }
@@ -10507,7 +10537,7 @@ function realFriend(p) {
 }
 function profileDoc() {
   const show = [S.cars.find((c) => c.uid === S.activeCar), ...S.cars.filter((c) => c.uid !== S.activeCar).sort((a, b) => carStats(b).pi - carStats(a).pi)].filter(Boolean).slice(0, 5);
-  return { uid: NET.me, v: 1, ep: RESET_EPOCH, nm: (() => { try { return (localStorage.getItem('lugnut-name') || '').slice(0, 20); } catch (e) { return ''; } })(), lvl: S.level, pr: S.moves || 0, bays: S.bays.length, jobs: S.bays.slice(0, 12).map((b) => (b.job && b.job.id ? String(b.job.id).slice(0, 24) : '')), decor: S.decor.map((d) => d.id).slice(0, 8), style: S.style ? { floor: S.style.floor, wall: S.style.wall } : null, brand: cleanBrand(S.brand), zn: znPub(), pokes: (S.pokes || []).slice(-10).map((x) => ({ to: x.to, k: x.k, id: x.id, t: x.t })), cars: show.map(lookOf), nCars: S.cars.length, rate: S.reviews.length ? Math.round(revAvg() * 10) / 10 : 0,
+  return { uid: NET.me, v: 1, ep: RESET_EPOCH, nm: (() => { try { return (localStorage.getItem('lugnut-name') || '').slice(0, 20); } catch (e) { return ''; } })(), lvl: S.level, pr: S.moves || 0, bays: S.bays.length, jobs: S.bays.slice(0, 12).map((b) => (b.job && b.job.id ? String(b.job.id).slice(0, 24) : '')), decor: S.decor.map((d) => d.id).slice(0, 8), style: S.style ? { floor: S.style.floor, wall: S.style.wall } : null, brand: cleanBrand(S.brand), zn: znPub(), pokes: (S.pokes || []).slice(-10).map((x) => ({ to: x.to, k: x.k, id: x.id, t: x.t })), cars: show.map(lookOf), fv: (() => { const f = S.cars.find((c) => c.uid === S.fav) || S.cars.find((c) => c.uid === S.activeCar); return f ? lookOf(f) : null; })(), nCars: S.cars.length, rate: S.reviews.length ? Math.round(revAvg() * 10) / 10 : 0,
     crew: S.crew.slice(0, 8).map((id) => { const d = crewDef(id); if (!d) return null; const b = bodyOf(d); return { id: String(id).slice(0, 24), m: d.model, c: d.color, hc: d.hatC || null, r: Math.round((d.r || 0) * 100) / 100, ht: b.ht, wt: b.wt, b: bayOf(id), n: String(d.name || '').replace(/ ".*?"/, '').split(' ')[0].slice(0, 16) }; }).filter(Boolean),
     st: { wins: S.stats.wins, races: S.stats.races, best: S.stats.best || null, hm: S.stats.half || null, km: S.stats.long || null, sw: sprintWins(), rl: blBest(), shows: S.stats.showWins || 0, rare: S.cars.filter((c) => carDef(c.id).special).length, col: (S.got || []).length, tb: S.mg.tapBest || 0 }, cm: (S.cm || []).filter((m) => m.t > Date.now() - 3 * 864e5).slice(-25) };
 }
@@ -10918,6 +10948,8 @@ async function vsBuild(p) {
   const decor = (Array.isArray(p.decor) ? p.decor : []).filter((id) => decorDef(id)).slice(0, 8);
   const carModel = (i) => CUSTOMER_MODELS[vsHash(jobs[i] + ':' + i + ':' + NET.visit.uid) % CUSTOMER_MODELS.length];
   const keys = [...crew.map((c) => 'chr:' + c.m), ...decor.map((id) => 'dec:' + id)];
+  const fav = cleanCar(p.fv) || cleanCar(Array.isArray(p.cars) ? p.cars[0] : null); // their favorite car, or their race car on older versions
+  if (fav) keys.push('car:' + carDef(fav.id).model);
   for (let i = 0; i < n; i++) if (jobs[i]) keys.push('car:' + carModel(i));
   try { await need([...new Set(keys)]); } catch (e) { /* show what loaded */ }
   if (!VS.on || !NET.visit) return;
@@ -10951,6 +10983,15 @@ async function vsBuild(p) {
     if (busy && ASSETS['car:' + carModel(i)]) {
       const car = makeCar(carModel(i), { paint: PAINTS[vsHash(jobs[i] + i) % PAINTS.length] }); car.root.position.set(x, lift + 0.05, -0.3); car.root.rotation.y = Math.PI; sc.add(car.root); VS.cars.push(car);
     }
+  }
+  // their favorite car turns on a pad at the front right corner
+  VS.pad = null;
+  if (fav && ASSETS['car:' + carDef(fav.id).model]) {
+    const px = 0.8, pz = 4.0, Bc = cleanBrand(p.brand).c1;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.55, 0.2, 36), M('#1f2633', { roughness: 0.35, metalness: 0.55 })); base.position.set(px, 0.1, pz); base.receiveShadow = true; sc.add(base);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.46, 0.04, 8, 48), new THREE.MeshStandardMaterial({ color: Bc, emissive: Bc, emissiveIntensity: 1.6 })); ring.rotation.x = Math.PI / 2; ring.position.set(px, 0.2, pz); sc.add(ring);
+    const g = new THREE.Group(); g.position.set(px, 0.21, pz); sc.add(g); VS.pad = g;
+    const car = makeCar(carDef(fav.id).model, fav); car.root.scale.multiplyScalar(0.72); g.add(car.root); VS.cars.push(car);
   }
   // crew: whoever leads a busy bay works on its car, the rest stand by their bay or out front
   let spare = 0;
@@ -11001,7 +11042,7 @@ function vsLeave() {
 function vsBtn() { const b = $('#visitBar [data-act="visitShop"]'); if (b) b.textContent = VS.on ? 'Their lot' : 'Their shop'; }
 ACTS.visitShop = () => { AU.click(); if (VS.on) vsLeave(); else vsOpen(); };
 function vsTick(dt) {
-  VS.t += dt; if (!VS.drag) VS.yaw = lerpAngle(VS.yaw, 0.35 + Math.sin(VS.t * 0.18) * 0.25, 1 - Math.pow(0.6, dt));
+  VS.t += dt; if (VS.pad) VS.pad.rotation.y += dt * 0.3; if (!VS.drag) VS.yaw = lerpAngle(VS.yaw, 0.35 + Math.sin(VS.t * 0.18) * 0.25, 1 - Math.pow(0.6, dt));
   const cardH = (() => { const c = $('#vsCard'); return c && !c.hidden ? c.offsetHeight + 12 : 0; })(), bar = $('#visitBar'), top = bar && !bar.hidden ? bar.getBoundingClientRect().bottom + 6 : 0;
   const W = innerWidth, H = innerHeight, P = Math.max(0, cardH - top), full = H + P, cam = VS.cam;
   cam.aspect = W / full; cam.setViewOffset(W, full, 0, P, W, H); cam.updateProjectionMatrix();
@@ -11532,7 +11573,7 @@ function frame() {
   Object.values(crewChars).forEach((ch) => { if (ch.label) { ch.label.pos.set(ch.obj.position.x, 1.65 * (ch.s0 || 1) + 0.1, ch.obj.position.z); ch.label.show = ch.obj.visible && IDV.peek === ch.id; } });
   trafficT -= dt;
   if (trafficT <= 0) { trafficT = rand(2.2, 6); spawnTraffic(); }
-  trafTick(dt); fbTick(dt); miniTick(); loungeTick(dt); futureTick(dt); podiumTick(dt); neonTick(dt); dressTick(dt);
+  trafTick(dt); fbTick(dt); miniTick(); loungeTick(dt); futureTick(dt); podiumTick(dt); frontPadTick(dt); neonTick(dt); dressTick(dt);
   wanderT -= dt;
   if (wanderT <= 0) { wanderT = rand(5, 11); crewWander(); }
   if (slowT > 0.25) {
@@ -11705,6 +11746,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261218t', name: 'Favorite Pad', d: 'Dec 13', items: ['A turntable out front, at the shop\'s left corner by the Customs building, shows off your favorite car. It sits empty while that car is out on a trip.', 'Pick the car in My Cars with Make favorite. You no longer need a Showroom for that. Tap the pad to open the car.', 'Friends who visit your shop see your favorite car spinning out front too.'] },
   { v: '20261218s', name: 'New Rides', d: 'Dec 13', items: ['Six new rides in the dealer: Toro Vulcano V12 (a wedge supercar), Volt Glide S (an electric sedan), Shard Pickup (a sharp steel truck), Viper Street 1000 and Mud Scrambler 250 (a street bike and a dirt bike), and Big Frank, a hot dog on wheels that pays 40% more on road trips.', 'Some customers now roll in on bikes, electric sedans and the odd hot dog. Mechanics kneel in close for bikes.'] },
   { v: '20261218r', name: 'Shop Songs', d: 'Dec 13', items: ['Two new 8-bit shop songs with heavy 808s: Rainy Garage, a slow sad one, and Snow Day, a Christmas one with sleigh bells.', 'Pick your song in the Menu, under the Shop music slider. The old song is still there as Chill Shop.'] },
   { v: '20261218q', name: 'Crew Cleanup', d: 'Dec 13', items: ['Mechanics now kneel right beside the wheel they are working on, in the middle of the gap, instead of bumping into the next car.', 'The floor jack waits by the side of the bay and rolls under the car when the job starts.', 'The crew got a cleanup: bigger heads and eyes so you can see their faces, thicker arms and legs, and hats that sit up off their eyes.'] },
