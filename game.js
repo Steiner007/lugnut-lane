@@ -12,9 +12,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   STICKERS, STK_SLOTS, SPJOBS, PERSONAS, CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261219f';
-import * as RP from './race.js?v=20261219f';
-import { US_STATES } from './usmap.js?v=20261219f';
+} from './data.js?v=20261219g';
+import * as RP from './race.js?v=20261219g';
+import { US_STATES } from './usmap.js?v=20261219g';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -5284,6 +5284,7 @@ function modal(html, { onBind } = {}) {
   const m = $('#modal'); $('#modalCard').classList.toggle('stcard', false); $('#modalCard').classList.toggle('wizcard', false); $('#modalCard').innerHTML = html; m.hidden = false;
   bindActions($('#modalCard'));
   onBind && onBind($('#modalCard'));
+  { const ch = $('#modalCard .casChips'), on = ch && ch.querySelector('.casChip.on'); if (on) ch.scrollLeft = on.offsetLeft - ch.clientWidth / 2 + on.offsetWidth / 2; } // casino bets sit in one sliding row, opened on your bet
   const card = $('#modalCard'); requestAnimationFrame(() => card.classList.toggle('scrolls', card.scrollHeight > card.clientHeight + 2)); card.onscroll = () => card.classList.add('scrolls');
 }
 const modalQueue = [];
@@ -7466,8 +7467,8 @@ const roulCol = (n) => (n === 0 ? 'green' : ROUL_RED.has(n) ? 'red' : 'black');
 const ROUL_BETS = [
   { id: 'red', name: 'Red', x: 2, ok: (n) => roulCol(n) === 'red' }, { id: 'black', name: 'Black', x: 2, ok: (n) => roulCol(n) === 'black' },
   { id: 'odd', name: 'Odd', x: 2, ok: (n) => n > 0 && n % 2 === 1 }, { id: 'even', name: 'Even', x: 2, ok: (n) => n > 0 && n % 2 === 0 },
-  { id: 'low', name: '1 to 18', x: 2, ok: (n) => n >= 1 && n <= 18 }, { id: 'high', name: '19 to 36', x: 2, ok: (n) => n >= 19 },
-  { id: 'd1', name: '1 to 12', x: 3, ok: (n) => n >= 1 && n <= 12 }, { id: 'd2', name: '13 to 24', x: 3, ok: (n) => n >= 13 && n <= 24 }, { id: 'd3', name: '25 to 36', x: 3, ok: (n) => n >= 25 },
+  { id: 'low', name: '1-18', x: 2, ok: (n) => n >= 1 && n <= 18 }, { id: 'high', name: '19-36', x: 2, ok: (n) => n >= 19 },
+  { id: 'd1', name: '1-12', x: 3, ok: (n) => n >= 1 && n <= 12 }, { id: 'd2', name: '13-24', x: 3, ok: (n) => n >= 13 && n <= 24 }, { id: 'd3', name: '25-36', x: 3, ok: (n) => n >= 25 },
   { id: 'zero', name: 'Green 0', x: 36, ok: (n) => n === 0 },
 ];
 function roulSvg() {
@@ -7489,7 +7490,7 @@ function roulModal(msg) {
     <p class="casMsg ${CAS.rRes || ''}">${esc(msg || 'Pick what to bet on, then spin.')}</p>
     <div class="rlBets">${ROUL_BETS.map((b) => `<button class="rlBet rb-${b.id} ${b.id === rb.id ? 'on' : ''}" data-act="casRoulPick" data-a="${b.id}" ${CAS.busy ? 'disabled' : ''}>${b.name}<small>×${b.x}</small></button>`).join('')}</div>
     ${casStatLine('roul')}${casChipRow('casRoulBet')}
-    <div class="acts"><button class="btn ghost" data-act="closeModal" ${CAS.busy ? 'disabled' : ''}>Leave</button><button class="btn gold" data-act="casRoulSpin" ${CAS.busy ? 'disabled' : ''}>Spin · $${fmt(casBet())} on ${rb.name}</button></div>`);
+    <div class="acts"><button class="btn ghost" data-act="closeModal" ${CAS.busy ? 'disabled' : ''}>Leave</button><button class="btn gold" data-act="casRoulSpin" ${CAS.busy ? 'disabled' : ''}>Spin · $${chipTxt(casBet())} on ${rb.name}</button></div>`);
 }
 ACTS.casRoul = () => { AU.click(); CAS.busy = false; CAS.rRes = ''; roulModal(); };
 ACTS.casRoulBet = (a) => { if (CAS.busy) return; CAS.bet = Number(a) || CAS.bet; AU.click(); roulModal(); };
@@ -12547,6 +12548,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261219g', name: 'Casino Tidy-up', d: 'Dec 13', items: ['Bets in every casino game now sit in one row you can slide, and it opens on your current bet.', 'Roulette fits on a phone screen without scrolling.'] },
   { v: '20261219f', name: 'Lucky Scratchers', d: 'Dec 13', items: ['New in the casino: scratch tickets. Tap each spot to scratch it, or scratch them all at once.', 'Three alike wins. Three diamonds pay 50 times the ticket.'] },
   { v: '20261219e', name: 'Three New Casino Games', d: 'Dec 13', items: ['Lug Nut Roulette: bet on red, black, odd, even, a high or low half, a dozen, or the green zero for 36 times your bet.', 'Higher or Lower: guess if the next card is higher or lower. Every right guess grows the pot, and you can cash out whenever you like.', 'Lug Drop: drop a lug nut through the pegs. The middle pays little, the edges pay 10 times.', 'All of them use in-game cash only, with the same bets as the other games.'] },
   { v: '20261219d', name: 'Four New Rides', d: 'Dec 13', items: ['Peapod Bubble (level 2): a tiny egg-shaped car that parks anywhere.', 'Sandflea Dune Buggy (level 7): roll cage, big back tires, great off road.', 'Wanderloaf Camper (level 8): two-tone camper van with a surfboard on the roof. Road trips pay 45% more.', 'Brain Freeze Truck (level 8): an ice cream truck with a giant cone on top. Road trips pay 35% more.', 'You\'ll also see bubble cars, camper vans and ice cream trucks pull in as customers.'] },
