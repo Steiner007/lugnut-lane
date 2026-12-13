@@ -13,6 +13,7 @@ import {
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
 } from './data.js?v=20261218o';
 import * as RP from './race.js?v=20261218o';
+import { US_STATES } from './usmap.js?v=20261218o';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -123,7 +124,7 @@ function freshState() {
     v: SAVE_VER, ep: RESET_EPOCH, created: now(), coins: 300, gems: 5, xp: 0, level: 1,
     bays: [{ job: null }],
     crew: ['dex'], staff: {}, apps: [], appNext: now() + 90000, pay: { last: now() }, driver: 'you',
-    cv: { list: [], done: [], seen: '' }, bl: { beaten: {}, wins: {}, slip: {} }, bm: { owned: [], fit: {} }, shop: 0, perks: [], order: null, orderNext: now() + 45000, cs: { crew: null, job: null }, moves: 0,
+    cv: { list: [], done: [], seen: '' }, bl: { beaten: {}, wins: {}, slip: {} }, map: { home: '', z: {}, lost: {}, payDay: '' }, bm: { owned: [], fit: {} }, shop: 0, perks: [], order: null, orderNext: now() + 45000, cs: { crew: null, job: null }, moves: 0,
     cars: [{ uid: 1, id: 'plodder', paint: '#5b8def', glow: null, ride: 'stock', rims: 'stock', eng: 0, tires: 0, gear: 0, nitro: 0 }], build: { unl: { ...BUILD.start }, n: 0, job: null },
     nextUid: 2, activeCar: 1,
     decor: [], decorV: 2, trips: [], curb: [], nextCurb: now() + 25000,
@@ -290,6 +291,7 @@ function sanitize(s) {
     if (c.plate) c.plate = String(c.plate).toUpperCase().replace(/[^A-Z0-9 -]/g, '').slice(0, 7) || undefined;
     if (c.rims && !RIMS.some((r) => r.id === c.rims)) c.rims = 'stock';
   }
+  s.map = znClean(s.map);
   s.bl = s.bl && typeof s.bl === 'object' ? { beaten: s.bl.beaten || {}, wins: s.bl.wins || {}, slip: s.bl.slip || {} } : f.bl;
   { const c = s.chase && typeof s.chase === 'object' ? s.chase : {}; const n = (v, hi) => clamp(Math.floor(Number(v) || 0), 0, hi); s.chase = { heat: n(c.heat, 5), at: Number(c.at) > 0 ? Number(c.at) : 0, esc: n(c.esc, 1e6), caught: n(c.caught, 1e6), best: n(c.best, 5) }; }
   s.rlx = Array.isArray(s.rlx) ? [...new Set(s.rlx.filter((x) => typeof x === 'string' && x.length < 30))] : [];
@@ -4317,6 +4319,7 @@ function renderSheet() {
   body.innerHTML = v.render(v.tab);
   body.scrollTop = st;
   bindActions(body);
+  if (v.title === 'Race' && v.tab === 'map') mapBind(body);
   signCam(v.title === 'Store' && v.tab === 'style');
   neonCam(v.title === 'My Cars' && v.tab === 'neon');
 }
@@ -6654,13 +6657,13 @@ ACTS.tripGo = () => { startTrip(tripCtx.trip, tripCtx.car, tripCtx.crew); tripCt
 ACTS.collectTrip = (k) => { collectTrip(+k); renderSheet(); };
 
 /* ------------------------------------------------------------------ UI: race select */
-let raceTab = 'race';
+let raceTab = 'map';
 function openRace(tab) {
   setNav('race');
   if (tab) raceTab = tab;
   const online = NET.ready || NET.roomReady;
   if (!online && raceTab === 'friends') raceTab = 'race';
-  openSheet('Race', (t) => { raceTab = t; return raceView(t); }, { tabs: [['race', 'Daily'], ['bl', BL_NAME], ...(online ? [['friends', 'Friends']] : []), ['games', 'Games']], tab: raceTab, tall: true });
+  openSheet('Race', (t) => { raceTab = t; return raceView(t); }, { tabs: [['map', 'Map'], ['race', 'Daily'], ['bl', BL_NAME], ...(online ? [['friends', 'Friends']] : []), ['games', 'Games']], tab: raceTab, tall: true });
   const bd = $('#sheetBody'); if (bd) bd.scrollTop = 0;
 }
 // the car you race with, its fuel and your record: one card at the top of every Race tab
@@ -6688,6 +6691,7 @@ function raceView(tab) {
   const car = S.cars.find((c) => c.uid === S.activeCar) || S.cars[0];
   const st = carStats(car), d = carDef(car.id), away = carBusy(car.uid);
   const top = raceCarRows(car, st, d, away);
+  if (tab === 'map') return top + mapSection();
   if (tab === 'bl') return top + blSection();
   if (tab === 'friends') return top + friendRaceSection();
   if (tab === 'games') return `${top}<div class="sec">Mini games</div><div class="list">
@@ -7022,6 +7026,233 @@ ACTS.blStart = (rank) => {
   S.fuel.n--; if (S.fuel.n === FUEL_MAX - 1) S.fuel.last = now();
   closeModal(); closeSheet(); blTalk(b, 'taunt', 4200); startRace(blTier(b), { bl: b });
 };
+/* ---- Zone takeover map (Dec 13, the plan Jordan approved): the 50 US states are zones. Before your first visit you pick
+   your home state and start there. The best 1 km time holds a zone. Computer racers hold the rest: easy near home, boss
+   far away. Winning a zone opens its neighbors. Friends see your times and race them to take your zones, and you get a
+   note when that happens. Each zone you hold pays a little cash every day. */
+const ZN_ET = [[100, 31.35], [140, 28.06], [200, 25], [280, 22.46], [400, 20.17], [560, 18.32], [800, 16.45], [1100, 14.9], [1500, 13.67], [2000, 12.54], [2600, 11.62]]; // computer racer's 1 km time by power (race sim)
+function znEtAt(hp) {
+  const a = ZN_ET; if (hp <= a[0][0]) return a[0][1];
+  for (let i = 1; i < a.length; i++) if (hp <= a[i][0]) { const [h0, e0] = a[i - 1], [h1, e1] = a[i], k = Math.log(hp / h0) / Math.log(h1 / h0); return e0 + (e1 - e0) * k; }
+  return a[a.length - 1][1];
+}
+const ZN_DIFF = {
+  easy: { name: 'Easy', col: '#3fae6a', hp: [100, 260], pay: 300, take: 1500, xp: 40, gems: 0 },
+  medium: { name: 'Medium', col: '#e0b23a', hp: [300, 700], pay: 900, take: 5000, xp: 90, gems: 0 },
+  hard: { name: 'Hard', col: '#ef7a2e', hp: [800, 1500], pay: 2500, take: 15000, xp: 180, gems: 1 },
+  boss: { name: 'Boss', col: '#a04be0', hp: [1700, 2400], pay: 6000, take: 40000, xp: 360, gems: 3 },
+};
+const ZN_BANDS = [['easy', 12], ['medium', 14], ['hard', 16], ['boss', 8]];
+const ZN_KEYS = Object.keys(US_STATES);
+const ZN_TINY = ['CT', 'DE', 'RI', 'NJ', 'MA', 'VT', 'NH', 'MD'];
+const ZN_NAMES = ['Rusty Vance', 'Dina Blaze', 'Hank Shifter', 'Lola Redd', 'Mo Diesel', 'Tess Throttle', 'Bo Gunnar', 'Cici Clutch', 'Ray Rivet', 'June Burnout', 'Duke Piston', 'Mara Spark', 'Earl Lugsworth', 'Pip Tachman', 'Vic Valve', 'Nell Nitro', 'Otis Gear', 'Gigi Grip', 'Cal Crank', 'Rosa Revs', 'Buck Boost', 'Ivy Ignite', 'Walt Wheelie', 'Sunny Slick', 'Gus Gasket', 'Faye Flywheel', 'Rocco Ratchet', 'Lulu Lowrider', 'Abe Axle', 'Kit Camber', 'Moe Muffler', 'Dot Drift', 'Jax Jumper', 'Remy Roll', 'Zed Zoom', 'Polly Pistol', 'Chet Chrome', 'Bea Brakes', 'Nico Nos', 'Wren Wrench', 'Toby Turbo', 'Sal Slipstream', 'Hattie Hemi', 'Lenny Launch', 'Opal Overdrive', 'Clyde Coil', 'Mabel Mudd', 'Ozzie Octane', 'Trixie Torque', 'Big Al Burnside'];
+const ZN_SHOP = ['Speed Shop', 'Garage', 'Motor Works', 'Customs', 'Tuning', 'Racing', 'Auto Body', 'Pit Crew'];
+const ZN_SKIP = ['yellowbus', 'partybus', 'stretch', 'pumper', 'milkfloat', 'minimover', 'parcelpup', 'weewoo'];
+const ZN = { cache: null, key: '' };
+const MAPV = { z: 1, x: 0, y: 0, sel: '', all: false };
+const ZN_W = 975, ZN_H = 610;
+function znCarFor(hp, idx, type) {
+  const pool = CARS.filter((c) => !c.special && c.hp && !ZN_SKIP.includes(c.id) && fitFor(c.model, type) !== 'poor');
+  const want = hp / 1.35, best = pool.slice().sort((a, b) => Math.abs(a.hp - want) - Math.abs(b.hp - want)).slice(0, 3);
+  const d = best[idx % best.length] || CARS[0];
+  return { id: d.id, paint: PAINTS[(idx * 7 + 3) % PAINTS.length], rims: ['black', 'chrome', 'gold'][idx % 3] };
+}
+// difficulty and computer holder for each state, worked out from your home state
+function znWorld() {
+  const home = S.map && S.map.home; if (!home || !US_STATES[home]) return null;
+  if (ZN.cache && ZN.key === home) return ZN.cache;
+  const d = { [home]: 0 }, q = [home];
+  while (q.length) { const s = q.shift(); for (const n of US_STATES[s].nb) if (d[n] == null) { d[n] = d[s] + 1; q.push(n); } }
+  const order = ZN_KEYS.slice().sort((a, b) => (d[a] ?? 99) - (d[b] ?? 99) || ZN_KEYS.indexOf(a) - ZN_KEYS.indexOf(b));
+  const w = {}; let i = 0;
+  for (const [band, n] of ZN_BANDS) for (let k = 0; k < n && i < order.length; k++, i++) {
+    const st = order[i], D = ZN_DIFF[band], f = n > 1 ? k / (n - 1) : 0, hp = Math.round(D.hp[0] * Math.pow(D.hp[1] / D.hp[0], f)), idx = ZN_KEYS.indexOf(st);
+    w[st] = { st, band, dist: d[st] ?? 99, hp, t: Math.round(znEtAt(hp) * 1000) / 1000, name: ZN_NAMES[idx % ZN_NAMES.length], car: znCarFor(hp, idx, US_STATES[st].ty), shop: `${US_STATES[st].city} ${ZN_SHOP[idx % ZN_SHOP.length]}` };
+  }
+  ZN.cache = w; ZN.key = home; return w;
+}
+function znClean(m) {
+  m = m && typeof m === 'object' && !Array.isArray(m) ? m : {};
+  const out = { home: US_STATES[m.home] ? m.home : '', z: {}, lost: {}, payDay: typeof m.payDay === 'string' ? m.payDay.slice(0, 12) : '' };
+  if (m.z && typeof m.z === 'object') for (const [st, z] of Object.entries(m.z)) {
+    const t = Number(z && z.t); if (!US_STATES[st] || !(t > 5 && t < 90)) continue;
+    const c = z.car && typeof z.car === 'object' && CARS.find((x) => x.id === z.car.id) ? z.car : { id: 'plodder' };
+    out.z[st] = { t: Math.round(t * 1000) / 1000, car: { id: c.id, paint: PAINTS.includes(c.paint) ? c.paint : (CARS.find((x) => x.id === c.id) || CARS[0]).paint, rims: typeof c.rims === 'string' ? c.rims.slice(0, 12) : 'black' }, at: Number(z.at) || 0 };
+  }
+  if (m.lost && typeof m.lost === 'object') for (const [st, t] of Object.entries(m.lost)) if (out.z[st] && Number.isFinite(+t)) out.lost[st] = +t;
+  return out;
+}
+const znMyName = () => { try { return (localStorage.getItem('lugnut-name') || '').trim().slice(0, 20) || 'You'; } catch (e) { return 'You'; } };
+function znFriends(st) {
+  const out = []; if (!NET.ready || !Array.isArray(NET.players)) return out;
+  for (const p of NET.players) {
+    if (!realFriend(p) || !p.zn || typeof p.zn !== 'object' || !Array.isArray(p.zn[st])) continue;
+    const [t, id, paint] = p.zn[st], d = carDef(id); if (!(Number(t) > 5 && Number(t) < 90) || !d) continue;
+    const b = cleanBrand(p.brand);
+    out.push({ who: 'friend', uid: p.uid, name: (p.nm || nameOf(p.uid) || 'A friend').trim().slice(0, 20), shop: b.name, col: b.c1, t: Math.round(Number(t) * 1000) / 1000, car: { id, paint: PAINTS.includes(paint) ? paint : d.paint, rims: 'black' } });
+  }
+  return out;
+}
+// whoever has the best time holds the zone: the computer racer, you, or a friend
+function znHolder(st) {
+  const ai = znWorld()[st], B = cleanBrand(S.brand);
+  let h = { who: 'ai', name: ai.name, shop: ai.shop, col: ZN_DIFF[ai.band].col, t: ai.t, car: ai.car, band: ai.band };
+  const m = S.map.z[st]; if (m && m.t < h.t) h = { who: 'me', name: znMyName(), shop: B.name, col: B.c1, t: m.t, car: m.car, band: ai.band };
+  for (const f of znFriends(st)) if (f.t < h.t) h = { ...f, band: ai.band };
+  return h;
+}
+const znOpen = (st) => st === S.map.home || !!S.map.z[st] || US_STATES[st].nb.some((n) => S.map.z[n]);
+const znHeld = () => (znWorld() ? ZN_KEYS.filter((st) => S.map.z[st] && znHolder(st).who === 'me') : []);
+const znPayDay = (held = znHeld()) => held.reduce((a, st) => a + ZN_DIFF[znWorld()[st].band].pay, 0);
+function znPub() { const o = {}; if (S.map && S.map.z) for (const [st, z] of Object.entries(S.map.z)) o[st] = [z.t, z.car.id, z.car.paint]; return o; }
+// each zone you hold pays once a day, the first time the game is open that day
+function znPay() {
+  if (!S || !S.map || !S.map.home || RACE.active || !znWorld()) return;
+  const d = todayStr(); if (S.map.payDay === d) return;
+  S.map.payDay = d; const held = znHeld(), sum = znPayDay(held);
+  if (sum > 0) { addCoins(sum); toast(`Your ${held.length} zone${held.length === 1 ? '' : 's'} paid $${fmt(sum)} today`, 'good'); }
+  saveSoon();
+}
+// a friend beat your time in a zone you held: one note per new time
+function znCheckLost() {
+  if (!S || !S.map || !S.map.home || !znWorld()) return;
+  for (const st of Object.keys(S.map.z)) {
+    const h = znHolder(st); if (h.who !== 'friend' || S.map.lost[st] === h.t) continue;
+    S.map.lost[st] = h.t; const msg = `${h.name} took ${US_STATES[st].n} from you with ${h.t.toFixed(2)}s. Race their time to take it back.`;
+    inboxAdd(msg); if (!RACE.active) toast(msg, 'bad'); saveSoon();
+  }
+  if (UI.view && UI.view.title === 'Race' && UI.view.tab === 'map' && !UI.pressing && !MAPV.drag) renderSheet();
+}
+function znSvg(pick) {
+  const vbW = ZN_W / MAPV.z, vbH = ZN_H / MAPV.z; MAPV.x = clamp(MAPV.x, 0, ZN_W - vbW); MAPV.y = clamp(MAPV.y, 0, ZN_H - vbH);
+  let paths = '', labels = '', hits = '';
+  for (const st of ZN_KEYS) {
+    const U = US_STATES[st]; let fill = '#3a4352', cls = 'pk';
+    if (!pick) { const open = znOpen(st), h = znHolder(st); fill = h.who === 'ai' && !open ? '#262b35' : h.col; cls = !open && h.who === 'ai' ? 'lk' : h.who; }
+    else if (st === MAPV.sel) fill = '#ffc533';
+    paths += `<path d="${U.d}" fill="${fill}" class="${cls}${st === MAPV.sel ? ' sel' : ''}" data-st="${st}"/>`;
+    labels += `<text x="${U.c[0]}" y="${U.c[1] + 7}">${st}</text>`;
+    if (ZN_TINY.includes(st)) hits += `<circle cx="${U.c[0]}" cy="${U.c[1]}" r="17" data-st="${st}"/>`;
+  }
+  const home = !pick && US_STATES[S.map.home] ? US_STATES[S.map.home] : null;
+  return `<div class="znMap${pick ? ' pick' : ''}"><svg viewBox="${MAPV.x.toFixed(1)} ${MAPV.y.toFixed(1)} ${vbW.toFixed(1)} ${vbH.toFixed(1)}" preserveAspectRatio="xMidYMid meet">
+    <g class="znS">${paths}</g>${home ? `<circle class="znHome" cx="${home.c[0]}" cy="${home.c[1] - 22}" r="9"/>` : ''}<g class="znL">${labels}</g><g class="znHit">${hits}</g></svg>
+    <div class="znZoom"><button data-z="1" aria-label="Zoom in">+</button><button data-z="-1" aria-label="Zoom out">−</button></div></div>`;
+}
+function znRow(st) {
+  const h = znHolder(st), U = US_STATES[st], ai = znWorld()[st], mine = S.map.z[st];
+  const who = h.who === 'me' ? 'You hold it' : `${esc(h.name)}${h.who === 'friend' ? ' (friend)' : ''}`;
+  return `<div class="row rcRow znRow" data-act="znGo" data-a="${st}"><span class="znDot" style="--zc:${h.col}">${st}</span><span class="mid"><b>${esc(U.n)}</b><small><span class="znBd" style="--zc:${ZN_DIFF[ai.band].col}">${ZN_DIFF[ai.band].name}</span> · ${who} · ${h.t.toFixed(2)}s${mine && h.who !== 'me' ? ` · yours ${mine.t.toFixed(2)}s` : ''}</small></span><span class="end"><button class="btn sm ${h.who === 'me' ? 'ghost' : 'red'}" data-act="znGo" data-a="${st}">${h.who === 'me' ? 'Defend' : 'Race'}</button></span></div>`;
+}
+function mapSection() {
+  if (!S.map.home) {
+    const sel = US_STATES[MAPV.sel] ? MAPV.sel : '';
+    return `<div class="znPick"><div class="sec">Where are you from?</div><p class="note">Pick your home state. Your takeover starts there, and the states around it open up as you win.</p>
+      ${znSvg(true)}
+      <select class="znSel"><option value="">Choose a state</option>${ZN_KEYS.slice().sort((a, b) => US_STATES[a].n.localeCompare(US_STATES[b].n)).map((st) => `<option value="${st}" ${st === sel ? 'selected' : ''}>${esc(US_STATES[st].n)}</option>`).join('')}</select>
+      <button class="btn gold wide" data-act="znHome" ${sel ? '' : 'disabled'}>${sel ? `Start in ${esc(US_STATES[sel].n)}` : 'Pick a state'}</button></div>`;
+  }
+  const held = znHeld(), pay = znPayDay(held);
+  const open = ZN_KEYS.filter((st) => znOpen(st) && znHolder(st).who !== 'me').sort((a, b) => znHolder(b).t - znHolder(a).t);
+  const lockedN = ZN_KEYS.filter((st) => !znOpen(st)).length, mineOld = ZN_KEYS.filter((st) => S.map.z[st] && !held.includes(st));
+  const show = MAPV.all ? open : open.slice(0, 6);
+  return `<div class="znHead"><span><b>${held.length}</b><small>of 50 zones</small></span><span><b>$${fmt(pay)}</b><small>a day</small></span><span><b>${US_STATES[S.map.home].n}</b><small>home</small></span></div>
+    ${znSvg(false)}
+    <div class="znKey"><span style="--zc:${cleanBrand(S.brand).c1}">You</span><span class="fr">Friends</span>${Object.values(ZN_DIFF).map((D) => `<span style="--zc:${D.col}">${D.name}</span>`).join('')}<span class="lk">Locked</span></div>
+    ${mineOld.length ? `<div class="sec">Taken from you</div><div class="list">${mineOld.map(znRow).join('')}</div>` : ''}
+    <div class="sec">Zones you can race</div><div class="list">${show.map(znRow).join('') || '<p class="note">You hold every zone you can reach. Nice work.</p>'}${open.length > 6 ? `<button class="btn ghost wide sm" data-act="znAll">${MAPV.all ? 'Show fewer' : `Show all ${open.length}`}</button>` : ''}</div>
+    ${held.length ? `<div class="sec">Your zones</div><div class="list">${held.map(znRow).join('')}</div>` : ''}
+    ${lockedN ? `<p class="note">${lockedN} more zone${lockedN === 1 ? '' : 's'} open up as you take the states next to them.</p>` : ''}`;
+}
+// map touch: drag to move when zoomed in, pinch or the buttons to zoom, tap a state to open it
+function mapBind(body) {
+  const box = body.querySelector('.znMap'); if (!box) return;
+  const svg = box.querySelector('svg'), sel = body.querySelector('.znSel');
+  if (sel) sel.addEventListener('change', () => { MAPV.sel = sel.value; renderSheet(); });
+  const setVb = () => { const w = ZN_W / MAPV.z, h = ZN_H / MAPV.z; MAPV.x = clamp(MAPV.x, 0, ZN_W - w); MAPV.y = clamp(MAPV.y, 0, ZN_H - h); svg.setAttribute('viewBox', `${MAPV.x.toFixed(1)} ${MAPV.y.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`); box.classList.toggle('zoomed', MAPV.z > 1.05); };
+  const zoomAt = (nz, fx = 0.5, fy = 0.5) => { nz = clamp(nz, 1, 5); const w0 = ZN_W / MAPV.z, h0 = ZN_H / MAPV.z, cx = MAPV.x + w0 * fx, cy = MAPV.y + h0 * fy; MAPV.z = nz; MAPV.x = cx - (ZN_W / nz) * fx; MAPV.y = cy - (ZN_H / nz) * fy; setVb(); };
+  box.querySelectorAll('.znZoom button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); AU.click(); zoomAt(MAPV.z * (b.dataset.z === '1' ? 1.6 : 1 / 1.6)); }));
+  setVb();
+  const pts = new Map(); let start = null, pinch = null;
+  svg.addEventListener('pointerdown', (e) => { svg.setPointerCapture && svg.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 1) start = { x: e.clientX, y: e.clientY, mx: MAPV.x, my: MAPV.y, moved: 0, st: (e.target.closest && e.target.closest('[data-st]') || {}).dataset }; else if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: MAPV.z }; start = null; } });
+  svg.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const r = svg.getBoundingClientRect(), k = (ZN_W / MAPV.z) / Math.max(1, r.width);
+    if (pinch && pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); zoomAt(pinch.z * d / Math.max(20, pinch.d), ((a.x + b.x) / 2 - r.left) / r.width, ((a.y + b.y) / 2 - r.top) / r.height); MAPV.drag = 1; return; }
+    if (!start) return; const dx = e.clientX - start.x, dy = e.clientY - start.y; start.moved = Math.max(start.moved, Math.hypot(dx, dy));
+    if (MAPV.z > 1.05 && start.moved > 6) { MAPV.drag = 1; MAPV.x = start.mx - dx * k; MAPV.y = start.my - dy * k; setVb(); }
+  });
+  const up = (e) => {
+    pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
+    if (start && pts.size === 0 && start.moved < 8 && !MAPV.drag) { const st = start.st && start.st.st; if (st) ACTS.znTap(st); }
+    if (pts.size === 0) { start = null; setTimeout(() => { MAPV.drag = 0; }, 0); }
+  };
+  svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', (e) => { pts.delete(e.pointerId); start = null; pinch = null; MAPV.drag = 0; });
+}
+ACTS.znAll = () => { MAPV.all = !MAPV.all; renderSheet(); };
+ACTS.znTap = (st) => {
+  if (!US_STATES[st]) return; AU.click();
+  if (!S.map.home) { MAPV.sel = st; renderSheet(); return; }
+  ACTS.znGo(st);
+};
+ACTS.znHome = () => {
+  const st = MAPV.sel; if (!US_STATES[st] || S.map.home) return;
+  S.map.home = st; S.map.payDay = todayStr(); ZN.cache = null; MAPV.sel = ''; MAPV.z = 1;
+  const c = US_STATES[st].c; MAPV.x = 0; MAPV.y = 0; void c;
+  saveSoon(); AU.levelUp(); toast(`${US_STATES[st].n} it is. Take your home zone first!`, 'good'); renderSheet();
+};
+ACTS.znGo = (st) => {
+  if (raceBusy || !US_STATES[st] || !S.map.home) return; AU.click();
+  const U = US_STATES[st], h = znHolder(st), ai = znWorld()[st], D = ZN_DIFF[ai.band], open = znOpen(st), mine = S.map.z[st];
+  const me = S.cars.find((c) => c.uid === S.activeCar) || S.cars[0], busy = carBusy(me.uid), fu = fuelNow().n, f = carFit(me, U.ty), hd = carDef(h.car.id) || CARS[0];
+  const near = U.nb.filter((n) => S.map.z[n] || n === S.map.home).map((n) => US_STATES[n].n), need = U.nb.map((n) => US_STATES[n].n);
+  const first = !mine;
+  modal(`<div class="znCard" style="--zc:${h.col};--dc:${D.col}">
+    <div class="znCtop"><span class="znCst">${esc(U.n)}</span><span class="znBand">${D.name}</span>${st === S.map.home ? '<span class="znBand hm">Home</span>' : ''}</div>
+    <div class="znCbody"><small>${h.who === 'me' ? 'You hold this zone' : 'Held by'}</small><b>${esc(h.who === 'me' ? h.name : h.name)}</b><small>${esc(h.shop)}${h.who === 'friend' ? ' · friend' : ''}</small><div class="znTime">${h.t.toFixed(3)}s</div><small>in a ${esc(hd.name)}</small></div>
+    <p class="znFit">${RACE_TYPES[U.ty].name} race · your ${esc(carDef(me.id).name)}: <b style="color:${f.color}">${f.name.toLowerCase()}</b></p>
+    ${mine && h.who !== 'me' ? `<p class="note">Your best here: ${mine.t.toFixed(3)}s</p>` : ''}
+    ${open ? `<p class="note">${h.who === 'me' ? 'Race to beat your own time and make it harder to take.' : `Beat ${h.t.toFixed(2)}s to take it.${first ? ` First take pays $${fmt(D.take)}${D.gems ? ` and ${D.gems} gem${D.gems > 1 ? 's' : ''}` : ''}.` : ''} Holding it pays $${fmt(D.pay)} a day.`}</p>`
+      : `<p class="note">Locked. Take a state next to it first: ${esc(need.join(', '))}.</p>`}
+    ${open && !near.length && st !== S.map.home && !mine ? '' : ''}
+    <div class="acts"><button class="btn ghost" data-act="closeModal">Back</button>${open ? `<button class="btn red" data-act="znRace" data-a="${st}" ${busy || fu < 1 ? 'disabled' : ''}>${busy ? 'Car is busy' : fu < 1 ? 'Out of fuel' : 'Race · 1 fuel'}</button>` : ''}</div></div>`);
+};
+ACTS.znRace = (st) => {
+  if (raceBusy || !US_STATES[st] || !S.map.home || !znOpen(st)) return;
+  const me = S.cars.find((c) => c.uid === S.activeCar); if (!me || carBusy(me.uid)) return;
+  if (fuelNow().n < 1) { toast(`Out of race fuel. +1 in ${fmtT(fuelNext())}`, 'bad'); AU.error(); return; }
+  S.fuel.n--; if (S.fuel.n === FUEL_MAX - 1) S.fuel.last = now();
+  const U = US_STATES[st], h = znHolder(st), D = ZN_DIFF[znWorld()[st].band], first = !S.map.z[st];
+  const tier = { id: 'zone', type: U.ty, name: `${U.n} zone`, purse: first ? D.take : 0, xp: h.who === 'me' ? Math.round(D.xp / 3) : D.xp, fee: 0, gems: first ? D.gems : 0, ai: [0.22, 0.4, 0.6, 0.2], pi: [0, 9999], harder: 1 };
+  const look = { id: h.car.id, paint: h.car.paint, rims: h.car.rims || 'black', ride: 'lowered', eng: 0, tires: 0, gear: 0, nitro: 0 };
+  closeModal(); closeSheet();
+  startRace(tier, { opp: { name: h.who === 'me' ? 'Your best time' : h.name, look, pi: carStats(look).pi }, zone: { st, t: h.t, who: h.who, name: h.name, first } });
+};
+// the holder's car drives a smooth run that crosses the line at exactly their time
+function znPace(r, dt) {
+  if (!r.launched || r.finished) return;
+  r.t += dt; const T = Math.max(3, R.zone.t - (r.react || 0)), u = clamp(r.t / T, 0, 1), k = 2.4, den = 1 - (1 - Math.exp(-k)) / k;
+  r.x = DIST * (u - (1 - Math.exp(-k * u)) / k) / den; r.v = (DIST / T) * (1 - Math.exp(-k * u)) / den;
+  r.g = clamp(1 + Math.floor(u * (r.ng || 12)), 1, r.ng || 12); r.rpm = 2600 + 4200 * ((u * (r.ng || 12)) % 1);
+  if (u >= 1) { r.x = DIST; r.finished = true; r.et = R.zone.t; r.trap = r.v; }
+}
+// after a zone race: a win takes the zone (or sets a new best on one you hold)
+function znResult(win, et) {
+  const z = R.zone, st = z.st; z.win = win;
+  if (!win) return;
+  const before = ZN_KEYS.filter(znOpen), me = S.cars.find((c) => c.uid === S.activeCar) || S.cars[0];
+  S.map.z[st] = { t: Math.round(et * 1000) / 1000, car: { id: me.id, paint: me.paint || carDef(me.id).paint, rims: me.rims || 'black' }, at: now() };
+  delete S.map.lost[st];
+  z.opened = ZN_KEYS.filter((s) => znOpen(s) && !before.includes(s)).map((s) => US_STATES[s].n);
+  saveSoon(); publishSoon();
+}
+function znResLine() {
+  const z = R && R.zone; if (!z) return '';
+  const U = US_STATES[z.st], D = ZN_DIFF[znWorld()[z.st].band];
+  if (!z.win) return `<p class="note znRes">${esc(U.n)} stays with ${z.who === 'me' ? 'you' : esc(z.name)} at ${z.t.toFixed(3)}s.</p>`;
+  if (z.who === 'me') return `<p class="note znRes"><b>New best in ${esc(U.n)}!</b> Friends now have to beat ${S.map.z[z.st].t.toFixed(3)}s.</p>`;
+  return `<p class="note znRes"><b>You took ${esc(U.n)}!</b> It pays $${fmt(D.pay)} a day.${z.opened && z.opened.length ? ` New zones open: ${esc(z.opened.join(', '))}.` : ''}</p>`;
+}
 /* ---- Redline trash talk: the racer says a line before the race, and one after (Dec 12, Jordan). Spoken with the
    browser's own voices, no outside service; a tap on the bubble skips it. Speech follows the game's sound switch. */
 const TALK = { el: null, hide: 0, voices: [] };
@@ -9057,12 +9288,12 @@ async function startRace0(tier, opts = {}) {
   await need(['car:' + md.model, 'car:' + oppDef.model]);
   R = {
     drv, tier, phase: 'pre', t: 0, light: -1, me: makeRacer(ms.hp * myFit.mult * dMult, me.tires, me.gear, me.nitro, null, bmOf(me)), op: bl ? makeRacer(ohp * FIT[fitFor(oppDef.model, rtype)].mult, bl.tires, bl.gear, bl.nitro, bl.ai, bl.bm) : makeRacer(ohp, look ? look.tires : otires, look ? look.gear : ogear, look ? look.nitro || 0 : onitro, tier.ai), bl,
-    slip: opts.live && opts.slip ? { look: opts.slip, uid: me.uid } : null, live: opts.live ? { ...opts.live } : null, cash: !!opts.cash && !opts.bl && !opts.live, wager: opts.opp && !opts.bl ? wagerOk(opts.wager) : 0,
+    zone: opts.zone ? { ...opts.zone } : null, slip: opts.live && opts.slip ? { look: opts.slip, uid: me.uid } : null, live: opts.live ? { ...opts.live } : null, cash: !!opts.cash && !opts.bl && !opts.live, wager: opts.opp && !opts.bl ? wagerOk(opts.wager) : 0,
     oppName: bl ? `#${bl.rank} ${bl.name}` : opts.opp ? opts.opp.name : pick(RIVALS), oppPi: opi, jump: false, greenAt: 0, result: null, msgT: 0,
   };
   R.me.harder = tier.harder || 1; RP.newZone(R.me); RP.newZone(R.op);
   raceEvents();
-  R.op.react = rand(R.op.ai[0], R.op.ai[1]);
+  R.op.react = rand(R.op.ai[0], R.op.ai[1]); if (R.zone) R.op.react = 0.25;
   if (RACE.smoke) RACE.smoke.forEach((p) => p.sp.material.color.set(me.smoke || '#d9dde4'));
   // build cars
   disposeCar(RACE.myCar); disposeCar(RACE.opCar);
@@ -9298,6 +9529,7 @@ function updateRace(dt) {
   const steps = Math.ceil(dt / (1 / 240));
   const h = dt / steps;
   if (R.live) { for (let i = 0; i < steps; i++) stepRacer(me, h); liveOpponent(dt); liveReport(); }
+  else if (R.zone) for (let i = 0; i < steps; i++) { stepRacer(me, h); znPace(op, h); }
   else for (let i = 0; i < steps; i++) { stepRacer(me, h); stepRacer(op, h); aiStep(op, h); }
   if (R.phase === 'run') evTick();
   gunTick();
@@ -9317,7 +9549,7 @@ function updateRace(dt) {
     else if (R.phase === 'run' && (R.t - R.greenAt > 75 || (R.live.gone || 0) > 8)) finishRace();
   } else if (R.phase === 'run' && me.finished) {
     if (me.doneAt == null) me.doneAt = R.t;
-    if (op.finished || R.t - me.doneAt > 5) { if (!op.finished) R.opEt = ghostEt(op); finishRace(); }
+    if (op.finished || R.t - me.doneAt > 5) { if (!op.finished) R.opEt = R.zone ? R.zone.t : ghostEt(op); finishRace(); }
   } else if (R.phase === 'run' && op.finished && !me.finished && op.x >= DIST && me.x < DIST * 0.5 && R.t - R.greenAt > 60) finishRace();
   // visuals: past the line a car keeps rolling and brakes to a stop instead of freezing on the line
   const coast = (r) => { if (!r.finished || r.jumped) return; if (r.cx == null) { r.cx = Math.max(r.x, DIST); r.cv = r.trap || r.v; r.ft = R.t; } r.cv = Math.max(0, r.cv - (R.t - r.ft > 0.6 ? 16 : 3) * dt); r.cx = Math.min(r.cx + r.cv * dt, DIST + 130); };
@@ -9417,6 +9649,7 @@ function finishRace(reason) {
   if (win && t.id === 'live') S.stats.liveWins = (S.stats.liveWins || 0) + 1;
   if (R.live) { if (reason === 'jump') { R.jump = true; liveReport(); } else liveReport(); }
   if (win) { S.stats.wins++; purse = R.cash ? cashPay(t) : t.purse; }
+  if (R.zone && reason !== 'jump') znResult(win, me.et);
   if (R.drv && R.drv !== 'you' && reason !== 'jump') { wCarAdd(R.drv, 'r'); if (win) { wCarAdd(R.drv, 'rw'); wCarAdd(R.drv, 'm', purse); } }
   // best time on the 1 km track, from any clean finish (the old quarter-mile and half-mile bests stay in the save but are no longer shown)
   const prevBest = S.stats.long; R.newBest = false;
@@ -9442,6 +9675,7 @@ function finishRace(reason) {
       modal(`<h3>${reason === 'jump' ? 'Jump start!' : win ? 'Victory!' : 'Beaten'}</h3>
       <p>${reason === 'jump' ? 'You left before the green. Wait for it next time.' : R.bl ? `<span class="tline">“${esc(blTalkLine(R.bl, win ? 'lose' : 'gloat'))}” <small>${esc(R.bl.name)}</small></span>` : win ? `${esc(R.oppName)} is buying the sodas.` : (gap < 0.6 ? `${esc(R.oppName)} edged you out by ${gap.toFixed(2)}s. Tighter shifts!` : `${esc(R.oppName)} won by ${gap.toFixed(1)}s. ${t.circuit && R.cornerMiss ? 'Tap DOWNSHIFT right as you reach each corner.' : 'An engine or gearbox upgrade will help.'}`)}</p>
       ${reason === 'jump' ? '' : `<div class="res"><span>Your time</span><span>${me.et.toFixed(3)}s</span><span>Rival time</span><span>${opEt && opEt < 90 ? opEt.toFixed(3) + 's' : '—'}</span><span>Reaction</span><span>${me.react.toFixed(3)}s</span><span>Elite shifts</span><span>${perfect} / ${me.shifts.length}</span>${S.stats.half ? `<span>Best time</span><span>${S.stats.half.toFixed(3)}s${R.newBest ? ' <b class="newbest">New best!</b>' : ''}</span>` : ''}</div>${me.shifts.length ? `<div class="shiftrow">${me.shifts.map((g, i) => `<span class="sg ${g.toLowerCase()}" title="Gear ${i + 2}: ${g}">${i + 2}</span>`).join('')}</div>` : ''}`}
+      ${R.zone && reason !== 'jump' ? znResLine() : ''}
       ${win ? `<div class="big">+$${fmt(purse)}</div>` : ''}${R.wager ? `<p class="note"><b>Bet ${win ? 'won' : 'lost'}: ${win ? '+' : '-'}$${fmt(R.wager)}</b></p>` : ''}${R.slip && R.slip.res === 'won' ? `<p class="note slipRes"><b>Pink slip won! ${R.slip.sold ? `Your lot is full, so you sold their ${esc(R.slip.name)} for $${fmt(R.slip.sold)}.` : `Their ${esc(R.slip.name)} is in your garage.`}</b></p>` : R.slip && R.slip.res === 'lost' ? `<p class="note slipRes"><b>Pink slip lost. Your ${esc(R.slip.name)} went to ${esc(R.oppName)}.</b></p>` : R.slip && R.slip.res === 'off' ? '<p class="note">The race didn\'t finish cleanly, so no pink slips changed hands.</p>' : ''}
       <div class="acts">${blWin ? `<button class="btn gold" data-act="blCards">Flip a card</button>` : `<button class="btn ghost" data-act="raceLeave">Back to garage</button>${R.live || t.id === 'ghost' || !R.bl ? '' : `<button class="btn red" data-act="raceAgain">Rematch (fuel ${fuelNow().n})</button>`}`}</div>`);
 
@@ -10040,6 +10274,7 @@ async function netInit() {
         resolveNames(NET.players.map((p) => p.uid));
         readPokes();
         if (UI.view && UI.view.title === 'Friends' && !UI.pressing) renderSheet();
+        try { znCheckLost(); } catch (e) { /* map not set up */ }
         if (NET.visit) { const vp = NET.players.find((x) => x.uid === NET.visit.uid); if (vp) visitLive(vp); }
       }, () => { NET.ready = false; });
       NET.db.collection('gifts').onSnapshot((snap) => {
@@ -10072,7 +10307,7 @@ function realFriend(p) {
 }
 function profileDoc() {
   const show = [S.cars.find((c) => c.uid === S.activeCar), ...S.cars.filter((c) => c.uid !== S.activeCar).sort((a, b) => carStats(b).pi - carStats(a).pi)].filter(Boolean).slice(0, 5);
-  return { uid: NET.me, v: 1, ep: RESET_EPOCH, nm: (() => { try { return (localStorage.getItem('lugnut-name') || '').slice(0, 20); } catch (e) { return ''; } })(), lvl: S.level, pr: S.moves || 0, bays: S.bays.length, jobs: S.bays.slice(0, 12).map((b) => (b.job && b.job.id ? String(b.job.id).slice(0, 24) : '')), decor: S.decor.map((d) => d.id).slice(0, 8), style: S.style ? { floor: S.style.floor, wall: S.style.wall } : null, brand: cleanBrand(S.brand), pokes: (S.pokes || []).slice(-10).map((x) => ({ to: x.to, k: x.k, id: x.id, t: x.t })), cars: show.map(lookOf), nCars: S.cars.length, rate: S.reviews.length ? Math.round(revAvg() * 10) / 10 : 0,
+  return { uid: NET.me, v: 1, ep: RESET_EPOCH, nm: (() => { try { return (localStorage.getItem('lugnut-name') || '').slice(0, 20); } catch (e) { return ''; } })(), lvl: S.level, pr: S.moves || 0, bays: S.bays.length, jobs: S.bays.slice(0, 12).map((b) => (b.job && b.job.id ? String(b.job.id).slice(0, 24) : '')), decor: S.decor.map((d) => d.id).slice(0, 8), style: S.style ? { floor: S.style.floor, wall: S.style.wall } : null, brand: cleanBrand(S.brand), zn: znPub(), pokes: (S.pokes || []).slice(-10).map((x) => ({ to: x.to, k: x.k, id: x.id, t: x.t })), cars: show.map(lookOf), nCars: S.cars.length, rate: S.reviews.length ? Math.round(revAvg() * 10) / 10 : 0,
     crew: S.crew.slice(0, 8).map((id) => { const d = crewDef(id); if (!d) return null; const b = bodyOf(d); return { id: String(id).slice(0, 24), m: d.model, c: d.color, hc: d.hatC || null, r: Math.round((d.r || 0) * 100) / 100, ht: b.ht, wt: b.wt, b: bayOf(id), n: String(d.name || '').replace(/ ".*?"/, '').split(' ')[0].slice(0, 16) }; }).filter(Boolean),
     st: { wins: S.stats.wins, races: S.stats.races, best: S.stats.best || null, hm: S.stats.half || null, km: S.stats.long || null, sw: sprintWins(), rl: blBest(), shows: S.stats.showWins || 0, rare: S.cars.filter((c) => carDef(c.id).special).length, col: (S.got || []).length, tb: S.mg.tapBest || 0 }, cm: (S.cm || []).filter((m) => m.t > Date.now() - 3 * 864e5).slice(-25) };
 }
@@ -11254,7 +11489,7 @@ function hwGive(q) {
   }
   return { title: 'Nice', text: '' };
 }
-setInterval(() => { try { hershoDaily(); } catch (e) {} }, 30000); setTimeout(() => { try { hershoDaily(); } catch (e) {} }, 9000);
+setInterval(() => { try { hershoDaily(); } catch (e) {} try { znPay(); } catch (e) {} }, 30000); setTimeout(() => { try { znPay(); } catch (e) {} }, 6000); setTimeout(() => { try { hershoDaily(); } catch (e) {} }, 9000);
 // a phone can keep showing an old copy of the game; look for a newer one now and then and offer it
 const MY_VER = new URL(import.meta.url).searchParams.get('v') || '';
 let verBtn = null, verLast = 0;

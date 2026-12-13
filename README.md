@@ -14,6 +14,7 @@ Customers park in the lot on the right side of the shop. Tap a car to see what t
 - Cars: [Car Kit](https://kenney.nl/assets/car-kit) by Kenney (kenney.nl), CC0 1.0 (public domain). Files in `cars/`.
 - Arcade machines: [Mini Arcade](https://kenney.nl/assets/mini-arcade) by Kenney (kenney.nl), CC0 1.0 (public domain). Files in `arcade/`.
 - Reception furniture: [Furniture Kit](https://kenney.nl/assets/furniture-kit) by Kenney (kenney.nl), CC0 1.0 (public domain). Files in `furn/`.
+- Zone map: US state shapes from [us-atlas](https://github.com/topojson/us-atlas) by Mike Bostock (ISC license), made from US Census Bureau boundary files (public domain). Simplified, in `usmap.js`.
 - Job effects: [Particle Pack](https://kenney.nl/assets/particle-pack) by Kenney (kenney.nl), CC0 1.0 (public domain), tinted and resized. Files in `fx/`.
 
 ## Your save
