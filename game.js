@@ -12,9 +12,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218w';
-import * as RP from './race.js?v=20261218w';
-import { US_STATES } from './usmap.js?v=20261218w';
+} from './data.js?v=20261218x';
+import * as RP from './race.js?v=20261218x';
+import { US_STATES } from './usmap.js?v=20261218x';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -3124,7 +3124,7 @@ function tapFuture(kind) {
   if (S.level < info.level) { modal(`<h3>${kind === 'custom' ? 'Your future Custom shop' : 'Your future Build shop'}</h3><p>This old building becomes ${esc(info.name.replace('LUGNUT', 'Lugnut').replace('CUSTOMS', 'Customs').replace('BUILDS', 'Builds'))} at level ${info.level}. That's when ${info.what} starts coming in.</p><p class="note">You're level ${S.level}.</p><div class="acts"><button class="btn" data-act="closeModal">Got it</button></div>`); return; }
   const f = FUTURE.find((x) => x.kind === kind); if (f) camFocus(new THREE.Vector3(f.x, 0, f.z + 0.6), innerWidth / innerHeight < 0.8 ? 2.0 : 1.8);
   if (kind === 'custom') { if (S.level >= ORDER_LEVEL) csinEnter(); else customsModal(); return; }
-  if (kind === 'build') { buildModal(); return; }
+  if (kind === 'build') { if (BLD) BLD.mode = null; buildModal(); return; }
   toast('Lugnut Customs: custom orders park out front. Tap the car to build what they want.');
 }
 
@@ -4637,8 +4637,10 @@ function bldName(cat, i) {
 }
 const bldBlueprints = () => CARS.filter((d) => !d.special && d.rarity !== 'legendary' && d.l <= Math.max(S.level, 1));
 function bldClean(b) {
-  const out = { unl: { ...BUILD.start }, n: 0, job: null, crew: null };
+  const out = { unl: { ...BUILD.start }, n: 0, job: null, crew: null, ord: [], boNext: 0, boInit: false };
   if (!b || typeof b !== 'object') return out;
+  out.ord = (Array.isArray(b.ord) ? b.ord : []).filter((o) => o && typeof o === 'object' && carDef(o.bp) && TTYPES[o.tt] && Number.isFinite(o.exp) && Number.isFinite(o.pay)).slice(0, 3).map((o) => ({ id: String(o.id || '').slice(0, 10) || Math.random().toString(36).slice(2, 8), who: String(o.who || 'A customer').slice(0, 40), bp: o.bp, tt: o.tt, eng: clamp(Math.floor(Number(o.eng) || 0), 0, bldList('engine').length - 1), nit: o.nit ? 1 : 0, paint: /^#[0-9a-f]{6}$/i.test(o.paint) ? o.paint.toLowerCase() : '', pay: clamp(Math.round(o.pay), 0, 1e8), exp: o.exp }));
+  out.boNext = Number.isFinite(b.boNext) ? b.boNext : 0; out.boInit = !!b.boInit;
   out.crew = typeof b.crew === 'string' ? b.crew.slice(0, 40) : null;
   for (const k of BLD_CATS) out.unl[k] = clamp(Math.floor(Number(b.unl && b.unl[k]) || BUILD.start[k] || 0), BUILD.start[k] || 0, bldList(k).length - 1);
   out.n = Math.max(0, Math.floor(Number(b.n) || 0));
@@ -4648,6 +4650,7 @@ function bldClean(b) {
     if (TTYPES[j.b.ttype]) d.ttype = j.b.ttype;
     for (const k of BLD_CATS) d[k] = clamp(Math.floor(Number(j.b[k]) || 0), 0, bldList(k).length - 1);
     out.job = { b: d, st: j.st, end: j.end, cost: Math.max(0, Number(j.cost) || 0), told: !!j.told, by: typeof j.by === 'string' ? j.by.slice(0, 40) : null };
+    if (j.ord && typeof j.ord === 'object') out.job.ord = { id: String(j.ord.id || '').slice(0, 10), who: String(j.ord.who || 'A customer').slice(0, 40), pay: clamp(Math.round(Number(j.ord.pay) || 0), 0, 1e8), paint: /^#[0-9a-f]{6}$/i.test(j.ord.paint) ? j.ord.paint.toLowerCase() : '' };
   }
   return out;
 }
@@ -4712,14 +4715,15 @@ function buildModal() {
     const c = bldCar(j.b), d = carDef(c.id), st = bldStage(j), shot = bldShot(c);
     if (!shot) need(['car:' + d.model]).then(() => { if (!$('#modal').hidden && S.build.job === j) buildModal(); }).catch(() => {});
     const steps = BUILD.stages.map((nm, i) => `<li class="${st.done || i < st.i ? 'ok' : i === st.i ? 'now' : ''}">${st.done || i < st.i ? '✓' : i === st.i ? '●' : '○'} ${nm}</li>`).join('');
-    modal(`<div class="bldwin"><h3>${st.done ? 'Your build is ready!' : 'Building your car'}</h3>
+    modal(`<div class="bldwin"><h3>${st.done ? (j.ord ? `${esc(j.ord.who)}'s order is ready!` : 'Your build is ready!') : (j.ord ? `Building ${esc(j.ord.who)}'s order` : 'Building your car')}</h3>
       <div class="bldPrev">${shot ? `<img src="${shot}" alt="Your ${esc(d.name)}">` : '<div class="ph">Loading…</div>'}</div>
       <p class="bldSub"><b>${esc(d.name)}</b> · PI ${carStats(c).pi} · ${Math.round(carStats(c).hp)} hp</p>
       <ul class="bldSteps">${steps}</ul>
       ${st.done ? '' : `<div class="bldBar"><i style="width:${Math.round(st.k * 100)}%"></i></div><p class="note">${BUILD.stages[st.i]} · ${fmtT((j.end - now()) / 1000)} left${j.by && crewDef(j.by) ? ` · ${esc(csFirst(j.by))} is building it` : ''}</p>`}
-      <div class="acts">${st.done ? `<button class="btn gold" data-act="bldCollect">Drive it home</button>` : '<button class="btn" data-act="closeModal">Done</button>'}</div></div>`);
+      <div class="acts">${st.done ? `<button class="btn gold" data-act="bldCollect">${j.ord ? `Hand it over · $${fmt(boPay(j))}` : 'Drive it home'}</button>` : '<button class="btn" data-act="closeModal">Done</button>'}</div></div>`);
     return;
   }
+  if (!BLD || !BLD.mode) { bldBoard(); return; }
   bldWizard();
 }
 // Dec 12 (Jordan): build a car one part at a time. Tires first (street, drift or off-road), then the body, tire size,
@@ -4778,7 +4782,7 @@ function bldWizard() {
   b.step = clamp(b.step | 0, 0, BSTEPS.length - 1); const step = BSTEPS[b.step], last = b.step === BSTEPS.length - 1;
   if (!shot) need(['car:' + d.model]).then(() => { if (!$('#modal').hidden && BLD === b && !S.build.job) buildModal(); }).catch(() => {});
   const dots = BSTEPS.map((x, i) => `<button class="bdot ${i === b.step ? 'on' : i < b.step ? 'ok' : ''}" data-act="bldStep" data-a="${i}" aria-label="${x.name}"></button>`).join('');
-  modal(`<div class="bldwin wiz"><h3>Build a car</h3>
+  modal(`<div class="bldwin wiz"><h3>${b.ord ? 'Build an order' : 'Build a car'}</h3>${b.ord ? boNote(b) : ''}
     <div class="bldPrev">${shot ? `<img src="${shot}" alt="Preview of your build">` : '<div class="ph">Loading…</div>'}</div>
     <p class="bldSub"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span> ${esc(d.name)} · PI ${st.pi} · ${Math.round(st.hp)} hp</p>
     <p class="bldSub fits">${bldFits(c)}</p>
@@ -4786,12 +4790,12 @@ function bldWizard() {
     <div class="bstepHd"><b>Step ${b.step + 1} of ${BSTEPS.length}: ${step.name}</b><span>Total <b>$${fmt(pr.cost)}</b></span></div>
     ${step.note ? `<p class="note bnote">${step.note}${b.step < 10 && b.step !== 1 && b.step !== 7 && b.step !== 8 && b.step !== 9 ? ' Green helps, red hurts.' : ''}</p>` : ''}
     <div class="bldScroll">${bldStepBody(b, step)}</div>
-    <div class="acts">${b.step ? '<button class="btn ghost" data-act="bldStep" data-a="-1">Back</button>' : '<button class="btn ghost" data-act="closeModal">Cancel</button>'}${last ? `<button class="btn gold" data-act="bldGo" ${bsCrew() ? '' : 'disabled'}>Build it · $${fmt(pr.cost)}</button>` : '<button class="btn" data-act="bldStep" data-a="+1">Next</button>'}</div></div>`,
+    <div class="acts">${b.step ? '<button class="btn ghost" data-act="bldStep" data-a="-1">Back</button>' : '<button class="btn ghost" data-act="bldBack">Back</button>'}${last ? `<button class="btn gold" data-act="bldGo" ${bsCrew() ? '' : 'disabled'}>Build it · $${fmt(pr.cost)}</button>` : '<button class="btn" data-act="bldStep" data-a="+1">Next</button>'}</div></div>`,
   { onBind: (el) => { el.classList.add('wizcard'); const sc = el.querySelector('.bldScroll'); if (sc && bldDraft.scroll && bldDraft.scrollStep === b.step) sc.scrollTop = bldDraft.scroll; if (sc) sc.addEventListener('scroll', () => { bldDraft.scroll = sc.scrollTop; bldDraft.scrollStep = b.step; }); } });
 }
 ACTS.bldStep = (a) => { if (!BLD) return; const n = a === '+1' ? BLD.step + 1 : a === '-1' ? BLD.step - 1 : Math.floor(Number(a)); if (!(n >= 0 && n < BSTEPS.length)) return; BLD.step = n; bldDraft.scroll = 0; AU.click(); buildModal(); };
-ACTS.bldTt = (k) => { if (!BLD || !TTYPES[k]) return; BLD.ttype = k; AU.click(); buildModal(); };
-ACTS.bldBp = (id) => { const d = bldBlueprints().find((x) => x.id === id); if (!d || !BLD) return; BLD.id = id; BLD.paint = d.paint; AU.click(); buildModal(); };
+ACTS.bldTt = (k) => { if (!BLD || !TTYPES[k]) return; if (BLD.ord) { toast('This order already says which tires it wants.'); return; } BLD.ttype = k; AU.click(); buildModal(); };
+ACTS.bldBp = (id) => { const d = bldBlueprints().find((x) => x.id === id); if (!d || !BLD) return; if (BLD.ord) { toast('This order already says which car it wants.'); return; } BLD.id = id; BLD.paint = d.paint; AU.click(); buildModal(); };
 ACTS.bldPick = (cat, i) => { if (!BLD || !BLD_CATS.includes(cat)) return; const n = Math.floor(Number(i)); if (!(n >= 0 && n <= bldUnl(cat))) return; BLD[cat] = n; AU.click(); buildModal(); };
 ACTS.neonSlot = (k) => { NEON.slot = Number(k) ? 1 : 0; AU.click(); renderSheet(); };
 ACTS.neonTry = (kind, id) => {
@@ -4824,21 +4828,27 @@ ACTS.bldFinish = (f) => { const x = FINISHES.find((q) => q.id === f); if (!BLD |
 ACTS.bldGo = () => {
   if (S.build.job) return; const b = bldDraft(), pr = bldPrice(b), w = bsCrew();
   if (!w) { toast('Pick a builder first. Builds need a worker on the line.', 'bad'); AU.error(); return; }
+  const o = b.ord ? (S.build.ord || []).find((x) => x.id === b.ord) : null;
+  if (b.ord && !o) { toast('That order is gone. Pick another one.', 'bad'); BLD = null; buildModal(); return; }
+  if (o && b.engine < o.eng) { toast(`${o.who} wants the ${bldName('engine', o.eng)} or better.`, 'bad'); AU.error(); return; }
+  if (o && b.nitro < o.nit) { toast(`${o.who} wants nitrous on it.`, 'bad'); AU.error(); return; }
   if (!spend(pr.cost)) return;
   const secs = bsSecs(pr.secs, w);
   S.build.job = { b: { ...b }, st: now(), end: now() + secs * 1000, cost: pr.cost, told: false, by: w };
   if (crewChars[w]) sendCrewHome(w);
   bldDraft.scroll = 0; BLD.step = 0; AU.buy(); closeModal(); saveSoon();
+  if (o) { S.build.job.ord = { id: o.id, who: o.who, pay: o.pay, paint: o.paint }; S.build.ord = S.build.ord.filter((x) => x.id !== o.id); S.build.boNext = Math.max(S.build.boNext || 0, now() + rand(15, 30) * 60e3); BLD = null; }
   const f = FUTURE.find((x) => x.kind === 'build'); if (f) camFocus(new THREE.Vector3(f.x, 0, f.z + 0.6), innerWidth / innerHeight < 0.8 ? 2.0 : 1.8);
-  toast(`The build shop started on your ${carDef(b.id).name}`, 'good');
+  toast(o ? `The line started on ${o.who}'s ${carDef(b.id).name}` : `The build shop started on your ${carDef(b.id).name}`, 'good');
 };
 ACTS.bldCollect = async () => {
   const j = S.build.job; if (!j || now() < j.end || ACTS.bldCollect.busy) return;
-  if (S.cars.length >= maxCars()) { toast(`Your lot is full (${maxCars()} cars). Sell a car to make room.`, 'bad'); AU.error(); return; }
+  if (!j.ord && S.cars.length >= maxCars()) { toast(`Your lot is full (${maxCars()} cars). Sell a car to make room.`, 'bad'); AU.error(); return; }
   ACTS.bldCollect.busy = true;
   try { await need(['car:' + carDef(j.b.id).model]); } catch (e) { /* the car still joins; it draws once the model loads */ }
   ACTS.bldCollect.busy = false;
   if (S.build.job !== j) return;
+  if (j.ord) { boDeliver(j); return; }
   const c = { uid: S.nextUid++, ...bldCar(j.b), built: 1 };
   S.cars.push(c); carSel = c.uid; S.build.job = null; S.build.n++;
   // new parts: the next one in a couple of lists that still have more to give
@@ -4847,12 +4857,64 @@ ACTS.bldCollect = async () => {
   syncLot(); syncBuild3D(); AU.levelUp(); confetti(50); saveSoon();
   modal(`<div class="burst" style="background:#2d6cdf">★</div><h3>Your build is done!</h3><p><b>${esc(carDef(c.id).name)}</b> is parked in your garage.</p>${got.length ? `<p class="note">New parts unlocked: ${got.map(esc).join(', ')}</p>` : ''}<div class="acts"><button class="btn" data-act="closeModal">Nice!</button></div>`);
 };
+/* ---- build orders (Dec 13, Jordan: "Orders for the production line"): customers order a car, you build it to their note, they pay */
+const BO_MAX = 3;
+const boPay = (j) => Math.round(j.ord.pay * (j.ord.paint && j.b.paint === j.ord.paint ? 1.2 : 1) / 10) * 10;
+function boNew() {
+  const bps = bldBlueprints(); if (!bps.length) return null;
+  const d = pick(bps), tt = pick(Object.keys(TTYPES)), eu = bldUnl('engine'), eng = Math.min(eu, Math.floor(Math.random() * (eu + 1.6))), nit = bldUnl('nitro') > 0 && Math.random() < 0.3 ? 1 : 0;
+  const cols = PAINTS.filter((c) => PAINT_NAMES[c]), paint = Math.random() < 0.6 && cols.length ? pick(cols) : '';
+  const base = { id: d.id, paint: paint || d.paint, finish: 'gloss', ttype: tt }; for (const k of BLD_CATS) base[k] = 0; base.wheels = bldList('wheels').indexOf('stock'); base.engine = eng; base.nitro = nit;
+  const pay = Math.round((bldPrice(base).cost * rand(1.45, 1.8) + S.level * 60) / 50) * 50;
+  return { id: Math.random().toString(36).slice(2, 8), who: `${pick(FIRST_NAMES)} ${pick(LAST_NAMES)}`, bp: d.id, tt, eng, nit, paint, pay, exp: now() + rand(2, 4) * 3600e3 };
+}
+function boFill() {
+  if (!S.build || S.level < BUILD.level) return;
+  const t = now(); S.build.ord = (S.build.ord || []).filter((o) => o.exp > t && carDef(o.bp));
+  if (!S.build.boInit) { S.build.boInit = true; while (S.build.ord.length < BO_MAX) { const o = boNew(); if (!o) break; S.build.ord.push(o); } saveSoon(); return; }
+  if (S.build.ord.length < BO_MAX && t >= (S.build.boNext || 0)) { const o = boNew(); if (o) { S.build.ord.push(o); S.build.boNext = t + rand(15, 30) * 60e3; saveSoon(); } }
+}
+function boWants(o) { const w = [TTYPES[o.tt].name, `${bldName('engine', o.eng)} or better`]; if (o.nit) w.push('nitrous'); return w; }
+function boNote(b) {
+  const o = (S.build.ord || []).find((x) => x.id === b.ord);
+  if (!o) return '<p class="note bnote">That order is gone. Go back and pick another one.</p>';
+  const pn = o.paint ? (PAINT_NAMES[o.paint] || 'their color').toLowerCase() : '';
+  return `<p class="note bnote"><b>${esc(o.who)}</b> wants a ${esc(carDef(o.bp).name)}: ${boWants(o).map(esc).join(', ')}. Pays $${fmt(o.pay)}${pn ? `, or 20% more in ${esc(pn)}` : ''}.</p>`;
+}
+function bldBoard() {
+  boFill();
+  const t = now(), L = S.build.ord || [];
+  const rows = L.map((o) => { const d = carDef(o.bp), pn = o.paint ? (PAINT_NAMES[o.paint] || '').toLowerCase() : '';
+    return `<div class="row"><span class="ic">${ICON.person}</span><span class="mid"><b>${esc(o.who)} wants a ${esc(d.name)}</b><small>${boWants(o).map(esc).join(' · ')}${pn ? ` · 20% more in ${esc(pn)}` : ''}</small><small>Pays <b>$${fmt(o.pay)}</b> · leaves in ${fmtT((o.exp - t) / 1000)}</small></span><span class="end"><button class="btn sm" data-act="boTake" data-a="${esc(o.id)}">Take it</button></span></div>`; }).join('');
+  const next = L.length < BO_MAX ? `<p class="note">The next order comes in about ${fmtT(Math.max(30, ((S.build.boNext || 0) - t) / 1000))}.</p>` : '';
+  modal(`<h3>Lugnut Builds</h3><p>Customers order cars from your production line. Build what their order says, and they pay when you hand it over. You pay for the parts up front.</p>
+    <div class="sec">Orders</div>${rows || '<p class="note">No orders right now.</p>'}${next}
+    <div class="acts"><button class="btn ghost" data-act="closeModal">Close</button><button class="btn gold" data-act="bldOwn">Build my own car</button></div>`);
+}
+ACTS.bldOwn = () => { if (BLD && BLD.ord) BLD = null; bldDraft(); BLD.mode = 'own'; AU.click(); buildModal(); };
+ACTS.bldBack = () => { if (BLD && BLD.ord) BLD = null; else if (BLD) BLD.mode = null; AU.click(); buildModal(); };
+ACTS.boTake = (id) => {
+  if (S.build.job) return; const o = (S.build.ord || []).find((x) => x.id === id); if (!o) { buildModal(); return; }
+  BLD = { id: o.bp, paint: o.paint || carDef(o.bp).paint, finish: 'gloss', ttype: o.tt, step: 2, ord: o.id, mode: 'ord' };
+  for (const k of BLD_CATS) BLD[k] = 0; BLD.wheels = bldList('wheels').indexOf('stock'); BLD.engine = o.eng; BLD.nitro = o.nit;
+  bldDraft.scroll = 0; AU.click(); buildModal();
+};
+function boDeliver(j) {
+  const pay = boPay(j), d = carDef(j.b.id), match = j.ord.paint && j.b.paint === j.ord.paint;
+  S.build.job = null; S.build.n++;
+  const open = BLD_CATS.filter((k) => bldUnl(k) < bldMax(k)), got = [];
+  for (let n = 0; n < BUILD.unlockPerBuild && open.length; n++) { const k = open.splice(Math.floor(Math.random() * open.length), 1)[0]; S.build.unl[k] = bldUnl(k) + 1; got.push(bldName(k, S.build.unl[k])); }
+  addCoins(pay, { x: innerWidth / 2, y: innerHeight * 0.45 }); addXp(25 + Math.round(pay / 400));
+  S.stats.bOrders = (S.stats.bOrders || 0) + 1; boFill();
+  syncBuild3D(); AU.levelUp(); confetti(50); saveSoon();
+  modal(`<div class="burst" style="background:#2d6cdf">★</div><h3>${esc(j.ord.who)} loves it!</h3><p>They drove off in the ${esc(d.name)} and paid <b>$${fmt(pay)}</b>${match ? ', with 20% extra for the paint' : ''}.</p>${got.length ? `<p class="note">New parts unlocked: ${got.map(esc).join(', ')}</p>` : ''}<div class="acts"><button class="btn" data-act="closeModal">Nice</button></div>`);
+}
 // the car on the build floor, piece by piece
 let BLD3D = null;
 function bldFresh() { const f = FUTURE.find((x) => x.kind === 'build'); return f && f.fresh.visible ? f : null; }
 function syncBuild3D() {
   const f = bldFresh(), j = S.build && S.build.job;
-  if (!BLD3D && f) { BLD3D = { car: null, key: '', loading: '', L: makeLabel('cashtag', () => { AU.click(); buildModal(); }) }; BLD3D.L.pos.set(f.x, 4.4, f.z + 3.6); BLD3D.L.show = false; }
+  if (!BLD3D && f) { BLD3D = { car: null, key: '', loading: '', L: makeLabel('cashtag', () => { AU.click(); if (BLD) BLD.mode = null; buildModal(); }) }; BLD3D.L.pos.set(f.x, 4.4, f.z + 3.6); BLD3D.L.show = false; }
   if (!BLD3D) return;
   if (!j || !f) { if (BLD3D.car) { disposeCar(BLD3D.car); BLD3D.car = null; BLD3D.key = ''; } BLD3D.L.show = false; return; }
   const st = bldStage(j), c = bldCar(j.b), d = carDef(c.id), key = j.st + ':' + (st.done ? 'done' : st.i);
@@ -11859,7 +11921,7 @@ function alertList() {
   (S.bays || []).forEach((b, i) => { const j = b.job; if (!j || !Number.isFinite(j.end)) return; const jd = jobById(j.id); add(j.end, 'bay' + i + ':' + j.start, `Bay ${i + 1} is done`, `${jd ? jd.name : 'The job'} is finished. Come collect the cash.`); });
   if (S.cs && S.cs.job && Number.isFinite(S.cs.job.end)) add(S.cs.job.end, 'cs' + S.cs.job.st, 'Custom order done', `${S.cs.job.who || 'Your customer'}'s car is ready at the Custom shop.`);
   (S.cs && Array.isArray(S.cs.xb) ? S.cs.xb : []).forEach((b, i) => { const q = b.job; if (q && Number.isFinite(q.end)) add(q.end, 'xb' + i + ':' + q.st, 'Custom order done', `${q.who || 'Your customer'}'s car is ready in custom bay ${i + 2}.`); });
-  if (S.build && S.build.job && Number.isFinite(S.build.job.end)) add(S.build.job.end, 'bld' + S.build.job.st, 'Build finished', 'Your new build is ready in the Build shop.');
+  if (S.build && S.build.job && Number.isFinite(S.build.job.end)) add(S.build.job.end, 'bld' + S.build.job.st, 'Build finished', S.build.job.ord ? `${S.build.job.ord.who}'s order is ready in the Build shop.` : 'Your new build is ready in the Build shop.');
   return out.sort((a, b) => a.t - b.t).slice(0, 25);
 }
 async function alertsSync(force) {
@@ -12011,6 +12073,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261218x', name: 'Build Orders', d: 'Dec 13', items: ['The Build shop now takes customer orders. Up to 3 wait on the board, each with the car, tires and engine they want.', 'Take an order, build it to their note, and they pay when you hand it over. Paint it the color they asked for and they pay 20% more.', 'You can still build your own cars. Tap Build my own car on the order board.'] },
   { v: '20261218w', name: 'Custom Bays', d: 'Dec 13', items: ['Lugnut Customs can build more than one custom order at a time. Build Custom Bay 2 (level 8) and Custom Bay 3 (level 14) from the Customs menu.', 'The new bays sit in a purple wing next to the shop. When the main bay is busy, the next customer pulls into a free bay, and you can watch the look go on step by step.', 'Tap the cash over a bay to hand the car back. Your Customs worker runs every bay.', 'Fixed: after moving to a bigger shop, cars in Customs now sit inside the building.'] },
   { v: '20261218v', name: 'Parking Garage', d: 'Dec 13', items: ['The waiting area now grows into a real parking garage: a lot with a P sign, then a parking deck, then a parking garage with a stair tower, then the full Drive-In Garage.', 'Each level has concrete walls with an orange stripe, P1 to P4 signs, wheel stops, lights under the decks and a tall blue PARKING sign out front.', 'The car elevator out front got striped posts. Your upgrades and waiting cars stay as they were.'] },
   { v: '20261218u', name: 'Cleaner Menu', d: 'Dec 13', items: ['The Menu is shorter: your shop music up top, then Settings, Save backup, How to play and Updates.', 'Sound, voices, detail, robberies, snow, sound effects, your name and Start over now sit under Settings.', 'Save backup is back in the Menu, so your backup code is one tap away.', 'Phone alerts are coming: there is a switch under Settings, and it starts working once the alert sender is set up.'] },
