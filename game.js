@@ -12,9 +12,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   STICKERS, STK_SLOTS, SPJOBS, PERSONAS, CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261219e';
-import * as RP from './race.js?v=20261219e';
-import { US_STATES } from './usmap.js?v=20261219e';
+} from './data.js?v=20261219f';
+import * as RP from './race.js?v=20261219f';
+import { US_STATES } from './usmap.js?v=20261219f';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -237,7 +237,7 @@ function sanitize(s) {
   s.stats.long = Number(s.stats.long) > 5 && Number(s.stats.long) < 90 ? Number(s.stats.long) : null; // best time on the 1 km, 13-gear track
   if (typeof s.vipNext !== 'number' || !isFinite(s.vipNext)) s.vipNext = 0;
   const OLDCAS = s.casino && typeof s.casino === 'object' ? s.casino : null; s.casino = { day: s.casino && typeof s.casino.day === 'string' ? s.casino.day.slice(0, 12) : '', plays: Math.max(0, Math.floor(num(s.casino && s.casino.plays, 0))), net: num(s.casino && s.casino.net, 0), best: Math.max(0, num(s.casino && s.casino.best, 0)), games: {} };
-  { const og = (OLDCAS && OLDCAS.games) || {}; for (const k of ['slots', 'bj', 'roul', 'hilo', 'drop']) { const g = og[k] || {}; s.casino.games[k] = { w: Math.max(0, Math.floor(num(g.w, 0))), l: Math.max(0, Math.floor(num(g.l, 0))), p: Math.max(0, Math.floor(num(g.p, 0))), net: num(g.net, 0) }; } }
+  { const og = (OLDCAS && OLDCAS.games) || {}; for (const k of ['slots', 'bj', 'roul', 'hilo', 'drop', 'scr']) { const g = og[k] || {}; s.casino.games[k] = { w: Math.max(0, Math.floor(num(g.w, 0))), l: Math.max(0, Math.floor(num(g.l, 0))), p: Math.max(0, Math.floor(num(g.p, 0))), net: num(g.net, 0) }; } }
   if (!Array.isArray(s.bays) || !s.bays.length) s.bays = f.bays;
   s.bays = s.bays.slice(0, shopBays(s.shop)).map((b) => {
     const o = { job: b && b.job && jobById(b.job.id) && Number.isFinite(b.job.end) ? b.job : null, crew: b && typeof b.crew === 'string' ? b.crew : null, repeat: b && typeof b.repeat === 'string' && jobById(b.repeat) ? b.repeat : null, cash: null };
@@ -7305,7 +7305,7 @@ function casBet() { const ch = casChips(); if (!CAS.bet || !ch.includes(CAS.bet)
 function casChipRow(act) {
   return `<div class="casChips">${casChips().map((c) => `<button class="casChip ${c === casBet() ? 'on' : ''}" data-act="${act}" data-a="${c}" ${CAS.busy ? 'disabled' : ''}>$${chipTxt(c)}</button>`).join('')}</div>`;
 }
-const CAS_GAMES = { slots: 'Slots', bj: 'Blackjack', roul: 'Roulette', hilo: 'Higher or Lower', drop: 'Lug Drop' };
+const CAS_GAMES = { slots: 'Slots', bj: 'Blackjack', roul: 'Roulette', hilo: 'Higher or Lower', drop: 'Lug Drop', scr: 'Scratchers' };
 function casG(k) { const g = S.casino.games || (S.casino.games = {}); return g[k] || (g[k] = { w: 0, l: 0, p: 0, net: 0 }); }
 function casNote(won, k) {
   S.casino.plays++; S.casino.net += won; if (won > (S.casino.best || 0)) S.casino.best = won;
@@ -7328,6 +7328,7 @@ function casinoRows(away) {
     <div class="row rcRow"><span class="rcType casIc" style="--rt:#c43a2f">⭕</span><span class="mid"><b>Lug Nut Roulette</b><small>Red or black pays double. Green zero pays 36 times.</small>${casStatLine('roul')}</span><span class="end"><button class="btn sm gold" data-act="casRoul">Play</button></span></div>
     <div class="row rcRow"><span class="rcType casIc" style="--rt:#3a7bd5">🔼</span><span class="mid"><b>Higher or Lower</b><small>Guess the next card. Each right guess grows the pot.</small>${casStatLine('hilo')}</span><span class="end"><button class="btn sm gold" data-act="casHilo">Play</button></span></div>
     <div class="row rcRow"><span class="rcType casIc" style="--rt:#8b5cf6">🔩</span><span class="mid"><b>Lug Drop</b><small>Drop a lug nut through the pegs. The edges pay 10 times.</small>${casStatLine('drop')}</span><span class="end"><button class="btn sm gold" data-act="casDrop">Play</button></span></div>
+    <div class="row rcRow"><span class="rcType casIc" style="--rt:#2fbf6b">🎟️</span><span class="mid"><b>Lucky Scratchers</b><small>Scratch 9 spots. Three alike wins, up to 50 times.</small>${casStatLine('scr')}</span><span class="end"><button class="btn sm gold" data-act="casScr">Play</button></span></div>
     <div class="row rcRow ${spun ? 'done' : ''}"><span class="rcType casIc" style="--rt:#e2483d">🎡</span><span class="mid"><b>Prize Wheel</b><small>${spun ? `Spun today · next free spin tomorrow` : 'One free spin a day for cash or gems.'}</small></span><span class="end">${spun ? '<span class="tag x">Done</span>' : '<button class="btn sm gold" data-act="casWheel">Spin</button>'}</span></div>
   </div>`;
 }
@@ -7342,6 +7343,7 @@ function casinoMenu() {
     <button class="row" data-act="casRoul"><span class="ic casIc">⭕</span><span class="mid"><b>Lug Nut Roulette</b><small>Red or black pays double. Green zero pays 36 times</small>${casStatLine('roul')}</span></button>
     <button class="row" data-act="casHilo"><span class="ic casIc">🔼</span><span class="mid"><b>Higher or Lower</b><small>Guess the next card. Cash out whenever you like</small>${casStatLine('hilo')}</span></button>
     <button class="row" data-act="casDrop"><span class="ic casIc">🔩</span><span class="mid"><b>Lug Drop</b><small>Drop a lug nut through the pegs. The edges pay 10 times</small>${casStatLine('drop')}</span></button>
+    <button class="row" data-act="casScr"><span class="ic casIc">🎟️</span><span class="mid"><b>Lucky Scratchers</b><small>Scratch 9 spots. Three alike wins, up to 50 times</small>${casStatLine('scr')}</span></button>
     <button class="row" data-act="casWheel" ${spun ? 'disabled' : ''}><span class="ic casIc">🎡</span><span class="mid"><b>Prize Wheel</b><small>${spun ? 'Spun today. Next free spin tomorrow' : 'Your free spin for today is ready'}</small></span></button>
   </div><div class="acts"><button class="btn ghost" data-act="closeModal">Leave</button></div>`);
 }
@@ -7601,6 +7603,49 @@ ACTS.casDropGo = async () => {
   const bin = $(`#modalCard .dpBin[data-k="${k}"]`); if (bin) bin.classList.add('hit');
   const msgEl = $('#modalCard .casMsg'); msgEl.className = `casMsg ${CAS.dRes}`; msgEl.textContent = won > bet ? `×${m}! You won $${fmt(won)}` : won ? `×${m}. You got $${fmt(won)} back` : 'Nothing this time';
   const sl = $('#modalCard .casStats'); if (sl) sl.outerHTML = casStatLine('drop');
+};
+
+/* scratchers: buy a ticket, scratch 9 spots, three alike wins. The prize is decided when you buy */
+const SCR_SYM = [['💎', 50, 0.003], ['🏁', 10, 0.015], ['⛽', 5, 0.04], ['🛞', 2, 0.12], ['🔧', 1, 0.15]];
+function scrTicket() {
+  let r = Math.random(), win = -1; for (let i = 0; i < SCR_SYM.length; i++) { r -= SCR_SYM[i][2]; if (r < 0) { win = i; break; } }
+  const cnt = SCR_SYM.map(() => 0), cells = [];
+  if (win >= 0) { for (let k = 0; k < 3; k++) cells.push(win); cnt[win] = 3; }
+  while (cells.length < 9) { const i = Math.floor(Math.random() * SCR_SYM.length); if (cnt[i] >= 2) continue; cnt[i]++; cells.push(i); }
+  for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
+  return { cells, win, open: cells.map(() => false), done: false };
+}
+function scrModal(msg) {
+  const t = CAS.sc;
+  modal(`<h3>Lucky Scratchers</h3><div class="scrCard ${t && t.done && t.win >= 0 ? 'won' : ''}"><div class="scrHd">LUCKY LUG · 3 ALIKE WINS</div><div class="scrGrid">${(t ? t.cells : Array(9).fill(-1)).map((c, i) => {
+      const op = t && t.open[i], hot = t && t.done && t.win >= 0 && c === t.win;
+      return `<button class="scrC ${op ? 'op' : ''} ${hot ? 'hot' : ''}" data-act="casScrTap" data-a="${i}" ${!t || t.done ? 'disabled' : ''}>${op ? SCR_SYM[c][0] : ''}</button>`; }).join('')}</div>
+    <div class="scrPays">${SCR_SYM.map((x) => `<span>${x[0]}×3 <b>×${x[1]}</b></span>`).join('')}</div></div>
+    <p class="casMsg ${t && t.done ? (t.win >= 0 && SCR_SYM[t.win][1] > 1 ? 'good' : t.win >= 0 ? '' : 'bad') : ''}">${esc(msg || (t && !t.done ? 'Tap a spot to scratch it.' : 'Pick a ticket price and buy one.'))}</p>
+    ${t && !t.done ? `<div class="acts"><button class="btn gold wide" data-act="casScrAll">Scratch them all</button></div>`
+      : `${casStatLine('scr')}${casChipRow('casScrBet')}<div class="acts"><button class="btn ghost" data-act="closeModal">Leave</button><button class="btn gold" data-act="casScrBuy">${t ? 'Another ticket' : 'Buy a ticket'} · $${fmt(casBet())}</button></div>`}`);
+  if (t && !t.done) $('#modal').dataset.lock = '1'; else delete $('#modal').dataset.lock;
+}
+ACTS.casScr = () => { AU.click(); if (CAS.sc && CAS.sc.done) CAS.sc = null; scrModal(); };
+ACTS.casScrBet = (a) => { CAS.bet = Number(a) || CAS.bet; AU.click(); if (CAS.sc && CAS.sc.done) CAS.sc = null; scrModal(); };
+ACTS.casScrBuy = () => { if (CAS.sc && !CAS.sc.done) return; const bet = casBet(); if (!spend(bet)) return; AU.click(); CAS.sc = { ...scrTicket(), bet }; scrModal(); };
+function scrCheck() {
+  const t = CAS.sc; if (!t || t.done || t.open.some((o) => !o)) return false;
+  t.done = true; const m = t.win >= 0 ? SCR_SYM[t.win][1] : 0, won = Math.round(t.bet * m);
+  if (won) addCoins(won, { x: innerWidth / 2, y: innerHeight * 0.4 }); casNote(won - t.bet, 'scr');
+  if (m >= 10) { AU.levelUp(); confetti(55); CAS_FLASH = performance.now() + 5000; } else if (m > 1) AU.bigCoin(); else if (!m) AU.error();
+  setTimeout(() => { if (CAS.sc === t && !$('#modal').hidden && $('#modalCard .scrCard')) scrModal(m > 1 ? `Three ${SCR_SYM[t.win][0]}! You won $${fmt(won)}` : m ? 'Three wrenches. You get your money back.' : 'No three alike this time.'); }, 350);
+  return true;
+}
+ACTS.casScrTap = (a) => {
+  const t = CAS.sc, i = Number(a); if (!t || t.done || !(i >= 0 && i < 9) || t.open[i]) return;
+  t.open[i] = true; AU.tone && AU.tone(2400 + Math.random() * 600, 0.05, 'sawtooth', 0.025); buzz(6);
+  const b = $$q('#modalCard .scrC')[i]; if (b) { b.classList.add('op'); b.textContent = SCR_SYM[t.cells[i]][0]; }
+  scrCheck();
+};
+ACTS.casScrAll = () => {
+  const t = CAS.sc; if (!t || t.done) return; const left = t.open.map((o, i) => (o ? -1 : i)).filter((i) => i >= 0);
+  left.forEach((i, k) => setTimeout(() => { if (CAS.sc === t) ACTS.casScrTap(String(i)); }, k * 110));
 };
 
 /* daily prize wheel */
@@ -12502,6 +12547,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261219f', name: 'Lucky Scratchers', d: 'Dec 13', items: ['New in the casino: scratch tickets. Tap each spot to scratch it, or scratch them all at once.', 'Three alike wins. Three diamonds pay 50 times the ticket.'] },
   { v: '20261219e', name: 'Three New Casino Games', d: 'Dec 13', items: ['Lug Nut Roulette: bet on red, black, odd, even, a high or low half, a dozen, or the green zero for 36 times your bet.', 'Higher or Lower: guess if the next card is higher or lower. Every right guess grows the pot, and you can cash out whenever you like.', 'Lug Drop: drop a lug nut through the pegs. The middle pays little, the edges pay 10 times.', 'All of them use in-game cash only, with the same bets as the other games.'] },
   { v: '20261219d', name: 'Four New Rides', d: 'Dec 13', items: ['Peapod Bubble (level 2): a tiny egg-shaped car that parks anywhere.', 'Sandflea Dune Buggy (level 7): roll cage, big back tires, great off road.', 'Wanderloaf Camper (level 8): two-tone camper van with a surfboard on the roof. Road trips pay 45% more.', 'Brain Freeze Truck (level 8): an ice cream truck with a giant cone on top. Road trips pay 35% more.', 'You\'ll also see bubble cars, camper vans and ice cream trucks pull in as customers.'] },
   { v: '20261219c', name: 'More Moves', d: 'Dec 13', items: ['Hydraulics (level 6) in Ride height. Your car sits low and hops and rocks on its own when it\'s parked.', 'Engine jobs now throw real grinder sparks in bursts, with a little grinder hiss.', 'Workers give a cheer when you pick up a finished car, then head off.'] },
