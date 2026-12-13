@@ -12,9 +12,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   STICKERS, STK_SLOTS, SPJOBS, PERSONAS, CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261219g';
-import * as RP from './race.js?v=20261219g';
-import { US_STATES } from './usmap.js?v=20261219g';
+} from './data.js?v=20261219h';
+import * as RP from './race.js?v=20261219h';
+import { US_STATES } from './usmap.js?v=20261219h';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -221,7 +221,7 @@ function sanitize(s) {
       const q = b.job, ok = q && typeof q === 'object' && typeof q.model === 'string' && CUSTOMER_MODELS.includes(q.model) && Number.isFinite(q.end) && Number.isFinite(q.st);
       return { crew: cr, next: Number.isFinite(b.next) ? b.next : 0, job: ok ? { model: q.model, from: String(q.from || '#9aa3ad').slice(0, 9), to: String(q.to || '#e84a3c').slice(0, 9), st: q.st, end: q.end, pay: clamp(Math.round(Number(q.pay) || 0), 0, 1e7), xp: clamp(Math.round(Number(q.xp) || 0), 0, 1e5), by: typeof q.by === 'string' ? q.by.slice(0, 30) : 'you', told: !!q.told } : null };
     }); }
-  s.cs.xb = s._xb.slice(0, 2).map((b) => ({ job: csJobClean(b && b.job) })); // extra custom bays (Dec 13)
+  s.cs.xb = s._xb.slice(0, 4).map((b) => ({ job: csJobClean(b && b.job) })); // extra custom bays (Dec 13)
   delete s._xb;
   s.dms = (Array.isArray(s.dms) ? s.dms : []).filter((x) => typeof x === 'string' && x.length < 80).slice(-20);
   s.cvInv = (Array.isArray(s.cvInv) ? s.cvInv : []).filter((x) => x && /^[A-Z0-9]{6}$/.test(x.code) && typeof x.from === 'string' && now() - (x.t || 0) < 3 * 864e5).slice(-6);
@@ -574,7 +574,7 @@ const MUSIC = {
   song: () => SONGS[S && S.song] || SONGS.chill,
   hz: (m) => 440 * Math.pow(2, (m - 69) / 12),
   level: () => (S && Number.isFinite(S.music) ? S.music : 0.5),
-  want() { return !!(AU.ctx && S && this.level() > 0 && camState.scene === 'shop' && !RACE.active && !(MG && MG.active) && !document.hidden); },
+  want() { return !!(AU.ctx && S && this.level() > 0 && !RACE.active && !(MG && MG.active) && !document.hidden); },
   note(freq, t, dur, type, vol) {
     const c = AU.ctx, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(freq, t);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -1290,6 +1290,7 @@ function makeCar(model, opts = {}) {
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.015; sh.renderOrder = 1; root.add(sh);
   const car = { model, root, holder, wheels, bodyParts, glow: null, shadow: sh, spin: 0 };
   root.userData.car = car;
+  if (BIKE_MODELS.includes(model)) { car.rider = makeRider(model); holder.add(car.rider); car.riderStill = 9; BIKERS.add(car); }
   styleCar(car, opts);
   return car;
 }
@@ -1432,6 +1433,54 @@ function decalGeo(s, sideSign, y, h, z0, z1) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 const FLAMES = new Set(); // rocket booster flames: they flicker every frame
+// Dec 13 (Jordan: "Someone should be sitting on the motorcycles"): a rider sits on a bike while it drives, and climbs off once it's parked
+const BIKERS = new Set(), RIDER = {};
+const RIDER_SEAT = {
+  streetbike: { hip: [0, 1.0, -0.36], sh: [0, 1.42, -0.02], head: [0, 1.66, 0.08], hand: [0.27, 1.02, 0.5], knee: [0.19, 0.9, 0.08], foot: [0.17, 0.48, -0.26] },
+  dirtbike: { hip: [0, 1.2, -0.34], sh: [0, 1.66, -0.16], head: [0, 1.9, -0.1], hand: [0.3, 1.2, 0.46], knee: [0.2, 1.04, 0.14], foot: [0.18, 0.56, -0.12] },
+};
+function riderKit() {
+  if (RIDER.k) return RIDER.k;
+  const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, ...o });
+  RIDER.k = { jacket: [M('#2b3240'), M('#1f4fa8'), M('#7a2a2a'), M('#3d4a2a')], pants: M('#33415c'), boot: M('#1b1d22'), glove: M('#1b1d22'),
+    helm: [M('#e84a3c', { roughness: 0.35 }), M('#ffc533', { roughness: 0.35 }), M('#1fd1b2', { roughness: 0.35 }), M('#f4f1e8', { roughness: 0.35 }), M('#5b8def', { roughness: 0.35 }), M('#1b1d22', { roughness: 0.35 })],
+    visor: M('#141a24', { roughness: 0.12, metalness: 0.5 }),
+    torso: new THREE.CapsuleGeometry(0.16, 0.3, 4, 10), arm: new THREE.CapsuleGeometry(0.055, 0.24, 4, 8), leg: new THREE.CapsuleGeometry(0.075, 0.3, 4, 8),
+    head: new THREE.SphereGeometry(0.16, 16, 12), visorG: new THREE.SphereGeometry(0.165, 16, 8, Math.PI / 2 - 0.95, 1.9, 1.05, 0.75), bootG: new THREE.BoxGeometry(0.11, 0.1, 0.24), hand: new THREE.SphereGeometry(0.06, 8, 6) };
+  return RIDER.k;
+}
+const _ra = new THREE.Vector3(), _rb = new THREE.Vector3(), _rup = new THREE.Vector3(0, 1, 0);
+function riderSeg(geo, m, a, b, len, parent) { // a capsule from a to b
+  _ra.fromArray(a); _rb.fromArray(b);
+  const me = new THREE.Mesh(geo, m), dir = _rb.clone().sub(_ra), L = dir.length();
+  me.position.copy(_ra).add(_rb).multiplyScalar(0.5); me.quaternion.setFromUnitVectors(_rup, dir.normalize()); me.scale.set(1, L / len, 1); me.castShadow = true; parent.add(me); return me;
+}
+function makeRider(model) {
+  const k = riderKit(), S0 = RIDER_SEAT[model] || RIDER_SEAT.streetbike, g = new THREE.Group(), jk = pick(k.jacket);
+  const mir = (v, sd) => [v[0] * sd, v[1], v[2]];
+  riderSeg(k.torso, jk, S0.hip, S0.sh, 0.62, g);
+  for (const sd of [-1, 1]) {
+    const sh = [0.17 * sd, S0.sh[1] - 0.06, S0.sh[2]], hand = mir(S0.hand, sd), el = [(sh[0] + hand[0]) / 2 + 0.05 * sd, (sh[1] + hand[1]) / 2 - 0.08, (sh[2] + hand[2]) / 2];
+    riderSeg(k.arm, jk, sh, el, 0.35, g); riderSeg(k.arm, jk, el, hand, 0.35, g);
+    const gl = new THREE.Mesh(k.hand, k.glove); gl.position.fromArray(hand); g.add(gl);
+    const hip = [0.1 * sd, S0.hip[1], S0.hip[2]], knee = mir(S0.knee, sd), foot = mir(S0.foot, sd);
+    riderSeg(k.leg, k.pants, hip, knee, 0.45, g); riderSeg(k.leg, k.pants, knee, foot, 0.45, g);
+    const bt = new THREE.Mesh(k.bootG, k.boot); bt.position.set(foot[0], foot[1] - 0.03, foot[2] + 0.06); bt.castShadow = true; g.add(bt);
+  }
+  const hd = new THREE.Mesh(k.head, pick(k.helm)); hd.position.fromArray(S0.head); hd.castShadow = true; g.add(hd);
+  const vz = new THREE.Mesh(k.visorG, k.visor); vz.position.fromArray(S0.head); g.add(vz);
+  g.visible = false; return g;
+}
+function riderTick(dt) {
+  if (!BIKERS.size) return;
+  for (const c of BIKERS) {
+    if (c.freed || !c.rider) { BIKERS.delete(c); continue; }
+    const p = c.root.position, lp = c.riderLast || (c.riderLast = p.clone());
+    const moved = p.distanceToSquared(lp) > 1e-5; lp.copy(p);
+    if (moved || RACE.active) c.riderStill = 0; else c.riderStill = (c.riderStill || 0) + dt;
+    c.rider.visible = c.riderStill < 1.2 && !c.noRider;
+  }
+}
 const HYDRO = new Set(); // cars on hydraulics: they hop and rock on their own every few seconds
 function hydroTick() {
   if (!HYDRO.size) return; const t = performance.now() / 1000;
@@ -1652,7 +1701,7 @@ function stkView(c) {
 // share their geometry with the loaded model, so those stay.
 function disposeCar(car) {
   if (!car) return; if (car.root.parent) car.root.parent.remove(car.root);
-  if (car.freed) return; car.freed = true;
+  if (car.freed) return; car.freed = true; BIKERS.delete(car);
   if (car.shadow) { car.shadow.geometry.dispose(); car.shadow.material.dispose(); }
   if (car.glow) { car.glow.geometry.dispose(); car.glow.material.dispose(); }
   if (car.parts) car.parts.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); if (m.userData.own) m.material.dispose(); } });
@@ -2224,7 +2273,7 @@ function buildWorld() {
   }
   const trunkM = mat('#7a4b2a'), leafA = mat('#4fae5a'), leafB = mat('#3f9a4c');
   const treeAt = (x, z, s = 1) => { cyl(0.12 * s, 0.16 * s, 1.2 * s, trunkM, x, 0, z, 6); const c = new THREE.Mesh(new THREE.IcosahedronGeometry(1.0 * s, 0), pick([leafA, leafB])); c.position.set(x, 1.9 * s, z); c.castShadow = true; world.add(c); };
-  [[-24, 15.6], [-30, 16], [22, 15.5], [28, 16.2], [19.5, -4.2], [LX(-26), -9.5], [24, -8.5], [39.5, -3], [LX(-37), -3.5], [LX(-37.5), 1.8], [44, 2]].forEach(([x, z]) => treeAt(x, z, rand(0.9, 1.3)));
+  [[-24, 15.6], [-30, 16], [22, 15.5], [28, 16.2], [19.5, -4.2], [LX(-26), -10.6], [24, -8.5], [LX(-42.5), -3.5], [LX(-43), 2.6]].forEach(([x, z]) => treeAt(x, z, rand(0.9, 1.3)));
   const bcols = ['#f2b880', '#9ad1d4', '#f4e3b1', '#c6a4e0', '#f08a7e', '#b7d99a'];
   for (let i = 0; i < 9; i++) {
     const x = -40 + i * 10 + rand(-1, 1), h = rand(3, 7), w = rand(6, 8.5);
@@ -2969,8 +3018,8 @@ const CS_IN = new THREE.Vector3(-20, 0, -2.8), CS_DOOR = new THREE.Vector3(-19.1
 // paint booths beside the main lift (Dec 12, Jordan: more bays and workers in the custom shop, paint jobs go there)
 const PB_DX = 2.9, PB_Z = -3.4, PB_MAX = 2;
 const PB_PRICES = [{ c: 8000, l: 6 }, { c: 30000, l: 12 }];
-const XB_MAX = 2, XB_PRICES = [{ c: 15000, l: 8 }, { c: 45000, l: 14 }]; // more custom bays, in a wing next to Lugnut Customs
-const xbIn = (i) => new THREE.Vector3(LX(i ? -32.0 : -28.6), 0, -2.8);
+const XB_MAX = 4, XB_PRICES = [{ c: 15000, l: 8 }, { c: 45000, l: 14 }, { c: 90000, l: 22 }, { c: 160000, l: 30 }]; // more custom bays, in the big wing of Lugnut Customs (Dec 13: four, in one building)
+const xbIn = (i) => new THREE.Vector3(LX(-27.4 - i * 3.4), 0, -2.8);
 const pbIn = (i) => new THREE.Vector3(CS_IN.x + (i ? PB_DX : -PB_DX), 0, PB_Z);
 const pbSpot = (i) => new THREE.Vector3(CS_IN.x + (i ? 1.45 : -1.45), 0, i ? -3.6 : -1.3);
 // the build shop's assembly line (Dec 12, Jordan: a long building with an assembly line, and builds need a worker), in the building's own space
@@ -3095,7 +3144,7 @@ function livenStreet(sideM, fenceM) {
   for (let k = 0; k < 7; k++) box(0.45, 0.02, 4.6, zebra, -11.6 + k * 0.8 - 2.4, 0.01, 10.15, world, false);
   // street lamps on the near side, between the far side's
   const poleM = mat('#2b313c', { roughness: 0.5, metalness: 0.4 });
-  for (const x of [LX(-40), LX(-27), 38.5, 51]) {
+  for (const x of [LX(-43), 38.5, 51]) {
     cyl(0.07, 0.09, 4.2, poleM, x, 0, 7.05, 8);
     const hm = new THREE.MeshStandardMaterial({ color: '#fff7d6', emissive: '#ffd77a', emissiveIntensity: 0.1 });
     lamps.push({ m: hm, on: 2.2, off: 0.05, street: true });
@@ -3103,10 +3152,10 @@ function livenStreet(sideM, fenceM) {
   }
   // planters with small trees along the near sidewalk
   const potM = mat('#b8743f'), leafM = [mat('#5bb35e'), mat('#46a352')], trunkM = mat('#7a4b2a');
-  [LX(-36), 29, 36, 43].forEach((x) => { box(1.1, 0.5, 1.1, potM, x, 0, 6.0, world, false); cyl(0.08, 0.1, 1.0, trunkM, x, 0.5, 6.0, 6); const c = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8, 0), leafM[(x / 7 | 0) & 1]); c.position.set(x, 1.9, 6.0); c.castShadow = true; world.add(c); });
+  [LX(-45), 29, 43].forEach((x) => { box(1.1, 0.5, 1.1, potM, x, 0, 6.0, world, false); cyl(0.08, 0.1, 1.0, trunkM, x, 0.5, 6.0, 6); const c = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8, 0), leafM[(x / 7 | 0) & 1]); c.position.set(x, 1.9, 6.0); c.castShadow = true; world.add(c); });
   // flower boxes along the sidewalk, clear of where cars back out
   const fl = ['#ff6b8a', '#ffc533', '#ffffff', '#b07cff'];
-  [LX(-34.4), 40].forEach((x) => { box(1.6, 0.45, 0.7, mat('#5a5f6b'), x, 0, 6.6, world, false); for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 0), mat(fl[k % 4])); f.position.set(x - 0.6 + k * 0.3, 0.55, 6.6 + (k % 2 ? 0.12 : -0.12)); world.add(f); } });
+  [LX(-46.6), 40].forEach((x) => { box(1.6, 0.45, 0.7, mat('#5a5f6b'), x, 0, 6.6, world, false); for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 0), mat(fl[k % 4])); f.position.set(x - 0.6 + k * 0.3, 0.55, 6.6 + (k % 2 ? 0.12 : -0.12)); world.add(f); } });
   // benches on the near sidewalk facing the street
   const benchM = mat('#8a5a33');
   [[LX(-32.5), 6.0], [32.5, 6.0], [-10, 14.0]].forEach(([x, z], i) => { if (i === 0) return; const back = i < 2 ? -0.22 : 0.22; box(1.5, 0.1, 0.45, benchM, x, 0.42, z, world, false); box(1.5, 0.4, 0.08, benchM, x, 0.5, z + back, world, false); [-0.65, 0.65].forEach((q) => box(0.08, 0.42, 0.4, fenceM, x + q, 0, z, world, false)); });
@@ -4951,6 +5000,7 @@ function buildModal() {
       <p class="bldSub"><b>${esc(d.name)}</b> · PI ${carStats(c).pi} · ${Math.round(carStats(c).hp)} hp</p>
       <ul class="bldSteps">${steps}</ul>
       ${st.done ? '' : `<div class="bldBar"><i style="width:${Math.round(st.k * 100)}%"></i></div><p class="note">${BUILD.stages[st.i]} · ${fmtT((j.end - now()) / 1000)} left${j.by && crewDef(j.by) ? ` · ${esc(csFirst(j.by))} is building it` : ''}</p>`}
+      ${!st.done && (S.build.ord || []).length ? `<p class="note">${S.build.ord.length} more order${S.build.ord.length > 1 ? 's are' : ' is'} waiting for the line.</p>` : ''}
       <div class="acts">${st.done ? `<button class="btn gold" data-act="bldCollect">${j.ord ? `Hand it over · $${fmt(boPay(j))}` : 'Drive it home'}</button>` : '<button class="btn" data-act="closeModal">Done</button>'}</div></div>`);
     return;
   }
@@ -5106,28 +5156,44 @@ function boFill() {
   if (S.build.ord.length < BO_MAX && t >= (S.build.boNext || 0)) { const o = boNew(); if (o) { S.build.ord.push(o); S.build.boNext = t + rand(15, 30) * 60e3; saveSoon(); } }
 }
 function boWants(o) { const w = [TTYPES[o.tt].name, `${bldName('engine', o.eng)} or better`]; if (o.nit) w.push('nitrous'); return w; }
+// what the customer says, like "I want a street tire car with a Peapod body" (Dec 13, Jordan)
+function boAsk(o) { return `I want ${/^[aeiou]/i.test(o.tt) ? 'an' : 'a'} ${TTYPES[o.tt].name.toLowerCase().replace(' tires', ' tire')} car with ${/^[aeiou]/i.test(carDef(o.bp).name) ? 'an' : 'a'} ${carDef(o.bp).name} body`; }
+function boDraftOf(o) { const b = { id: o.bp, paint: o.paint || carDef(o.bp).paint, finish: 'gloss', ttype: o.tt }; for (const k of BLD_CATS) b[k] = 0; b.wheels = bldList('wheels').indexOf('stock'); b.engine = o.eng; b.nitro = o.nit; return b; }
+// a sign over the build shop with how many orders are waiting; tap it to see them
+function boTick() {
+  const f = bldFresh(), t = now();
+  if (t - (boTick.t || 0) > 4000) { boTick.t = t; if (f) boFill(); }
+  if (!boTick.L) { boTick.L = makeLabel('cashtag', () => { AU.click(); buildModal(); }); boTick.L.show = false; }
+  const n = (S.build.ord || []).length, L = boTick.L;
+  if (f) L.pos.set(f.x, 4.9, f.z + 2.8);
+  L.set(n ? `<div class="bubble">${ICON.person}<b>${n} build order${n > 1 ? 's' : ''}</b></div>` : '');
+  L.show = !!f && !!n && !S.build.job && camState.scene === 'shop' && !NET.visit && !RACE.active;
+}
 function boNote(b) {
   const o = (S.build.ord || []).find((x) => x.id === b.ord);
   if (!o) return '<p class="note bnote">That order is gone. Go back and pick another one.</p>';
   const pn = o.paint ? (PAINT_NAMES[o.paint] || 'their color').toLowerCase() : '';
-  return `<p class="note bnote"><b>${esc(o.who)}</b> wants a ${esc(carDef(o.bp).name)}: ${boWants(o).map(esc).join(', ')}. Pays $${fmt(o.pay)}${pn ? `, or 20% more in ${esc(pn)}` : ''}.</p>`;
+  return `<p class="note bnote"><b>${esc(o.who)}:</b> "${esc(boAsk(o))}, with the ${esc(bldName('engine', o.eng))} or better${o.nit ? ' and nitrous' : ''}." Pays $${fmt(o.pay)}${pn ? `, or 20% more in ${esc(pn)}` : ''}.</p>`;
 }
 function bldBoard() {
   boFill();
   const t = now(), L = S.build.ord || [];
+  let wait = false;
   const rows = L.map((o) => { const d = carDef(o.bp), pn = o.paint ? (PAINT_NAMES[o.paint] || '').toLowerCase() : '';
-    return `<div class="row"><span class="ic">${ICON.person}</span><span class="mid"><b>${esc(o.who)} wants a ${esc(d.name)}</b><small>${boWants(o).map(esc).join(' · ')}${pn ? ` · 20% more in ${esc(pn)}` : ''}</small><small>Pays <b>$${fmt(o.pay)}</b> · leaves in ${fmtT((o.exp - t) / 1000)}</small></span><span class="end"><button class="btn sm" data-act="boTake" data-a="${esc(o.id)}">Take it</button></span></div>`; }).join('');
+    const shot = bldShot(bldCar(boDraftOf(o))); if (!shot) { wait = true; need(['car:' + d.model]).catch(() => {}); }
+    const more = [`${bldName('engine', o.eng)} or better`]; if (o.nit) more.push('nitrous'); if (pn) more.push(`20% more in ${esc(pn)}`);
+    return `<div class="bocard"><div class="boImg">${shot ? `<img src="${shot}" alt="${esc(d.name)}">` : ICON.car}</div><div class="boTxt"><small>${esc(o.who)} says</small><b>"${esc(boAsk(o))}"</b><small>${more.map(esc).join(' · ')}</small><small>Pays <b>$${fmt(o.pay)}</b> · leaves in ${fmtT((o.exp - t) / 1000)}</small></div><button class="btn sm gold" data-act="boTake" data-a="${o.id}" ${S.build.job ? 'disabled' : ''}>Build it</button></div>`; }).join('');
+  if (wait) setTimeout(() => { if (!$('#modal').hidden && !S.build.job && (!BLD || !BLD.mode)) bldBoard(); }, 900);
   const next = L.length < BO_MAX ? `<p class="note">The next order comes in about ${fmtT(Math.max(30, ((S.build.boNext || 0) - t) / 1000))}.</p>` : '';
-  modal(`<h3>Lugnut Builds</h3><p>Customers order cars from your production line. Build what their order says, and they pay when you hand it over. You pay for the parts up front.</p>
-    <div class="sec">Orders</div>${rows || '<p class="note">No orders right now.</p>'}${next}
-    <div class="acts"><button class="btn ghost" data-act="closeModal">Close</button><button class="btn gold" data-act="bldOwn">Build my own car</button></div>`);
+  modal(`<h3>Lugnut Builds orders</h3><p class="note">Customers order a car from your line. Build what they ask for, and they pay when you hand it over. You pay for the parts up front.</p>
+    <div class="boList">${rows || '<p class="note">No orders right now.</p>'}</div>${next}
+    <div class="acts"><button class="btn ghost" data-act="closeModal">Close</button><button class="btn" data-act="bldOwn">Build my own car</button></div>`);
 }
 ACTS.bldOwn = () => { if (BLD && BLD.ord) BLD = null; bldDraft(); BLD.mode = 'own'; AU.click(); buildModal(); };
 ACTS.bldBack = () => { if (BLD && BLD.ord) BLD = null; else if (BLD) BLD.mode = null; AU.click(); buildModal(); };
 ACTS.boTake = (id) => {
   if (S.build.job) return; const o = (S.build.ord || []).find((x) => x.id === id); if (!o) { buildModal(); return; }
-  BLD = { id: o.bp, paint: o.paint || carDef(o.bp).paint, finish: 'gloss', ttype: o.tt, step: 2, ord: o.id, mode: 'ord' };
-  for (const k of BLD_CATS) BLD[k] = 0; BLD.wheels = bldList('wheels').indexOf('stock'); BLD.engine = o.eng; BLD.nitro = o.nit;
+  BLD = { ...boDraftOf(o), step: 2, ord: o.id, mode: 'ord' };
   bldDraft.scroll = 0; AU.click(); buildModal();
 };
 function boDeliver(j) {
@@ -5163,8 +5229,32 @@ function syncBuild3D() {
   const bw = S.build.crew; if (bw && crewChars[bw]) sendCrewHome(bw); // the builder walks to the car's new station
   if (i === 3 || i === 4) AU.ratchet(3);
 }
+// Dec 13 (Jordan: "workers should actually be in there while building"): a hand at every station on the line, working when the car is at
+// their station and busy getting parts ready the rest of a build. Your builder still runs the line.
+const BH = { list: null, t: 0 };
+const BH_LOOK = [['character-male-c', 'cap'], ['character-female-b', 'band'], ['character-male-e', 'beanie'], ['character-female-c', 'cap'], ['character-male-b', 'cap']];
+function bhTick() {
+  const f = bldFresh();
+  if (!f || NET.visit) { if (BH.list) BH.list.forEach((h) => { h.ch.obj.visible = false; }); return; }
+  if (!BH.list) {
+    const col = FUTURE_INFO.build.color;
+    BH.list = BL_ST_X.map((sx, i) => {
+      const [m, hat] = BH_LOOK[i % BH_LOOK.length], ch = makeChar(m, 2.25, col, { hat, c: i % 2 ? '#1f2633' : col }); ch.noFx = true; if (ch.setTool) ch.setTool(Math.min(1, toolLevel()));
+      ch.obj.position.set(sx + (i === 2 ? 1.4 : 0.55), 0, BL_Z + 1.75); ch.obj.rotation.y = Math.PI; f.fresh.add(ch.obj); ch.play('idle');
+      return { ch, i, cur: 'idle' };
+    });
+  }
+  const j = S.build && S.build.job, t = now(), run = !!(j && t < j.end), at = run && BLD3D && BLD3D.car ? BLD3D.stI : run ? 0 : -1;
+  BH.list.forEach((h) => {
+    h.ch.obj.visible = true;
+    const want = run && (h.i === at || ((t / 1000 + h.i * 1.7) % 6) < 2.6) ? 'interact-right' : 'idle';
+    if (h.cur !== want) { h.cur = want; h.ch.play(want); }
+    h.ch.obj.rotation.y = Math.PI;
+  });
+}
 function bldTick() {
   if (!S || !S.build) return;
+  bhTick(); boTick();
   const j = S.build.job;
   if (!BLD3D && !j) return;
   syncBuild3D(); if (!BLD3D) return;
@@ -8659,7 +8749,7 @@ function customsModal() {
   <div class="acts"><button class="btn" data-act="closeModal">Done</button></div>`);
 }
 /* ---- extra custom bays (Dec 13): a wing next to Lugnut Customs with up to two more lifts, so more custom orders build at once */
-const XB3D = { g: null, hb: null, lanes: [], cars: [null, null], keys: ['', ''], loading: ['', ''], moving: [0, 0], look: ['', ''], L: [] };
+const XB3D = { g: null, hb: null, lanes: [], empty: [], cars: [null, null, null, null], keys: ['', '', '', ''], loading: ['', '', '', ''], moving: [0, 0, 0, 0], look: ['', '', '', ''], L: [] };
 const xbList = () => (S && S.cs && Array.isArray(S.cs.xb) ? S.cs.xb : []);
 const xbFree = () => xbList().findIndex((b) => !b.job);
 function csJobClean(j) {
@@ -8668,28 +8758,57 @@ function csJobClean(j) {
   return { k: j.k, who: String(j.who || ORDERS[j.k].who).slice(0, 30), model: ORDERS[j.k].model, cv: '', d: { paint: String(j.d.paint || '#9aa3ad').slice(0, 9), finish: String(j.d.finish || 'gloss').slice(0, 12), rims: String(j.d.rims || 'stock').slice(0, 12), spoiler: String(j.d.spoiler || 'none').slice(0, 12), ride: String(j.d.ride || 'stock').slice(0, 12) }, sc: clamp(Math.round(Number(j.sc) || 0), 0, 100), by: typeof j.by === 'string' ? j.by.slice(0, 30) : 'you', st: Number(j.st) || 0, end: j.end, told: !!j.told, h: !!j.h };
 }
 function buildXBays() {
-  const g = new THREE.Group(); world.add(g); g.visible = false; XB3D.g = g; XB3D.lanes = [];
-  const cx = LX(-30.3), cz = -4.2, w = 8.0, d = 8.0, H = 3.6, zb = cz - d / 2, zf = cz + d / 2;
-  const wallM = mat('#f4f1e8', { roughness: 0.8 }), brandM = mat('#7c3aed', { roughness: 0.5 }), dark = mat('#2b3240', { roughness: 0.7 }), padM = mat('#cbb8f5', { roughness: 0.7 }), yel = mat('#ffc533');
-  const fl = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.3, d - 0.3), new THREE.MeshStandardMaterial({ map: TEX.concrete, color: '#e2dcf0', roughness: 0.6 })); fl.rotation.x = -Math.PI / 2; fl.position.set(cx, 0.025, cz); fl.receiveShadow = true; g.add(fl);
-  box(w, H, 0.3, wallM, cx, 0, zb + 0.15, g); box(w + 0.06, 0.32, 0.36, brandM, cx, H - 0.32, zb + 0.15, g, false);
-  for (const sx of [cx - w / 2 + 0.15, cx + w / 2 - 0.15]) { box(0.3, 1.05, d, wallM, sx, 0, cz, g); box(0.36, 0.12, d + 0.04, brandM, sx, 1.05, cz, g, false); }
-  for (const px of [cx - w / 2 + 0.2, cx, cx + w / 2 - 0.2]) box(0.34, H, 0.34, dark, px, 0, zf - 0.2, g);
-  box(w, 0.5, 0.3, dark, cx, H - 0.5, zf - 0.2, g, false);
-  const sg = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.7), new THREE.MeshStandardMaterial({ map: signTex('CUSTOM BAYS', '#7c3aed', '#ffffff', 1024, 160), roughness: 0.6 })); sg.position.set(cx, H + 0.3, zf - 0.03); g.add(sg); box(4.7, 0.8, 0.08, dark, cx, H - 0.1, zf - 0.1, g, false);
+  // Dec 13 (Jordan: "add more bays for the custom shop so make it bigger"): one long wing built onto Lugnut Customs, same walls and trim,
+  // with a door for each bay. Bays you haven't built yet stand empty with their level on the wall.
+  const g = new THREE.Group(); world.add(g); g.visible = false; XB3D.g = g; XB3D.lanes = []; XB3D.empty = [];
+  const xR = LX(-24.5), xL = LX(-40.0), cx = (xR + xL) / 2, w = xR - xL, cz = -4.2, d = 8.0, H = 4.2, LOWH = 1.05, zb = cz - d / 2, zf = cz + d / 2;
+  const wallM = mat('#f4f1e8', { roughness: 0.8 }), brandM = mat('#7c3aed', { roughness: 0.5 }), dark = mat('#2b3240', { roughness: 0.7 }), baseM = mat('#5a6170', { roughness: 0.8 }), yel = mat('#ffc533');
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.3, d - 0.3), new THREE.MeshStandardMaterial({ map: TEX.concrete, color: '#e2dcf0', roughness: 0.6 })); fl.rotation.x = -Math.PI / 2; fl.position.set(cx - 0.1, 0.025, cz); fl.receiveShadow = true; g.add(fl);
+  const side = (n) => { const u = new THREE.Group(); g.add(u); WALLS3D.sides.push({ name: 'xbays' + n.x + n.z, normal: n, upper: u, cut: false }); return u; };
+  const gB = side(new THREE.Vector3(0, 0, -1)), gL = side(new THREE.Vector3(-1, 0, 0)), gF = side(new THREE.Vector3(0, 0, 1));
+  const wall = (bw, bd, X, Z, u) => {
+    box(bw, LOWH, bd, wallM, X, 0, Z, g); box(bw + 0.04, 0.06, bd + 0.04, dark, X, LOWH, Z, g, false);
+    box(bw, H - LOWH, bd, wallM, X, LOWH, Z, u); box(bw + 0.1, 0.32, bd + 0.1, brandM, X, H - 0.32, Z, u, false);
+  };
+  const stripe = (bw, bd, X, Z) => { box(bw, 0.45, bd, baseM, X, 0, Z, g, false); box(bw, 0.22, bd, brandM, X, 0.7, Z, g, false); };
+  wall(w, 0.3, cx, zb + 0.15, gB); stripe(w + 0.06, 0.06, cx, zb - 0.02);
+  wall(0.3, d, xL + 0.15, cz, gL); stripe(0.06, d + 0.06, xL - 0.02, cz);
+  // the front: a roll-up doorway for each bay, wall between them
+  const DW = 2.9, lx = []; for (let i = 0; i < XB_MAX; i++) lx.push(xbIn(i).x); lx.sort((p, q) => p - q);
+  let x0 = xL;
+  for (const x of [...lx, null]) {
+    const x1 = x === null ? xR : x - DW / 2;
+    if (x1 - x0 > 0.05) { wall(x1 - x0, 0.3, (x0 + x1) / 2, zf - 0.15, gF); stripe(x1 - x0, 0.06, (x0 + x1) / 2, zf + 0.02); }
+    if (x === null) break;
+    box(DW, H - 3.35, 0.3, wallM, x, 3.35, zf - 0.15, gF, false); box(DW + 0.1, 0.32, 0.4, brandM, x, H - 0.32, zf - 0.15, gF, false);
+    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, DW - 0.1, 12), dark); roll.rotation.z = Math.PI / 2; roll.position.set(x, 3.2, zf - 0.42); gF.add(roll);
+    box(0.12, 0.08, 0.5, yel, x - DW / 2 + 0.3, 0, zf - 0.15, g, false); box(0.12, 0.08, 0.5, yel, x + DW / 2 - 0.3, 0, zf - 0.15, g, false);
+    x0 = x + DW / 2;
+  }
+  [[xL, zb, gB], [xL, zf, gF]].forEach(([px, pz, u]) => { box(0.45, LOWH + 0.2, 0.45, dark, px, 0, pz, g, false); box(0.45, H - LOWH, 0.45, dark, px, LOWH, pz, u, false); });
+  // the name up on the back wall, so it shows over the cut-away front
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 0.9), new THREE.MeshStandardMaterial({ map: signTex('LUGNUT CUSTOMS BAYS', '#7c3aed', '#ffffff', 1024, 144), roughness: 0.6, emissive: '#fff', emissiveIntensity: 0 }));
+  sg.material.emissiveMap = sg.material.map; lamps.push({ m: sg.material, on: 0.6 }); sg.position.set(cx, H + 0.55, zb + 0.32); g.add(sg); box(6.5, 1.0, 0.1, dark, cx, H + 0.05, zb + 0.24, g, false);
   const lampM = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#f1e6ff', emissiveIntensity: 1.2 });
+  const coneM = mat('#ff7a1a'), padOff = mat('#cfcad8', { roughness: 0.9 });
   for (let i = 0; i < XB_MAX; i++) {
     const lg = new THREE.Group(); g.add(lg); lg.visible = false; XB3D.lanes.push(lg);
     const x = xbIn(i).x;
-    const pad = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 5.6), new THREE.MeshStandardMaterial({ color: '#d9ccf7', roughness: 0.7 })); pad.rotation.x = -Math.PI / 2; pad.position.set(x, 0.03, -2.7); pad.receiveShadow = true; lg.add(pad);
-    for (const ex of [-1.35, 1.35]) box(0.08, 0.02, 5.6, brandM, x + ex, 0.03, -2.7, lg, false);
-    for (const ex of [-1.3, 1.3]) { box(0.22, 1.6, 0.22, dark, x + ex, 0, -2.8, lg); box(0.5, 0.08, 0.16, yel, x + ex * 0.8, 0.12, -2.8, lg, false); }
-    box(0.12, 0.08, 3.6, lampM, x, 3.15, -3.0, lg, false); for (const hz of [-4.6, -1.4]) box(0.03, 0.45, 0.03, dark, x, 3.2, hz, lg, false);
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 5.6), new THREE.MeshStandardMaterial({ color: '#d9ccf7', roughness: 0.7 })); pad.rotation.x = -Math.PI / 2; pad.position.set(x, 0.03, -2.9); pad.receiveShadow = true; lg.add(pad);
+    for (const ex of [-1.35, 1.35]) box(0.08, 0.02, 5.6, brandM, x + ex, 0.03, -2.9, lg, false);
+    for (const ex of [-1.3, 1.3]) { box(0.22, 1.6, 0.22, dark, x + ex, 0, -2.9, lg); box(0.5, 0.08, 0.16, yel, x + ex * 0.8, 0.12, -2.9, lg, false); }
+    box(0.12, 0.08, 3.6, lampM, x, 3.6, -3.0, lg, false); for (const hz of [-4.6, -1.4]) box(0.03, 0.45, 0.03, dark, x, 3.65, hz, lg, false);
     const nm = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.48), new THREE.MeshStandardMaterial({ map: signTex(`BAY ${i + 2}`, '#1f2633', '#ffc533', 512, 160), roughness: 0.6 })); nm.position.set(x, 2.3, zb + 0.31); lg.add(nm);
-    cyl(0.18, 0.18, 0.7, mat('#9aa3ad', { metalness: 0.5, roughness: 0.4 }), x + (i ? -1.0 : 1.0), 0, zb + 0.6, 12, lg);
+    box(0.9, 0.85, 0.45, mat('#d8312a', { roughness: 0.4, metalness: 0.2 }), x + 0.95, 0, zb + 0.55, lg); // a tool chest for each bay
+    cyl(0.18, 0.18, 0.7, mat('#9aa3ad', { metalness: 0.5, roughness: 0.4 }), x - 1.0, 0, zb + 0.6, 12, lg);
+    // not built yet: a bare floor, two cones and the level it opens at
+    const eg = new THREE.Group(); g.add(eg); eg.visible = false; XB3D.empty.push(eg);
+    const ep = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 5.6), padOff); ep.rotation.x = -Math.PI / 2; ep.position.set(x, 0.03, -2.9); eg.add(ep);
+    for (const ex of [-0.8, 0.8]) { const cn = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 10), coneM); cn.position.set(x + ex, 0.3, -0.9); cn.castShadow = true; eg.add(cn); }
+    const p = XB_PRICES[i], es = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.6), new THREE.MeshStandardMaterial({ map: signTex(`BAY ${i + 2} · LV ${p ? p.l : '?'}`, '#7c3aed', '#ffffff', 640, 200), roughness: 0.6 })); es.position.set(x, 2.3, zb + 0.31); eg.add(es);
     const L = makeLabel('cashtag', () => xbTap(i)); L.pos.set(x, 3.3, -0.3); L.show = false; XB3D.L.push(L);
   }
-  XB3D.hb = hitbox(w, 3.6, d, new THREE.Vector3(cx, 0, cz), { type: 'xbays' }); XB3D.hb.userData.off = true;
+  XB3D.hb = hitbox(w, H, d, new THREE.Vector3(cx, 0, cz), { type: 'xbays' }); XB3D.hb.userData.off = true;
 }
 function xbTap(i) { AU.click(); const q = xbList()[i] && xbList()[i].job; if (q && now() >= q.end) ACTS.xbCollect(i); else customsModal(); }
 function xbStart(i, src) {
@@ -8714,18 +8833,19 @@ async function xbSyncCar(i) {
   const at = xbIn(i);
   if (jj.fresh && GFX.booted) { // drives in off the street
     delete jj.fresh; const from = new THREE.Vector3(-50, 0, 8.75); car.root.position.copy(from); XB3D.moving[i]++;
-    driveAlong(car.root, [from, new THREE.Vector3(at.x - 4.5, 0, 8.75), new THREE.Vector3(at.x - 0.6, 0, 7.0), new THREE.Vector3(at.x, 0, 5.2), new THREE.Vector3(at.x, 0, 1.0), at.clone()], { speed: 9, car, face: true, onDone: () => { XB3D.moving[i] = Math.max(0, XB3D.moving[i] - 1); car.root.rotation.y = Math.PI; } });
+    driveAlong(car.root, [from, new THREE.Vector3(at.x - 4.0, 0, 8.75), new THREE.Vector3(at.x - 0.7, 0, 7.4), new THREE.Vector3(at.x, 0, 5.6), new THREE.Vector3(at.x, 0, 1.0), at.clone()], { speed: 9, car, face: true, onDone: () => { XB3D.moving[i] = Math.max(0, XB3D.moving[i] - 1); car.root.rotation.y = Math.PI; } });
   } else { delete jj.fresh; car.root.position.copy(at); car.root.rotation.y = Math.PI; }
 }
 function xbTick() {
   if (!XB3D.g) return;
-  const L = xbList(), on = !!(S && S.cs && S.level >= ORDER_LEVEL && !NET.visit && L.length);
+  const L = xbList(), on = !!(S && S.cs && S.level >= ORDER_LEVEL && !NET.visit);
   XB3D.g.visible = on; if (XB3D.hb) XB3D.hb.userData.off = !on;
-  XB3D.lanes.forEach((lg, i) => { lg.visible = on && i < L.length; });
+  XB3D.lanes.forEach((lg, i) => { lg.visible = on && i < L.length; }); XB3D.empty.forEach((eg, i) => { eg.visible = on && i >= L.length; });
   const t = now(), scn = camState.scene === 'shop' && !RACE.active;
   for (let i = 0; i < XB_MAX; i++) {
     const b = L[i], j = on && b ? b.job : null, car = XB3D.cars[i], lab = XB3D.L[i];
     if (!on) { if (car) car.root.visible = false; if (lab) lab.show = false; continue; }
+    if (!b) { const p = XB_PRICES[i], can = i === L.length && p && S.level >= p.l; if (lab) { if (can) lab.set(`<div class="sign sm">Build bay ${i + 2} · $${fmt(p.c)}</div>`); lab.show = !!can && scn; } continue; }
     if (car) car.root.visible = true;
     if (j && !car) xbSyncCar(i);
     if (!j && car && !XB3D.moving[i]) xbSyncCar(i);
@@ -9960,7 +10080,7 @@ function panBy(dx, dy) {
 /* scenes: the shop lot, the My Cars garage and the reception office are separate places in the same world, far apart.
    The bottom tabs jump between them (with a quick fade), so nothing in one blocks the view of another. */
 const SCENES = {
-  shop: { x0: -27, x1: 41, z0: -10, z1: 14, home: () => HOME(), zoom: 1 },
+  shop: { x0: -34, x1: 41, z0: -10, z1: 14, home: () => HOME(), zoom: 1 },
   cars: { get x0() { return CARS_X - garageW() / 2; }, get x1() { return CARS_X + garageW() / 2; }, get z0() { return -garageD() / 2 + 0.8; }, get z1() { return garageD() / 2 - 0.8; }, home: () => new THREE.Vector3(CARS_X, 0, 0.2), zoom: () => (phoneish() ? 1.0 : 1.05) * Math.min(1, 16.4 / garageW()) },
   reception: { x0: RECEPT_X - 6, x1: RECEPT_X + 6, z0: -5, z1: 5, home: () => new THREE.Vector3(RECEPT_X, 0, 0), zoom: () => (phoneish() ? 1.15 : 1.2) },
 };
@@ -12239,7 +12359,7 @@ function frame() {
   requestAnimationFrame(frame);
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05);
   snowTick(dt);
-  santaTick(dt); xmasTick(dt); robTick(dt); flameTick(); hydroTick();
+  santaTick(dt); xmasTick(dt); robTick(dt); flameTick(); hydroTick(); riderTick(dt);
   tick += Math.min(raw, 1); slowT += Math.min(raw, 1); // shop logic runs on the real clock, so a slow phone still fills bays every second
   if (MG.active && (MG.kind === 'sprint' || MG.kind === 'barn') && MG.update) { MG.update(dt); draw(MG.scene, MG.cam); return; }
   if (RACE.active && R) {
@@ -12548,6 +12668,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261219h', name: 'Bigger Customs', d: 'Dec 13', items: ['Lugnut Customs is one big building now, with room for four more custom bays. Bays you haven\'t built yet stand empty with their level on the wall.', 'The trees are out of Lugnut Builds, and line workers stand at every station and work while a car is built.', 'Build orders read like the customer asks, with a picture of the car they want. A sign over the build shop shows how many orders are waiting.', 'Riders sit on motorcycles and dirt bikes when they drive.', 'Music keeps playing in the garage.'] },
   { v: '20261219g', name: 'Casino Tidy-up', d: 'Dec 13', items: ['Bets in every casino game now sit in one row you can slide, and it opens on your current bet.', 'Roulette fits on a phone screen without scrolling.'] },
   { v: '20261219f', name: 'Lucky Scratchers', d: 'Dec 13', items: ['New in the casino: scratch tickets. Tap each spot to scratch it, or scratch them all at once.', 'Three alike wins. Three diamonds pay 50 times the ticket.'] },
   { v: '20261219e', name: 'Three New Casino Games', d: 'Dec 13', items: ['Lug Nut Roulette: bet on red, black, odd, even, a high or low half, a dozen, or the green zero for 36 times your bet.', 'Higher or Lower: guess if the next card is higher or lower. Every right guess grows the pot, and you can cash out whenever you like.', 'Lug Drop: drop a lug nut through the pegs. The middle pays little, the edges pay 10 times.', 'All of them use in-game cash only, with the same bets as the other games.'] },
