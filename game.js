@@ -12,9 +12,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   STICKERS, STK_SLOTS, SPJOBS, PERSONAS, CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261219h';
-import * as RP from './race.js?v=20261219h';
-import { US_STATES } from './usmap.js?v=20261219h';
+} from './data.js?v=20261219i';
+import * as RP from './race.js?v=20261219i';
+import { US_STATES } from './usmap.js?v=20261219i';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -2362,7 +2362,7 @@ function syncWallCut(force) {
   for (const sd of WALLS3D.sides) {
     const cut = sd.normal.dot(_camFlat) > 0.2;
     if (cut === sd.cut && !force) continue;
-    sd.cut = cut; sd.upper.visible = !cut;
+    sd.cut = cut; sd.upper.visible = !cut && !sd.off;
   }
   BAYS3D.forEach((B) => { if (B.door) B.door.userData.cut = WALLS3D.front && !WALLS3D.front.visible; });
 }
@@ -3188,11 +3188,11 @@ function makeFutureShop(kind, x, z, w, d, face) {
     [-4.8, -1.6, 1.6, 4.8].forEach((dx) => { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 4.0), lm); l.rotation.x = -Math.PI / 2; l.position.set(dx, 0.03, lz); lo.add(l); });
     const stop = new THREE.Mesh(new THREE.PlaneGeometry(9.7, 0.1), lm); stop.rotation.x = -Math.PI / 2; stop.position.set(0, 0.03, lz - 2.0); lo.add(stop);
     [-3.2, 0, 3.2].forEach((dx) => box(1.2, 0.12, 0.22, mat('#e9e4da'), dx, 0, d / 2 + 0.85, lo, false)); // wheel stops
-    cyl(0.06, 0.06, 2.3, mat('#3a4150', { roughness: 0.6, metalness: 0.3 }), -w / 2 - 0.9, 0, lz, 8, lo);
-    const ps = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.7), new THREE.MeshStandardMaterial({ map: signTex('CUSTOMS', info.color, '#ffffff', 1024, 400), roughness: 0.6 })); ps.position.set(-w / 2 - 0.9, 2.3, lz + 0.05); lo.add(ps);
+    cyl(0.06, 0.06, 2.3, mat('#3a4150', { roughness: 0.6, metalness: 0.3 }), -w / 2 - 16.6, 0, lz, 8, lo); // at the far end of the bay wing
+    const ps = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.7), new THREE.MeshStandardMaterial({ map: signTex('CUSTOMS', info.color, '#ffffff', 1024, 400), roughness: 0.6 })); ps.position.set(-w / 2 - 16.6, 2.3, lz + 0.05); lo.add(ps);
     lotG.userData.lot = true;
   } else { const walk = new THREE.Mesh(new THREE.PlaneGeometry(3.6, front - d / 2), mat('#e6dcc6', { roughness: 1 })); walk.rotation.x = -Math.PI / 2; walk.position.set(0, 0.024, (front + d / 2) / 2); lotG.add(walk); }
-  [-w / 2 - 0.6, w / 2 + 0.6].filter((dx) => !(kind === 'custom' && dx > 0)).forEach((dx) => { box(0.9, 0.45, 0.9, mat('#8f877a'), dx, 0, front - 0.7, lotG, false); // the right one gave way to the favorite car pad (Dec 13)
+  [-w / 2 - 0.6, w / 2 + 0.6].filter(() => kind !== 'custom').forEach((dx) => { box(0.9, 0.45, 0.9, mat('#8f877a'), dx, 0, front - 0.7, lotG, false); // the right one gave way to the favorite car pad (Dec 13)
     const fl = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 0), mat(info.color)); fl.position.set(dx, 0.68, front - 0.7); lotG.add(fl); });
   const wallOld = mat('#cdc6b8', { roughness: 0.95 }), trimOld = mat('#8f877a'), ply = mat('#c89a5e', { roughness: 0.9 }), plyDark = mat('#a87c45');
   box(w, 4.2, d, wallOld, 0, 0, 0, old, false); box(w + 0.3, 0.3, d + 0.3, trimOld, 0, 4.2, 0, old, false); box(w + 0.04, 0.6, d + 0.04, trimOld, 0, 0, 0, old, false);
@@ -3351,6 +3351,8 @@ function buildCustoms(fresh, w, d, info, wx, wz) {
     return g;
   });
   CS3D = { door, open: 0, want: 0, car: null, carKey: '', moving: 0, L, fresh, gF, pbProps };
+  const lx1 = -(w / 2 - 0.15), lx2 = -(w / 2 + 0.02);
+  CS3D.left = { side: WALLS3D.sides.find((q) => q.upper === gL), parts: fresh.children.filter((m) => m.isMesh && m.geometry.parameters && m.geometry.parameters.depth >= d - 0.1 && (Math.abs(m.position.x - lx1) < 0.02 || Math.abs(m.position.x - lx2) < 0.02)), off: false };
   return fx;
 }
 function syncFutureShops() {
@@ -8789,8 +8791,13 @@ function buildXBays() {
   // the name up on the back wall, so it shows over the cut-away front
   const sg = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 0.9), new THREE.MeshStandardMaterial({ map: signTex('LUGNUT CUSTOMS BAYS', '#7c3aed', '#ffffff', 1024, 144), roughness: 0.6, emissive: '#fff', emissiveIntensity: 0 }));
   sg.material.emissiveMap = sg.material.map; lamps.push({ m: sg.material, on: 0.6 }); sg.position.set(cx, H + 0.55, zb + 0.32); g.add(sg); box(6.5, 1.0, 0.1, dark, cx, H + 0.05, zb + 0.24, g, false);
+  // the lot out front: the same concrete as Customs' own lot, with a lane painted out of every door to the street
+  const lotX0 = xL - 1.2, lotX1 = LX(-25.7), lotZ1 = 5.45, lotM = mat('#c9c3b6', { roughness: 1 }), lineM = new THREE.MeshBasicMaterial({ color: '#ffc533' });
+  const lot = new THREE.Mesh(new THREE.PlaneGeometry(lotX1 - lotX0, lotZ1 - zf + 0.6), lotM); lot.rotation.x = -Math.PI / 2; lot.position.set((lotX0 + lotX1) / 2, 0.012, (zf - 0.6 + lotZ1) / 2); lot.receiveShadow = true; g.add(lot);
+  for (let i = 0; i <= XB_MAX; i++) { const ex = i < XB_MAX ? xbIn(i).x - 1.7 : xbIn(0).x + 1.7, ln = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 4.4), lineM); ln.rotation.x = -Math.PI / 2; ln.position.set(ex, 0.03, zf + 2.4); g.add(ln); }
+  const stop = new THREE.Mesh(new THREE.PlaneGeometry(xbIn(0).x - xbIn(XB_MAX - 1).x + 3.5, 0.15), lineM); stop.rotation.x = -Math.PI / 2; stop.position.set((xbIn(0).x + xbIn(XB_MAX - 1).x) / 2, 0.03, zf + 4.6); g.add(stop);
   const lampM = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#f1e6ff', emissiveIntensity: 1.2 });
-  const coneM = mat('#ff7a1a'), padOff = mat('#cfcad8', { roughness: 0.9 });
+  const padOff = mat('#8d8898', { roughness: 0.9 });
   for (let i = 0; i < XB_MAX; i++) {
     const lg = new THREE.Group(); g.add(lg); lg.visible = false; XB3D.lanes.push(lg);
     const x = xbIn(i).x;
@@ -8804,8 +8811,11 @@ function buildXBays() {
     // not built yet: a bare floor, two cones and the level it opens at
     const eg = new THREE.Group(); g.add(eg); eg.visible = false; XB3D.empty.push(eg);
     const ep = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 5.6), padOff); ep.rotation.x = -Math.PI / 2; ep.position.set(x, 0.03, -2.9); eg.add(ep);
-    for (const ex of [-0.8, 0.8]) { const cn = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 10), coneM); cn.position.set(x + ex, 0.3, -0.9); cn.castShadow = true; eg.add(cn); }
     const p = XB_PRICES[i], es = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.6), new THREE.MeshStandardMaterial({ map: signTex(`BAY ${i + 2} · LV ${p ? p.l : '?'}`, '#7c3aed', '#ffffff', 640, 200), roughness: 0.6 })); es.position.set(x, 2.3, zb + 0.31); eg.add(es);
+    // shut: the roll-up door is down, with a plate saying when it opens
+    const dr = makeDoor(); dr.scale.x = (DW - 0.1) / 2.8; dr.position.set(x, 0, zf - 0.12); eg.add(dr);
+    const dpl = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.62), new THREE.MeshStandardMaterial({ map: signTex(`OPENS LV ${p ? p.l : '?'}`, '#1f2633', '#ffc533', 640, 230), roughness: 0.6 }));
+    dpl.position.set(x, 1.55, zf - 0.04); eg.add(dpl);
     const L = makeLabel('cashtag', () => xbTap(i)); L.pos.set(x, 3.3, -0.3); L.show = false; XB3D.L.push(L);
   }
   XB3D.hb = hitbox(w, H, d, new THREE.Vector3(cx, 0, cz), { type: 'xbays' }); XB3D.hb.userData.off = true;
@@ -8836,14 +8846,33 @@ async function xbSyncCar(i) {
     driveAlong(car.root, [from, new THREE.Vector3(at.x - 4.0, 0, 8.75), new THREE.Vector3(at.x - 0.7, 0, 7.4), new THREE.Vector3(at.x, 0, 5.6), new THREE.Vector3(at.x, 0, 1.0), at.clone()], { speed: 9, car, face: true, onDone: () => { XB3D.moving[i] = Math.max(0, XB3D.moving[i] - 1); car.root.rotation.y = Math.PI; } });
   } else { delete jj.fresh; car.root.position.copy(at); car.root.rotation.y = Math.PI; }
 }
+const XB_HAND = [['character-female-b', 'cap'], ['character-male-c', 'beanie'], ['character-male-e', 'cap'], ['character-female-c', 'band']];
+function xbHand(i, j, car, moving) {
+  let h = XB3D.hands && XB3D.hands[i];
+  const want = !!(j && car && !moving);
+  if (!want) { if (h) h.ch.obj.visible = false; return; }
+  if (!h) {
+    XB3D.hands ||= [];
+    const [m, hat] = XB_HAND[i % XB_HAND.length], col = FUTURE_INFO.custom.color, ch = makeChar(m, 2.25, col, { hat, c: i % 2 ? '#1f2633' : col });
+    ch.noFx = true; if (ch.setTool) ch.setTool(Math.min(1, toolLevel())); world.add(ch.obj);
+    h = XB3D.hands[i] = { ch, cur: '' };
+  }
+  const at = xbIn(i), done = now() >= j.end, act = done ? 'idle' : 'interact-right';
+  h.ch.obj.visible = true; h.ch.obj.position.set(at.x - 1.3, 0, at.z + (done ? 1.4 : 0.6)); h.ch.obj.rotation.y = done ? Math.PI * 0.75 : Math.PI / 2;
+  if (h.cur !== act) { h.cur = act; h.ch.play(act); }
+}
 function xbTick() {
   if (!XB3D.g) return;
   const L = xbList(), on = !!(S && S.cs && S.level >= ORDER_LEVEL && !NET.visit);
   XB3D.g.visible = on; if (XB3D.hb) XB3D.hb.userData.off = !on;
   XB3D.lanes.forEach((lg, i) => { lg.visible = on && i < L.length; }); XB3D.empty.forEach((eg, i) => { eg.visible = on && i >= L.length; });
+  if (CS3D && CS3D.left && CS3D.left.side && CS3D.left.off !== on) { // with the wing open, Customs and its bays are one long room
+    const lf = CS3D.left; lf.off = on; lf.side.off = on; lf.side.upper.visible = !on && !lf.side.cut; lf.parts.forEach((m) => { m.visible = !on; });
+  }
   const t = now(), scn = camState.scene === 'shop' && !RACE.active;
   for (let i = 0; i < XB_MAX; i++) {
     const b = L[i], j = on && b ? b.job : null, car = XB3D.cars[i], lab = XB3D.L[i];
+    xbHand(i, on && b ? b.job : null, car, XB3D.moving[i]);
     if (!on) { if (car) car.root.visible = false; if (lab) lab.show = false; continue; }
     if (!b) { const p = XB_PRICES[i], can = i === L.length && p && S.level >= p.l; if (lab) { if (can) lab.set(`<div class="sign sm">Build bay ${i + 2} · $${fmt(p.c)}</div>`); lab.show = !!can && scn; } continue; }
     if (car) car.root.visible = true;
@@ -12668,6 +12697,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261219i', name: 'Customs Bays Fixed', d: 'Dec 13', items: ['Lugnut Customs and its bays are one room now, with no wall between them.', 'The bays have their own parking lot out front, with a lane painted to each door.', 'Bays you haven\'t built yet have their door shut, with the level they open at on the door.', 'A worker stands in every busy bay and works on the car.'] },
   { v: '20261219h', name: 'Bigger Customs', d: 'Dec 13', items: ['Lugnut Customs is one big building now, with room for four more custom bays. Bays you haven\'t built yet stand empty with their level on the wall.', 'The trees are out of Lugnut Builds, and line workers stand at every station and work while a car is built.', 'Build orders read like the customer asks, with a picture of the car they want. A sign over the build shop shows how many orders are waiting.', 'Riders sit on motorcycles and dirt bikes when they drive.', 'Music keeps playing in the garage.'] },
   { v: '20261219g', name: 'Casino Tidy-up', d: 'Dec 13', items: ['Bets in every casino game now sit in one row you can slide, and it opens on your current bet.', 'Roulette fits on a phone screen without scrolling.'] },
   { v: '20261219f', name: 'Lucky Scratchers', d: 'Dec 13', items: ['New in the casino: scratch tickets. Tap each spot to scratch it, or scratch them all at once.', 'Three alike wins. Three diamonds pay 50 times the ticket.'] },
