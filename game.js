@@ -12,9 +12,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   STICKERS, STK_SLOTS, SPJOBS, PERSONAS, CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261219i';
-import * as RP from './race.js?v=20261219i';
-import { US_STATES } from './usmap.js?v=20261219i';
+} from './data.js?v=20261219j';
+import * as RP from './race.js?v=20261219j';
+import { US_STATES } from './usmap.js?v=20261219j';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -472,7 +472,6 @@ const AU = {
   error() { this.tone(220, 0.15, 'sawtooth', 0.1); this.tone(180, 0.2, 'sawtooth', 0.1, 0.1); },
   buy() { this.tone(523, 0.1, 'triangle', 0.15); this.tone(659, 0.1, 'triangle', 0.15, 0.08); this.tone(784, 0.18, 'triangle', 0.15, 0.16); },
   levelUp() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.16, i * 0.11)); },
-  wrench() { this.noise(0.05, 0.05, 3200); },
   whoosh() { this.noise(0.18, 0.12, 900); this.noise(0.22, 0.1, 2400, 0.12); this.tone(300, 0.3, 'sine', 0.06, 0, 2.5); },
   beep(hi) { this.tone(hi ? 1320 : 660, hi ? 0.4 : 0.18, 'square', 0.12); },
   shift() { this.noise(0.08, 0.25, 600); this.tone(140, 0.08, 'square', 0.1); },
@@ -511,15 +510,6 @@ const AU = {
     this.tone(f, d, 'sine', 0.05 * vol, when, 0.78); this.tone(f * 1.012, d * 0.95, 'sine', 0.04 * vol, when, 0.8);
     this.tone(f * 2, d * 0.7, 'triangle', 0.012 * vol, when, 0.78); this.noise(d * 0.9, 0.05 * vol, 3200, when);
   },
-  sirenStart() { // a two-tone wail that rises and falls
-    if (!this.ctx) return; this.sirenStop(); const c = this.ctx, o = c.createOscillator(), o2 = c.createOscillator(), lfo = c.createOscillator(), lg = c.createGain(), g = c.createGain();
-    o.type = 'square'; o2.type = 'sine'; o.frequency.value = 720; o2.frequency.value = 1440; lfo.type = 'triangle'; lfo.frequency.value = 0.55; lg.gain.value = 260;
-    lfo.connect(lg); lg.connect(o.frequency); const lg2 = c.createGain(); lg2.gain.value = 520; lfo.connect(lg2); lg2.connect(o2.frequency);
-    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2400; g.gain.value = 0.0001; o.connect(f); o2.connect(f); f.connect(g); g.connect(this.sfx);
-    o.start(); o2.start(); lfo.start(); this.siren = { o, o2, lfo, g };
-  },
-  sirenNear(k) { if (this.siren && this.ctx) this.siren.g.gain.setTargetAtTime(0.012 + 0.03 * k, this.ctx.currentTime, 0.1); },
-  sirenStop() { const s = this.siren; if (!s) return; this.siren = null; try { s.g.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05); [s.o, s.o2, s.lfo].forEach((x) => x.stop(this.ctx.currentTime + 0.3)); } catch (e) { /* already stopped */ } },
   gavel() { this.noise(0.06, 0.3, 500); this.tone(180, 0.1, 'square', 0.1); },
   // crossing the finish line: a whoosh past the flag, then the crowd (a roar and an air horn when you're first, a groan when you're not)
   crowd(dur = 1.8, when = 0, hz = 1100) { this.noise(dur, 0.09, hz, when); this.noise(dur * 0.8, 0.05, hz * 2.2, when + 0.1); },
@@ -822,25 +812,20 @@ function canvasTex(w, h, draw, repeat) {
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
   return t;
 }
-function speckle(g, w, h, n, cols, size = 2) {
-  return; // the cartoon look keeps surfaces clean and flat
-  for (let i = 0; i < n; i++) { g.fillStyle = pick(cols); g.globalAlpha = Math.random() * 0.25; g.fillRect(Math.random() * w, Math.random() * h, size, size); }
-  g.globalAlpha = 1;
-}
 const TEX = {};
 function makeTextures() {
   TEX.concrete = canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#d9d5cc'; g.fillRect(0, 0, w, h); speckle(g, w, h, 2200, ['#b8b0a2', '#e2dccf', '#a59c8c']);
+    g.fillStyle = '#d9d5cc'; g.fillRect(0, 0, w, h); 
     g.strokeStyle = 'rgba(90,80,65,.35)'; g.lineWidth = 2; g.strokeRect(0, 0, w, h);
   }, [13, 6]);
-  TEX.apron = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#bdb8ae'; g.fillRect(0, 0, w, h); speckle(g, w, h, 2400, ['#a39d92', '#d2cdc3']); g.strokeStyle = 'rgba(80,70,60,.3)'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, 0); g.moveTo(0, 0); g.lineTo(0, h); g.stroke(); }, [20, 2]);
+  TEX.apron = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#bdb8ae'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(80,70,60,.3)'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, 0); g.moveTo(0, 0); g.lineTo(0, h); g.stroke(); }, [20, 2]);
   TEX.asphalt = canvasTex(512, 256, (g, w, h) => {
-    g.fillStyle = '#4a4e57'; g.fillRect(0, 0, w, h); speckle(g, w, h, 5000, ['#3b3f47', '#5d626c', '#6b707a'], 2);
+    g.fillStyle = '#4a4e57'; g.fillRect(0, 0, w, h); 
     g.fillStyle = '#f2d14a'; for (let x = 0; x < w; x += 128) g.fillRect(x + 20, h / 2 - 4, 70, 8);
     g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(0, 8, w, 6); g.fillRect(0, h - 14, w, 6);
   }, [10, 1]);
-  TEX.lot = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#545862'; g.fillRect(0, 0, w, h); speckle(g, w, h, 2600, ['#454952', '#666b75'], 2); }, [4, 4]);
-  TEX.grass = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#7cc46a'; g.fillRect(0, 0, w, h); speckle(g, w, h, 3000, ['#6ab558', '#8fd27c', '#5aa04a'], 3); }, [30, 30]);
+  TEX.lot = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#545862'; g.fillRect(0, 0, w, h); }, [4, 4]);
+  TEX.grass = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#7cc46a'; g.fillRect(0, 0, w, h); }, [30, 30]);
   TEX.brick = canvasTex(512, 256, (g, w, h) => {
     g.fillStyle = '#f3b29f'; g.fillRect(0, 0, w, h);
     const bw = 64, bh = 24;
@@ -848,7 +833,7 @@ function makeTextures() {
       const off = (y / bh) % 2 ? bw / 2 : 0;
       g.fillStyle = '#ec6a52'; g.fillRect(x + off + 2, y + 2, bw - 4, bh - 4);
     }
-    speckle(g, w, h, 1200, ['#7a2d1d', '#f0b8a0'], 2);
+    
   }, [8, 1.5]);
   TEX.peg = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#dfe4ea'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(40,50,60,.35)'; for (let y = 8; y < h; y += 16) for (let x = 8; x < w; x += 16) { g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.fill(); } }, [3, 1.5]);
   TEX.glow = canvasTex(128, 128, (g, w, h) => { const gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
@@ -1736,21 +1721,6 @@ function makeTool(lv) {
 const CHAR_MODELS = ['male-a', 'male-b', 'male-c', 'male-d', 'male-e', 'male-f', 'female-a', 'female-b', 'female-c', 'female-d', 'female-e', 'female-f'].map((s) => 'character-' + s);
 // Kenney "Mini Characters" (CC0, kenney.nl): real skinned models with walk, idle, work and cheer animations
 const K_SCALE = 2.55;
-function kBuild(ch, model, scale) { // put a Kenney Mini Character (CC0) model inside ch.obj, replacing any earlier one
-  const gl = ASSETS['chr:' + model]; if (!gl) return false;
-  if (ch.root) { freeKParts(ch); ch.obj.remove(ch.root); }
-  const root = SkeletonUtils.clone(gl.scene); const rs = K_SCALE * scale / 2.25; root.scale.setScalar(rs);
-  root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
-  ch.obj.add(root); ch.root = root; ch.model = model;
-  ch.bones = {}; ch.posed = false; ch.clipName = ''; ['torso', 'arm-left', 'arm-right', 'head'].forEach((n) => { const b = root.getObjectByName(n); if (b) ch.bones[n] = { o: b, q: b.quaternion.clone() }; });
-  ch.mixer = new THREE.AnimationMixer(root); ch.clips = {}; (gl.animations || []).forEach((a) => (ch.clips[a.name] = a));
-  const armR = root.getObjectByName('arm-right') || root;
-  ch.hand = new THREE.Group(); ch.hand.position.set(-0.02, -0.15, 0.03); ch.hand.scale.setScalar(1 / K_SCALE); armR.add(ch.hand);
-  const lv = ch.toolLv; ch.tool = null; ch.toolLv = -1; ch.setTool(lv >= 0 ? lv : toolLevel());
-  if (ch.look) addHat(ch, ch.look);
-  const cur = ch.cur || 'idle'; ch.cur = ''; ch.act = null; ch.play(cur === 'interact-right' || cur === 'walk' || cur === 'emote-yes' ? cur : 'idle'); ch.mixer.update(Math.random() * 1.3);
-  return true;
-}
 // a hat in the worker's own color, so two workers never look the same: a cap, a beanie or a headband
 const HAT_KINDS = ['cap', 'beanie', 'band', 'cap', 'none'];
 function lookFor(w) { if (!w) return null; const b = bodyLook(w); if (w.id === 'dex') return { hat: 'none', ...b }; return { hat: HAT_KINDS[Math.floor((w.r || 0) * HAT_KINDS.length) % HAT_KINDS.length], c: w.hatC || w.color || '#2d6cdf', ...b }; }
@@ -1772,18 +1742,6 @@ function rollBody(id) {
 function bodyOf(w) { const ok = w && Number.isFinite(w.ht) && Number.isFinite(w.wt); return ok ? { ht: w.ht, wt: w.wt } : rollBody(w ? w.id : 'x'); }
 function bodyLook(w) { const { ht, wt } = bodyOf(w), bmi = 703 * wt / (ht * ht); return { hs: ht / BASE_IN, f: clamp(Math.sqrt(bmi / 22), 0.66, 2.3) }; }
 const ftIn = (n) => `${Math.floor(n / 12)}'${n % 12}"`;
-function addHat(ch, look) {
-  if (!look || look.hat === 'none' || !ch.root) return;
-  const hm = ch.root.getObjectByName('head-mesh'); if (!hm || !hm.geometry) return;
-  hm.geometry.computeBoundingBox(); const bb = hm.geometry.boundingBox, w = bb.max.x - bb.min.x, top = bb.max.y, cz = (bb.max.z + bb.min.z) / 2, cx = (bb.max.x + bb.min.x) / 2;
-  const m = new THREE.MeshStandardMaterial({ color: look.c, roughness: 0.7 }), dark = new THREE.MeshStandardMaterial({ color: new THREE.Color(look.c).multiplyScalar(0.7), roughness: 0.7 });
-  const g = new THREE.Group(); g.name = 'hat'; g.position.set(cx, top - w * 0.2, cz); g.scale.setScalar(0.86);
-  const add = (geo, mat, x, y, z) => { const me = new THREE.Mesh(geo, mat); me.position.set(x, y, z); me.castShadow = true; g.add(me); return me; };
-  if (look.hat === 'cap') { const d = add(new THREE.SphereGeometry(w * 0.56, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), m, 0, 0, 0); d.scale.set(1, 0.62, 1.05); const b = add(new THREE.CylinderGeometry(w * 0.42, w * 0.42, w * 0.05, 16, 1, false, -Math.PI / 2, Math.PI), dark, 0, w * 0.01, w * 0.38); b.scale.set(1, 1, 0.95); }
-  else if (look.hat === 'beanie') { const d = add(new THREE.SphereGeometry(w * 0.58, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), m, 0, 0, 0); d.scale.set(1, 0.95, 1); add(new THREE.TorusGeometry(w * 0.55, w * 0.07, 6, 18), dark, 0, w * 0.03, 0).rotation.x = Math.PI / 2; add(new THREE.SphereGeometry(w * 0.13, 8, 6), dark, 0, w * 0.56, 0); }
-  else if (look.hat === 'band') { add(new THREE.TorusGeometry(w * 0.55, w * 0.075, 6, 20), m, 0, -w * 0.12, 0).rotation.x = Math.PI / 2; }
-  hm.add(g);
-}
 // free what one worker owns (the tool in their hand, their hat, their animation cache). The body is shared with the loaded model.
 function freeOwned(o) { if (!o) return; o.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose()); } }); }
 function freeKParts(ch) { freeOwned(ch.tool); ch.tool = null; if (ch.root) { freeOwned(ch.root.getObjectByName('hat')); if (ch.mixer) { ch.mixer.stopAllAction(); ch.mixer.uncacheRoot(ch.root); } } }
@@ -1831,30 +1789,6 @@ function workPose(ch, dt) {
   }
   // an impact gun throws a few small sparks while it runs
   if (gun && sw && (k === 'wheel' || k === 'under' || k === 'up') && ch.tool && Math.random() < dt * 2.5 && ch.obj.parent && !ch.noFx) { ch.tool.getWorldPosition(_pv); emit(_pv.clone(), 'spark'); }
-}
-function makeKChar(model, scale, look) {
-  const want = model, have = ASSETS['chr:' + want] ? want : ASSETS['chr:character-male-a'] ? 'character-male-a' : null; if (!have) return null;
-  const obj = new THREE.Group();
-  const ch = { obj, kenney: true, mixer: null, clips: {}, hand: null, tool: null, toolLv: -1, cur: '', work: { swing: 0, pump: 0 }, yesT: 0, act: null, look };
-  const MAP = { idle: 'idle', walk: 'walk', 'interact-right': 'interact-right', 'emote-yes': 'emote-yes', sit: 'sit' };
-  // 'interact-right' is the work state: a calm base pose (standing or crouched) that workPose() moves by hand each frame
-  ch.base = (clipName) => {
-    const clip = ch.clips[clipName] || ch.clips.idle; if (!clip || ch.clipName === clip.name) return;
-    const a = ch.mixer.clipAction(clip); a.reset(); a.timeScale = 1; a.setLoop(THREE.LoopRepeat, Infinity); a.enabled = true;
-    if (ch.act) a.crossFadeFrom(ch.act, 0.25, false); a.play(); ch.act = a; ch.clipName = clip.name;
-  };
-  ch.play = (name) => {
-    const work = name === 'interact-right';
-    const clip = work ? (ch.clips[workBase(ch)] || ch.clips.idle) : (ch.clips[MAP[name] || 'idle'] || ch.clips.idle); if (!clip) return;
-    const logical = work ? 'interact-right' : clip.name; if (ch.cur === logical) return;
-    ch.base(clip.name); ch.cur = logical;
-    if (clip.name === 'emote-yes') ch.yesT = 1.4;
-  };
-  ch.setTool = (lv) => { if (ch.toolLv === lv || !ch.hand) return; if (ch.tool) { ch.hand.remove(ch.tool); freeOwned(ch.tool); } ch.tool = makeTool(lv); ch.hand.add(ch.tool); ch.toolLv = lv; };
-  kBuild(ch, have, scale);
-  if (have !== want) need(['chr:' + want]).then(() => { if (ASSETS['chr:' + want]) kBuild(ch, want, scale); }); // the real look loads in a moment
-  mechs.add(ch);
-  return ch;
 }
 /* ---- cartoon workers: a hand-built figure with real joints (hips, knees, elbows, neck), drawn in the same
    cel-shaded style as the cars, and moved by smooth hand-made animation instead of the old blocky mini figures */
@@ -2433,13 +2367,13 @@ function buildCarsRoomLv(lv) {
   let floor, wallM, trim;
   if (lv === 0) { // old shed: plain cartoon concrete in big slabs, plywood walls
     floor = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#8f887b'; g.fillRect(0, 0, w, h); g.fillStyle = '#857e72'; g.fillRect(0, 0, w / 2, h / 2); g.fillRect(w / 2, h / 2, w / 2, h / 2); g.fillStyle = '#6f695e'; g.fillRect(0, h / 2 - 1, w, 3); g.fillRect(w / 2 - 1, 0, 3, h); g.fillRect(0, 0, w, 2); g.fillRect(0, 0, 2, h); }, [5, 4]), roughness: 0.95 });
-    wallM = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => { for (let x = 0; x < w; x += 64) { g.fillStyle = pick(['#a07a50', '#946f47', '#a9845a']); g.fillRect(x, 0, 63, h); speckle(g, 64, h, 80, ['#86613b', '#b58f62'], 2); g.fillStyle = '#5e4128'; g.fillRect(x + 62, 0, 2, h); } }, [6, 1]), roughness: 0.95 });
+    wallM = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => { for (let x = 0; x < w; x += 64) { g.fillStyle = pick(['#a07a50', '#946f47', '#a9845a']); g.fillRect(x, 0, 63, h); g.fillStyle = '#5e4128'; g.fillRect(x + 62, 0, 2, h); } }, [6, 1]), roughness: 0.95 });
     trim = '#6b4a2a';
   } else if (lv === 1) {
-    floor = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#3b4250'; g.fillRect(0, 0, w, h); speckle(g, w, h, 2600, ['#4a5262', '#2f3541', '#6a7385'], 2); }, [6, 5]), roughness: 0.35, metalness: 0.15 });
+    floor = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#3b4250'; g.fillRect(0, 0, w, h); }, [6, 5]), roughness: 0.35, metalness: 0.15 });
     wallM = mat('#e9e2d4', { roughness: 0.9 }); trim = '#ffc533';
   } else {
-    floor = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#20252e'; g.fillRect(0, 0, w, h); speckle(g, w, h, 1200, ['#2a303b', '#181c23'], 2); g.strokeStyle = 'rgba(255,255,255,.06)'; g.lineWidth = 2; for (let x = 0; x <= w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); g.beginPath(); g.moveTo(0, x); g.lineTo(w, x); g.stroke(); } }, [8, 6]), roughness: 0.12, metalness: 0.35 });
+    floor = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#20252e'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,.06)'; g.lineWidth = 2; for (let x = 0; x <= w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); g.beginPath(); g.moveTo(0, x); g.lineTo(w, x); g.stroke(); } }, [8, 6]), roughness: 0.12, metalness: 0.35 });
     wallM = mat('#f4f4f2', { roughness: 0.7 }); trim = '#1fd1b2';
   }
   const R = buildRoom(cx, cz, W, D, { wallMat: wallM, floorMat: floor, trim, doorFront: cx });
@@ -2995,7 +2929,7 @@ function dressTick(dt) {
 
 function buildReception() {
   const cx = RECEPT_X, cz = 0, W = 12, D = 10.4;
-  const floor = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#c9a77c'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 32) { g.fillStyle = 'rgba(80,50,20,.18)'; g.fillRect(0, y, w, 2); for (let x = (y / 32 % 2) * 64; x < w; x += 128) g.fillRect(x, y, 2, 32); } speckle(g, w, h, 900, ['#b58f62', '#d8b98f']); }, [5, 4]), roughness: 0.7 });
+  const floor = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#c9a77c'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 32) { g.fillStyle = 'rgba(80,50,20,.18)'; g.fillRect(0, y, w, 2); for (let x = (y / 32 % 2) * 64; x < w; x += 128) g.fillRect(x, y, 2, 32); } }, [5, 4]), roughness: 0.7 });
   const wallM = mat('#f2e6cf', { roughness: 0.9 });
   const R = buildRoom(cx, cz, W, D, { wallMat: wallM, floorMat: floor, trim: '#ff5a36', doorFront: cx + 3.6 });
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.25), new THREE.MeshStandardMaterial({ map: signTex('RECEPTION', '#ff5a36', '#ffffff'), roughness: 0.6 }));
@@ -3720,11 +3654,6 @@ function pickLead(job) { // the free worker best at this repair who is allowed t
   const g = f.length ? f : freeCrew().filter((id) => canLead(id, job));
   return g.sort((a, b) => statOf(b, sk.stat) - statOf(a, sk.stat))[0] || null;
 }
-function bestFreeCrew(perkPref) {
-  const f = freeCrew(); if (!f.length) return null;
-  if (perkPref) { const p = f.find((id) => crewDef(id).perk === perkPref); if (p) return p; }
-  return f[0];
-}
 const BM_POWER = { feather: 1.05, ram: 1.06, block: 1.08, turbo: 1.1, stage3: 1.12, blower: 1.14, hyper: 1.16, quad: 1.18, ion: 1.2, plasma: 1.22, warp: 1.24, fusion: 1.26, nova: 1.28, crown: 1.3 };
 function bmOf(c) { return (c && c.uid && S && S.bm && S.bm.fit[c.uid]) || null; }
 const tierOf = (id) => TIERS.find((t) => carDef(id).hp < t.max);
@@ -3740,15 +3669,10 @@ function fitMult(c, type) { // a built car's tire type and wheel size push its f
   return Math.round((base + (TTYPES[c.ttype].d[type] || 0) + ((WSZ_FX[c.wsz || 'stock'] || WSZ_FX.stock).d[type] || 0)) * 100) / 100;
 }
 const carFit = (c, type) => { const g = fitFor(carDef(c.id).model, type); if (!c || !TTYPES[c.ttype]) return FIT[g]; const m = fitMult(c, type); return { ...FIT[m >= 1.04 ? 'great' : m >= 0.96 ? 'ok' : 'poor'], mult: m }; };
-const typeTag = (type) => `<span class="tag rt" style="--rt:${RACE_TYPES[type].color}">${RACE_TYPES[type].name}</span>`;
 // short form for small tiles: 'Poor fit −12%'
 function fitShort(c, type) {
   const f = carFit(c, type), pct = Math.round((f.mult - 1) * 100);
   return `<span class="fit" style="--fc:${f.color}">${f.name}${pct ? ` ${pct > 0 ? '+' : '−'}${Math.abs(pct)}%` : ''}</span>`;
-}
-function fitTag(c, type) {
-  const f = carFit(c, type), pct = Math.round((f.mult - 1) * 100);
-  return `<span class="fit" style="--fc:${f.color}">${f.name}${pct ? ` (${pct > 0 ? '+' : ''}${pct}% power)` : ''}</span>`;
 }
 const fitChips = (c) => Object.keys(RACE_TYPES).map((k) => `<span class="fitchip" style="--fc:${carFit(c, k).color}" title="${carFit(c, k).name}">${RACE_TYPES[k].name}</span>`).join('');
 function upgradeCost(c, u) {
@@ -3913,7 +3837,6 @@ function toast(msg, kind = '') {
 /* ------------------------------------------------------------------ bays: job lifecycle */
 const bayLabels = [];
 const crewChars = {}; // id -> char
-function bayCustomer(i) { return S.bays[i] && S.bays[i].job; }
 let nextBayFrom = null; // where the next car pulling into a bay starts (a customer parking spot)
 function syncBay(i, animate) {
   const B = BAYS3D[i], owned = i < S.bays.length, job = owned && S.bays[i].job;
@@ -4049,7 +3972,7 @@ function startCurbInBay(key, i, how) { // a waiting customer pulls into bay i an
   const job = jobById(c.job), crew = S.bays[i].crew; if (!crew) return false;
   nextBayFrom = spotFrom(c.spot);
   const ok = startJob(i, job, { crew, bonus: c.bonus, model: c.model, paint: c.paint, pm: c.pm, w: now() - c.arrived, vip: c.vip }); nextBayFrom = null;
-  if (ok) { const from = spotFrom(c.spot); setTimeout(() => guestArrives(i, from), 2600); takeCurb(key); if (how) toast(how.replace('{bay}', `Bay ${i + 1}`).replace('{who}', crewDef(crew).name.replace(/ ".*?"/, '').split(' ')[0]).replace('{job}', job.name), 'good'); else floatText(new THREE.Vector3(BAYS3D[i].x, 3.2, BAY_Z), `Bay ${i + 1}: ${job.name}`, '#ffe08a'); }
+  if (ok) { takeCurb(key); if (how) toast(how.replace('{bay}', `Bay ${i + 1}`).replace('{who}', crewDef(crew).name.replace(/ ".*?"/, '').split(' ')[0]).replace('{job}', job.name), 'good'); else floatText(new THREE.Vector3(BAYS3D[i].x, 3.2, BAY_Z), `Bay ${i + 1}: ${job.name}`, '#ffe08a'); }
   return ok;
 }
 // finished jobs: the car drives itself out and the pay waits at the bay as a stack of cash to tap
@@ -4061,7 +3984,6 @@ function finishJobs(quiet) {
     if (j.diy === 1 && !quiet && t - j.end < 1800) return; // let the finished car sit a moment
     const job = jobById(j.id); if (!job) { b.job = null; return; }
     const base = Math.round(jobPay(job, j.crew, j.bonus, j.pm) * 1.1), tip = j.crew ? Math.round(base * loungeTip()) : 0, pay = base + tip, xp = jobXp(job, j.crew);
-    if (!quiet) guestLeaves(i, tip);
     b.cash = b.cash ? { c: b.cash.c + pay, x: b.cash.x + xp, n: b.cash.n + 1 } : { c: pay, x: xp, n: 1 };
     S.stats.jobs++; cvOnJob(); wCarAdd(j.crew, 'j'); wCarAdd(j.crew, 'm', pay); jobHelpers(j).forEach((h) => wCarAdd(h, 'h'));
     const crew = j.crew, helpers = j.helpers || [];
@@ -4202,18 +4124,7 @@ ACTS_LATE.push(() => {
 });
 // the receptionist sits at the front desk in Reception
 let recepChar = null;
-function syncRecepChar() { // Rosa always sits at the front desk, where applicants come in; hiring her for customers is the upgrade
-  if (recepChar) return;
-  recepChar = makeChar(S.recep.model || freeModel(), 2.25, '#ff5a36', { hat: 'band', c: '#ff5a36' }); world.add(recepChar.obj);
-  recepChar.obj.position.copy(DESK_SPOT).add(new THREE.Vector3(0, RECEP_SEAT_Y, 0.08)); recepChar.obj.rotation.y = 0; recepChar.play('sit');
-  recepChar.seated = true;
-}
 const RECEP_SEAT_Y = 0.3;
-function deskView() {
-  const lv = S.recep.lv, cur = RECEP[lv], nx = RECEP[lv + 1];
-  return `<div class="row ${lv ? 'sel' : ''}"><span class="ic">${ICON.person}</span><span class="mid"><b>${lv ? `Rosa, front desk · level ${lv}` : 'Rosa, front desk'}</b><small>${lv ? `Sends anyone who waits about ${fmtT(cur.wait)} to a free bay. Wage $${fmt(cur.wage)} a day.` : 'Put her on customers and anyone who waits a couple of minutes goes to a free bay.'}</small></span></div>
-  ${nx ? `<button class="btn wide gold" data-act="recepUp" ${S.level < nx.l ? 'disabled' : ''}>${lv ? `Train Rosa: wait ${fmtT(nx.wait)}` : 'Put Rosa on customers'} <span class="tag c">${fmt(nx.c)}</span>${S.level < nx.l ? ` <span class="tag t">Lv ${nx.l}</span>` : ''}</button>${lv ? '' : `<p class="note">Wage $${fmt(nx.wage)} a day.</p>`}` : ''}`;
-}
 
 const rushGems = (rem) => Math.max(1, Math.ceil(rem / (perk(3) ? 1500 : 900)));
 function rushJob(i) {
@@ -5157,7 +5068,6 @@ function boFill() {
   if (!S.build.boInit) { S.build.boInit = true; while (S.build.ord.length < BO_MAX) { const o = boNew(); if (!o) break; S.build.ord.push(o); } saveSoon(); return; }
   if (S.build.ord.length < BO_MAX && t >= (S.build.boNext || 0)) { const o = boNew(); if (o) { S.build.ord.push(o); S.build.boNext = t + rand(15, 30) * 60e3; saveSoon(); } }
 }
-function boWants(o) { const w = [TTYPES[o.tt].name, `${bldName('engine', o.eng)} or better`]; if (o.nit) w.push('nitrous'); return w; }
 // what the customer says, like "I want a street tire car with a Peapod body" (Dec 13, Jordan)
 function boAsk(o) { return `I want ${/^[aeiou]/i.test(o.tt) ? 'an' : 'a'} ${TTYPES[o.tt].name.toLowerCase().replace(' tires', ' tire')} car with ${/^[aeiou]/i.test(carDef(o.bp).name) ? 'an' : 'a'} ${carDef(o.bp).name} body`; }
 function boDraftOf(o) { const b = { id: o.bp, paint: o.paint || carDef(o.bp).paint, finish: 'gloss', ttype: o.tt }; for (const k of BLD_CATS) b[k] = 0; b.wheels = bldList('wheels').indexOf('stock'); b.engine = o.eng; b.nitro = o.nit; return b; }
@@ -5491,7 +5401,6 @@ ACTS.jobHelp = (id) => { if (!jobCtx) return; const k = jobCtx.helpers.indexOf(i
 /* ---- do it yourself: short tap games that move the job along */
 const DIY_KIND = { tires: 'nuts', oil: 'pour', fresh: 'scrub', wash: 'scrub', detail: 'scrub', paint: 'spray', brakes: 'bolts', exhaust: 'bolts', turbo: 'torque', rebuild: 'torque', jet: 'torque', hybrid: 'torque', restore: 'spray', biturbo: 'torque', rocket: 'torque' };
 const diyRounds = (job) => (job.id === 'tires' ? 4 : ['scrub', 'spray', 'pour'].includes(DIY_KIND[job.id]) ? 1 : clamp(Math.round(Math.sqrt(job.t) / 2.5), 1, DIY_KIND[job.id] === 'bolts' ? 4 : DIY_KIND[job.id] === 'torque' ? 3 : 6));
-const diyStep = (job) => 1 / diyRounds(job);
 const DIY = { el: null, i: -1, round: null };
 ACTS.diyStart = () => { const c = jobCtx; if (!c) return; if (c.curb) { const k = c.curb; jobCtx = null; ACTS.curbDiy(k); return; } if (startJob(c.i, jobById(c.id), { diy: true })) { closeModal(); closeSheet(); jobCtx = null; diyOpen(c.i); } };
 ACTS.diyPlay = (i) => { closeSheet(); diyOpen(+i); };
@@ -6301,7 +6210,6 @@ const bndCars = (cat, r) => CARS.filter((d) => carCat(d) === cat && d.rarity ===
 const bndHave = (id) => (S.got || []).includes(id) || ownsCar(id);
 const bndFull = (cat, r) => { const l = bndCars(cat, r); return l.length > 0 && l.every((d) => bndHave(d.id)); };
 const bndSecFull = (cat) => RAR_ORDER.every((r) => !bndCars(cat, r).length || (S.bnd && S.bnd.p[bndKey(cat, r)]));
-const bndReady = () => { let n = 0; for (const c of BINDER_CATS) { for (const r of RAR_ORDER) if (bndFull(c.id, r) && !S.bnd.p[bndKey(c.id, r)]) n++; if (bndSecFull(c.id) && !S.bnd.s[c.id]) n++; } return n; };
 let bndCat = 'classic';
 const BND_SHAPES = { // little side views, one per body family
   car: 'M6 30h52l-2-8-10-2-8-8H22l-8 8-8 2z',
@@ -6390,7 +6298,7 @@ function buildBarnScene() {
   sc.add(new THREE.HemisphereLight('#ffe2b0', '#3a2a1c', 0.55));
   const sun = new THREE.DirectionalLight('#ffd79a', 2.4); sun.position.set(-6, 9, 4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 30 }); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03; sc.add(sun);
-  const plank = canvasTex(256, 256, (g, w, h) => { for (let y = 0; y < h; y += 32) { g.fillStyle = pick(['#7a4a2b', '#6e4126', '#83512f', '#6a3d24']); g.fillRect(0, y, w, 31); speckle(g, w, 32, 120, ['#5a331d', '#8d5a36'], 2); g.fillStyle = '#3e2414'; g.fillRect(0, y + 30, w, 2); } }, true);
+  const plank = canvasTex(256, 256, (g, w, h) => { for (let y = 0; y < h; y += 32) { g.fillStyle = pick(['#7a4a2b', '#6e4126', '#83512f', '#6a3d24']); g.fillRect(0, y, w, 31); g.fillStyle = '#3e2414'; g.fillRect(0, y + 30, w, 2); } }, true);
   plank.repeat.set(4, 2);
   const wallM = new THREE.MeshStandardMaterial({ map: plank, roughness: 0.9 });
   const back = new THREE.Mesh(new THREE.PlaneGeometry(18, 8), wallM); back.position.set(0, 4, -6); back.receiveShadow = true; sc.add(back);
@@ -7059,7 +6967,6 @@ const MGRS = {
 };
 const mgrLeft = (k) => Math.max(0, ((S.mgr && S.mgr[k]) || 0) - now());
 const mgrOn = (k) => !!(S && S.mgr && mgrLeft(k) > 0 && !(k === 'staff' && S.mgr.staffOff));
-const mgrFirst = (id) => crewDef(id).name.replace(/ ".*?"/, '').split(' ')[0];
 // who goes where; a quiet pass every few seconds while the staffing manager is on, or one tap from the Managers tab
 function staffNow(manual) {
   if (!S || !S.crew) return 0;
@@ -7233,16 +7140,16 @@ function floorTex(id) {
   if (styleTex['f' + id]) return styleTex['f' + id];
   let t;
   if (id === 'concrete') t = TEX.concrete;
-  else if (id === 'checker') t = canvasTex(256, 256, (g, w, h) => { for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = (x + y) % 2 ? '#2a2e36' : '#f1efe9'; g.fillRect(x * 64, y * 64, 64, 64); } speckle(g, w, h, 600, ['#888', '#ddd']); }, [26, 11]);
+  else if (id === 'checker') t = canvasTex(256, 256, (g, w, h) => { for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = (x + y) % 2 ? '#2a2e36' : '#f1efe9'; g.fillRect(x * 64, y * 64, 64, 64); } }, [26, 11]);
   else if (id === 'diamond') t = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#a9b0b8'; g.fillRect(0, 0, w, h); g.fillStyle = '#d7dce1'; for (let y = 0; y < h; y += 32) for (let x = 0; x < w; x += 32) { g.save(); g.translate(x + 8 + (y / 32 % 2) * 16, y + 16); g.rotate(0.6); g.fillRect(-9, -2, 18, 4); g.restore(); } }, [40, 17]);
-  else { const c = id === 'epoxyBlue' ? ['#2f6fd6', '#2a62bd', '#3d7fe6'] : ['#d23b2a', '#bd3223', '#e45140']; t = canvasTex(256, 256, (g, w, h) => { g.fillStyle = c[0]; g.fillRect(0, 0, w, h); speckle(g, w, h, 2500, [c[1], c[2], '#ffffff'], 2); g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 2; g.strokeRect(0, 0, w, h); }, [13, 6]); }
+  else { const c = id === 'epoxyBlue' ? ['#2f6fd6', '#2a62bd', '#3d7fe6'] : ['#d23b2a', '#bd3223', '#e45140']; t = canvasTex(256, 256, (g, w, h) => { g.fillStyle = c[0]; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 2; g.strokeRect(0, 0, w, h); }, [13, 6]); }
   return (styleTex['f' + id] = t);
 }
 function wallTex(id) {
   if (styleTex['w' + id]) return styleTex['w' + id];
   let t;
   if (id === 'brick') t = TEX.brick;
-  else if (id === 'mint') t = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#9fe3cf'; g.fillRect(0, 0, w, h); speckle(g, w, h, 800, ['#86d6be', '#b8efe0']); }, [9, 1.4]);
+  else if (id === 'mint') t = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#9fe3cf'; g.fillRect(0, 0, w, h); }, [9, 1.4]);
   else if (id === 'tile') t = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#c9ced6'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 16) for (let x = -32; x < w; x += 32) { g.fillStyle = '#f7f8fa'; g.fillRect(x + ((y / 16) % 2 ? 16 : 0) + 1, y + 1, 30, 14); } }, [9, 1.4]);
   else t = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#353a45'; g.fillRect(0, 0, w, h); g.fillStyle = '#ff5a36'; g.fillRect(0, h * 0.62, w, 10); g.fillStyle = '#ffc533'; g.fillRect(0, h * 0.62 + 14, w, 5); }, [9, 1.4]);
   return (styleTex['w' + id] = t);
@@ -7391,7 +7298,6 @@ const CAS = { bet: 0, busy: false, bj: null };
 // Only the bets you can pay for show up.
 const CAS_TOP = 1e6;
 const CAS_CHIPS = (() => { const a = [25, 100, 500, 2500]; while (a[a.length - 1] * 2 < CAS_TOP) a.push(a[a.length - 1] * 2); a.push(CAS_TOP); return a; })();
-const casMaxBet = () => CAS_TOP;
 const casChips = () => { const ok = CAS_CHIPS.filter((c) => c <= S.coins); return ok.length ? ok : [CAS_CHIPS[0]]; };
 const chipTxt = (c) => (c >= 1e6 ? c / 1e6 + 'M' : c >= 1000 ? Math.round(c / 100) / 10 + 'k' : c);
 function casBet() { const ch = casChips(); if (!CAS.bet || !ch.includes(CAS.bet)) { const lo = ch.filter((c) => c <= (CAS.bet || 0)); CAS.bet = lo.length ? lo[lo.length - 1] : ch[Math.min(1, ch.length - 1)]; } return CAS.bet; }
@@ -8388,32 +8294,6 @@ ACTS.prFix = () => {
 };
 function cutLayer() { let el = $('#cut'); if (!el) { el = document.createElement('div'); el.id = 'cut'; document.body.appendChild(el); } el.hidden = false; return el; }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function runAuction(cars) {
-  const el = cutLayer(); let total = 0, skip = false;
-  const lines = ['I want this!', 'Mine!', "I'll go higher!", 'Take my money!', 'Ooh, look at it!', 'Sold to me!', 'Is that the real paint?', 'One more bid!'];
-  const people = ['#ff5a36', '#22b89a', '#ffc533', '#8b5cf6', '#3cc8ff'];
-  el.innerHTML = `<div class="auc"><h2>Car Auction</h2><div class="aucCar"></div><div class="bidders">${people.map((c, i) => `<div class="bidder" style="--c:${c}"><span class="say" id="say${i}"></span><i></i><b></b></div>`).join('')}</div><div class="aucTot">Total: <b id="aucTot">0</b></div><button class="btn ghost sm" id="aucSkip">Skip</button></div>`;
-  $('#aucSkip').onclick = () => { skip = true; };
-  if (!cars.length) { el.querySelector('.aucCar').innerHTML = '<p>No cars to sell this time. You kept them all.</p>'; await sleep(1600); }
-  for (const c of cars) {
-    const d = carDef(c.id), v = carValue(c), final = Math.round(v * rand(0.95, 1.3) / 10) * 10;
-    el.querySelector('.aucCar').innerHTML = `<span class="aucSw" style="background:${c.paint}"></span><div><b>${esc(d.name)}</b><small>${tierOf(c.id).t}-tier${c.slip ? ' · won by pink slip' : ''}</small><div class="bid">Bid: <b id="bidNow">${fmt(Math.round(v * 0.5))}</b></div></div>`;
-    const steps = skip ? 1 : 5;
-    for (let k = 1; k <= steps; k++) {
-      const who = randi(0, people.length - 1); document.querySelectorAll('.say').forEach((s) => s.classList.remove('on'));
-      const sEl = $('#say' + who); sEl.textContent = pick(lines); sEl.classList.add('on');
-      $('#bidNow').textContent = fmt(Math.round(v * 0.5 + (final - v * 0.5) * k / steps)); AU.tone(700 + k * 60, 0.06, 'triangle', 0.08);
-      await sleep(skip ? 60 : 380);
-    }
-    AU.gavel(); total += final; $('#aucTot').textContent = fmt(total);
-    el.querySelector('.bid').innerHTML = `<span class="sold">SOLD ${fmt(final)}</span>`;
-    await sleep(skip ? 120 : 800);
-  }
-  document.querySelectorAll('.say').forEach((s) => s.classList.remove('on'));
-  el.querySelector('.aucCar').innerHTML = `<div><b>Auction total ${fmt(total)}</b><small>15% goes into the new shop's register as a starting boost.</small></div>`;
-  await sleep(1800);
-  return total;
-}
 // Big Lou's deal: take the base offer, or play higher-or-lower for up to double it
 async function runDeal(cars) {
   const el = cutLayer();
@@ -10261,7 +10141,7 @@ function buildRaceScene() {
   rs.add(new THREE.HemisphereLight('#b9c8ff', '#3a3340', 0.9));
   const s = new THREE.DirectionalLight('#ffe6c4', 1.6); s.position.set(20, 30, 20); rs.add(s);
   const len = DIST * SCALE + 120;
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(len, 9), new THREE.MeshStandardMaterial({ map: canvasTex(512, 128, (g, w, h) => { g.fillStyle = '#3d414a'; g.fillRect(0, 0, w, h); speckle(g, w, h, 4000, ['#30333b', '#4b5059'], 2); g.fillStyle = '#f4f1e8'; g.fillRect(0, h / 2 - 2, w, 4); g.fillRect(0, 6, w, 4); g.fillRect(0, h - 10, w, 4); g.fillStyle = 'rgba(0,0,0,.25)'; for (let x = 0; x < w; x += 64) { g.fillRect(x, 26, 40, 12); g.fillRect(x + 20, h - 40, 40, 12); } }, [len / 8, 1]), roughness: 0.9 }));
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(len, 9), new THREE.MeshStandardMaterial({ map: canvasTex(512, 128, (g, w, h) => { g.fillStyle = '#3d414a'; g.fillRect(0, 0, w, h); g.fillStyle = '#f4f1e8'; g.fillRect(0, h / 2 - 2, w, 4); g.fillRect(0, 6, w, 4); g.fillRect(0, h - 10, w, 4); g.fillStyle = 'rgba(0,0,0,.25)'; for (let x = 0; x < w; x += 64) { g.fillRect(x, 26, 40, 12); g.fillRect(x + 20, h - 40, 40, 12); } }, [len / 8, 1]), roughness: 0.9 }));
   road.rotation.x = -Math.PI / 2; road.position.set(len / 2 - 40, 0, 0); rs.add(road); RACE.road = road;
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(len + 200, 200), new THREE.MeshStandardMaterial({ color: '#2f4a3a', roughness: 1 }));
   ground.rotation.x = -Math.PI / 2; ground.position.set(len / 2 - 40, -0.03, 0); rs.add(ground); RACE.ground = ground;
@@ -10878,52 +10758,6 @@ const waitDef = (st) => (st.k === 'seat' ? LOUNGE_SEATS[st.n] : LOUNGE_ADDS.find
 const waitOwn = (st) => (st.k === 'seat' ? S.lounge.seat >= st.n : !!S.lounge.add[st.id]);
 const waitNext = () => WAIT_PATH.findIndex((st) => !waitOwn(st));
 const loungeTip = () => LOUNGE_SEATS[S.lounge.seat].tip + LOUNGE_ADDS.reduce((a, d) => a + (S.lounge.add[d.id] ? d.tip : 0), 0);
-const LZ = SHOP_Z1 + 0.62; // seats sit just outside the lounge window, facing the street
-const seatX = (k) => 9.75 + k * 0.9;
-const LOUNGE = { g: null, label: null, guests: [] };
-function syncLounge() { // the outdoor waiting area was removed; comfort upgrades now live in Store, Upgrades
-  if (LOUNGE.g) { world.remove(LOUNGE.g); LOUNGE.g.traverse((o) => o.geometry && o.geometry.dispose()); LOUNGE.g = null; }
-  if (LOUNGE.label) { LOUNGE.label.remove(); LOUNGE.label = null; }
-}
-const freeSeat = () => { const n = LOUNGE_SEATS[S.lounge.seat].n; for (let k = 0; k < n; k++) if (!LOUNGE.guests.some((g) => g.seat === k && g.state !== 'leave')) return k; return -1; };
-function seatGuest(gu) { const ch = gu.ch; ch.obj.position.set(seatX(gu.seat), S.lounge.seat >= 2 ? 0.1 : 0.12, LZ - 0.05); ch.obj.rotation.y = 0; ch.play('sit'); gu.state = 'sit'; }
-function guestArrives(bay, from, instant) {
-  return; // drivers no longer wait out front
-  if (!S.bays[bay] || !S.bays[bay].job || !S.bays[bay].job.crew || LOUNGE.guests.some((g) => g.bay === bay) || RACE.active) return;
-  const seat = freeSeat();
-  const ch = makeChar(pick(CHAR_MODELS), 1.55); world.add(ch.obj);
-  const gu = { ch, bay, seat, state: 'walk', think: rand(4, 9), label: makeLabel('think'), bubbleT: 0 };
-  gu.label.show = false; LOUNGE.guests.push(gu);
-  if (seat < 0) { ch.obj.position.set(DOOR_X, 0, SHOP_Z1 + 1.2); guestGo(gu); return; } // no seat free: they wait somewhere else
-  if (instant) { seatGuest(gu); return; }
-  const p0 = from ? from.clone().setX(from.x - 1.4).setZ(from.z + 1.8) : new THREE.Vector3(18, 0, 5.4);
-  ch.obj.position.copy(p0);
-  walkStraight(ch, new THREE.Vector3(seatX(seat), 0, LZ + 0.75), () => { if (gu.state === 'walk') seatGuest(gu); });
-}
-function guestGo(gu) {
-  gu.state = 'leave'; gu.label.remove(); const ch = gu.ch; ch.obj.position.y = 0; ch.play('walk');
-  walkStraight(ch, new THREE.Vector3(ch.obj.position.x, 0, SHOP_Z1 + 1.7), () => walkStraight(ch, new THREE.Vector3(19.6, 0, 6.2), () => walkStraight(ch, new THREE.Vector3(30, 0, 7.0), () => { freeChar(ch); LOUNGE.guests = LOUNGE.guests.filter((g) => g !== gu); }, { carry: true }), { through: true, carry: true }), { through: true });
-}
-function guestLeaves(bay, tip) {
-  const gu = LOUNGE.guests.find((g) => g.bay === bay && g.state !== 'leave'); if (!gu) return;
-  if (tip > 0) floatText(gu.ch.obj.position.clone().setY(1.9), `Tip +$${fmt(tip)}`, '#7ef0cf');
-  gu.ch.play('emote-yes'); setTimeout(() => guestGo(gu), 900);
-}
-function loungeTick(dt) {
-  for (const gu of LOUNGE.guests) {
-    gu.label.pos.set(gu.ch.obj.position.x, 2.05, gu.ch.obj.position.z);
-    if (gu.state !== 'sit') continue;
-    if (!S.bays[gu.bay] || !S.bays[gu.bay].job) { guestGo(gu); continue; }
-    if (gu.bubbleT > 0) { gu.bubbleT -= dt; if (gu.bubbleT <= 0) gu.label.show = false; continue; }
-    gu.think -= dt;
-    if (gu.think <= 0) {
-      const pool = [...LOUNGE_SEATS[S.lounge.seat].think, ...LOUNGE_ADDS.filter((d) => S.lounge.add[d.id]).map((d) => d.think)];
-      gu.label.set(esc(pick(pool))); gu.label.show = camState.zoom > 0.75; gu.bubbleT = 3.2; gu.think = rand(9, 18);
-    }
-  }
-}
-function syncGuests() { return; S.bays.forEach((b, i) => { if (b.job && b.job.crew && !LOUNGE.guests.some((g) => g.bay === i)) guestArrives(i, null, true); }); }
-function openLounge() { openShop('upg'); }
 ACTS.waitBuy = (k) => {
   k = +k; if (k !== waitNext()) return; const st = WAIT_PATH[k], d = waitDef(st);
   if (d.l > S.level) { toast(`Unlocks at level ${d.l}`, 'bad'); AU.error(); return; }
@@ -11172,7 +11006,7 @@ function mgClose() {
   if (MG.kind === 'barn') barnFinish();
   setPresence({ busy: false });
   $('#mg').hidden = true; $('#mgBody').innerHTML = ''; $('#hud').style.display = ''; $('#nav').style.display = ''; document.body.classList.remove('racing');
-  MG.active = false; MG.kind = null; MG.update = null; setNav('garage'); AU.stopEngine(); AU.sirenStop();
+  MG.active = false; MG.kind = null; MG.update = null; setNav('garage'); AU.stopEngine();
 }
 function useFuel() {
   if (fuelNow().n < 1) { toast(`Out of race fuel. +1 in ${fmtT(fuelNext())}`, 'bad'); AU.error(); return false; }
@@ -11216,10 +11050,10 @@ function buildSprintScene() {
   const sun = new THREE.DirectionalLight('#fff0d8', 2.2); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 60 }); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03; sc.add(sun, sun.target); SPRINT.sun = sun;
   const L = SPRINT.len + 120;
-  const roadT = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#4a4e57'; g.fillRect(0, 0, w, h); speckle(g, w, h, 1600, ['#3d4048', '#575b64'], 2); g.fillStyle = '#f4f1e8'; g.fillRect(4, 0, 6, h); g.fillRect(w - 10, 0, 6, h); [w / 3, (w * 2) / 3].forEach((x) => { for (let y = 0; y < h; y += 64) g.fillRect(x - 3, y, 6, 36); }); }, true);
+  const roadT = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#4a4e57'; g.fillRect(0, 0, w, h); g.fillStyle = '#f4f1e8'; g.fillRect(4, 0, 6, h); g.fillRect(w - 10, 0, 6, h); [w / 3, (w * 2) / 3].forEach((x) => { for (let y = 0; y < h; y += 64) g.fillRect(x - 3, y, 6, 36); }); }, true);
   roadT.repeat.set(1, L / 9);
   const road = new THREE.Mesh(new THREE.PlaneGeometry(8.6, L), new THREE.MeshStandardMaterial({ map: roadT, roughness: 0.85 })); road.rotation.x = -Math.PI / 2; road.position.set(0, 0.01, -L / 2 + 30); road.receiveShadow = true; sc.add(road);
-  const grassT = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#6fb35a'; g.fillRect(0, 0, w, h); speckle(g, w, h, 900, ['#62a64f', '#7cc066', '#5a9a48'], 2); }, true); grassT.repeat.set(40, L / 6);
+  const grassT = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#6fb35a'; g.fillRect(0, 0, w, h); }, true); grassT.repeat.set(40, L / 6);
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(240, L), new THREE.MeshStandardMaterial({ map: grassT, roughness: 1 })); grass.rotation.x = -Math.PI / 2; grass.position.set(0, -0.01, -L / 2 + 30); grass.receiveShadow = true; sc.add(grass);
   // barriers, distance boards, cheering crowd stands and a finish arch
   const wallM = new THREE.MeshStandardMaterial({ color: '#f4f1e8', roughness: 0.7 }), redM = new THREE.MeshStandardMaterial({ color: '#e84a3c', roughness: 0.6 });
@@ -12439,7 +12273,7 @@ function frame() {
   Object.values(crewChars).forEach((ch) => { if (ch.label) { ch.label.pos.set(ch.obj.position.x, 1.65 * (ch.s0 || 1) + 0.1, ch.obj.position.z); ch.label.show = ch.obj.visible && IDV.peek === ch.id; } });
   trafficT -= dt;
   if (trafficT <= 0) { trafficT = rand(2.2, 6); spawnTraffic(); }
-  trafTick(dt); fbTick(dt); miniTick(); loungeTick(dt); futureTick(dt); podiumTick(dt); frontPadTick(dt); neonTick(dt); dressTick(dt);
+  trafTick(dt); fbTick(dt); miniTick(); futureTick(dt); podiumTick(dt); frontPadTick(dt); neonTick(dt); dressTick(dt);
   wanderT -= dt;
   if (wanderT <= 0) { wanderT = rand(5, 11); crewWander(); }
   if (slowT > 0.25) {
@@ -12479,7 +12313,7 @@ async function boot() {
   S.bays.forEach((_, i) => syncBay(i, false));
   for (let i = S.bays.length; i < BAY_SLOTS; i++) syncBay(i, false);
   spawnCrewChars();
-  syncLot(); syncDecor(); updateCurb(); updateBayLabels(); updateSlotLabels(); syncOrderCar(); syncCashPiles(); syncLounge(); syncGuests();
+  syncLot(); syncDecor(); updateCurb(); updateBayLabels(); updateSlotLabels(); syncOrderCar(); syncCashPiles();
   bumpHud(); refreshNavDots();
   camState.want.copy(HOME()); camState.target.copy(camState.want);
   $('#loading').classList.add('done'); setTimeout(() => $('#loading').remove(), 600);
@@ -12697,6 +12531,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261219j', name: 'Spring Cleaning', d: 'Dec 13', items: ['The game loads a little lighter: old code and unused models are gone.', 'A big round of bot tests ran with no errors.'] },
   { v: '20261219i', name: 'Customs Bays Fixed', d: 'Dec 13', items: ['Lugnut Customs and its bays are one room now, with no wall between them.', 'The bays have their own parking lot out front, with a lane painted to each door.', 'Bays you haven\'t built yet have their door shut, with the level they open at on the door.', 'A worker stands in every busy bay and works on the car.'] },
   { v: '20261219h', name: 'Bigger Customs', d: 'Dec 13', items: ['Lugnut Customs is one big building now, with room for four more custom bays. Bays you haven\'t built yet stand empty with their level on the wall.', 'The trees are out of Lugnut Builds, and line workers stand at every station and work while a car is built.', 'Build orders read like the customer asks, with a picture of the car they want. A sign over the build shop shows how many orders are waiting.', 'Riders sit on motorcycles and dirt bikes when they drive.', 'Music keeps playing in the garage.'] },
   { v: '20261219g', name: 'Casino Tidy-up', d: 'Dec 13', items: ['Bets in every casino game now sit in one row you can slide, and it opens on your current bet.', 'Roulette fits on a phone screen without scrolling.'] },

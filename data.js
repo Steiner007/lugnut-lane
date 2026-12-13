@@ -641,7 +641,6 @@ export const TIERS = [
   { t: 'F', max: 130, col: '#9aa3ad' }, { t: 'D', max: 200, col: '#7a8191' }, { t: 'C', max: 300, col: '#3fae49' },
   { t: 'B', max: 400, col: '#2d6cdf' }, { t: 'A', max: 550, col: '#8b5cf6' }, { t: 'S', max: 850, col: '#ff5a36' }, { t: 'S+', max: 1e9, col: '#ffcf3d' },
 ];
-export const MAX_CARS = 10; // cars you can own in one run (one shop)
 
 /* ---------------- prestige: move to a bigger shop */
 export const SHOPS = [
@@ -713,7 +712,6 @@ export const CONVOYS = [
   { id: 'clubcars',kind: 'custom', l: 3, who: 'Fairway Country Club', order: 1, ask: 'wants classy sport sedans for valet', goal: 5, days: 7, coins: 8000, xp: 380, perk: { car: 'zippa' } },
   { id: 'redwing', kind: 'custom', l: 4, who: 'Redline Rally Team',  order: 2, ask: 'wants loud red hot hatches with big wings', goal: 6, days: 7, coins: 9500, xp: 420, perk: { part: 'twinshot' } },
 ];
-export const CONVOY_MAX = 3; // how many you can run at once
 
 // ---- workers: types, stats and repair skill (all names and facts are original)
 // stats run 0-100 and show as grades F D C B A S
