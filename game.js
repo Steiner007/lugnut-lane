@@ -10,9 +10,9 @@ import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
-  BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218n';
-import * as RP from './race.js?v=20261218n';
+  BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
+} from './data.js?v=20261218o';
+import * as RP from './race.js?v=20261218o';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -3230,7 +3230,7 @@ function bestFreeCrew(perkPref) {
   if (perkPref) { const p = f.find((id) => crewDef(id).perk === perkPref); if (p) return p; }
   return f[0];
 }
-const BM_POWER = { feather: 1.05, ram: 1.06, block: 1.08, turbo: 1.1, stage3: 1.12, blower: 1.14, hyper: 1.16, quad: 1.18, ion: 1.2 };
+const BM_POWER = { feather: 1.05, ram: 1.06, block: 1.08, turbo: 1.1, stage3: 1.12, blower: 1.14, hyper: 1.16, quad: 1.18, ion: 1.2, plasma: 1.22, warp: 1.24, fusion: 1.26, nova: 1.28, crown: 1.3 };
 function bmOf(c) { return (c && c.uid && S && S.bm && S.bm.fit[c.uid]) || null; }
 const tierOf = (id) => TIERS.find((t) => carDef(id).hp < t.max);
 function carStats(c) {
@@ -6936,16 +6936,16 @@ ACTS.raceGo = (id) => {
 
 
 /* ------------------------------------------------------------------ Redline 100 (ranked racers + card flip) */
-const BL_ALL = [...BL_TIER1, ...BL_TIER2, ...BL_TIER3, ...BL_TIER4, ...BL_TIER5];
-const BL_TIERS = [null, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5];
-const BL_LOCKS = [null, null, { ...BL_UNLOCK2, text: 'Ten faster racers, #90 to #81, with new black market parts. The Duchess waits at #81.' }, { ...BL_UNLOCK3, text: 'Ten tougher racers, #80 to #71, with stronger black market parts. Silas Crane waits at #71.' }, { ...BL_UNLOCK4, text: 'The fastest racers in town, #70 to #61, in brand new supercars. Vivian Steele waits at #61 with a Quad Turbo Kit.' }, { ...BL_UNLOCK5, text: 'The racers nobody talks about, #60 to #51. Cyrus Vane waits at #51 in a Zenith with an Ion Injector.' }];
-const blTierNo = (b) => (b.rank > 90 ? 1 : b.rank > 80 ? 2 : b.rank > 70 ? 3 : b.rank > 60 ? 4 : 5);
+const BL_TIERS = [null, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10];
+const BL_ALL = BL_TIERS.slice(1).flat();
+const BL_LOCKS = [null, null, { ...BL_UNLOCK2, text: 'Ten faster racers, #90 to #81, with new black market parts. The Duchess waits at #81.' }, { ...BL_UNLOCK3, text: 'Ten tougher racers, #80 to #71, with stronger black market parts. Silas Crane waits at #71.' }, { ...BL_UNLOCK4, text: 'The fastest racers in town, #70 to #61, in brand new supercars. Vivian Steele waits at #61 with a Quad Turbo Kit.' }, { ...BL_UNLOCK5, text: 'The racers nobody talks about, #60 to #51. Cyrus Vane waits at #51 in a Zenith with an Ion Injector.' }, { ...BL_UNLOCK6, text: 'The top half of the list, #50 to #41. Lady Lumen waits at #41 with a Plasma Coil.' }, { ...BL_UNLOCK7, text: 'Ten more legends, #40 to #31. Baron Ashgrove waits at #31 with a Warp Turbo.' }, { ...BL_UNLOCK8, text: 'Only thirty names left, #30 to #21. Kai "Ghost" Hale waits at #21 with a Fusion Core.' }, { ...BL_UNLOCK9, text: 'The top twenty, #20 to #11. Queen Vexa waits at #11 with a Nova Stack.' }, { ...BL_UNLOCK10, text: 'The top ten, #10 to #1. Max Redline waits at #1. Beat him and the Redline Crown is yours.' }];
+const blTierNo = (b) => clamp(Math.floor((100 - b.rank) / 10) + 1, 1, 10); // #100-#91 is tier 1 ... #10-#1 is tier 10
 const blReady = (b) => blTierNo(b) === 1 || S.level >= BL_LOCKS[blTierNo(b)].level;
 const blTier = (b) => ({ id: 'bl', type: b.type || 'street', name: BL_NAME, purse: 0, xp: (b.boss ? 120 : 60) * blTierNo(b), fee: 0, gems: (b.boss ? 2 : 0) * blTierNo(b), ai: b.ai, pi: [0, 9999], harder: 1 });
 const blOpen = () => S.level >= BL_UNLOCK.level && S.stats.wins >= BL_UNLOCK.wins;
 const blNext = () => BL_ALL.find((b) => !S.bl.beaten[b.rank]);
 function blBest() { const r = BL_ALL.filter((b) => S.bl.beaten[b.rank]).map((b) => b.rank); return r.length ? Math.min(...r) : null; } // best (lowest) Redline number beaten
-const blHp0 = (b) => carDef(b.car).hp * (1 + 0.12 * b.eng) * (BM_POWER[b.bm] || 1);
+const blHp0 = (b) => (b.rank <= 50 ? 1740 + (50 - b.rank) * 15.2 : carDef(b.car).hp * (1 + 0.12 * b.eng) * (BM_POWER[b.bm] || 1)); // #50 to #1 climb steadily to just under a maxed Zenith with the Crown
 const blRest = (b) => 80 + b.tires * 20 + b.gear * 15 + b.nitro * 30;
 // each tier's racers get tougher as the number drops: the tier keeps its spread of power, handed out in rank order (bosses stay on top)
 for (const T of BL_TIERS.slice(1)) { const hps = T.map(blHp0).sort((x, y) => x - y); [...T].sort((x, y) => y.rank - x.rank).forEach((b, i) => { b.hpMul = hps[i] / blHp0(b); }); }
@@ -6961,7 +6961,7 @@ const blHash = (b) => { let h = 2166136261; for (const c of 'bl' + b.rank) h = M
 function blFace(b) { const h = blHash(b); return { id: 'bl' + b.rank, model: CHAR_MODELS[h % CHAR_MODELS.length], color: b.paint || '#2d3a8c', hatC: HAT_COLORS[(h >>> 7) % HAT_COLORS.length], r: ((h >>> 11) % 1000) / 1000 }; }
 function blMatch(b) {
   const me = S.cars.find((c) => c.uid === S.activeCar) || S.cars[0], f = carFit(me, b.type || 'street'), myHp = carStats(me).hp, hp = blHp(b);
-  const eff = myHp * f.mult, r = eff / hp, skill = 1 - 0.04 * (blTierNo(b) - 1); // later tiers shift cleaner, so the same power gap counts for more
+  const eff = myHp * f.mult, r = eff / hp, skill = 1 - 0.04 * Math.min(4, blTierNo(b) - 1) - 0.012 * Math.max(0, blTierNo(b) - 5); // later tiers shift cleaner, so the same power gap counts for more
   const k = r * skill >= 1.06 ? ['good', 'Good matchup', '#119a72', 'You out-power them. Clean shifts should win it.'] : r * skill >= 0.9 ? ['even', 'Even race', '#c98a00', 'Close on power. Your shifting decides it.'] : r * skill >= 0.72 ? ['tough', 'Tough race', '#e07020', 'They have more power. You need near-perfect shifts.'] : ['hard', 'Very tough', '#d8312a', 'They have a lot more power. Upgrade first or try another car.'];
   return { me, f, myHp, hp, eff: Math.round(eff), id: k[0], name: k[1], col: k[2], tip: k[3] };
 }
@@ -6980,14 +6980,14 @@ function blSection() {
     return `<div class="rcLock"><span class="rcLockTop">${ICON.flag}<b>The ${BL_NAME}</b></span><p>The 100 toughest street racers in town. Reach level ${BL_UNLOCK.level} and win ${BL_UNLOCK.wins} races to get a shot at #100.</p>${bar('Level', lv, BL_UNLOCK.level)}${bar('Wins', w, BL_UNLOCK.wins)}</div>`;
   }
   const nx = blNext(), tn = nx ? blTierNo(nx) : BL_TIERS.length - 1, here = BL_ALL.filter((b) => blTierNo(b) === tn), beaten = here.filter((b) => S.bl.beaten[b.rank]);
-  const lastTn = BL_TIERS.length - 1, tierNotes = ['', 'Much better than street rivals.', 'Faster cars, rarely miss a shift. Double XP.', 'The fastest cars in town, almost never miss a shift. Triple XP.', 'Supercars and the best drivers in town. Four times the XP.', 'They almost never miss. Five times the XP.'];
+  const lastTn = BL_TIERS.length - 1, tierNotes = ['', 'Much better than street rivals.', 'Faster cars, rarely miss a shift. Double XP.', 'The fastest cars in town, almost never miss a shift. Triple XP.', 'Supercars and the best drivers in town. Four times the XP.', 'They almost never miss. Five times the XP.', 'The top half of the list. Six times the XP.', 'Legends of the lane. Seven times the XP.', 'Thirty names from the top. Eight times the XP.', 'The top twenty. Nine times the XP.', 'The top ten. Ten times the XP, and #1 waits at the end.'];
   const old = BL_ALL.filter((b) => blTierNo(b) < tn && S.bl.beaten[b.rank]);
   const tot = BL_ALL.filter((b) => S.bl.beaten[b.rank]).length;
   const prog = `<div class="blHead"><div><b>Tier ${tn}</b><small>${tierNotes[tn]}</small></div><div class="blProg"><b>${beaten.length}/${here.length}</b><small>beaten</small></div><i class="blBar"><b style="width:${Math.round(100 * beaten.length / here.length)}%"></b></i><small class="blTot">${tot} of ${BL_ALL.length} Redline racers beaten${blBest() ? ` · best #${blBest()}` : ''}</small></div>`;
   const tDone = tn > 1 ? `<div class="blrow2 old tiers"><span class="blNo">${ICON.star}</span><span class="mid"><b>${tn > 2 ? `Tiers 1 to ${tn - 1}` : 'Tier 1'} cleared</b><small>Rematch them any time for cash and cards.</small></span><span class="end"><button class="btn sm ghost" data-act="blOld">${blShowOld ? 'Hide' : 'Show'}</button></span></div>${blShowOld ? old.slice().reverse().map((b) => blRow(b, 'old')).join('') : ''}` : '';
   const lk = nx ? BL_LOCKS[tn] : null;
   let next = '';
-  if (!nx) next = `<div class="blrow2 next"><span class="blNo">${ICON.star}</span><span class="mid"><b>Tier ${lastTn} cleared!</b><small>You beat all ${BL_ALL.length}. Numbers #${100 - BL_ALL.length} to #1 come in a later update.</small></span></div>`;
+  if (!nx) next = `<div class="blrow2 next"><span class="blNo">${ICON.star}</span><span class="mid"><b>You beat the whole ${BL_NAME}!</b><small>All ${BL_ALL.length} racers, Max Redline included. You're #1 in town. Rematch anyone for cash and cards.</small></span></div>`;
   else if (!blReady(nx)) next = `<div class="rcLock"><span class="rcLockTop">${ICON.flag}<b>Tier ${tn} opens at level ${lk.level}</b></span><p>${lk.text}</p><div class="stat"><span>Level</span><i><b style="width:${Math.round(100 * Math.min(S.level, lk.level) / lk.level)}%"></b></i><span>${Math.min(S.level, lk.level)}/${lk.level}</span></div></div>`;
   else {
     const m = blMatch(nx), d = carDef(nx.car), pic = lazyPic(blFace(nx)), w = Math.max(m.eff, m.hp);
@@ -8535,7 +8535,7 @@ const GOALS = [
   { id: 'crew',  name: 'Hire crew',          tiers: [3, 5, 8, 10],              v: () => S.crew.length },
   { id: 'shows', name: 'Enter car shows',    tiers: [1, 5, 20],                 v: () => S.stats.shows || 0 },
   { id: 'level', name: 'Reach level',        tiers: [3, 5, 10, 15, 20, 30],     v: () => S.level },
-  { id: 'redline', name: 'Beat Redline 100 racers', tiers: [1, 5, 10, 15, 20, 30, 40, 50], v: () => BL_ALL.filter((b) => S.bl.beaten[b.rank]).length },
+  { id: 'redline', name: 'Beat Redline 100 racers', tiers: [1, 5, 10, 15, 20, 30, 40, 50, 60, 70, 80, 90, 100], v: () => BL_ALL.filter((b) => S.bl.beaten[b.rank]).length },
   { id: 'convoy', name: 'Finish convoys',    tiers: [1, 3, 10, 25],             v: () => S.cv.done.length },
   { id: 'earned', name: 'Earn cash',         tiers: [5000, 25000, 100000, 500000, 2000000], v: () => S.stats.earned },
 ];
@@ -8671,6 +8671,7 @@ function unlocksAt(L) {
   if (L === BL_UNLOCK3.level) out.push(`Race: ${BL_NAME} Tier 3 (after #81)`);
   if (L === BL_UNLOCK4.level) out.push(`Race: ${BL_NAME} Tier 4 (after #71)`);
   if (L === BL_UNLOCK5.level) out.push(`Race: ${BL_NAME} Tier 5 (after #61)`);
+  [BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10].forEach((u, i) => { if (L === u.level) out.push(`Race: ${BL_NAME} Tier ${i + 6} (after #${51 - i * 10})`); });
   if (L > VET_FROM) out.push(`Veteran pay: all jobs +${L - VET_FROM}%`);
   if (isMilestone(L)) out.push(`Milestone: +${L / 2} bonus gems`);
   return out;
@@ -9437,7 +9438,7 @@ function finishRace(reason) {
       $('#modal').dataset.lock = '1';
       const perfect = me.shifts.filter((s) => s === 'Elite').length;
       const blWin = win && R.bl && reason !== 'jump';
-      if (blWin) { S.bl.beaten[R.bl.rank] = true; S.bl.wins[R.bl.rank] = (S.bl.wins[R.bl.rank] || 0) + 1; saveSoon(); }
+      if (blWin) { S.bl.beaten[R.bl.rank] = true; S.bl.wins[R.bl.rank] = (S.bl.wins[R.bl.rank] || 0) + 1; if (R.bl.rank === 1 && !S.bm.owned.includes('crown')) { S.bm.owned.push('crown'); S.gems += 50; bumpHud(); setTimeout(() => { confetti(80); toast('You beat Max Redline! The Redline Crown (+30% power) and 50 gems are yours.', 'good'); }, 400); } saveSoon(); }
       modal(`<h3>${reason === 'jump' ? 'Jump start!' : win ? 'Victory!' : 'Beaten'}</h3>
       <p>${reason === 'jump' ? 'You left before the green. Wait for it next time.' : R.bl ? `<span class="tline">“${esc(blTalkLine(R.bl, win ? 'lose' : 'gloat'))}” <small>${esc(R.bl.name)}</small></span>` : win ? `${esc(R.oppName)} is buying the sodas.` : (gap < 0.6 ? `${esc(R.oppName)} edged you out by ${gap.toFixed(2)}s. Tighter shifts!` : `${esc(R.oppName)} won by ${gap.toFixed(1)}s. ${t.circuit && R.cornerMiss ? 'Tap DOWNSHIFT right as you reach each corner.' : 'An engine or gearbox upgrade will help.'}`)}</p>
       ${reason === 'jump' ? '' : `<div class="res"><span>Your time</span><span>${me.et.toFixed(3)}s</span><span>Rival time</span><span>${opEt && opEt < 90 ? opEt.toFixed(3) + 's' : '—'}</span><span>Reaction</span><span>${me.react.toFixed(3)}s</span><span>Elite shifts</span><span>${perfect} / ${me.shifts.length}</span>${S.stats.half ? `<span>Best time</span><span>${S.stats.half.toFixed(3)}s${R.newBest ? ' <b class="newbest">New best!</b>' : ''}</span>` : ''}</div>${me.shifts.length ? `<div class="shiftrow">${me.shifts.map((g, i) => `<span class="sg ${g.toLowerCase()}" title="Gear ${i + 2}: ${g}">${i + 2}</span>`).join('')}</div>` : ''}`}
@@ -11269,6 +11270,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261218o', name: 'Redline Top 50', d: 'Dec 13', items: ['The Redline 100 is complete: 50 new racers, #50 to #1, in five new tiers that open at levels 32, 40, 50, 62 and 75.', 'Each new boss can drop a stronger black market part: Plasma Coil, Warp Turbo, Fusion Core and Nova Stack.', 'Max Redline waits at #1. Beat him for the Redline Crown (+30% power) and 50 gems.'] },
   { v: '20261218n', name: 'Robbery Update', d: 'Dec 13', items: ['Robbers can now hit the shop: everyone puts their hands up, you lose some cash, and a worker can get hurt. They\'re off unless you turn them on in the menu.', 'A hurt worker goes to the hospital in an ambulance for about 20 minutes, and now and then one doesn\'t come back.', 'Hire security in Store › Upgrades. Guards stand by the front door, stop robbers and earn you a bounty.'] },
   { v: '20261218m', name: 'Pink Slip Update', d: 'Dec 13', items: ['Race a friend live for pink slips: pick Pink slips when you challenge them, and the winner keeps the loser\'s race car.', 'You bet the car you race with, and your other cars are safe. You need at least 2 cars to bet one.', 'If either of you leaves before the finish, nothing changes hands.'] },
   { v: '20261218l', name: 'Circuit Update', d: 'Dec 13', items: ['Circuit races: two laps with corners. Tap DOWNSHIFT right at the corner to keep your speed, then shift back up.', 'Three new circuit races in Daily and Cash runs: Lugnut Loop (level 4), Harbor Hairpins (level 12) and Grand Prix Night (level 20).', 'Cars lean through the turns, and your best circuit time is kept on its own.'] },

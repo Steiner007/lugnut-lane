@@ -393,10 +393,135 @@ export const BL_TIER5 = [
   { rank: 51, type: 'street',  name: 'Cyrus Vane',    car: 'zenith',      eng: 2, tires: 3, gear: 3, nitro: 1, ai: AB5, cash: 40000, bm: 'ion',        paint: '#ff5fa2', boss: true, line: 'Fifty names above me. None of them sleep easy.' },
 ];
 export const BL_UNLOCK5 = { level: 26 }; // what opens #60 (after #61 is beaten)
+// Tier 6: #50 to #41. Opens once #51 is beaten and you reach BL_UNLOCK6.level.
+const A11 = [0.098, 0.135, 0.955, 0.48], A12 = [0.095, 0.132, 0.958, 0.5], AB6 = [0.092, 0.128, 0.962, 0.53];
+export const BL_TIER6 = [
+  { rank: 50, type: 'street', name: 'Rosco Banks', car: 'hellfire', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A11, cash: 30000, bm: 'ion', paint: '#c0392b', line: 'Halfway up the list. Halfway is where people quit.' },
+  { rank: 49, type: 'offroad', name: 'Della Price', car: 'predator', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A11, cash: 34000, bm: 'ion', paint: '#3f9e6b', line: 'Six wheels. You only brought four.' },
+  { rank: 48, type: 'drift', name: 'Ren Takeda', car: 'machdrift', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A11, cash: 37500, bm: 'ion', paint: '#f5f5f5', line: 'I drift through the toll booth. Every day.' },
+  { rank: 47, type: 'street', name: 'Hank Pruitt', car: 'goliath', eng: 4, tires: 3, gear: 3, nitro: 1, ai: A11, cash: 41000, bm: 'ion', paint: '#ffcf3d', line: 'Twelve cylinders and a bad attitude.' },
+  { rank: 46, type: 'offroad', name: 'Mara Quint', car: 'summit', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A12, cash: 45000, bm: 'ion', paint: '#2d3a8c', line: 'I like my roads with rocks in them.' },
+  { rank: 45, type: 'drift', name: 'Jett Avila', car: 'machdrift', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A12, cash: 49000, bm: 'ion', paint: '#ff5fa2', line: 'Tires are cheap. Losing is not.' },
+  { rank: 44, type: 'street', name: 'Owen Strake', car: 'zenith', eng: 3, tires: 3, gear: 3, nitro: 1, ai: A12, cash: 52500, bm: 'ion', paint: '#1fd1b2', line: 'I do my grocery runs at two hundred.' },
+  { rank: 43, type: 'offroad', name: 'Bertha Mae', car: 'megamauler', eng: 4, tires: 3, gear: 3, nitro: 1, ai: A12, cash: 56000, bm: 'ion', paint: '#8b5cf6', line: 'This truck has a name. It is also Bertha.' },
+  { rank: 42, type: 'street', name: 'Silk', car: 'zenith', eng: 4, tires: 3, gear: 3, nitro: 1, ai: A12, cash: 60000, bm: 'ion', paint: '#1b1d22', line: 'The Lady sees everything from up here.' },
+  { rank: 41, type: 'street', name: 'Lady Lumen', car: 'zenith', eng: 4, tires: 3, gear: 3, nitro: 1, ai: AB6, cash: 80000, bm: 'plasma', paint: '#ffe066', boss: true, line: 'Tier six glows for me. Try not to blink.' },
+];
+export const BL_UNLOCK6 = { level: 32 }; // what opens #50 (after #51 is beaten)
+// Tier 7: #40 to #31. Opens once #41 is beaten and you reach BL_UNLOCK7.level.
+const A13 = [0.094, 0.13, 0.958, 0.51], A14 = [0.091, 0.127, 0.96, 0.53], AB7 = [0.088, 0.123, 0.965, 0.56];
+export const BL_TIER7 = [
+  { rank: 40, type: 'offroad', name: 'Dusty Rhodes', car: 'megamauler', eng: 4, tires: 3, gear: 3, nitro: 1, ai: A13, cash: 45000, bm: 'ion', paint: '#b0372d', line: 'I have not seen pavement in a week.' },
+  { rank: 39, type: 'street', name: 'Celine Marsh', car: 'goliath', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A13, cash: 49500, bm: 'ion', paint: '#e8e8e8', line: 'My car is older than you and faster too.' },
+  { rank: 38, type: 'drift', name: 'Akira Sato', car: 'machdrift', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A13, cash: 54000, bm: 'plasma', paint: '#5b8def', line: 'Grip is for people who like to be bored.' },
+  { rank: 37, type: 'street', name: 'Victor Cole', car: 'zenith', eng: 4, tires: 3, gear: 3, nitro: 1, ai: A13, cash: 58000, bm: 'ion', paint: '#3fae49', line: 'I race for fun. The money is just extra.' },
+  { rank: 36, type: 'offroad', name: 'Jo Kettle', car: 'summit', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A14, cash: 62500, bm: 'plasma', paint: '#7a4b2a', line: 'Mountain born. Mud raised.' },
+  { rank: 35, type: 'drift', name: 'Mina Yoon', car: 'machdrift', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A14, cash: 67000, bm: 'plasma', paint: '#ff8a2b', line: 'I can parallel park sideways at speed.' },
+  { rank: 34, type: 'street', name: 'Duke Harlow', car: 'hellfire', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A14, cash: 71000, bm: 'plasma', paint: '#d8312a', line: 'They call it Hellfire for a reason.' },
+  { rank: 33, type: 'offroad', name: 'Trapper Jones', car: 'predator', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A14, cash: 75500, bm: 'plasma', paint: '#2b2f3a', line: 'I hunt for sport. Cars count.' },
+  { rank: 32, type: 'street', name: 'Echo', car: 'zenith', eng: 4, tires: 3, gear: 3, nitro: 1, ai: A14, cash: 80000, bm: 'plasma', paint: '#ffffff', line: 'You will hear about the Baron soon. Everyone does.' },
+  { rank: 31, type: 'street', name: 'Baron Ashgrove', car: 'goliath', eng: 5, tires: 3, gear: 3, nitro: 1, ai: AB7, cash: 120000, bm: 'warp', paint: '#2d2a4a', boss: true, line: 'Old money, older engine, nobody passes me.' },
+];
+export const BL_UNLOCK7 = { level: 40 }; // what opens #40 (after #41 is beaten)
+// Tier 8: #30 to #21. Opens once #31 is beaten and you reach BL_UNLOCK8.level.
+const A15 = [0.09, 0.126, 0.96, 0.54], A16 = [0.088, 0.123, 0.962, 0.56], AB8 = [0.085, 0.119, 0.967, 0.59];
+export const BL_TIER8 = [
+  { rank: 30, type: 'street', name: 'Nico Brandt', car: 'zenith', eng: 4, tires: 3, gear: 3, nitro: 1, ai: A15, cash: 70000, bm: 'plasma', paint: '#ff5a3d', line: 'Thirty names left. I am not the easy one.' },
+  { rank: 29, type: 'offroad', name: 'Ruth Gable', car: 'megamauler', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A15, cash: 76000, bm: 'plasma', paint: '#4cc276', line: 'I tow monster trucks home after they lose.' },
+  { rank: 28, type: 'drift', name: 'Haru Kimura', car: 'machdrift', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A15, cash: 82500, bm: 'warp', paint: '#c27dff', line: 'Smoke screen. You will not see me again.' },
+  { rank: 27, type: 'street', name: 'Rex Malloy', car: 'goliath', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A15, cash: 89000, bm: 'plasma', paint: '#1b1d22', line: 'I only stop for gas. Rarely.' },
+  { rank: 26, type: 'offroad', name: 'Shay Rivers', car: 'summit', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A16, cash: 95000, bm: 'warp', paint: '#3d6fb8', line: 'Rivers, rocks, roads. All the same to me.' },
+  { rank: 25, type: 'drift', name: 'Tomo Ishida', car: 'machdrift', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A16, cash: 101000, bm: 'warp', paint: '#ffc21a', line: 'I sign my name in tire marks.' },
+  { rank: 24, type: 'street', name: 'Cleo Vance', car: 'zenith', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A16, cash: 107500, bm: 'plasma', paint: '#e84a3c', line: 'My other car is also a Zenith.' },
+  { rank: 23, type: 'offroad', name: 'Big Moose', car: 'predator', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A16, cash: 114000, bm: 'warp', paint: '#9aa3ad', line: 'Moose do not brake for you.' },
+  { rank: 22, type: 'street', name: 'Spectre', car: 'zenith', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A16, cash: 120000, bm: 'warp', paint: '#2c2f36', line: 'Ghost is close. Closer than you think.' },
+  { rank: 21, type: 'drift', name: 'Kai \'Ghost\' Hale', car: 'machdrift', eng: 5, tires: 3, gear: 3, nitro: 1, ai: AB8, cash: 180000, bm: 'fusion', paint: '#e6f2ff', boss: true, line: 'Nobody sees me cross the line. They just see me past it.' },
+];
+export const BL_UNLOCK8 = { level: 50 }; // what opens #30 (after #31 is beaten)
+// Tier 9: #20 to #11. Opens once #21 is beaten and you reach BL_UNLOCK9.level.
+const A17 = [0.087, 0.122, 0.962, 0.57], A18 = [0.085, 0.119, 0.964, 0.59], AB9 = [0.082, 0.115, 0.97, 0.62];
+export const BL_TIER9 = [
+  { rank: 20, type: 'street', name: 'Marco Santi', car: 'zenith', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A17, cash: 100000, bm: 'warp', paint: '#ff5fa2', line: 'Top twenty. The air is thinner up here.' },
+  { rank: 19, type: 'offroad', name: 'Wanda Steel', car: 'megamauler', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A17, cash: 109000, bm: 'warp', paint: '#c0392b', line: 'I flatten hills for fun.' },
+  { rank: 18, type: 'drift', name: 'Yuna Hoshi', car: 'machdrift', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A17, cash: 117500, bm: 'fusion', paint: '#1fd1b2', line: 'I drift in my sleep. My car does too.' },
+  { rank: 17, type: 'street', name: 'Grant Fox', car: 'goliath', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A17, cash: 126000, bm: 'warp', paint: '#ffcf3d', line: 'Fox by name, fast by nature.' },
+  { rank: 16, type: 'offroad', name: 'Rocky Vale', car: 'summit', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A18, cash: 135000, bm: 'fusion', paint: '#2d3a8c', line: 'The mountain lost to me. You will too.' },
+  { rank: 15, type: 'street', name: 'Ivy Kane', car: 'zenith', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A18, cash: 144000, bm: 'fusion', paint: '#8b5cf6', line: 'I have never seen anyone in my mirror.' },
+  { rank: 14, type: 'drift', name: 'Sora Mint', car: 'machdrift', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A18, cash: 152500, bm: 'fusion', paint: '#4cc276', line: 'Fresh tires every race. Old trophies everywhere.' },
+  { rank: 13, type: 'offroad', name: 'Tank', car: 'predator', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A18, cash: 161000, bm: 'fusion', paint: '#3f4a2e', line: 'My name says it all.' },
+  { rank: 12, type: 'street', name: 'Viper Lane', car: 'zenith', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A18, cash: 170000, bm: 'fusion', paint: '#3fae49', line: 'The Queen does not race just anyone.' },
+  { rank: 11, type: 'street', name: 'Queen Vexa', car: 'zenith', eng: 5, tires: 3, gear: 3, nitro: 1, ai: AB9, cash: 260000, bm: 'nova', paint: '#b03aff', boss: true, line: 'Bow, or eat my dust. Most do both.' },
+];
+export const BL_UNLOCK9 = { level: 62 }; // what opens #20 (after #21 is beaten)
+// Tier 10: #10 to #1. Opens once #11 is beaten and you reach BL_UNLOCK10.level.
+const A19 = [0.084, 0.118, 0.964, 0.6], A20 = [0.082, 0.115, 0.966, 0.62], AB10 = [0.078, 0.11, 0.972, 0.66];
+export const BL_TIER10 = [
+  { rank: 10, type: 'street', name: 'Dax Ward', car: 'zenith', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A19, cash: 140000, bm: 'fusion', paint: '#ff8a2b', line: 'Top ten. Everybody here has been on a poster.' },
+  { rank: 9, type: 'offroad', name: 'Mama Grizzly', car: 'megamauler', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A19, cash: 152500, bm: 'nova', paint: '#7a4b2a', line: 'I protect my spot. Fiercely.' },
+  { rank: 8, type: 'drift', name: 'Koji Raiden', car: 'machdrift', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A19, cash: 165000, bm: 'nova', paint: '#ffe066', line: 'Lightning drifts. So do I.' },
+  { rank: 7, type: 'street', name: 'Stella Nova', car: 'goliath', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A19, cash: 177500, bm: 'nova', paint: '#e8e8e8', line: 'I named the part after myself.' },
+  { rank: 6, type: 'offroad', name: 'Atlas', car: 'summit', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A20, cash: 190000, bm: 'nova', paint: '#5b8def', line: 'I carry the whole list on my back.' },
+  { rank: 5, type: 'drift', name: 'Lux Amari', car: 'machdrift', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A20, cash: 202500, bm: 'nova', paint: '#ff3df2', line: 'Five is a pretty number. I am keeping it.' },
+  { rank: 4, type: 'street', name: 'Hunter Black', car: 'zenith', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A20, cash: 215000, bm: 'nova', paint: '#1b1d22', line: 'Three people above me. Not for long.' },
+  { rank: 3, type: 'offroad', name: 'Thunder Ma', car: 'predator', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A20, cash: 227500, bm: 'nova', paint: '#c0392b', line: 'You will hear me before you see me. Then you will see my back.' },
+  { rank: 2, type: 'street', name: 'Ace Valentine', car: 'zenith', eng: 5, tires: 3, gear: 3, nitro: 1, ai: A20, cash: 240000, bm: 'nova', paint: '#d8312a', line: 'Only one name left. It is the one on the list.' },
+  { rank: 1, type: 'street', name: 'Max Redline', car: 'zenith', eng: 5, tires: 3, gear: 3, nitro: 1, ai: AB10, cash: 500000, bm: 'crown', paint: '#ff1f3d', boss: true, line: 'You want the top spot? It is my name on the list.' },
+];
+export const BL_UNLOCK10 = { level: 75 }; // what opens #10 (after #11 is beaten)
 // Black market parts: only from Redline 100 card flips. One fitted per car.
 /* Redline trash talk (Dec 12, Jordan: "Ha! You think you can beat me?" ... "Aw, I never thought I'd lose.")
    rank: [voice f/m, pitch, rate, line when you win, line when they beat you, optional taunt in place of their card line] */
 export const BL_TALK = {
+  50: ['m', 0.8, 1.0, 'Halfway, and you kept going. Respect.', 'Told you. People quit at halfway.'],
+  49: ['f', 1.0, 1.05, 'Four wheels beat six? Wild.', 'Six wheels, one winner.'],
+  48: ['m', 1.1, 1.15, 'I paid the toll and still lost.', 'Toll booth, finish line. Same move.'],
+  47: ['m', 0.65, 0.9, 'Twelve cylinders, zero wins today.', 'Bad attitude, good result.'],
+  46: ['f', 1.05, 1.0, 'No rocks on that road. Not fair.', 'Should have brought rocks.'],
+  45: ['m', 1.15, 1.2, 'Okay, losing is expensive.', 'Cheap tires, cheap win.'],
+  44: ['m', 0.95, 1.05, 'Groceries can wait. I need a rematch.', 'Two hundred, every time.'],
+  43: ['f', 0.75, 0.9, 'Bertha is not mad. Bertha is sad.', 'Bertha says hi. And bye.'],
+  42: ['f', 1.2, 1.1, 'The Lady will hear about this.', 'The Lady sees you losing.'],
+  41: ['f', 1.1, 0.95, 'You out-shined me. Nobody does that.', 'Too bright for you?'],
+  40: ['m', 0.7, 0.95, 'Pavement? Never heard of her.', 'Eat my dust. Literally.'],
+  39: ['f', 0.95, 1.0, 'Fine. Old and slower, then.', 'Old school still wins.'],
+  38: ['m', 1.1, 1.15, 'Okay, grip has its moments.', 'Bored yet?'],
+  37: ['m', 0.9, 1.0, 'That was fun. For you.', 'The money is extra. So is the win.'],
+  36: ['f', 1.0, 1.05, 'Mud raised, beat fair.', 'Back to the mountain with you.'],
+  35: ['f', 1.25, 1.2, 'I will park this one straight.', 'Parked it. Sideways.'],
+  34: ['m', 0.7, 0.9, 'Hellfire, cooled down.', 'Too hot for you.'],
+  33: ['m', 0.75, 0.95, 'The hunter got hunted.', 'Bagged another one.'],
+  32: ['f', 1.15, 1.05, 'Go on. The Baron is waiting.', 'Echo, echo. You lost, lost.'],
+  31: ['m', 0.6, 0.85, 'Impossible. Someone passed me.', 'Nobody passes the Baron.'],
+  30: ['m', 0.95, 1.05, 'Not the easy one, and you beat me anyway.', 'Told you. Not easy.'],
+  29: ['f', 0.85, 0.95, 'Who is towing who now?', 'Hop on, I will tow you.'],
+  28: ['m', 1.1, 1.1, 'You saw through the smoke.', 'Poof. Gone.'],
+  27: ['m', 0.7, 0.95, 'I should have stopped for gas.', 'Did not even need to stop.'],
+  26: ['f', 1.05, 1.0, 'Rivers run. I lost.', 'Rocks, roads, you. All behind me.'],
+  25: ['m', 1.15, 1.15, 'You signed yours bigger.', 'Autograph, anyone?'],
+  24: ['f', 1.1, 1.05, 'Maybe I need a third Zenith.', 'Two Zeniths, one winner.'],
+  23: ['m', 0.6, 0.85, 'The moose has been passed.', 'Moose wins. Always.'],
+  22: ['f', 0.9, 0.95, 'Ghost is up next. Good luck.', 'Boo.'],
+  21: ['m', 1.0, 0.95, 'You saw me. Nobody sees me.', 'Did you see that? Neither did you.'],
+  20: ['m', 0.9, 1.05, 'Thin air, thick loss.', 'Breathe it in. That is victory.'],
+  19: ['f', 0.8, 0.95, 'A hill would have been easier.', 'Flat. Like your run.'],
+  18: ['f', 1.25, 1.1, 'Wake me up when it is over. Oh, it is.', 'Sweet dreams.'],
+  17: ['m', 0.9, 1.05, 'Outfoxed. By you.', 'Too quick, too foxy.'],
+  16: ['m', 0.75, 0.9, 'Two losses now. The mountain and me.', 'Another one for the mountain.'],
+  15: ['f', 1.05, 1.0, 'I saw someone in my mirror. You.', 'Empty mirror, as usual.'],
+  14: ['f', 1.2, 1.15, 'My trophies feel lighter.', 'Another for the shelf.'],
+  13: ['m', 0.55, 0.85, 'Tank out of gas.', 'Tank rolls over everything.'],
+  12: ['f', 1.1, 1.0, 'The Queen will see you now.', 'Not today, peasant.'],
+  11: ['f', 1.0, 0.9, 'I bow to no one. Except you, today.', 'Bow. Then eat dust.'],
+  10: ['m', 0.95, 1.05, 'Get your poster ready.', 'You are not poster material yet.'],
+  9: ['f', 0.8, 0.95, 'Grrr. Fine. You earned it.', 'Mama always wins.'],
+  8: ['m', 1.1, 1.15, 'Lightning got struck.', 'Crack! Gone.'],
+  7: ['f', 1.15, 1.05, 'My part did not save me.', 'Named it, won it.'],
+  6: ['m', 0.6, 0.85, 'Okay. You carry the list now.', 'Heavy list. Light work.'],
+  5: ['f', 1.2, 1.1, 'Take five. It is yours.', 'Five stays mine.'],
+  4: ['m', 0.8, 0.95, 'Three above me. Now four.', 'Not for long. For you.'],
+  3: ['f', 0.85, 0.95, 'You heard me, then you passed me.', 'Heard me? Saw my back?'],
+  2: ['m', 0.95, 1.0, 'One name left. Go get it.', 'The list stays mine.'],
+  1: ['m', 0.7, 0.85, 'Fine. The list has a new name now.', 'The name on the list stays the same.'],
   100: ['f', 1.1, 1.05, 'Okay, okay. Maybe it was the car.', 'Told you. Shame about the driver.'],
   99: ['m', 0.8, 0.95, 'My van has never done that before.', 'The van wins again. It always does.'],
   98: ['m', 1.0, 1.1, 'Lost to you? I need a taco.', 'Victory tastes like salsa, rookie.'],
@@ -464,6 +589,11 @@ export const BLACK_MARKET = {
   hyper:      { name: 'Hypercharger', desc: '+16% power' },
   quad:       { name: 'Quad Turbo Kit', desc: '+18% power' },
   ion:        { name: 'Ion Injector', desc: '+20% power' },
+  plasma:     { name: 'Plasma Coil', desc: '+22% power' },
+  warp:       { name: 'Warp Turbo', desc: '+24% power' },
+  fusion:     { name: 'Fusion Core', desc: '+26% power' },
+  nova:       { name: 'Nova Stack', desc: '+28% power' },
+  crown:      { name: 'Redline Crown', desc: '+30% power. Only from #1.' },
 };
 // Card flip after a Redline win. Easy to change: how many cards you may flip, pink slip odds, guaranteed slip by this many wins against one racer.
 export const CARD_RULES = { pick: 1, slipOdds: 1 / 3, pityWins: 3 };
