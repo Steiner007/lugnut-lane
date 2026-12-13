@@ -12,9 +12,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   STICKERS, STK_SLOTS, SPJOBS, PERSONAS, CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261219n';
-import * as RP from './race.js?v=20261219n';
-import { US_STATES } from './usmap.js?v=20261219n';
+} from './data.js?v=20261219o';
+import * as RP from './race.js?v=20261219o';
+import { US_STATES } from './usmap.js?v=20261219o';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -12404,9 +12404,10 @@ async function robStart(force, o = {}) {
   await need(['car:van']);
   const stop = 'stop' in o ? !!o.stop && r.g > 0 : r.g > 0 && Math.random() < GUARD_TIERS[r.g - 1].stop;
   const pool = S.crew.filter((id) => !busyFor(id) && crewChars[id] && crewChars[id].obj.visible && !(crewDef(id).hosp > now()));
-  const hurt = !stop && pool.length && S.crew.length >= 2 && ('hurt' in o ? o.hurt : Math.random() < 0.15) ? pick(pool) : null;
+  const hurt = !stop && !r.g && pool.length && S.crew.length >= 2 && ('hurt' in o ? o.hurt : Math.random() < 0.15) ? pick(pool) : null;
   const gone = !!hurt && S.crew.length >= 3 && !crewDef(hurt).leg && !crewDef(hurt).hersho && ('gone' in o ? o.gone : Math.random() < 0.2);
   const ev = ROB.ev = { phase: 'drive', t: 0, stop, hurt, gone, loss: stop ? 0 : robLoss(), robbers: [], van: null };
+  ev.save = !stop && r.g ? Math.round(ev.loss * [0.5, 0.7, 0.9][r.g - 1]) : 0; // a guard who can't stop them still chases them down and gets some back
   AU.tone(660, 0.18, 'square', 0.06); AU.tone(520, 0.18, 'square', 0.06, 0.2); AU.tone(660, 0.18, 'square', 0.06, 0.4);
   toast('Robbers are pulling up to the shop!', 'bad');
   const park = new THREE.Vector3(DOOR_X - 2.2, 0, 7.5);
@@ -12433,8 +12434,26 @@ function robHold(ev) {
   if (ROB.ev !== ev || ev.phase !== 'walk') return;
   ev.phase = 'hold'; ev.t = 0; robHands(true);
   const lead = ev.robbers[0]; floatText(lead.obj.position.clone().setY(2.6), 'Hands up!', '#ffd23a'); AU.oof && AU.oof();
-  if (ev.stop) setTimeout(() => robStopped(ev), 1600);
+  if (ROB.guards.length) setTimeout(() => robRush(ev), 700);
   else setTimeout(() => robGrab(ev), 1800);
+}
+// Dec 13: the guards run at the robbers. A good enough guard tackles them; otherwise they grab the cash and the guards chase them out
+function robRush(ev) {
+  if (ROB.ev !== ev) return;
+  const g0 = ROB.guards[0]; if (!g0) { robGrab(ev); return; }
+  floatText(g0.obj.position.clone().setY(2.7), 'STOP! Security!', '#5fd4ff'); AU.tone(880, 0.1, 'square', 0.07); AU.tone(1320, 0.12, 'square', 0.07, 0.1);
+  let first = true;
+  ROB.guards.forEach((g, i) => {
+    const rb = ev.robbers[i % ev.robbers.length], at = rb.obj.position.clone().add(new THREE.Vector3(0.3 - (i % 2) * 0.6, 0, 0.75));
+    walkTo(g, at, () => { turnTo(g, Math.PI); if (!first) return; first = false; if (ev.stop) robTackle(ev); else robGrab(ev); });
+    for (const m of movers) if (m.obj === g.obj) m.speed = 6.5;
+  });
+}
+function robTackle(ev) {
+  if (ROB.ev !== ev) return;
+  ev.robbers.forEach((c) => { c.robUp = false; c.robDown = true; c.downK = c.downK || 0.001; });
+  floatText(ev.robbers[0].obj.position.clone().setY(2.4), 'TACKLED!', '#5fd4ff'); AU.noise(0.2, 0.4, 300); buzz([60, 30, 60]);
+  setTimeout(() => { if (ROB.ev !== ev) return; ev.robbers.forEach((c) => { c.robDown = false; }); robStopped(ev, true); }, 1500);
 }
 function robGrab(ev) {
   if (ROB.ev !== ev) return;
@@ -12460,6 +12479,16 @@ function robLeave(ev) {
     walkTo(ch, new THREE.Vector3(DOOR_X + (i ? 0.4 : -0.4), 0, SHOP_Z1 + 0.6), () => walkTo(ch, new THREE.Vector3(DOOR_X - 2.2 + i * 0.6, 0, 6.6), () => { ch.obj.visible = false; if (++back === ev.robbers.length) robDriveOff(ev); }));
     for (const m of movers) if (m.obj === ch.obj) m.speed = 4.6;
   });
+  if (ev.save && ev.phase === 'leave' && !ev.chased) {
+    ev.chased = true;
+    ROB.guards.forEach((g, i) => { const rb = ev.robbers[i % ev.robbers.length]; walkTo(g, new THREE.Vector3(DOOR_X + (i % 2 ? 0.4 : -0.4), 0, SHOP_Z1 + 0.9), () => walkTo(g, new THREE.Vector3(DOOR_X - 1.6 + i * 0.6, 0, 5.9), () => turnTo(g, Math.PI))); for (const m of movers) if (m.obj === g.obj) m.speed = 5.6; });
+    setTimeout(() => {
+      if (ROB.ev !== ev || !ROB.guards[0]) return;
+      addCoins(ev.save, { x: innerWidth / 2, y: innerHeight * 0.4 }); floatText(ROB.guards[0].obj.position.clone().setY(2.7), `Got $${fmt(ev.save)} back!`, '#7dff9a'); AU.coin && AU.coin();
+      const r = robState(); r.lost = Math.max(0, r.lost - ev.save); saveSoon();
+    }, 1800);
+    setTimeout(() => { ROB.guards.forEach((g, i) => walkTo(g, guardSpot(i), () => { g.obj.rotation.y = 0.2; })); }, 4200);
+  }
   if (!ev.hurt) setTimeout(() => robHands(false), 1200);
 }
 function robDriveOff(ev) {
@@ -12468,11 +12497,11 @@ function robDriveOff(ev) {
   ev.robbers.forEach(freeChar); ev.robbers = [];
   if (ev.hurt) robAmbulanceIn(ev); else robDone(ev);
 }
-function robStopped(ev) {
+function robStopped(ev, rushed) {
   if (ROB.ev !== ev) return;
   ev.phase = 'stopped';
-  floatText(ev.robbers[0].obj.position.clone().setY(2.6), 'STOP! Security!', '#5fd4ff'); AU.tone(880, 0.1, 'square', 0.07); AU.tone(1320, 0.12, 'square', 0.07, 0.1);
-  ROB.guards.forEach((g, i) => { walkTo(g, new THREE.Vector3(DOOR_X - 0.6 + i * 0.8, 0, 3.4), () => turnTo(g, Math.PI)); for (const m of movers) if (m.obj === g.obj) m.speed = 4.2; });
+  if (!rushed) { floatText(ev.robbers[0].obj.position.clone().setY(2.6), 'STOP! Security!', '#5fd4ff'); AU.tone(880, 0.1, 'square', 0.07); AU.tone(1320, 0.12, 'square', 0.07, 0.1);
+  ROB.guards.forEach((g, i) => { walkTo(g, new THREE.Vector3(DOOR_X - 0.6 + i * 0.8, 0, 3.4), () => turnTo(g, Math.PI)); for (const m of movers) if (m.obj === g.obj) m.speed = 4.2; }); }
   ev.robbers.forEach((c) => { c.robUp = true; });
   setTimeout(() => {
     if (ROB.ev !== ev) return; robHands(false);
@@ -12505,8 +12534,8 @@ function robDone(ev) {
   setTimeout(() => {
     if (ROB.ev === ev) ROB.ev = null; if (camState.scene === 'shop') camBack();
     const first = ev.name ? esc(ev.name.split(' ')[0]) : '';
-    const body = ev.stop ? `<div class="burst">★</div><h3>Robbery stopped!</h3><p>Your security sent the robbers running. Bounty: <b>+$${fmt(ev.bounty || 0)}</b>.</p>`
-      : `<div class="burst">!</div><h3>The shop got robbed</h3><p>${ev.loss ? `They got away with <b>$${fmt(ev.loss)}</b>.` : 'They got away with nothing. Your till was empty.'}</p>${ev.hurt ? (ev.gone ? `<p>${first} got hurt and won't be coming back to the shop.</p>` : `<p>${first} got hurt and went to the hospital. They'll be back in about ${Math.round(ROB_HOSP / 60000)} minutes.</p>`) : ''}${robState().g ? '' : '<p class="note">Hire security in Store › Upgrades to stop robbers and earn a bounty.</p>'}`;
+    const body = ev.stop ? `<div class="burst">★</div><h3>Robbery stopped!</h3><p>Your security tackled the robbers and sent them running. Bounty: <b>+$${fmt(ev.bounty || 0)}</b>.</p>`
+      : `<div class="burst">!</div><h3>The shop got robbed</h3><p>${ev.save ? `Your guard chased them out and got <b>$${fmt(ev.save)}</b> back. They got away with <b>$${fmt(ev.loss - ev.save)}</b>.` : ev.loss ? `They got away with <b>$${fmt(ev.loss)}</b>.` : 'They got away with nothing. Your till was empty.'}</p>${ev.hurt ? (ev.gone ? `<p>${first} got hurt and won't be coming back to the shop.</p>` : `<p>${first} got hurt and went to the hospital. They'll be back in about ${Math.round(ROB_HOSP / 60000)} minutes.</p>`) : ''}${robState().g ? '' : '<p class="note">Hire security in Store › Upgrades to stop robbers and earn a bounty.</p>'}`;
     queueModal(() => modal(`${body}<div class="acts"><button class="btn" data-act="closeModal">OK</button></div>`));
   }, ev.hurt ? 300 : 1500);
 }
@@ -12523,6 +12552,11 @@ function robTick(dt) {
       if (d.hosp > now()) { if (ch && ch.obj.visible && !(ROB.ev && ROB.ev.hurt === id)) ch.obj.visible = false; }
       else { d.hosp = 0; if (ch) { ch.obj.visible = true; ch.obj.position.set(DOOR_X, 0, SHOP_Z1 + 1.2); ch.robDown = false; sendCrewHome(id); } autoAssign(); toast(`${d.name.split(' ')[0]} is back from the hospital.`, 'good'); saveSoon(); }
     }
+  }
+  if (ROB.ev) for (const ch of ROB.ev.robbers) { // tackled robbers go down flat for a moment
+    if (!ch.root || (!ch.robDown && !ch.downK)) continue;
+    const want = ch.robDown ? 1 : 0; ch.downK += (want - ch.downK) * Math.min(1, dt * 9); if (!ch.robDown && ch.downK < 0.01) ch.downK = 0;
+    ch.root.rotation.x = -Math.PI / 2 * ch.downK; ch.root.position.y = 0.18 * ch.downK;
   }
   for (const id in crewChars) { // knocked over: lying flat on the floor until the ambulance takes them
     const ch = crewChars[id]; if (!ch || !ch.root || !ch.toon || (!ch.robDown && !ch.downK)) continue;
@@ -12915,6 +12949,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261219o', name: 'Guards On Duty', d: 'Dec 13', items: ['Your security guard now runs at the robbers. When they stop the robbery, they tackle the robbers to the floor and you get the bounty.', 'When the robbers get past your guard, the guard chases them out and gets cash back: half with a Night watchman, 70% with Two guards. Nobody on your crew gets hurt while a guard is on duty.'] },
   { v: '20261219n', name: 'Dressed Up', d: 'Dec 13', items: ['Lugnut Customs looks like a real custom shop now: a dark sparkle floor, a gold ring where the car sits, purple neon, a wheel wall, wrap rolls, spray guns and light stands.', 'Inside Customs: neon along the walls, posters, a wrap roll rack, a floor logo and a little lounge with a couch and a TV.', 'New Shop decor in Store > Upgrades: a vintage gas pump, a checkered floor stripe, a spinning rim tower, a neon OPEN sign, checkered roof flags, a giant gold lugnut and a car on a pole. Tap Preview to see each one on your shop before you buy.', 'Your own crew now steps in at Customs and on the wing bays when the assigned worker is away, so the shop is never empty while a job runs.'] },
   { v: '20261219m', name: 'Your Crew On The Job', d: 'Dec 13', items: ['Customs always has someone working on the car now. When nobody is assigned there, or your Customs worker is in the hospital, a free worker from your crew steps in.', 'The workers on the Lugnut Builds line and in the custom wing bays are your own hired crew, with their own looks. They head back when a bay needs them.', 'Parking lines are brighter, with dark edges and numbered spots.'] },
   { v: '20261219l', name: 'Shop Managers', d: 'Dec 13', items: ['Hire a manager for each shop in Staff > Managers. They cost a one-time fee plus pay every 30 days. Everyone has a Manager grade, and anyone below a D can\'t manage.', 'Your Customs manager takes custom orders and hands them to your best stylist. When you design an order yourself, you always get it right. A worker gets closer the better their Style and their manager are.', 'Upper parking floors have a spiral ramp now. Cars drive up and around and back into their spot, with no lift.', 'Robberies work again. The first one can come a few minutes in.', '36 new kinds of custom orders, from school buses to ice cream trucks.', 'Workers look more like real people, and the Crew tab is tidier.'] },
