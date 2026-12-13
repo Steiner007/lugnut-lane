@@ -12,9 +12,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   STICKERS, STK_SLOTS, SPJOBS, PERSONAS, CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261219b';
-import * as RP from './race.js?v=20261219b';
-import { US_STATES } from './usmap.js?v=20261219b';
+} from './data.js?v=20261219c';
+import * as RP from './race.js?v=20261219c';
+import { US_STATES } from './usmap.js?v=20261219c';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -1242,6 +1242,7 @@ function styleCar(car, o) {
   { const ca = (CAMBERS.find((x) => x.id === o.camber) || CAMBERS[0]).a; // tops of the wheels lean in
     car.wheels.forEach((w) => { w.rotation.order = 'ZYX'; w.userData.cz = (w.position.x > 0 ? 1 : -1) * ca; w.rotation.z = w.userData.cz; }); }
   const lift = ride.y + (car.wheels[0] ? car.wheels[0].userData.y0 * (ws - 1) : 0);
+  car.lift0 = lift; if (ride.id === 'hydro') { HYDRO.add(car); car.hph = Math.random() * 7; } else if (HYDRO.delete(car)) car.holder.rotation.z = 0;
   car.bodyParts.forEach((p) => { p.position.y = p.userData.y0 + lift; });
   const pk = [o.paint, o.livery, o.stripeCol, o.spoiler, o.spoilerCol, o.roof, o.roofCol, o.exhaust, o.bumper, o.bumperCol, o.plate, o.hood, o.hoodCol, o.decal, o.decalCol, o.num, o.lights, o.roofTone, o.fun, stkKey(o)].join('|');
   if (car.partsKey !== pk) { car.partsKey = pk; try { buildParts(car, o); } catch (e) { console.warn('parts', e); } }
@@ -1363,6 +1364,20 @@ function decalGeo(s, sideSign, y, h, z0, z1) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 const FLAMES = new Set(); // rocket booster flames: they flicker every frame
+const HYDRO = new Set(); // cars on hydraulics: they hop and rock on their own every few seconds
+function hydroTick() {
+  if (!HYDRO.size) return; const t = performance.now() / 1000;
+  for (const car of HYDRO) {
+    if (!car.root.parent) { HYDRO.delete(car); continue; }
+    if (RACE.active || BAYS3D.some((B) => B.car === car) || [...movers].some((m) => m.obj === car.root)) { if (car.hopY) { car.hopY = 0; car.bodyParts.forEach((q) => { q.position.y = q.userData.y0 + car.lift0; }); if (car.parts) car.parts.position.y = car.lift0; } continue; } // still while driving, racing or on a lift
+    const cyc = (t + car.hph) % 7, on = cyc < 3.2; // 3 seconds of bouncing, then a rest
+    const hop = on ? Math.pow(Math.max(0, Math.sin(cyc * 6.3)), 2) * 0.24 : 0, rock = on && cyc > 1.6 ? Math.sin(cyc * 6.3) * 0.07 : 0;
+    const y = car.lift0 + hop; car.hopY = hop || rock;
+    car.bodyParts.forEach((q) => { q.position.y = q.userData.y0 + y; });
+    if (car.parts) car.parts.position.y = y;
+    car.holder.rotation.z = rock;
+  }
+}
 function flameTick() { if (!FLAMES.size) return; const t = performance.now() / 1000; let k = 0; for (const m of FLAMES) { k++; m.scale.set(1, 0.75 + 0.35 * Math.abs(Math.sin(t * 23 + k * 1.7)) + Math.random() * 0.15, 1); } }
 function buildParts(car, o) {
   if (car.parts) { car.holder.remove(car.parts); car.parts.traverse((m) => { FLAMES.delete(m); if (m.isMesh && m.geometry) { m.geometry.dispose(); if (m.userData.own) m.material.dispose(); } }); car.parts = null; }
@@ -3860,8 +3875,11 @@ function collectJob(i) {
   const crew = j.crew, helpers = j.helpers || [];
   bay.job = null;
   syncBay(i, true);
-  if (crew) sendCrewHome(crew);
-  helpers.forEach(sendCrewHome);
+  [crew, ...helpers].filter(Boolean).forEach((id, k) => { // a quick cheer, then home (unless they already got the next car)
+    const ch = crewChars[id]; if (!ch || ch.atBay !== i) { sendCrewHome(id); return; }
+    ch.play('emote-yes'); if (k === 0 && Math.random() < 0.5) floatText(ch.obj.position.clone().setY(2.4), pick(['Nailed it!', 'Done!', 'Another one!', 'Beauty!', 'Next!']), '#ffe17a');
+    setTimeout(() => { const b = S.bays[i]; if (ch.atBay === i && !(b && b.job && (b.job.crew === id || (b.job.helpers || []).includes(id)))) sendCrewHome(id); }, 1250 + k * 150);
+  });
   if (S.tut === 1) S.tut = 2;
   saveSoon(); refreshNavDots();
 }
@@ -5883,7 +5901,7 @@ function carsView(tab) {
       <div class="custom"><label class="cpick" style="background:${c.paint}"><input type="color" id="cpick" value="${c.paint}" aria-label="Pick any color"></label><span class="mid"><b>Any color you like</b><small>Pick a custom shade</small></span><button class="btn sm" data-act="customPaint"><span class="tag c">${cs.custom}</span></button></div>
       <div class="sec">Finish</div><div class="opts">${nextLockOnly(FINISHES.filter((f) => !f.rare || f.id === d.finish || c.finish === f.id || rlHas('fin:' + f.id))).map((f) => { const lock = f.l > S.level; return `<button class="opt ${(c.finish || 'gloss') === f.id ? 'on' : ''} ${lock ? 'lockd' : ''}" data-act="finish" data-a="${f.id}">${f.name}${lock ? ` · Lv ${f.l}` : f.price && (c.finish || 'gloss') !== f.id ? ` · $${fmt(f.price)}` : ''}</button>`; }).join('')}</div>
       <div class="sec">Underglow <span class="tag c">${cs.glow}</span></div><div class="swatches"><button class="sw none ${!c.glow ? 'on' : ''}" data-act="cos" data-a="glow" data-b="" aria-label="No underglow"></button>${[...GLOWS, ...RL_GLOWS.filter((p) => rlHas('glow:' + p))].map((p) => `<button class="sw ${c.glow === p ? 'on' : ''} ${RL_GLOWS.includes(p) ? 'rlx' : ''}" style="background:${p}" data-act="cos" data-a="glow" data-b="${p}" aria-label="Underglow ${p}"></button>`).join('')}</div>
-      <div class="sec">Ride height <span class="tag c">${cs.ride}</span></div><div class="opts">${RIDES.map((r) => `<button class="opt ${c.ride === r.id ? 'on' : ''}" data-act="cos" data-a="ride" data-b="${r.id}">${r.name}</button>`).join('')}</div>
+      <div class="sec">Ride height <span class="tag c">${cs.ride}</span></div><div class="opts">${RIDES.filter((r) => !r.l || r.l <= S.level + 2 || c.ride === r.id).map((r) => `<button class="opt ${c.ride === r.id ? 'on' : ''} ${r.l > S.level ? 'lockd' : ''}" data-act="cos" data-a="ride" data-b="${r.id}">${r.name}${r.l > S.level ? ` · Lv ${r.l}` : r.c ? ` · $${r.c.toLocaleString()}` : ''}</button>`).join('')}</div>
       <div class="sec">Rims <span class="tag c">${cs.rims}</span></div><div class="opts">${RIMS.filter((r) => !r.rl || c.rims === r.id || rlHas('rim:' + r.id)).map((r) => `<button class="opt ${c.rims === r.id ? 'on' : ''} ${r.rl ? 'rlx' : ''}" data-act="cos" data-a="rims" data-b="${r.id}">${r.name}</button>`).join('')}</div>
       <div class="sec">Wheel size <span class="tag c">${cs.wsz}</span></div><div class="opts">${WHEEL_SIZES.filter((r) => !r.l || r.l <= S.level + 2 || c.wsz === r.id).map((r) => `<button class="opt ${(c.wsz || 'stock') === r.id ? 'on' : ''} ${r.l > S.level ? 'lockd' : ''}" data-act="cos" data-a="wsz" data-b="${r.id}">${r.name}${r.l > S.level ? ` · Lv ${r.l}` : ''}</button>`).join('')}</div>
       <div class="sec">Two-tone roof <span class="tag c">${cs.roofTone}</span></div><div class="swatches"><button class="sw none ${!c.roofTone ? 'on' : ''}" data-act="look" data-a="roofTone" data-b="" aria-label="Roof in body color"></button>${ROOF_TONES.map((p) => `<button class="sw ${c.roofTone === p ? 'on' : ''}" style="background:${p}" data-act="look" data-a="roofTone" data-b="${p}" aria-label="Roof ${p}"></button>`).join('')}</div>
@@ -6438,9 +6456,10 @@ ACTS.cos = (kind, val) => {
   if (kind === 'wsz' && !WHEEL_SIZES.some((w) => w.id === val)) return;
   if (kind === 'wsz' && (WHEEL_SIZES.find((w) => w.id === val).l || 0) > S.level) { toast(`Monster truck tires unlock at level ${WHEEL_SIZES.find((w) => w.id === val).l}`, 'bad'); AU.error(); return; }
   if (kind === 'rims' && (RIMS.find((r) => r.id === val) || {}).rl && !rlHas('rim:' + val)) return;
+  if (kind === 'ride' && ((RIDES.find((r) => r.id === val) || {}).l || 0) > S.level) { toast(`Hydraulics unlock at level ${RIDES.find((r) => r.id === val).l}`, 'bad'); AU.error(); return; }
   if (kind === 'glow' && RL_GLOWS.includes(val) && !rlHas('glow:' + val)) return;
   if (kind === 'glow' && !val) { c.glow = null; syncLot(); renderSheet(); saveSoon(); return; }
-  pvStart(c, { [kind]: val || null }, COSMETIC_COST[kind], { paint: 'New paint', rims: 'New rims', ride: 'New ride height', glow: 'Underglow', wsz: 'New wheel size' }[kind] || 'New look');
+  pvStart(c, { [kind]: val || null }, (kind === 'ride' && (RIDES.find((r) => r.id === val) || {}).c) || COSMETIC_COST[kind], { paint: 'New paint', rims: 'New rims', ride: 'New ride height', glow: 'Underglow', wsz: 'New wheel size' }[kind] || 'New look');
 };
 ACTS.look = (kind, val) => {
   const c = S.cars.find((x) => x.uid === carSel); if (!c) return;
@@ -8173,7 +8192,7 @@ function orderView() {
   ${chips('finish', FINISHES.filter((f) => !f.rare && f.id !== 'chrome').map((f) => [f.id, f.name]), 'Finish')}
   ${chips('rims', RIMS.map((r) => [r.id, r.name]), 'Wheels')}
   ${chips('spoiler', PARTS.spoiler.map((p) => [p.id, p.name]), 'Spoiler')}
-  ${chips('ride', RIDES.map((r) => [r.id, r.name]), 'Ride height')}
+  ${chips('ride', RIDES.filter((r) => !r.l || r.l <= S.level).map((r) => [r.id, r.name]), 'Ride height')}
   <p class="note">Customers pay more the closer you get. Parts and paint for orders are free. Fancier parts take longer to put on.</p>
   ${orderCtx ? `<p class="note">A 60% match or better counts toward the ${esc(cvTpl(orderCtx.id).who)} convoy.</p>` : ''}
   <button class="btn wide gold" data-act="orderDeliver">Start the build</button>`;
@@ -10537,7 +10556,17 @@ function emit(pos, kind, col) {
   const p = FX[fxI++ % FX.length]; p.life = 1; p.kind = kind; p.sp.visible = true; p.sp.position.copy(pos);
   if (kind === 'mist') { p.sp.material.color.set(col || '#ffffff'); p.sp.scale.setScalar(rand(0.3, 0.55)); p.v.set(rand(-0.6, 0.6), rand(0.2, 0.7), rand(-0.6, 0.6)); p.decay = 0.9; return; }
   if (kind === 'suds') { p.sp.material.color.set(Math.random() < 0.5 ? '#ffffff' : '#bfe9ff'); p.sp.scale.setScalar(rand(0.25, 0.45)); p.v.set(rand(-0.3, 0.3), rand(0.4, 0.9), rand(-0.3, 0.3)); p.decay = 0.6; }
+  else if (kind === 'grind') { p.kind = 'spark'; p.sp.material.color.set(Math.random() < 0.65 ? '#ff7a12' : '#ffb020'); p.sp.scale.setScalar(rand(0.13, 0.22)); const dx = col || 1; p.v.set(dx * rand(2.2, 4.2), rand(0.6, 2.2), rand(-1.4, 1.4)); p.decay = rand(2.2, 3.2); }
   else { p.sp.material.color.set(Math.random() < 0.5 ? '#ffb347' : '#fff1a0'); p.sp.scale.setScalar(rand(0.1, 0.18)); p.v.set(rand(-1.6, 1.6), rand(1, 2.4), rand(-1.6, 1.6)); p.decay = 2.2; }
+}
+function grindFx(B, j, dt) { // a grinder burst every few seconds: a stream of sparks off the side of the car, with a hiss
+  B.grT = (B.grT || 0) - dt;
+  if (B.grT <= -1.3) { B.grT = rand(2.5, 5); return; }
+  if (B.grT > 0) return;
+  const ch = j.crew && crewChars[j.crew]; const at = new THREE.Vector3(B.x + 0.95, B.lift + 0.55, BAY_Z + 0.4);
+  if (ch && ch.atBay !== -1 && ch.tool && ch.obj.visible) ch.tool.getWorldPosition(at);
+  const n = Math.round(dt * 48 + Math.random()); for (let k = 0; k < n; k++) emit(at, 'grind', at.x >= B.x ? 1 : -1);
+  if (B.grT > -dt * 1.5 && GFX.booted && camState.scene !== 'cars' && AU.noise) AU.noise(1.2, 0.035, 5200);
 }
 const SUDS_JOBS = new Set(['fresh', 'wash', 'detail', 'paint']);
 const persTag = (w) => (w && w.pers && PERSONAS[w.pers] ? `<span class="tag pers" style="--pc:${PERSONAS[w.pers].col}">${PERSONAS[w.pers].name}</span>` : '');
@@ -10563,6 +10592,7 @@ function updateFx(dt) {
     if (j.id === 'flood') { if (Math.random() < dt * 5) emit(new THREE.Vector3(B.x + rand(-0.7, 0.7), B.lift + rand(0.2, 0.5), BAY_Z + rand(-1.1, 1.1)), 'mist', '#7fc8ff'); }
     else if (j.id === 'crash') { if (Math.random() < dt * 4) emit(new THREE.Vector3(B.x + rand(-0.3, 0.3), B.lift + 1.0, BAY_Z + 0.9), 'mist', '#8d939c'); if (Math.random() < dt * 2) for (let k = 0; k < 3; k++) emit(new THREE.Vector3(B.x + 1.0, B.lift + 0.7, BAY_Z + 0.6), 'spark'); }
     else if (SUDS_JOBS.has(j.id)) { if (Math.random() < dt * 6) emit(new THREE.Vector3(B.x + rand(-0.8, 0.8), B.lift + rand(0.6, 1.3), BAY_Z + rand(-1.2, 1.2)), 'suds'); }
+    else if (ENGINE_JOBS.has(j.id)) grindFx(B, j, dt);
     else if (Math.random() < dt * 3) { for (let k = 0; k < 3; k++) emit(new THREE.Vector3(B.x + 1.0, B.lift + 0.7, BAY_Z + 0.6), 'spark'); }
   });
   for (const p of FX) {
@@ -11943,7 +11973,7 @@ function frame() {
   requestAnimationFrame(frame);
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05);
   snowTick(dt);
-  santaTick(dt); xmasTick(dt); robTick(dt); flameTick();
+  santaTick(dt); xmasTick(dt); robTick(dt); flameTick(); hydroTick();
   tick += Math.min(raw, 1); slowT += Math.min(raw, 1); // shop logic runs on the real clock, so a slow phone still fills bays every second
   if (MG.active && (MG.kind === 'sprint' || MG.kind === 'barn') && MG.update) { MG.update(dt); draw(MG.scene, MG.cam); return; }
   if (RACE.active && R) {
@@ -12252,6 +12282,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261219c', name: 'More Moves', d: 'Dec 13', items: ['Hydraulics (level 6) in Ride height. Your car sits low and hops and rocks on its own when it\'s parked.', 'Engine jobs now throw real grinder sparks in bursts, with a little grinder hiss.', 'Workers give a cheer when you pick up a finished car, then head off.'] },
   { v: '20261219b', name: 'Worker Personalities', d: 'Dec 13', items: ['Some job seekers now come with a personality. Look for the colored tag when you hire.', 'Speedy Apprentice: works about 25% faster on everything.', 'Grumpy Veteran: a beast on engine work, slower on paint and styling.', 'Paint Artist: only works in Customs and the paint booths, but finishes faster and customers love the results.', 'Every so often your crew says something in a little speech bubble.'] },
   { v: '20261219a', name: 'Special Jobs', d: 'Dec 13', items: ['Now and then a special customer pulls up with a job you can\'t pick from the list.', 'Flooded Car (level 5): it drips lake water the whole time. Wedding Limo Rush (level 7): big tip, but they only wait 4 minutes. Race Car Rebuild (level 10): smoke and sparks.', 'Monster Truck Build (level 12): a rusty clunker comes in, and partway through the job it gets monster truck tires and drives off lifted.', 'They pay more than normal jobs of the same length.'] },
   { v: '20261218z', name: 'Sticker Wraps', d: 'Dec 13', items: ['Stickers in the Parts tab. Pick a spot on the car (hood, roof, trunk, front sides, doors or back sides), then pick a sticker.', 'Twelve to start: Lugnut Oil, Torque Monkey, Sparky Plugs, Gator Grip Tires, Blitz Cola, Big Wrench Co., Turbo Taco, Zoom Juice, a gold star, a lightning bolt, a heart and an eight ball.', 'Each spot holds one sticker, so you can mix brands all over the car. Every brand is made up.'] },

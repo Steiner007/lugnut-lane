@@ -166,6 +166,7 @@ export const RIDES = [
   { id: 'stock',   name: 'Stock',   y: 0 },
   { id: 'lowered', name: 'Lowered', y: -0.06 },
   { id: 'slammed', name: 'Slammed', y: -0.11 },
+  { id: 'hydro',   name: 'Hydraulics', y: -0.07, l: 6, c: 2500 }, // sits low and bounces when parked
 ];
 export const RIMS = [
   { id: 'stock',  name: 'Stock',  tint: '#ffffff' },
