@@ -11,9 +11,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218p';
-import * as RP from './race.js?v=20261218p';
-import { US_STATES } from './usmap.js?v=20261218p';
+} from './data.js?v=20261218q';
+import * as RP from './race.js?v=20261218q';
+import { US_STATES } from './usmap.js?v=20261218q';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -1442,10 +1442,10 @@ function makeToonChar(model, scale = 2, color = '#2d6cdf', look = null) {
   add(new THREE.BoxGeometry(0.06, 0.045, 0.02), M('#ffd23f', { metalness: 0.4, roughness: 0.35 }), 0, 0.08, 0.14 * f, hips);
   const leg = (sd) => {
     const th = G(sd < 0 ? 'thigh-left' : 'thigh-right', sd * 0.088 * (1 + (f - 1) * 0.7), -0.03, 0, hips);
-    add(cap(0.074, 0.22), suit, 0, -0.17 * kL, 0, th, f ** 0.75, kL, f ** 0.75);
+    add(cap(0.086, 0.21), suit, 0, -0.17 * kL, 0, th, f ** 0.75, kL, f ** 0.75);
     const kn = G('knee', 0, -0.37 * kL, 0, th);
-    add(cap(0.066, 0.22), suit, 0, -0.16 * kL, 0, kn, fa, kL, fa);
-    add(cap(0.07, 0.1), boot, 0, -0.33 * kL, 0.045, kn, 1.05, 0.62, 1.35);
+    add(cap(0.078, 0.2), suit, 0, -0.16 * kL, 0, kn, fa, kL, fa);
+    add(cap(0.082, 0.1), boot, 0, -0.33 * kL, 0.05, kn, 1.05, 0.62, 1.4);
     return { th, kn };
   };
   const lg = leg(-1), rg = leg(1);
@@ -1459,12 +1459,12 @@ function makeToonChar(model, scale = 2, color = '#2d6cdf', look = null) {
   add(new THREE.CylinderGeometry(0.05, 0.055, 0.09, 12), skin, 0, 0.41, 0, torso, f ** 0.6, 1, f ** 0.6); // neck
   const arm = (sd) => {
     const sh = G(sd < 0 ? 'arm-left' : 'arm-right', sd * 0.215 * sw * fo, 0.33, 0, torso);
-    add(new THREE.SphereGeometry(0.072, 14, 10), suit, 0, 0, 0, sh, fa, fa, fa);
-    add(cap(0.06, 0.16), suit, 0, -0.13 * kA, 0, sh, fa, kA, fa);
+    add(new THREE.SphereGeometry(0.084, 14, 10), suit, 0, 0, 0, sh, fa, fa, fa);
+    add(cap(0.074, 0.15), suit, 0, -0.13 * kA, 0, sh, fa, kA, fa);
     const el = G('elbow', 0, -0.26 * kA, 0, sh);
-    add(cap(0.052, 0.14), skin, 0, -0.1 * kA, 0, el, 1, kA, 1); // rolled-up sleeves
-    add(new THREE.CylinderGeometry(0.064, 0.064, 0.05, 12), suit, 0, -0.005, 0, el); // the cuff
-    add(new THREE.SphereGeometry(0.06, 12, 10), glove, 0, -0.235 * kA, 0.005, el, 1, 1.1, 0.9);
+    add(cap(0.063, 0.13), skin, 0, -0.1 * kA, 0, el, 1, kA, 1); // rolled-up sleeves
+    add(new THREE.CylinderGeometry(0.078, 0.078, 0.055, 12), suit, 0, -0.005, 0, el); // the cuff
+    add(new THREE.SphereGeometry(0.078, 12, 10), glove, 0, -0.235 * kA, 0.008, el, 1, 1.08, 0.92);
     const hand = G('hand', 0, -0.25 * kA, 0.02, el);
     return { sh, el, hand };
   };
@@ -1473,19 +1473,19 @@ function makeToonChar(model, scale = 2, color = '#2d6cdf', look = null) {
   const head = G('head', 0, 0.44, 0, torso);
   add(new THREE.SphereGeometry(0.15, 24, 18), skin, 0, 0.12, 0, head, 1, 1.07, 0.98);
   for (const x of [-0.148, 0.148]) add(new THREE.SphereGeometry(0.035, 10, 8), skinD, x, 0.11, -0.005, head, 0.6, 1, 1);
-  for (const x of [-0.052, 0.052]) { add(new THREE.SphereGeometry(0.024, 12, 10), ink, x, 0.135, 0.135, head, 0.85, 1.35, 0.6); add(new THREE.SphereGeometry(0.008, 8, 6), white, x + 0.008, 0.147, 0.147, head); }
-  for (const x of [-0.055, 0.055]) { const b = add(new THREE.BoxGeometry(0.05, 0.012, 0.012), hairM, x, 0.185, 0.137, head); b.rotation.z = x < 0 ? 0.12 : -0.12; }
+  for (const x of [-0.055, 0.055]) { add(new THREE.SphereGeometry(0.034, 14, 10), white, x, 0.132, 0.126, head, 0.9, 1.2, 0.55); add(new THREE.SphereGeometry(0.02, 12, 10), ink, x * 0.96, 0.128, 0.14, head, 0.9, 1.25, 0.6); add(new THREE.SphereGeometry(0.0075, 8, 6), white, x + 0.006, 0.138, 0.151, head); }
+  for (const x of [-0.055, 0.055]) { const b = add(new THREE.BoxGeometry(0.052, 0.014, 0.014), hairM, x, 0.188, 0.135, head); b.rotation.z = x < 0 ? 0.06 : -0.06; }
   add(new THREE.SphereGeometry(0.022, 10, 8), skinD, 0, 0.1, 0.152, head);
   const mouth = add(new THREE.TorusGeometry(0.03, 0.0075, 6, 14, Math.PI), M('#7a2f2a'), 0, 0.065, 0.135, head); mouth.rotation.z = Math.PI;
   if (fem) { for (const x of [-0.08, 0.08]) add(new THREE.SphereGeometry(0.022, 10, 8), M('#ff9aa2', { transparent: true, opacity: 0.55 }), x, 0.09, 0.13, head, 1, 0.6, 0.4); }
   // hair
   const H = (geo, x, y, z, sx = 1, sy = 1, sz = 1) => add(geo, hairM, x, y, z, head, sx, sy, sz);
-  const top = (t = 0.46, r = 0.158) => H(new THREE.SphereGeometry(r, 22, 12, 0, Math.PI * 2, 0, Math.PI * t), 0, 0.13, -0.005, 1, 1.07, 1);
+  const top = (t = 0.46, r = 0.158) => { const m = H(new THREE.SphereGeometry(r, 22, 12, 0, Math.PI * 2, 0, Math.PI * t * 0.9), 0, 0.135, -0.012, 1, 1.07, 1); m.rotation.x = -0.3; return m; };
   const back = (len) => H(new THREE.SphereGeometry(0.162, 20, 14, Math.PI * 0.5 + 0.95, Math.PI * 2 - 1.9, 0, Math.PI * len), 0, 0.13, -0.006, 1, 1.07, 1);
   if (L.hair === 'short') { top(0.4); back(0.55); }
   else if (L.hair === 'buzz') top(0.36, 0.153);
   else if (L.hair === 'spiky') { top(0.38); back(0.5); for (let k = 0; k < 6; k++) { const c = H(new THREE.ConeGeometry(0.04, 0.09, 6), Math.sin(k * 1.05) * 0.08, 0.28, Math.cos(k * 1.05) * 0.07); c.rotation.set(Math.cos(k * 1.05) * 0.5, 0, -Math.sin(k * 1.05) * 0.5); } }
-  else if (L.hair === 'curly') { top(0.4); for (let k = 0; k < 11; k++) { const a = k * 0.57; H(new THREE.SphereGeometry(0.055, 10, 8), Math.cos(a) * 0.12, 0.24 + Math.sin(k) * 0.02, Math.sin(a) * 0.1 - 0.02); } }
+  else if (L.hair === 'curly') { top(0.4); for (let k = 0; k < 11; k++) { const a = Math.PI * 0.85 + k * 0.13 * Math.PI; H(new THREE.SphereGeometry(0.055, 10, 8), Math.cos(a) * 0.12, 0.25 + Math.sin(k) * 0.02, Math.sin(a) * 0.11 - 0.03); } }
   else if (L.hair === 'bob') { top(0.42, 0.162); back(0.66); }
   else if (L.hair === 'long') { top(0.42, 0.162); back(0.7); H(cap(0.13, 0.14), 0, -0.02, -0.07, 1.15, 1, 0.6); }
   else if (L.hair === 'curlyLong') { top(0.42, 0.162); back(0.64); for (let k = 0; k < 9; k++) H(new THREE.SphereGeometry(0.06, 10, 8), Math.cos(k * 0.7 + 3.6) * 0.15, 0.02 + (k % 3) * 0.06, Math.sin(k * 0.7 + 3.6) * 0.12 - 0.02); }
@@ -1495,11 +1495,11 @@ function makeToonChar(model, scale = 2, color = '#2d6cdf', look = null) {
   // a hat in the worker's own color
   if (look && look.hat && look.hat !== 'none') {
     const hm = M(look.c || color), hd = M(new THREE.Color(look.c || color).multiplyScalar(0.7).getStyle());
-    if (look.hat === 'cap') { add(new THREE.SphereGeometry(0.168, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.42), hm, 0, 0.135, -0.005, head, 1, 0.95, 1.02); const br = add(new THREE.CylinderGeometry(0.12, 0.12, 0.014, 18, 1, false, -Math.PI / 2, Math.PI), hd, 0, 0.205, 0.12, head, 1, 1, 0.9); br.rotation.x = 0.12; }
-    else if (look.hat === 'beanie') { add(new THREE.SphereGeometry(0.17, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), hm, 0, 0.13, -0.005, head, 1, 1.05, 1); add(new THREE.TorusGeometry(0.166, 0.025, 6, 22), hd, 0, 0.14, -0.005, head).rotation.x = Math.PI / 2; add(new THREE.SphereGeometry(0.035, 8, 6), hd, 0, 0.31, -0.01, head); }
-    else if (look.hat === 'band') { add(new THREE.TorusGeometry(0.158, 0.02, 6, 24), hm, 0, 0.19, -0.005, head, 1, 1, 0.98).rotation.x = Math.PI / 2 - 0.12; }
+    if (look.hat === 'cap') { const cp = add(new THREE.SphereGeometry(0.168, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.38), hm, 0, 0.15, -0.015, head, 1, 0.95, 1.02); cp.rotation.x = -0.28; const br = add(new THREE.CylinderGeometry(0.11, 0.11, 0.014, 18, 1, false, -Math.PI / 2, Math.PI), hd, 0, 0.245, 0.09, head, 1, 1, 0.85); br.rotation.x = -0.3; }
+    else if (look.hat === 'beanie') { const bn = G('beanie', 0, 0.15, -0.02, head); bn.rotation.x = -0.3; add(new THREE.SphereGeometry(0.17, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.46), hm, 0, 0, 0, bn, 1, 1.05, 1); add(new THREE.TorusGeometry(0.165, 0.025, 6, 22), hd, 0, 0.03, 0, bn).rotation.x = Math.PI / 2; add(new THREE.SphereGeometry(0.035, 8, 6), hd, 0, 0.185, 0, bn); }
+    else if (look.hat === 'band') { add(new THREE.TorusGeometry(0.158, 0.02, 6, 24), hm, 0, 0.2, -0.01, head, 1, 1, 0.98).rotation.x = Math.PI / 2 - 0.3; }
   }
-  head.scale.setScalar(kH);
+  head.scale.setScalar(kH * 1.28); head.position.y = 0.43;
   obj.scale.setScalar(scale / 2.25 * u);
   const ch = { s0: scale / 2.25 * hs, sc: scale / 2.25 * u, kL, obj, root, toon: true, hips, torso, head, la, ra, lg, rg, hand: ra.hand, mouth, tool: null, toolLv: -1, cur: 'idle', t: Math.random() * 10, ph: Math.random() * 6, work: { swing: 0, pump: 0 }, yesT: 0, look, model, P: null, lookYaw: 0, lookT: 0 };
   ch.play = (name) => { const n = name === 'work' ? 'interact-right' : name; if (n === 'emote-yes') ch.yesT = 1.4; ch.cur = ['idle', 'walk', 'interact-right', 'emote-yes', 'sit'].includes(n) ? n : 'idle'; };
@@ -1513,7 +1513,7 @@ function makeToonChar(model, scale = 2, color = '#2d6cdf', look = null) {
 const LEG = 0.37;
 function squat(d) { const c = clamp((2 * LEG - d) / (2 * LEG), 0.2, 1), a = Math.acos(c); return [-a, 2 * a]; }
 function toonPose(ch, t) {
-  const P = { hy: 0, hx: 0, hz: 0, hyaw: 0, tx: 0.03, tyaw: 0, tz: 0, nx: 0, ny: 0, lsx: 0.06, lsz: 0.09, le: -0.18, rsx: 0.06, rsz: -0.09, re: -0.18, ltx: 0, ltz: 0.02, lk: 0.04, rtx: 0, rtz: -0.02, rk: 0.04, sm: 0 };
+  const P = { hy: 0, hx: 0, hz: 0, hyaw: 0, tx: 0.03, tyaw: 0, tz: 0, nx: -0.14, ny: 0, lsx: 0.06, lsz: 0.09, le: -0.18, rsx: 0.06, rsz: -0.09, re: -0.18, ltx: 0, ltz: 0.02, lk: 0.04, rtx: 0, rtz: -0.02, rk: 0.04, sm: 0 };
   const cur = ch.cur, k = cur === 'interact-right' ? poseKind(ch) : null, sw = ch.work.swing || 0, pump = ch.work.pump || 0;
   if (ch.robUp && cur !== 'walk') { // a robbery: both hands up, mouth open
     P.lsx = P.rsx = -2.85 + Math.sin(t * 9) * 0.05; P.lsz = 0.3; P.rsz = -0.3; P.le = P.re = -0.45; P.nx = -0.12; P.sm = 1; P.tx = -0.04; P.hy = Math.abs(Math.sin(t * 8)) * 0.012;
@@ -1523,7 +1523,7 @@ function toonPose(ch, t) {
     const p = ch.ph, s = Math.sin(p), c = Math.cos(p);
     P.ltx = -0.48 * s; P.rtx = 0.48 * s; P.lk = 0.1 + 0.85 * Math.max(0, c) ** 2; P.rk = 0.1 + 0.85 * Math.max(0, -c) ** 2;
     P.hy = 0.018 * Math.cos(2 * p) - 0.012; P.hyaw = -0.09 * s; P.tyaw = 0.14 * s; P.tx = 0.07; P.hz = 0.03 * s;
-    P.lsx = 0.42 * s; P.rsx = -0.42 * s; P.le = -0.28 - 0.18 * Math.max(0, -s); P.re = -0.28 - 0.18 * Math.max(0, s); P.lsz = 0.08; P.rsz = -0.08; P.nx = -0.03;
+    P.lsx = 0.42 * s; P.rsx = -0.42 * s; P.le = -0.28 - 0.18 * Math.max(0, -s); P.re = -0.28 - 0.18 * Math.max(0, s); P.lsz = 0.08; P.rsz = -0.08; P.nx = -0.12;
     if (ch.robUp) { P.lsx = P.rsx = -2.85; P.lsz = 0.3; P.rsz = -0.3; P.le = P.re = -0.45; P.sm = 1; } // hands up while walking too
   } else if (cur === 'sit') {
     P.hy = -0.38; P.ltx = P.rtx = -1.5; P.lk = P.rk = 1.5; P.tx = -0.06; P.lsx = P.rsx = -0.55; P.le = P.re = -0.75; P.ltz = 0.08; P.rtz = -0.08;
@@ -1847,7 +1847,7 @@ function buildWorld() {
     [[-0.8, 1.6], [0.8, 1.6], [0, 0.8]].forEach(([dx, dz]) => { cyl(0.04, 0.22, 0.6, mat('#ff8a2b'), x + dx, 0, BAY_Z + dz, 10, locked); });
     box(2.4, 0.08, 0.08, mat('#ffc533'), x, 0.55, BAY_Z + 1.6, locked, false);
     const hb = hitbox(2.8, 2.2, 6.0, new THREE.Vector3(x, 0, BAY_Z + 0.9), { type: 'bay', i });
-    const jack = makeJack(); jack.position.set(x + 1.15, 0, BAY_Z + 0.55); world.add(jack);
+    const jack = makeJack(); jack.position.set(x + JACK_REST[0], 0, BAY_Z + JACK_REST[1]); world.add(jack);
     const door = makeDoor(); door.position.set(x, 0, 4.15); world.add(door);
     BAYS3D.push({ x, group: g, arms, locked, lift: 0, liftWant: 0, car: null, carKey: '', hb, jack, cyc: 0, door, doorOpen: 0, doorWant: 0 });
   }
@@ -2938,8 +2938,13 @@ function makeJack() {
   [-0.14, 0.14].forEach((x) => [-0.3, 0.3].forEach((z) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.05, 10), dk); w.rotation.z = Math.PI / 2; w.position.set(x * 1.2, 0.05, z); g.add(w); }));
   const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.5), red); arm.position.set(0, 0.2, -0.2); arm.rotation.x = 0.25; g.add(arm);
   const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 6), dk); handle.position.set(0, 0.45, 0.6); handle.rotation.x = -0.9; g.add(handle);
-  g.userData.handle = handle; g.rotation.y = -Math.PI / 2;
+  g.userData.handle = handle;
   return g;
+}
+const JACK_REST = [1.55, -1.25], JACK_WORK = [0.62, 1.72]; // bay-relative x,z: parked by the side, or under the front
+function jackTo(B, t, dt) { // t 0 = parked, 1 = under the car; it rolls between the two
+  if (!B.jack) return; B.jackT = B.jackT == null ? 0 : B.jackT; B.jackT += Math.max(-dt * 2.2, Math.min(dt * 2.2, t - B.jackT));
+  const k = B.jackT; B.jack.position.x = B.x + lerp(JACK_REST[0], JACK_WORK[0], k); B.jack.position.z = BAY_Z + lerp(JACK_REST[1], JACK_WORK[1], k);
 }
 const CYCLE = 9; // seconds per tire swap
 /* ---- slapstick: now and then a job goes comically wrong. Nobody gets hurt. */
@@ -2999,10 +3004,11 @@ function bayWork(dt) {
     const working = job && now() < job.end && car && !moving && ch && ch.atBay === i && (ch.cur === 'work' || ch.cur === 'interact-right' || !!B.gag || ch.cur === 'yes');
     if (ch) { ch.workUp = lift; ch.jobKind = JOB_POSE[job.id] || 'wheel'; if (ch.toolLv !== lv) ch.setTool(lv); }
     if (!car) return;
-    if (!car.swapWheel) { let best = null; car.wheels.forEach((w) => { if (!best || w.position.x < best.position.x) best = w; }); car.swapWheel = best; if (best) best.userData.x1 = best.position.x; }
+    if (!car.swapWheel) { let best = null; car.wheels.forEach((w) => { if (!best || w.position.x < best.position.x - 0.01 || (Math.abs(w.position.x - best.position.x) <= 0.01 && w.position.z < best.position.z)) best = w; }); car.swapWheel = best; if (best) best.userData.x1 = best.position.x; }
     const w = car.swapWheel;
     if (!working && B.gag && ch) endGag(B, ch, car); else if (!working && B.gag) B.gag = null;
-    if (!working) { B.cyc = 0; car.holder.rotation.z = lerp(car.holder.rotation.z, 0, 0.2); if (!lift) car.holder.position.y = lerp(car.holder.position.y, 0, 0.2); if (w) { w.position.x = w.userData.x1; w.visible = true; } if (B.jack) B.jack.position.x = B.x + 1.15; return; }
+    if (!working) { B.cyc = 0; car.holder.rotation.z = lerp(car.holder.rotation.z, 0, 0.2); if (!lift) car.holder.position.y = lerp(car.holder.position.y, 0, 0.2); if (w) { w.position.x = w.userData.x1; w.visible = true; } jackTo(B, 0, dt); return; }
+    jackTo(B, lift ? 0 : 1, dt);
     if (B.gag) { runGag(B, ch, car, dt); return; }
     const prev = B.cyc; B.cyc = (B.cyc + dt) % CYCLE; const c = B.cyc, hit = (tt) => prev < tt + (tt >= CYCLE - 0.3 && c < prev ? -CYCLE : 0) && c >= tt;
     const near = camState.zoom > 0.9 && !document.hidden && Math.abs(camState.target.x - B.x) < 9;
@@ -3836,7 +3842,9 @@ function gagTick(ch, dt) {
   else if (g.kind === 'lean') { ch.root.rotation.z = 0.1; if ((t % 11) > 10.2 && ch.cur !== 'emote-yes') { ch.play('emote-yes'); ch.yesT = 1.0; } }
   else if (g.kind === 'stretch') { const k = (t % 6) < 2 ? Math.sin(((t % 6) / 2) * Math.PI) : 0; if (armR) armR.rotation.x = -k * 2.8; if (armL) armL.rotation.x = -k * 2.8; ch.root.rotation.x = -k * 0.08; }
 }
-const helperSpot = (i, k) => (k === 0 ? new THREE.Vector3(BAYS3D[i].x - 1.75, 0, BAY_Z + 0.6) : new THREE.Vector3(BAYS3D[i].x + (k === 1 ? -0.8 : 0.8), 0, BAY_Z + 2.4));
+const CREW_DX = 1.42, CREW_DZ = 0.7; // beside the front wheel, in the middle of the gap between cars
+const crewSpot = (i) => new THREE.Vector3(BAYS3D[i].x + CREW_DX, 0, BAY_Z + CREW_DZ);
+const helperSpot = (i, k) => (k === 0 ? new THREE.Vector3(BAYS3D[i].x - CREW_DX, 0, BAY_Z + CREW_DZ) : new THREE.Vector3(BAYS3D[i].x + (k === 1 ? -0.75 : 1.2), 0, BAY_Z + 2.45));
 function sendHelperToBay(id, i, k) {
   const ch = crewChars[id]; if (!ch) return; ch.atBay = i; ch.obj.visible = true; ch.helper = true; ch.station = null; endGag2(ch);
   walkTo(ch, helperSpot(i, k), () => { turnTo(ch, k === 0 ? Math.PI / 2 : Math.PI); whenParked(i, ch, () => { ch.play('interact-right'); ch.work.swing = 1; }); });
@@ -3858,7 +3866,7 @@ function placeCrewNow(id) {
     const i = S.bays.findIndex((b) => b.job && (b.job.crew === id || (b.job.helpers || []).includes(id)));
     const hk = (S.bays[i].job.helpers || []).indexOf(id);
     if (hk >= 0) { ch.obj.position.copy(helperSpot(i, hk)); ch.obj.rotation.y = hk === 0 ? Math.PI / 2 : Math.PI; ch.helper = true; ch.work.swing = 1; }
-    else { ch.obj.position.set(BAYS3D[i].x + 1.75, 0, BAY_Z + 0.6); ch.obj.rotation.y = -Math.PI / 2; }
+    else { ch.obj.position.copy(crewSpot(i)); ch.obj.rotation.y = -Math.PI / 2; }
     ch.play('interact-right', 0); ch.atBay = i; ch.station = null; endGag2(ch);
   } else {
     const p = crewHomeSpot(id); ch.obj.position.copy(p); ch.play('idle', 0); ch.atBay = -1; arriveHome(ch, id, false, true);
@@ -3873,7 +3881,7 @@ function whenParked(i, ch, go) { // stand and wait while the customer's car is s
 }
 function sendCrewToBay(id, i) {
   const ch = crewChars[id]; if (!ch) return; ch.atBay = i; ch.obj.visible = true; ch.station = null; endGag2(ch);
-  walkTo(ch, new THREE.Vector3(BAYS3D[i].x + 1.75, 0, BAY_Z + 0.6), () => { turnTo(ch, -Math.PI / 2); whenParked(i, ch, () => ch.play('interact-right')); });
+  walkTo(ch, crewSpot(i), () => { turnTo(ch, -Math.PI / 2); whenParked(i, ch, () => ch.play('interact-right')); });
 }
 function sendCrewHome(id) {
   const ch = crewChars[id]; if (!ch) return; ch.atBay = -1; ch.helper = false;
@@ -10759,7 +10767,7 @@ async function vsBuild(p) {
     const w = { id: c.id || 'v' + k, r: c.r, hatC: c.hc, color: c.c, ht: c.ht, wt: c.wt };
     const ch = makeChar(c.m, 2.25, c.c, lookFor(w)); ch.noFx = true; sc.add(ch.obj); VS.chars.push(ch);
     const bi = c.b >= 0 && c.b < n ? c.b : -1;
-    if (bi >= 0 && jobs[bi]) { ch.obj.position.set(bayXv(bi) + 1.75, 0, 0.3); ch.obj.rotation.y = -Math.PI / 2; ch.play('interact-right'); }
+    if (bi >= 0 && jobs[bi]) { ch.obj.position.set(bayXv(bi) + 1.42, 0, 0.45); ch.obj.rotation.y = -Math.PI / 2; ch.play('interact-right'); }
     else if (bi >= 0) { ch.obj.position.set(bayXv(bi) + 0.9, 0, 2.6); ch.obj.rotation.y = 0; ch.play('idle'); }
     else { ch.obj.position.set(-W / 2 + 1.2 + spare * 1.1, 0, 4.0); ch.obj.rotation.y = 0.3; ch.play('idle'); spare++; }
   });
@@ -11505,6 +11513,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261218q', name: 'Crew Cleanup', d: 'Dec 13', items: ['Mechanics now kneel right beside the wheel they are working on, in the middle of the gap, instead of bumping into the next car.', 'The floor jack waits by the side of the bay and rolls under the car when the job starts.', 'The crew got a cleanup: bigger heads and eyes so you can see their faces, thicker arms and legs, and hats that sit up off their eyes.'] },
   { v: '20261218p', name: 'Zone Takeover', d: 'Dec 13', items: ['The Race button opens a map of the 50 states. Pick your home state, then take it from the racer who holds it.', 'The best time holds a zone. Take one and the states next to it open up. Racers get tougher the farther you go, from easy to boss.', 'Friends see your zones and can race your time to take them. You get a note when one does.', 'Every zone you hold pays cash once a day. The Redline 100 and Daily races are in their own tabs.'] },
   { v: '20261218o', name: 'Redline Top 50', d: 'Dec 13', items: ['The Redline 100 is complete: 50 new racers, #50 to #1, in five new tiers that open at levels 32, 40, 50, 62 and 75.', 'Each new boss can drop a stronger black market part: Plasma Coil, Warp Turbo, Fusion Core and Nova Stack.', 'Max Redline waits at #1. Beat him for the Redline Crown (+30% power) and 50 gems.'] },
   { v: '20261218n', name: 'Robbery Update', d: 'Dec 13', items: ['Robbers can now hit the shop: everyone puts their hands up, you lose some cash, and a worker can get hurt. They\'re off unless you turn them on in the menu.', 'A hurt worker goes to the hospital in an ambulance for about 20 minutes, and now and then one doesn\'t come back.', 'Hire security in Store › Upgrades. Guards stand by the front door, stop robbers and earn you a bounty.'] },
