@@ -1333,3 +1333,5 @@ body.visiting #inboxBtn{top:calc(var(--st) + 168px)}
 .znTime{font:900 30px/1.1 Nunito,system-ui,sans-serif;color:var(--gold);margin:4px 0 2px;font-variant-numeric:tabular-nums}
 .znFit{font-size:13px;margin:8px 0 2px}
 .znRes{font-size:14px}
+/* shop song picker (Dec 13) */
+.songPick{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:0 0 10px}.songPick .btn{font-size:12px;padding:6px 10px}

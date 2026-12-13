@@ -11,9 +11,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218q';
-import * as RP from './race.js?v=20261218q';
-import { US_STATES } from './usmap.js?v=20261218q';
+} from './data.js?v=20261218r';
+import * as RP from './race.js?v=20261218r';
+import { US_STATES } from './usmap.js?v=20261218r';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -297,6 +297,7 @@ function sanitize(s) {
   s.rlx = Array.isArray(s.rlx) ? [...new Set(s.rlx.filter((x) => typeof x === 'string' && x.length < 30))] : [];
   s.wUp = Number.isFinite(s.wUp) ? clamp(Math.floor(s.wUp), 0, 99) : 0;
   s.music = Number.isFinite(s.music) ? clamp(s.music, 0, 1) : 0.5;
+  s.song = SONG_IDS.includes(s.song) ? s.song : 'chill';
   s.sfx = Number.isFinite(s.sfx) ? clamp(s.sfx, 0, 1) : 1; s.voice = s.voice !== false;
   { const m = s.mgr && typeof s.mgr === 'object' ? s.mgr : {}; s.mgr = { staff: Number.isFinite(m.staff) ? m.staff : 0, hire: Number.isFinite(m.hire) ? m.hire : 0, staffOff: !!m.staffOff, staffTold: !!m.staffTold, hireTold: !!m.hireTold }; }
   s.bm = s.bm && Array.isArray(s.bm.owned) ? { owned: [...new Set(s.bm.owned.filter((id) => BLACK_MARKET[id]))], fit: s.bm.fit && typeof s.bm.fit === 'object' ? s.bm.fit : {} } : f.bm;
@@ -532,13 +533,31 @@ const AU = {
     e.g.gain.setTargetAtTime(0.0001, t, 0.15); setTimeout(() => { try { e.o1.stop(); e.o2.stop(); } catch (x) { /* */ } }, 600); this.engine = null;
   },
 };
-// soft 8-bit music for the shop: a calm loop made on the fly (no files), only while you're in the shop and not racing
+// shop songs, all made on the fly. Each is 8 bars of 8 eighth notes. mel: -1 = rest
+const SONGS = {
+  chill: { name: 'Chill Shop', bpm: 84, arpType: 'square', arpVol: 0.035, leadType: 'triangle', leadVol: 0.06, melEvery: 2, drums: 'trap', b808: 0.42,
+    chords: [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62], [60, 64, 67], [52, 55, 59], [53, 57, 60], [55, 59, 62]],
+    arp: [0, 1, 2, 1, 0, 2, 1, 2],
+    mel: [[76, -1, 74, 72, -1, 72, 74, -1], [72, -1, -1, 69, -1, 71, 72, -1], [69, -1, 72, -1, 77, -1, 76, 74], [74, -1, -1, -1, 71, -1, 74, -1], [76, -1, 79, 76, -1, 74, 72, -1], [71, -1, -1, 72, 74, -1, 71, -1], [72, -1, 69, 72, -1, 77, 76, -1], [74, -1, -1, 71, -1, -1, -1, -1]],
+    b8: [[0, 2.6, 0], [3, 1.8, 0], [6, 1.9, 0]], b8b: [[0, 2.6, 0], [3, 1.4, 0], [5, 0.9, 12], [6, 1.9, 0]] },
+  // A minor, slow and lonely, a pulse lead with an echo and long 808s that sink at the end of a phrase
+  sad: { name: 'Rainy Garage', bpm: 70, arpType: 'triangle', arpVol: 0.03, leadType: 'square', leadVol: 0.034, melEvery: 1, echo: true, drums: 'half', b808: 0.5,
+    chords: [[57, 60, 64], [53, 57, 60], [52, 55, 60], [52, 56, 59], [57, 60, 64], [50, 53, 57], [53, 57, 60], [52, 56, 59]],
+    arp: [0, 2, 1, 2, 0, 2, 1, 2],
+    mel: [[76, -1, 74, -1, 72, -1, -1, 71], [72, -1, -1, -1, 69, -1, -1, -1], [67, -1, 72, -1, 76, -1, 74, 72], [71, -1, -1, -1, 68, -1, -1, -1], [69, -1, 72, -1, 76, -1, 81, -1], [77, -1, -1, 76, 74, -1, -1, -1], [72, -1, 74, -1, 76, -1, 72, -1], [71, -1, -1, -1, -1, -1, 68, -1]],
+    b8: [[0, 3.6, 0], [4, 3.2, 0]], b8b: [[0, 3.6, 0], [4, 1.8, 0], [6, 1.8, -5]] },
+  // C major, quick and bright: sleigh bells, a chime lead on an old sleigh-ride tune, and 808s that bounce
+  xmas: { name: 'Snow Day', bpm: 104, arpType: 'square', arpVol: 0.026, leadType: 'triangle', leadVol: 0.07, melEvery: 1, bell: true, drums: 'jingle', b808: 0.44,
+    chords: [[60, 64, 67], [60, 64, 67], [60, 64, 67], [60, 64, 67], [53, 57, 60], [60, 64, 67], [50, 54, 57], [55, 59, 62]],
+    arp: [0, 1, 2, 1, 0, 1, 2, 1],
+    mel: [[76, -1, 76, -1, 76, -1, -1, -1], [76, -1, 76, -1, 76, -1, -1, -1], [76, -1, 79, -1, 72, -1, -1, 74], [76, -1, -1, -1, -1, -1, -1, -1], [77, -1, 77, -1, 77, -1, -1, 77], [77, -1, 76, -1, 76, -1, 76, 76], [76, -1, 74, -1, 74, -1, 76, -1], [74, -1, -1, -1, 79, -1, -1, -1]],
+    b8: [[0, 1.8, 0], [3, 1.2, 0], [4, 1.8, 0], [6, 1.6, 0]], b8b: [[0, 1.8, 0], [3, 1.2, 0], [4, 1.4, 0], [5, 0.9, 12], [6, 1.6, 0]] },
+};
+const SONG_IDS = Object.keys(SONGS);
+// 8-bit music with heavy 808s for the shop: loops made on the fly (no files), only while you're in the shop and not racing
 const MUSIC = {
-  gain: null, timer: 0, next: 0, step: 0, on: false,
-  // C, Am, F, G, then C, Em, F, G; 8 eighth notes a bar at 84 beats a minute
-  chords: [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62], [60, 64, 67], [52, 55, 59], [53, 57, 60], [55, 59, 62]],
-  arp: [0, 1, 2, 1, 0, 2, 1, 2],
-  mel: [[76, -1, 74, 72, -1, 72, 74, -1], [72, -1, -1, 69, -1, 71, 72, -1], [69, -1, 72, -1, 77, -1, 76, 74], [74, -1, -1, -1, 71, -1, 74, -1], [76, -1, 79, 76, -1, 74, 72, -1], [71, -1, -1, 72, 74, -1, 71, -1], [72, -1, 69, 72, -1, 77, 76, -1], [74, -1, -1, 71, -1, -1, -1, -1]],
+  gain: null, timer: 0, next: 0, step: 0, on: false, cur: '',
+  song: () => SONGS[S && S.song] || SONGS.chill,
   hz: (m) => 440 * Math.pow(2, (m - 69) / 12),
   level: () => (S && Number.isFinite(S.music) ? S.music : 0.5),
   want() { return !!(AU.ctx && S && this.level() > 0 && camState.scene === 'shop' && !RACE.active && !(MG && MG.active) && !document.hidden); },
@@ -570,9 +589,25 @@ const MUSIC = {
     src.connect(f); f.connect(g); g.connect(this.out); src.start(t, Math.random() * 0.3); src.stop(t + dur + 0.02);
   },
   hat(t, vol, open) { this.noise(t, open ? 0.22 : 0.035, vol, 'highpass', 7500); },
+  bells(t, vol) { this.noise(t, 0.09, vol, 'bandpass', 9000, 4); this.noise(t + 0.018, 0.07, vol * 0.7, 'bandpass', 6200, 5); },
+  chime(freq, t, dur, vol) { this.note(freq, t, dur, 'triangle', vol); this.note(freq * 2, t, dur * 0.6, 'sine', vol * 0.45); this.note(freq * 3.01, t, dur * 0.3, 'sine', vol * 0.18); },
   clap(t, vol) { [0, 0.012, 0.024].forEach((d, i) => this.noise(t + d, i === 2 ? 0.16 : 0.02, vol, 'bandpass', 1400, 1.2)); this.noise(t, 0.09, vol * 0.6, 'bandpass', 220, 1); },
   // trap drums for one eighth note: 16th hats, with 32nd and triplet rolls now and then
   drums(bar, k, t, e) {
+    const st = this.song().drums;
+    if (st === 'half') { // slow half-time: sparse hats, one big clap a bar, a kick that leaves room for the 808
+      if (k % 2 === 0) this.hat(t, 0.035, k === 6 && bar % 4 === 3);
+      if (k === 7 && bar % 2 === 1) for (let i = 0; i < 3; i++) this.hat(t + i * e / 3, 0.03 * (0.7 + i * 0.15));
+      if (k === 4) this.clap(t, 0.15);
+      if (k === 0) this.kick(t, 0.5);
+      return;
+    }
+    if (st === 'jingle') { // sleigh bells on every 16th, a clap on 2 and 4
+      this.bells(t, 0.045 * (k % 2 ? 0.7 : 1)); this.bells(t + e / 2, 0.026);
+      if (k === 2 || k === 6) this.clap(t, 0.13);
+      if (k === 0 || k === 4 || (k === 7 && bar % 2 === 1)) this.kick(t, 0.46);
+      return;
+    }
     const roll = (k === 7 && bar % 2 === 1) || (k === 3 && bar === 5), trip = k === 7 && bar === 7;
     const hv = 0.05;
     if (trip) for (let i = 0; i < 3; i++) this.hat(t + i * e / 3, hv * (0.7 + i * 0.15));
@@ -600,14 +635,22 @@ const MUSIC = {
     this.out.gain.setTargetAtTime(vol, c.currentTime, want ? 0.8 : 0.3);
     if (!want) { this.on = false; return; }
     if (!this.on) { this.on = true; this.next = c.currentTime + 0.1; }
-    const eighth = 60 / 84 / 2;
+    const so = this.song();
+    if (this.cur !== so.name) { this.cur = so.name; this.step = 0; this.next = Math.max(this.next, c.currentTime + 0.1); }
+    const eighth = 60 / so.bpm / 2;
     while (this.next < c.currentTime + 0.4) {
-      const bar = Math.floor(this.step / 8) % 8, k = this.step % 8, ch = this.chords[bar], t = this.next;
-      this.note(this.hz(ch[this.arp[k]]), t, eighth * 0.9, 'square', 0.035);
-      const root = this.hz(ch[0] - 24), pat = bar % 4 === 3 ? this.b8b : this.b8;
-      pat.forEach(([at, len, up]) => { if (at === k) this.b808(root, t, eighth * len, 0.42, up ? root * Math.pow(2, up / 12) : 0); });
+      const bar = Math.floor(this.step / 8) % 8, k = this.step % 8, ch = so.chords[bar], t = this.next;
+      this.note(this.hz(ch[so.arp[k]]), t, eighth * 0.9, so.arpType, so.arpVol);
+      const root = this.hz(ch[0] - 24), pat = bar % 4 === 3 ? so.b8b : so.b8;
+      pat.forEach(([at, len, up]) => { if (at === k) this.b808(root, t, eighth * len, so.b808, up ? root * Math.pow(2, up / 12) : 0); });
       if (this.step >= 16) this.drums(bar, k, t, eighth);
-      const m = this.mel[bar][k]; if (m > 0 && Math.floor(this.step / 64) % 2 === 1) this.note(this.hz(m), t, eighth * 1.7, 'triangle', 0.06);
+      const m = so.mel[bar][k];
+      if (m > 0 && Math.floor(this.step / 64) % so.melEvery === so.melEvery - 1) {
+        let len = 1; while (k + len < 8 && so.mel[bar][k + len] === -1 && len < 4) len++;
+        const dur = eighth * Math.max(1.2, len * 0.95);
+        if (so.bell) this.chime(this.hz(m), t, dur * 1.3, so.leadVol); else this.note(this.hz(m), t, dur, so.leadType, so.leadVol);
+        if (so.echo) this.note(this.hz(m), t + eighth * 3, dur, so.leadType, so.leadVol * 0.35);
+      }
       this.step = (this.step + 1) % 128; this.next += eighth;
     }
   },
@@ -8851,6 +8894,7 @@ $('#menuBtn').onclick = () => {
   modal(`<h3>Lugnut Lane</h3><p>Level ${S.level} · ${S.stats.jobs} jobs done · $${fmt(S.stats.earned)} earned${S.minis ? ` · ${S.minis} mini car${S.minis === 1 ? '' : 's'} found` : ''}</p>
   <div class="acts menuSw"><button class="btn ghost sm" data-act="toggleMute">Sound ${S.muted ? 'off' : 'on'}</button><button class="btn ghost sm" data-act="toggleVoice">Voices ${S.voice === false ? 'off' : 'on'}</button><button class="btn ghost sm" data-act="gfx">${GFX.level === 'low' ? 'Detail low' : 'Detail high'}</button><button class="btn ghost sm" data-act="robTog">Robberies ${robState().on ? 'on' : 'off'}</button></div>
   <label class="musicSl">🎵 Shop music<input type="range" min="0" max="100" step="5" value="${Math.round(MUSIC.level() * 100)}" data-music><small>${MUSIC.level() ? Math.round(MUSIC.level() * 100) + '%' : 'Off'}</small></label>
+  <div class="songPick">${SONG_IDS.map((id) => `<button class="btn sm ${S.song === id ? '' : 'ghost'}" data-act="pickSong" data-a="${id}">${{ chill: '😎', sad: '🌧️', xmas: '🎄' }[id]} ${SONGS[id].name}</button>`).join('')}</div>
   <label class="musicSl">🔊 Sound effects<input type="range" min="0" max="100" step="5" value="${Math.round((Number.isFinite(S.sfx) ? S.sfx : 1) * 100)}" data-sfx><small>${S.sfx === 0 ? 'Off' : Math.round((Number.isFinite(S.sfx) ? S.sfx : 1) * 100) + '%'}</small></label>
   <div class="acts" style="flex-direction:column"><button class="btn ghost wide" data-act="howTo">How to play</button><button class="btn ghost wide" data-act="wnAll">Update history</button>${window.LUGNUT_NET ? `<button class="btn ghost wide" data-act="myName">My name for friends</button>` : ''}<button class="btn red wide" data-act="resetAsk">Start over</button><button class="btn wide" data-act="closeModal">Done</button></div>`);
 };
@@ -8876,6 +8920,7 @@ ACTS.loadSave = () => {
 };
 ACTS.gfx = () => { const lv = GFX.level === 'low' ? 'high' : 'low'; GFX.pref = lv; try { localStorage.setItem('lugnut-gfx', lv); } catch (e) { /* */ } setGfx(lv); AU.click(); $('#menuBtn').click(); };
 ACTS.toggleVoice = () => { S.voice = S.voice === false; if (!S.voice) { try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* none */ } } AU.click(); saveSoon(); $('#menuBtn').click(); };
+ACTS.pickSong = (id) => { if (!SONG_IDS.includes(id)) return; S.song = id; if (!S.music) S.music = 0.5; AU.init(); MUSIC.start(); saveSoon(); toast(`Now playing: ${SONGS[id].name}`); $('#menuBtn').click(); };
 ACTS.toggleMute = () => { S.muted = !S.muted; AU.setMuted(S.muted); saveSoon(); $('#menuBtn').click(); };
 ACTS.howTo = () => modal(`<h3>How to play</h3><ul>
 <li>Tap a bay or a waiting customer to start a job. Tap the cash by the bay when it's done.</li>
@@ -11513,6 +11558,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261218r', name: 'Shop Songs', d: 'Dec 13', items: ['Two new 8-bit shop songs with heavy 808s: Rainy Garage, a slow sad one, and Snow Day, a Christmas one with sleigh bells.', 'Pick your song in the Menu, under the Shop music slider. The old song is still there as Chill Shop.'] },
   { v: '20261218q', name: 'Crew Cleanup', d: 'Dec 13', items: ['Mechanics now kneel right beside the wheel they are working on, in the middle of the gap, instead of bumping into the next car.', 'The floor jack waits by the side of the bay and rolls under the car when the job starts.', 'The crew got a cleanup: bigger heads and eyes so you can see their faces, thicker arms and legs, and hats that sit up off their eyes.'] },
   { v: '20261218p', name: 'Zone Takeover', d: 'Dec 13', items: ['The Race button opens a map of the 50 states. Pick your home state, then take it from the racer who holds it.', 'The best time holds a zone. Take one and the states next to it open up. Racers get tougher the farther you go, from easy to boss.', 'Friends see your zones and can race your time to take them. You get a note when one does.', 'Every zone you hold pays cash once a day. The Redline 100 and Daily races are in their own tabs.'] },
   { v: '20261218o', name: 'Redline Top 50', d: 'Dec 13', items: ['The Redline 100 is complete: 50 new racers, #50 to #1, in five new tiers that open at levels 32, 40, 50, 62 and 75.', 'Each new boss can drop a stronger black market part: Plasma Coil, Warp Turbo, Fusion Core and Nova Stack.', 'Max Redline waits at #1. Beat him for the Redline Crown (+30% power) and 50 gems.'] },
