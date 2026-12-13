@@ -12,9 +12,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218u';
-import * as RP from './race.js?v=20261218u';
-import { US_STATES } from './usmap.js?v=20261218u';
+} from './data.js?v=20261218v';
+import * as RP from './race.js?v=20261218v';
+import { US_STATES } from './usmap.js?v=20261218v';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -1857,9 +1857,9 @@ DECOR.forEach((d) => SLOTS.push(new THREE.Vector3(d.x, 0, d.z))); // each lounge
 const CURB = [new THREE.Vector3(18.1, 0, 1.4), new THREE.Vector3(20.7, 0, 1.4), new THREE.Vector3(23.3, 0, 1.4)]; // customer parking, right of the shop
 // the waiting zone grows upward: each tier adds a floor of 3 spots, reached by a car lift at the front
 const WZ = [
-  { name: 'Curb spots', c: 0, l: 1, floors: 1, wait: 20 },
-  { name: 'Car lift deck', c: 2500, l: 3, floors: 2, wait: 35 },
-  { name: 'Parking deck', c: 9000, l: 6, floors: 3, wait: 50 },
+  { name: 'Parking lot', c: 0, l: 1, floors: 1, wait: 20 },
+  { name: 'Parking deck', c: 2500, l: 3, floors: 2, wait: 35 },
+  { name: 'Parking garage', c: 9000, l: 6, floors: 3, wait: 50 },
   { name: 'Drive-in garage', c: 25000, l: 10, floors: 4, wait: 75 },
 ];
 const WZ_H = 2.4;
@@ -4220,35 +4220,69 @@ function tapSlot(i) {
 }
 
 /* ------------------------------------------------------------------ waiting zone structure */
-let WZG = null, BILL = null;
+let WZG = null, BILL = null, WZM = null;
 function buildWaitZone() {
   if (WZG) { WZG.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); world.remove(WZG); }
   WZG = new THREE.Group(); world.add(WZG);
   const tier = wzTier(), fl = tier.floors, k = S.wz || 0;
-  const conc = mat('#b9b4aa'), steel = mat('#5d6675', { roughness: 0.5, metalness: 0.4 }), yel = mat('#ffc533'), wall = mat('#c96f4f'), x0 = 16.55, x1 = 24.85, z0 = -2.45, z1 = 4.0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const M = WZM || (WZM = { // one set of materials, reused every time the garage is rebuilt
+    col: mat('#c9c4b9'), slab: mat('#b9b4aa'), span: mat('#d8d3c8'), accent: mat('#ff7a1a'), dark: mat('#3b4250'), steel: mat('#5d6675', { roughness: 0.5, metalness: 0.4 }),
+    stop: mat('#ffc533'), wall: mat('#c96f4f'), glass: mat('#8fd3ff', { roughness: 0.2, metalness: 0.1, emissive: '#3a7fb0', emissiveIntensity: 0.25 }),
+    light: new THREE.MeshBasicMaterial({ color: '#fff6d8' }), line: new THREE.MeshBasicMaterial({ color: '#f4f1e8' }),
+    haz: new THREE.MeshStandardMaterial({ roughness: 0.7, map: canvasTex(256, 32, (g, w, h) => { g.fillStyle = '#ffc533'; g.fillRect(0, 0, w, h); g.fillStyle = '#1f2633'; for (let x = -h; x < w + h; x += 32) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 16, h); g.lineTo(x + 16 + h, 0); g.lineTo(x + h, 0); g.fill(); } }, [6, 1]) }),
+    blade: new THREE.MeshStandardMaterial({ roughness: 0.5, emissive: '#1b4fd8', emissiveIntensity: 0.12, map: canvasTex(160, 720, (g, w, h) => {
+      g.fillStyle = '#1b4fd8'; g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, 22); g.fill(); g.lineWidth = 8; g.strokeStyle = '#1f2633'; g.stroke();
+      g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '400 132px Bungee, Impact, sans-serif'; g.lineWidth = 8; g.strokeText('P', w / 2, 100); g.fillText('P', w / 2, 100);
+      g.font = '400 64px Bungee, Impact, sans-serif'; [...'PARKING'].forEach((ch, i) => { g.strokeText(ch, w / 2, 232 + i * 70); g.fillText(ch, w / 2, 232 + i * 70); });
+    }) }),
+  });
+  const x0 = 16.55, x1 = 24.85, z0 = -2.45, z1 = 4.0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W = x1 - x0, D = z1 - z0;
+  const lvl = (n) => { const t = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#1f2633'; g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, 18); g.fill(); g.fillStyle = '#ffc533'; g.font = '400 64px Bungee, Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('P' + n, w / 2, h / 2 + 4); }); return new THREE.MeshBasicMaterial({ map: t }); };
+  const plane = (w, h, m, x, y, z, flat) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.position.set(x, y, z); if (flat) o.rotation.x = -Math.PI / 2; WZG.add(o); return o; };
+  // wheel stops at the back of every space, on every level
+  for (let f = 0; f < fl; f++) for (const c of CURB) box(1.4, 0.14, 0.26, M.stop, c.x, f * WZ_H, -0.98, WZG, false);
+  if (k === 0) { // a plain surface lot: a big P on a pole and a pay station by the entrance
+    cyl(0.07, 0.07, 3.0, M.steel, 25.3, 0, 4.4, 8, WZG); plane(0.85, 0.85, new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#1b4fd8'; g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, 18); g.fill(); g.lineWidth = 6; g.strokeStyle = '#1f2633'; g.stroke(); g.fillStyle = '#fff'; g.font = '400 84px Bungee, Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('P', w / 2, h / 2 + 4); }) }), 25.3, 3.15, 4.44);
+    box(0.5, 1.25, 0.4, M.dark, 25.25, 0, 3.4, WZG); box(0.34, 0.24, 0.02, M.glass, 25.25, 0.85, 3.61, WZG, false);
+  }
   if (fl > 1) {
     const top = (k === 3 ? fl : fl - 1) * WZ_H;
-    for (const x of [x0, 19.4, 22.0, x1]) for (const z of [z0, z1]) cyl(0.16, 0.16, top, steel, x, 0, z, 10, WZG);
-    for (let f = 1; f < fl; f++) {
-      const y = f * WZ_H;
-      box(x1 - x0 + 0.3, 0.24, z1 - z0 + 0.3, conc, cx, y - 0.24, cz, WZG);
-      box(x1 - x0 + 0.3, 0.06, 0.18, yel, cx, y, z1 + 0.1, WZG, false); // yellow edge where cars roll on
-      box(x1 - x0 + 0.3, 0.5, 0.08, steel, cx, y, z0 - 0.05, WZG, false); box(0.08, 0.5, z1 - z0, steel, x1 + 0.1, y, cz, WZG, false);
-      for (let c = 0; c < 3; c++) { const lx = 16.8 + c * 2.6; const ln = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 4.4), new THREE.MeshBasicMaterial({ color: '#f4f1e8' })); ln.rotation.x = -Math.PI / 2; ln.position.set(lx, y + 0.01, 1.4); WZG.add(ln); }
+    // square concrete columns between the spaces
+    for (const x of [x0, 19.4, 22.0, x1]) for (const z of [z0 + 0.12, z1 - 0.12]) box(0.3, top + (k === 3 ? 0.9 : 0.75), 0.3, M.col, x, 0, z, WZG);
+    for (let f = 1; f <= (k === 3 ? fl : fl - 1); f++) {
+      const y = f * WZ_H, roof = f === fl;
+      box(W + 0.3, 0.26, D + 0.3, M.slab, cx, y - 0.26, cz, WZG); // deck
+      // low concrete walls round the back and sides, with an orange stripe
+      box(W + 0.36, 1.0, 0.18, M.span, cx, y - 0.26, z0 - 0.06, WZG, false); box(W + 0.4, 0.12, 0.2, M.accent, cx, y + 0.42, z0 - 0.06, WZG, false);
+      for (const sx of [x0 - 0.06, x1 + 0.06]) { box(0.18, 1.0, D + 0.3, M.span, sx, y - 0.26, cz, WZG, false); box(0.2, 0.12, D + 0.34, M.accent, sx, y + 0.42, cz, WZG, false); }
+      // striped edge where cars roll on, and lights under the deck
+      box(W + 0.3, 0.3, 0.06, M.haz, cx, y - 0.3, z1 + 0.18, WZG, false);
+      for (const c of CURB) box(1.3, 0.05, 0.14, M.light, c.x, y - 0.33, 1.4, WZG, false);
+      if (roof) { box(W + 0.36, 1.0, 0.18, M.span, cx, y - 0.26, z1 + 0.06, WZG, false); box(W + 0.4, 0.12, 0.2, M.accent, cx, y + 0.42, z1 + 0.06, WZG, false);
+        for (const x of [x0 + 0.6, x1 - 0.6]) { cyl(0.05, 0.05, 1.8, M.steel, x, y, z0 + 0.4, 6, WZG); box(0.5, 0.1, 0.22, M.light, x, y + 1.8, z0 + 0.5, WZG, false); }
+        continue; }
+      for (const c of CURB) plane(0.1, 4.4, M.line, c.x - 1.3, y + 0.01, 1.4, true);
+      plane(0.1, 4.4, M.line, CURB[2].x + 1.3, y + 0.01, 1.4, true);
+    }
+    // level numbers on the front corner column
+    for (let f = 0; f < fl; f++) plane(0.5, 0.5, lvl(f + 1), x0, f * WZ_H + 1.55, z1 + 0.04);
+    // a tall blue PARKING sign on the front corner
+    const hb = Math.min(top - 0.4, 6.4); plane(0.8, hb, M.blade, x1 + 0.28, top - hb - 0.1 + hb / 2 + 0.6, z1 + 0.2); box(0.08, 0.08, 0.5, M.steel, x1 + 0.28, top + 0.2, z1 - 0.05, WZG, false);
+    if (k >= 2) { // a stair tower in the back corner, glass up the front
+      const th = top + 1.3; box(1.5, th, 1.3, M.span, 17.55, 0, -1.75, WZG); box(1.6, 0.18, 1.4, M.dark, 17.55, th, -1.75, WZG);
+      box(0.5, th - 1.3, 0.04, M.glass, 17.55, 1.1, -1.08, WZG, false); box(0.8, 1.0, 0.04, M.dark, 17.55, 0, -1.08, WZG, false);
     }
   }
-  if (k === 3) { // the drive-in garage: brick back and side, a roof, and a big sign
-    box(0.3, fl * WZ_H, z1 - z0 + 0.3, wall, x0 - 0.15, 0, cz, WZG);
-    box(x1 - x0 + 0.6, fl * WZ_H, 0.3, wall, cx, 0, z0 - 0.2, WZG);
-    box(x1 - x0 + 0.6, 0.35, z1 - z0 + 0.6, mat('#3b4250'), cx, fl * WZ_H, cz, WZG);
+  if (k === 3) { // brick across the back, and the garage's name on the roof
+    box(W + 0.6, fl * WZ_H - 0.3, 0.2, M.wall, cx, 0, z0 - 0.28, WZG);
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 1.2), new THREE.MeshStandardMaterial({ map: signTex('DRIVE-IN GARAGE', '#1f2633', '#ffc533', 1024, 160), roughness: 0.5, emissive: '#ffc533', emissiveIntensity: 0.15 }));
-    sg.position.set(cx, fl * WZ_H + 0.95, z1 + 0.32); WZG.add(sg); box(7.8, 1.4, 0.1, steel, cx, fl * WZ_H + 0.25, z1 + 0.24, WZG, false);
+    sg.position.set(cx, fl * WZ_H + 1.45, z1 + 0.32); WZG.add(sg); box(7.8, 1.4, 0.1, M.steel, cx, fl * WZ_H + 0.75, z1 + 0.24, WZG, false);
   } else if (fl > 1) {
-    const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.7), new THREE.MeshStandardMaterial({ map: signTex(k === 1 ? 'CAR LIFT' : 'PARKING DECK', '#ff7a1a', '#ffffff', 1024, 200), roughness: 0.6 }));
-    sg.position.set(cx, (fl - 1) * WZ_H + 0.95, z1 + 0.2); WZG.add(sg);
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.7), new THREE.MeshStandardMaterial({ map: signTex(k === 1 ? 'PARKING DECK' : 'PARKING GARAGE', '#ff7a1a', '#ffffff', 1024, 200), roughness: 0.6 }));
+    sg.position.set(cx, (fl - 1) * WZ_H + 1.25, z1 + 0.2); WZG.add(sg);
   }
-  // lift posts on each side of the lift area
-  if (fl > 1) for (const x of [16.75, 24.65]) { cyl(0.12, 0.12, (fl - 1) * WZ_H + 0.6, yel, x, 0, 6.2, 8, WZG); }
+  // the car elevator out front: striped posts and a beam across the top
+  if (fl > 1) { const lh = (fl - 1) * WZ_H + 0.8; for (const x of [16.75, 24.65]) box(0.22, lh, 0.22, M.haz, x, 0, 6.2, WZG); box(24.65 - 16.75 + 0.22, 0.24, 0.24, M.steel, 20.7, lh, 6.2, WZG); }
   for (const [kk, hb] of CURB_HB.entries()) hb.position.y = spotPos(kk).y + 0.8;
   syncBillboard();
   if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
@@ -11846,6 +11880,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261218v', name: 'Parking Garage', d: 'Dec 13', items: ['The waiting area now grows into a real parking garage: a lot with a P sign, then a parking deck, then a parking garage with a stair tower, then the full Drive-In Garage.', 'Each level has concrete walls with an orange stripe, P1 to P4 signs, wheel stops, lights under the decks and a tall blue PARKING sign out front.', 'The car elevator out front got striped posts. Your upgrades and waiting cars stay as they were.'] },
   { v: '20261218u', name: 'Cleaner Menu', d: 'Dec 13', items: ['The Menu is shorter: your shop music up top, then Settings, Save backup, How to play and Updates.', 'Sound, voices, detail, robberies, snow, sound effects, your name and Start over now sit under Settings.', 'Save backup is back in the Menu, so your backup code is one tap away.', 'Phone alerts are coming: there is a switch under Settings, and it starts working once the alert sender is set up.'] },
   { v: '20261218t', name: 'Favorite Pad', d: 'Dec 13', items: ['A turntable out front, at the shop\'s left corner by the Customs building, shows off your favorite car. It sits empty while that car is out on a trip.', 'Pick the car in My Cars with Make favorite. You no longer need a Showroom for that. Tap the pad to open the car.', 'Friends who visit your shop see your favorite car spinning out front too.'] },
   { v: '20261218s', name: 'New Rides', d: 'Dec 13', items: ['Six new rides in the dealer: Toro Vulcano V12 (a wedge supercar), Volt Glide S (an electric sedan), Shard Pickup (a sharp steel truck), Viper Street 1000 and Mud Scrambler 250 (a street bike and a dirt bike), and Big Frank, a hot dog on wheels that pays 40% more on road trips.', 'Some customers now roll in on bikes, electric sedans and the odd hot dog. Mechanics kneel in close for bikes.'] },
