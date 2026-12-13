@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218k';
-import * as RP from './race.js?v=20261218k';
+} from './data.js?v=20261218l';
+import * as RP from './race.js?v=20261218l';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -6675,7 +6675,7 @@ function backIn() { const d = new Date(now()); d.setHours(24, 0, 0, 0); return f
 function rcRow(t, car, away) {
   if (didRace('d:' + t.id)) { const type = t.type || 'street'; return `<div class="row rcRow done">${rcIcon(type)}<span class="mid"><b>${esc(t.name)}</b><small>Raced today · back in ${backIn()}</small></span><span class="end"><span class="tag x">Done</span></span></div>`; }
   const type = t.type || 'street';
-  return `<div class="row rcRow">${rcIcon(type)}<span class="mid"><b>${esc(t.name)}</b><small><span class="rcTy" style="--rt:${RACE_TYPES[type].color}">${RACE_TYPES[type].name}</span> · ${fitShort(car, type)}</small><small>Rivals PI ${t.pi[0]}–${t.pi[1]} · ${t.fee ? `$${fmt(t.fee)} entry` : 'free'}</small>${t.season ? `<small>Holiday race: +1 gem for your first win each day${S.frostDay === todayStr() ? ' (got today’s)' : ''}</small>` : ''}</span><span class="end"><span class="rcPrize"><span class="tag c">${fmt(t.purse)}</span>${t.gems ? `<span class="tag g">${t.gems}</span>` : ''}</span><button class="btn sm red" data-act="raceGo" data-a="${t.id}" ${away ? 'disabled' : ''}>Race</button></span></div>`;
+  return `<div class="row rcRow">${rcIcon(type)}<span class="mid"><b>${esc(t.name)}</b><small><span class="rcTy" style="--rt:${RACE_TYPES[type].color}">${RACE_TYPES[type].name}</span> · ${fitShort(car, type)}</small>${t.circuit ? '<small class="rcCirc">Circuit: 2 laps, tap DOWNSHIFT at each corner</small>' : ''}<small>Rivals PI ${t.pi[0]}–${t.pi[1]} · ${t.fee ? `$${fmt(t.fee)} entry` : 'free'}</small>${t.season ? `<small>Holiday race: +1 gem for your first win each day${S.frostDay === todayStr() ? ' (got today’s)' : ''}</small>` : ''}</span><span class="end"><span class="rcPrize"><span class="tag c">${fmt(t.purse)}</span>${t.gems ? `<span class="tag g">${t.gems}</span>` : ''}</span><button class="btn sm red" data-act="raceGo" data-a="${t.id}" ${away ? 'disabled' : ''}>Race</button></span></div>`;
 }
 function raceView(tab) {
   const car = S.cars.find((c) => c.uid === S.activeCar) || S.cars[0];
@@ -9068,7 +9068,7 @@ async function startRace0(tier, opts = {}) {
   if (RACE.road) { RACE.road.material.color.set(rtype === 'offroad' ? '#c79a62' : '#ffffff'); RACE.ground.material.color.set(rtype === 'offroad' ? '#6b5434' : rtype === 'drift' ? '#3b3350' : '#2f4a3a'); } $('#rOpName').textContent = `${R.oppName} (PI ${opi})`;
   $('#rNos').hidden = !R.me.nitroLeft; nosLabel();
   setRaceBtn('GAS', ''); $('#rBtn').style.visibility = ''; $('#rMsg').className = ''; clearFireworks();
-  raceMsg(tier.season ? tier.name : `${RACE_TYPES[rtype].name} race`); AU.init(); AU.startEngine(); AU.setRpm(1100, 0.2);
+  raceMsg(tier.season || tier.circuit ? (tier.circuit ? `${tier.name} · 2 laps` : tier.name) : `${RACE_TYPES[rtype].name} race`); AU.init(); AU.startEngine(); AU.setRpm(1100, 0.2);
   R.lightStart = R.live ? 2.4 : 1.4 + rand(0, 0.8);
   if (R.live) setPresence({ busy: true, race: { id: R.live.id, x: 0, v: 0, done: false } });
   RACE.camPos = null; RACE.cam.fov = innerWidth / innerHeight < 0.8 ? 68 : 48;
@@ -9114,6 +9114,7 @@ function raceEvents() {
   }
   // a wedge: flat on the road, rising toward the finish
   const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(2.8, 0); sh.lineTo(2.8, RAMP_H); sh.closePath();
+  if (R.tier && R.tier.circuit) { circuitEvents(); return; }
   for (const sp of use) {
     const x = DIST * rand(sp[0], sp[1]);
     const e = { kind: 'ramp', x, me: null, op: null, objs: {} };
@@ -9127,6 +9128,58 @@ function raceEvents() {
   }
   $('#rEvt').hidden = true; $('#rJump').hidden = true; R.evOn = null; $('#rGun').hidden = true; R.gunOn = false; R.gunTaps = 0;
 }
+/* ---- circuit races: two laps with corners. Tap DOWNSHIFT as you reach the corner: perfect timing keeps your speed and
+   pulls hard out of the turn, late or no tap and you brake hard in the wrong gear. Then shift back up. */
+const DOWN = { show: 1.6, good: 0.45, perfect: 0.18 }; // seconds before the corner
+const LAP_AT = 0.45; // lap 2 starts here; the final straight is the gun-it stretch
+const CORNER_NAMES = ['HAIRPIN', 'TIGHT LEFT', 'CHICANE', 'SWEEPER', 'TIGHT RIGHT'];
+function cornerArch(x, label, col) {
+  const g = new THREE.Group(); g.position.set(-0.6 + x * SCALE + 1.0, 0, 0);
+  const tex = canvasTex(512, 128, (c, w, h) => {
+    c.fillStyle = col; c.fillRect(0, 0, w, h); c.fillStyle = '#1f2633'; c.fillRect(0, 0, w, 10); c.fillRect(0, h - 10, w, 10);
+    c.fillStyle = '#ffffff'; c.font = '700 58px Bungee, Impact, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(label, w / 2, h / 2 + 3);
+  });
+  const bm = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.35 });
+  const post = mat('#2a2f3a');
+  box(0.35, 4.6, 0.35, post, 0, 2.3, 4.3, g); box(0.35, 4.6, 0.35, post, 0, 2.3, -4.3, g);
+  const ban = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.2, 8.9), [bm, bm, post, post, post, post]); ban.position.set(0, 4.3, 0); g.add(ban);
+  return g;
+}
+function circuitEvents() {
+  const spans = [[0.11, 0.15], [0.27, 0.34], [0.52, 0.57], [0.63, 0.67]];
+  const curb = canvasTex(64, 16, (c, w, h) => { for (let k = 0; k < 8; k++) { c.fillStyle = k % 2 ? '#ffffff' : '#e23b3b'; c.fillRect(k * 8, 0, 8, h); } }, [6, 1]);
+  const curbM = new THREE.MeshStandardMaterial({ map: curb, roughness: 0.6 }), coneM = mat('#ff7a1a'), white = mat('#ffffff');
+  spans.forEach((sp, i) => {
+    const x = DIST * rand(sp[0], sp[1]), name = pick(CORNER_NAMES);
+    const e = { kind: 'corner', x, name, me: null, op: null, objs: {} };
+    const g = cornerArch(x, '« ' + name, '#e23b3b'); const wx = -0.6 + x * SCALE + 1.0;
+    // red and white curbs along both sides of the turn, and cones on the apex
+    for (const z of [4.05, 0, -4.05]) { const cb = new THREE.Mesh(new THREE.BoxGeometry(12, 0.08, 0.45), curbM); cb.position.set(-4, 0.04, z); cb.receiveShadow = true; g.add(cb); }
+    for (let k = 0; k < 4; k++) for (const z of [3.6, -3.6]) { const cn = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 10), coneM); cn.position.set(-9 + k * 2.6, 0.3, z); g.add(cn); const st = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.1, 10), white); st.position.set(-9 + k * 2.6, 0.35, z); g.add(st); }
+    RACE.scene.add(g); RACE.evObjs.push(g); e.objs.me = g;
+    R.events.push(e);
+    if (wx && i === 1) { // the lap line between the two laps
+      const lx = DIST * LAP_AT, lg = cornerArch(lx, 'LAP 2', '#1f2633');
+      const chk = canvasTex(64, 64, (c, w, h) => { for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) { c.fillStyle = (a + b) % 2 ? '#ffffff' : '#1f2633'; c.fillRect(a * 8, b * 8, 8, 8); } }, [1, 8]);
+      const ln = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.03, 8.6), new THREE.MeshStandardMaterial({ map: chk, roughness: 0.7 })); ln.position.set(0, 0.03, 0); lg.add(ln);
+      RACE.scene.add(lg); RACE.evObjs.push(lg);
+    }
+  });
+  R.lap = 1;
+  $('#rEvt').hidden = true; $('#rJump').hidden = true; R.evOn = null; $('#rGun').hidden = true; R.gunOn = false; R.gunTaps = 0;
+}
+// a corner: drop a gear and scrub speed. Better timing keeps more speed and pulls harder out of the turn.
+function cornerApply(r, grade) {
+  const down = grade !== 'miss';
+  if (down && r.g > 1) { r.g--; r.zone = null; RP.newZone(r); r.aiTarget = null; }
+  r.v *= grade === 'perfect' ? 0.86 : grade === 'good' ? 0.8 : grade === 'early' ? 0.75 : 0.68;
+  r.v = Math.min(r.v, r.gv[r.g - 1] * 0.97);
+  r.rpm = clamp(1000 + 6000 * (r.v / r.gv[r.g - 1]), 1000, 7000);
+  if (grade === 'perfect') r.evB = 1.3; else if (grade === 'good') r.evB = 0.5;
+  else { r.bog = grade === 'miss' ? 0.8 : 0.35; r.bogMul = 0.55; }
+  r.sway = { t0: R ? R.t : 0, k: grade === 'miss' ? 1.6 : grade === 'early' ? 1.2 : 1 };
+}
+const DOWN_TXT = { perfect: ['PERFECT DOWNSHIFT! Fast exit', '#ffd23f'], good: ['Good downshift', '#7ef0cf'], early: ['Downshifted too early! Lost speed', '#ff8a6a'], miss: ['Missed the downshift! Braked hard', '#ff8a6a'] };
 // grade: 'perfect' | 'good' | 'early' | 'miss'
 function evApply(r, grade) {
   const air = (h, dur) => { r.air = { t0: R ? R.t : 0, h, dur }; }; // leaves the lip at ramp height
@@ -9139,12 +9192,12 @@ function evTick() {
   const me = R.me, op = R.op;
   let near = null;
   for (const e of R.events) {
-    const tt = me.v > 1 ? (e.x - me.x) / me.v : 99;
-    if (me.launched && !me.finished && e.me !== 'done' && e.x > me.x && tt < JUMP.show && !near) near = e;
+    const tt = me.v > 1 ? (e.x - me.x) / me.v : 99, W = e.kind === 'corner' ? DOWN : JUMP;
+    if (me.launched && !me.finished && e.me !== 'done' && e.x > me.x && tt < W.show && !near) near = e;
     if (me.launched && e.me !== 'done' && me.x >= e.x) {
       const grade = e.me === 'perfect' || e.me === 'good' ? e.me : e.me === 'early' ? 'early' : 'miss';
-      e.me = 'done'; evApply(me, grade);
-      const [txt, col] = JUMP_TXT[grade]; raceGrade(txt, col);
+      e.me = 'done'; if (e.kind === 'corner') { cornerApply(me, grade); if (grade === 'miss' || grade === 'early') R.cornerMiss = (R.cornerMiss || 0) + 1; if (me.g < me.ng) setRaceBtn('SHIFT', 'shift'); } else evApply(me, grade);
+      const [txt, col] = (e.kind === 'corner' ? DOWN_TXT : JUMP_TXT)[grade]; raceGrade(txt, col);
       if (grade === 'perfect') { AU.tone(1320, 0.1, 'triangle', 0.08); AU.tone(1760, 0.12, 'triangle', 0.07, 0.08); buzz([15, 30, 15]); }
       else if (grade === 'good') AU.tone(1320, 0.1, 'triangle', 0.07);
       else { AU.noise(0.25, 0.25, 300); buzz([60, 30, 60]); }
@@ -9152,18 +9205,19 @@ function evTick() {
     // the rival rolls for it when they get there
     if (!R.live && op.launched && e.op === null && op.x >= e.x) {
       const pg = clamp(((op.ai && op.ai[2]) || 0.5) + ((op.ai && op.ai[3]) || 0.04), 0.35, 0.9), pp = clamp(((op.ai && op.ai[3]) || 0.04) * 2.5, 0.05, 0.5), p = Math.random();
-      const grade = p < pp ? 'perfect' : p < pg ? 'good' : 'miss'; e.op = grade; evApply(op, grade);
+      const grade = p < pp ? 'perfect' : p < pg ? 'good' : 'miss'; e.op = grade; if (e.kind === 'corner') cornerApply(op, grade); else evApply(op, grade);
     }
   }
   if (near !== R.evOn) {
     R.evOn = near; const b = $('#rEvt');
-    if (near) { b.textContent = 'JUMP!'; b.dataset.k = 'ramp'; b.hidden = near.me !== null; $('#rJump').hidden = false; raceMsg('Ramp ahead!', 0.9); AU.tone(990, 0.06, 'square', 0.06); }
+    if (near) { const cn = near.kind === 'corner'; b.textContent = cn ? 'DOWNSHIFT!' : 'JUMP!'; b.dataset.k = near.kind; b.hidden = near.me !== null; $('#rJump').hidden = false; raceMsg(cn ? near.name + ' ahead!' : 'Ramp ahead!', 0.9); AU.tone(cn ? 740 : 990, 0.06, 'square', 0.06); R.jumpBarSet = false; }
     else { b.hidden = true; $('#rJump').hidden = true; }
   }
+  if (R.lap === 1 && me.x >= DIST * LAP_AT) { R.lap = 2; raceGrade('FINAL LAP!', '#ffd23a'); raceMsg('Lap 2 of 2', 1.2); AU.tone(880, 0.08, 'square', 0.06); AU.tone(1175, 0.1, 'square', 0.06, 0.09); }
   if (near) { // the timing bar: the marker slides right as the lip gets close, the green is a good jump, the gold a perfect one
-    const tt = me.v > 1 ? (near.x - me.x) / me.v : JUMP.show, pct = (s) => clamp((1 - s / JUMP.show) * 100, 0, 100);
+    const W = near.kind === 'corner' ? DOWN : JUMP, tt = me.v > 1 ? (near.x - me.x) / me.v : W.show, pct = (s) => clamp((1 - s / W.show) * 100, 0, 100);
     $('#rJm').style.left = pct(tt) + '%';
-    if (!R.jumpBarSet) { R.jumpBarSet = true; $('#rJg').style.left = pct(JUMP.good) + '%'; $('#rJg').style.width = (100 - pct(JUMP.good)) + '%'; $('#rJp').style.left = pct(JUMP.perfect) + '%'; $('#rJp').style.width = (100 - pct(JUMP.perfect)) + '%'; }
+    if (!R.jumpBarSet) { R.jumpBarSet = true; $('#rJg').style.left = pct(W.good) + '%'; $('#rJg').style.width = (100 - pct(W.good)) + '%'; $('#rJp').style.left = pct(W.perfect) + '%'; $('#rJp').style.width = (100 - pct(W.perfect)) + '%'; }
   }
   // slipstream: tuck in right behind the other car for a little extra pull
   if (!R.live) {
@@ -9174,8 +9228,8 @@ function evTick() {
 }
 function evTap() {
   if (!R || !R.evOn || R.evOn.me !== null) return;
-  const me = R.me, e = R.evOn, tt = me.v > 1 ? (e.x - me.x) / me.v : 99;
-  e.me = tt <= JUMP.perfect ? 'perfect' : tt <= JUMP.good ? 'good' : 'early';
+  const me = R.me, e = R.evOn, tt = me.v > 1 ? (e.x - me.x) / me.v : 99, W = e.kind === 'corner' ? DOWN : JUMP;
+  e.me = tt <= W.perfect ? 'perfect' : tt <= W.good ? 'good' : 'early';
   $('#rEvt').hidden = true; AU.click(); buzz(15);
   if (e.me === 'early') raceGrade('Too early!', '#ff8a6a');
 }
@@ -9185,7 +9239,7 @@ function airOf(r, wx) {
   const a = r.air;
   if (a && R) { const k = (R.t - a.t0) / a.dur; if (k >= 1) r.air = null; else return Math.max(0, RAMP_H * (1 - k) + a.h * 4 * k * (1 - k)); }
   if (!R || !R.events) return 0; // rolling up a ramp
-  const fx = wx + 1.0; for (const e of R.events) { const lip = rampLip(e.x); if (fx > lip - 2.8 && fx <= lip) return RAMP_H * (fx - (lip - 2.8)) / 2.8; }
+  const fx = wx + 1.0; for (const e of R.events) { if (e.kind !== 'ramp') continue; const lip = rampLip(e.x); if (fx > lip - 2.8 && fx <= lip) return RAMP_H * (fx - (lip - 2.8)) / 2.8; }
   return 0;
 }
 const RAMP_H = 0.55;
@@ -9261,7 +9315,7 @@ function updateRace(dt) {
   const coast = (r) => { if (!r.finished || r.jumped) return; if (r.cx == null) { r.cx = Math.max(r.x, DIST); r.cv = r.trap || r.v; r.ft = R.t; } r.cv = Math.max(0, r.cv - (R.t - r.ft > 0.6 ? 16 : 3) * dt); r.cx = Math.min(r.cx + r.cv * dt, DIST + 130); };
   coast(me); if (!R.live) coast(op);
   const posX = (r) => (r.cx != null && !(R.live && r === op) ? r.cx : r.x), velOf = (r) => (r.cx != null && !(R.live && r === op) ? r.cv : r.v);
-  const placeCar = (c, r, z) => { const wx = -0.6 + posX(r) * SCALE, y = airOf(r, wx); c.root.position.set(wx, y, z); c.spin += velOf(r) * SCALE * dt / 0.3; const squat = r.launched && r.t < 0.6 ? 0.06 : 0, pitch = r.air ? 0.22 * (1 - 2 * clamp((R.t - r.air.t0) / r.air.dur, 0, 1)) * Math.min(1, r.air.h) : 0; c.holder.rotation.z = lerp(c.holder.rotation.z, squat + pitch, r.air ? 0.35 : 0.2); };
+  const placeCar = (c, r, z) => { const wx = -0.6 + posX(r) * SCALE, y = airOf(r, wx); c.root.position.set(wx, y, z); c.spin += velOf(r) * SCALE * dt / 0.3; const squat = r.launched && r.t < 0.6 ? 0.06 : 0, pitch = r.air ? 0.22 * (1 - 2 * clamp((R.t - r.air.t0) / r.air.dur, 0, 1)) * Math.min(1, r.air.h) : 0; c.holder.rotation.z = lerp(c.holder.rotation.z, squat + pitch, r.air ? 0.35 : 0.2); let yaw = 0; if (r.sway) { const k = (R.t - r.sway.t0) / 0.9; if (k >= 1) r.sway = null; else yaw = 0.32 * r.sway.k * Math.sin(k * Math.PI * 2) * (1 - k); } c.root.rotation.y = Math.PI / 2 + yaw; };
   placeCar(RACE.myCar, me, 2.2); placeCar(RACE.opCar, op, -2.2);
   const puff = (r, z) => { const p = RACE.smoke[RACE.smokeI++ % RACE.smoke.length]; p.life = 1; p.sp.visible = true; p.sp.position.set(-0.6 + r.x * SCALE - 1.1, 0.3, z + rand(-0.5, 0.5)); p.sp.scale.setScalar(0.6); };
   [[me, 2.2], [op, -2.2]].forEach(([r, z]) => { if (r.launched && r.t < 1.1 - r.tires * 0.15 && Math.random() < 0.8) puff(r, z); });
@@ -9343,7 +9397,8 @@ function finishRace(reason) {
   if (R.drv && R.drv !== 'you' && reason !== 'jump') { wCarAdd(R.drv, 'r'); if (win) { wCarAdd(R.drv, 'rw'); wCarAdd(R.drv, 'm', purse); } }
   // best time on the 1 km track, from any clean finish (the old quarter-mile and half-mile bests stay in the save but are no longer shown)
   const prevBest = S.stats.long; R.newBest = false;
-  if (reason !== 'jump' && me.finished && me.et > 5 && me.et < 90 && (!prevBest || me.et < prevBest)) { S.stats.long = me.et; R.newBest = !!prevBest; }
+  if (reason !== 'jump' && me.finished && !t.circuit && me.et > 5 && me.et < 90 && (!prevBest || me.et < prevBest)) { S.stats.long = me.et; R.newBest = !!prevBest; }
+  if (reason !== 'jump' && me.finished && t.circuit && me.et > 5 && me.et < 120 && (!S.stats.circ || me.et < S.stats.circ)) S.stats.circ = me.et;
   let frostGem = 0; if (win && t.id === 'frost' && !R.cash && S.frostDay !== todayStr()) { S.frostDay = todayStr(); frostGem = 1; } // holiday race: one gem a day
   R.reward = R.cash ? { purse, xp: win ? Math.round(t.xp * 0.25) : 0, gems: 0 } : { purse, xp: win ? t.xp : Math.round(t.xp * 0.25), gems: win ? t.gems + frostGem : 0 };
   R.reward.bet = R.wager ? (win ? R.wager : -R.wager) : 0;
@@ -9361,7 +9416,7 @@ function finishRace(reason) {
       const blWin = win && R.bl && reason !== 'jump';
       if (blWin) { S.bl.beaten[R.bl.rank] = true; S.bl.wins[R.bl.rank] = (S.bl.wins[R.bl.rank] || 0) + 1; saveSoon(); }
       modal(`<h3>${reason === 'jump' ? 'Jump start!' : win ? 'Victory!' : 'Beaten'}</h3>
-      <p>${reason === 'jump' ? 'You left before the green. Wait for it next time.' : R.bl ? `<span class="tline">“${esc(blTalkLine(R.bl, win ? 'lose' : 'gloat'))}” <small>${esc(R.bl.name)}</small></span>` : win ? `${esc(R.oppName)} is buying the sodas.` : (gap < 0.6 ? `${esc(R.oppName)} edged you out by ${gap.toFixed(2)}s. Tighter shifts!` : `${esc(R.oppName)} won by ${gap.toFixed(1)}s. An engine or gearbox upgrade will help.`)}</p>
+      <p>${reason === 'jump' ? 'You left before the green. Wait for it next time.' : R.bl ? `<span class="tline">“${esc(blTalkLine(R.bl, win ? 'lose' : 'gloat'))}” <small>${esc(R.bl.name)}</small></span>` : win ? `${esc(R.oppName)} is buying the sodas.` : (gap < 0.6 ? `${esc(R.oppName)} edged you out by ${gap.toFixed(2)}s. Tighter shifts!` : `${esc(R.oppName)} won by ${gap.toFixed(1)}s. ${t.circuit && R.cornerMiss ? 'Tap DOWNSHIFT right as you reach each corner.' : 'An engine or gearbox upgrade will help.'}`)}</p>
       ${reason === 'jump' ? '' : `<div class="res"><span>Your time</span><span>${me.et.toFixed(3)}s</span><span>Rival time</span><span>${opEt && opEt < 90 ? opEt.toFixed(3) + 's' : '—'}</span><span>Reaction</span><span>${me.react.toFixed(3)}s</span><span>Elite shifts</span><span>${perfect} / ${me.shifts.length}</span>${S.stats.half ? `<span>Best time</span><span>${S.stats.half.toFixed(3)}s${R.newBest ? ' <b class="newbest">New best!</b>' : ''}</span>` : ''}</div>${me.shifts.length ? `<div class="shiftrow">${me.shifts.map((g, i) => `<span class="sg ${g.toLowerCase()}" title="Gear ${i + 2}: ${g}">${i + 2}</span>`).join('')}</div>` : ''}`}
       ${win ? `<div class="big">+$${fmt(purse)}</div>` : ''}${R.wager ? `<p class="note"><b>Bet ${win ? 'won' : 'lost'}: ${win ? '+' : '-'}$${fmt(R.wager)}</b></p>` : ''}
       <div class="acts">${blWin ? `<button class="btn gold" data-act="blCards">Flip a card</button>` : `<button class="btn ghost" data-act="raceLeave">Back to garage</button>${R.live || t.id === 'ghost' || !R.bl ? '' : `<button class="btn red" data-act="raceAgain">Rematch (fuel ${fuelNow().n})</button>`}`}</div>`);
@@ -10965,6 +11020,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261218l', name: 'Circuit Update', d: 'Dec 13', items: ['Circuit races: two laps with corners. Tap DOWNSHIFT right at the corner to keep your speed, then shift back up.', 'Three new circuit races in Daily and Cash runs: Lugnut Loop (level 4), Harbor Hairpins (level 12) and Grand Prix Night (level 20).', 'Cars lean through the turns, and your best circuit time is kept on its own.'] },
   { v: '20261218k', name: 'Garage Decor Update', d: 'Dec 13', items: ['The Neon tab in My Cars is now Decor, and it has floors and walls for your garage too.', 'Try a checkered floor, epoxy, diamond plate, brick, mint, subway tile or charcoal stripes in your garage before you buy.', 'Any floor or wall you already bought for the shop is free in your garage.'] },
   { v: '20261218j', name: 'Christmas Update', d: 'Dec 12', items: ['The park has a big Christmas tree with twinkling lights, a gold star and presents, and two snowmen stand guard.', 'Wreaths hang over every workbench in the shop.', 'My Cars has its own little tree and a wreath on the wall.'] },
   { v: '20261218i', name: 'Garage Neon Update', d: 'Dec 12', items: ['My Cars has a new Neon tab with light strips in 8 colors, rainbow included, and 9 neon signs.', 'Tap one to see it glowing on your garage wall first, then buy it only if you like it.', 'Signs go in a left and a right spot. Anything you bought goes up or comes down for free.'] },

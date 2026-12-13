@@ -1294,3 +1294,5 @@ body.visiting #inboxBtn{top:calc(var(--st) + 168px)}
 .neonRow .mid small{display:block}
 .neonSlots{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
 .neonSw.sq{border-radius:7px}
+#rEvt[data-k="corner"]{background:#e23b3b;color:#fff;padding:16px 28px;font-size:26px}
+.rcCirc{color:#e23b3b;font-weight:700}
