@@ -11,8 +11,8 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218m';
-import * as RP from './race.js?v=20261218m';
+} from './data.js?v=20261218n';
+import * as RP from './race.js?v=20261218n';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -105,7 +105,7 @@ function finishStaff(w) { const [pk, v] = w.loaf ? ['none', 0] : perkFor(w); w.p
 function cleanStaff(x) {
   if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !STAFF_TYPES[x.type]) return null;
   const st = {}; for (const k of STAT_KEYS) st[k] = clamp(Math.round(Number(x.st && x.st[k]) || 0), 0, 100);
-  const w = { id: x.id.slice(0, 24), name: String(x.name || 'Worker').slice(0, 40), type: x.type, st, fact: String(x.fact || '').slice(0, 140), leg: !!x.leg, free: !!x.free, wageK: clamp(Number(x.wageK) || 1, 1, 3), color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : '#2d6cdf', model: x.model, hatC: /^#[0-9a-f]{6}$/i.test(x.hatC) ? x.hatC : undefined, raceCd: Number(x.raceCd) || 0, loaf: !!x.loaf, hersho: !!(x.hersho || x.loaf), buffed: !!x.buffed, r: Number.isFinite(x.r) ? x.r : 0.5, since: Number(x.since) || 0, car: cleanCareer(x.car) };
+  const w = { id: x.id.slice(0, 24), name: String(x.name || 'Worker').slice(0, 40), type: x.type, st, fact: String(x.fact || '').slice(0, 140), leg: !!x.leg, free: !!x.free, wageK: clamp(Number(x.wageK) || 1, 1, 3), color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : '#2d6cdf', model: x.model, hatC: /^#[0-9a-f]{6}$/i.test(x.hatC) ? x.hatC : undefined, raceCd: Number(x.raceCd) || 0, hosp: Number(x.hosp) || 0, loaf: !!x.loaf, hersho: !!(x.hersho || x.loaf), buffed: !!x.buffed, r: Number.isFinite(x.r) ? x.r : 0.5, since: Number(x.since) || 0, car: cleanCareer(x.car) };
   if (Number.isFinite(x.ht) && Number.isFinite(x.wt)) { w.ht = clamp(Math.round(x.ht), BODY_H[0], BODY_H[1]); w.wt = clamp(Math.round(x.wt), BODY_W[0], BODY_W[1]); }
   if (Number.isFinite(x.leaves)) { w.leaves = x.leaves; w.arrived = Number(x.arrived) || 0; }
   return finishStaff(w);
@@ -1513,11 +1513,16 @@ function squat(d) { const c = clamp((2 * LEG - d) / (2 * LEG), 0.2, 1), a = Math
 function toonPose(ch, t) {
   const P = { hy: 0, hx: 0, hz: 0, hyaw: 0, tx: 0.03, tyaw: 0, tz: 0, nx: 0, ny: 0, lsx: 0.06, lsz: 0.09, le: -0.18, rsx: 0.06, rsz: -0.09, re: -0.18, ltx: 0, ltz: 0.02, lk: 0.04, rtx: 0, rtz: -0.02, rk: 0.04, sm: 0 };
   const cur = ch.cur, k = cur === 'interact-right' ? poseKind(ch) : null, sw = ch.work.swing || 0, pump = ch.work.pump || 0;
+  if (ch.robUp && cur !== 'walk') { // a robbery: both hands up, mouth open
+    P.lsx = P.rsx = -2.85 + Math.sin(t * 9) * 0.05; P.lsz = 0.3; P.rsz = -0.3; P.le = P.re = -0.45; P.nx = -0.12; P.sm = 1; P.tx = -0.04; P.hy = Math.abs(Math.sin(t * 8)) * 0.012;
+    return P;
+  }
   if (cur === 'walk') {
     const p = ch.ph, s = Math.sin(p), c = Math.cos(p);
     P.ltx = -0.48 * s; P.rtx = 0.48 * s; P.lk = 0.1 + 0.85 * Math.max(0, c) ** 2; P.rk = 0.1 + 0.85 * Math.max(0, -c) ** 2;
     P.hy = 0.018 * Math.cos(2 * p) - 0.012; P.hyaw = -0.09 * s; P.tyaw = 0.14 * s; P.tx = 0.07; P.hz = 0.03 * s;
     P.lsx = 0.42 * s; P.rsx = -0.42 * s; P.le = -0.28 - 0.18 * Math.max(0, -s); P.re = -0.28 - 0.18 * Math.max(0, s); P.lsz = 0.08; P.rsz = -0.08; P.nx = -0.03;
+    if (ch.robUp) { P.lsx = P.rsx = -2.85; P.lsz = 0.3; P.rsz = -0.3; P.le = P.re = -0.45; P.sm = 1; } // hands up while walking too
   } else if (cur === 'sit') {
     P.hy = -0.38; P.ltx = P.rtx = -1.5; P.lk = P.rk = 1.5; P.tx = -0.06; P.lsx = P.rsx = -0.55; P.le = P.re = -0.75; P.ltz = 0.08; P.rtz = -0.08;
   } else if (cur === 'emote-yes') {
@@ -3150,6 +3155,7 @@ function jobXp(job, crewId) { return Math.round(job.x * (1 + crewBonus('xp', [cr
 function onTimeWindow(t) { return clamp(t * 0.1, 20, 360) * (perk(1) ? 2 : 1); }
 function crewBusy(id) {
   if (isLoaf(id)) return 'loaf';
+  { const d = S.staff && S.staff[id]; if (d && d.hosp > now()) return 'hosp'; }
   if (S.bays.some((b) => b.job && (b.job.crew === id || (b.job.helpers || []).includes(id)))) return 'bay';
   if (S.trips.some((t) => t.crew.includes(id))) return 'trip';
   if (S.twirl === id) return 'twirl';
@@ -3208,6 +3214,7 @@ function crewActivity(id) {
   if (S.cs && S.cs.crew === id) return [S.cs.job && now() < S.cs.job.end ? 'Custom shop: building' : 'Custom shop', '#7c3aed'];
   if (pbOf(id) >= 0) { const b = S.cs.pb[pbOf(id)]; return [b.job && now() < b.job.end ? `Paint booth ${pbOf(id) + 1}: painting` : `Paint booth ${pbOf(id) + 1}`, '#7c3aed']; }
   if (bsOf(id)) return [S.build.job && now() < S.build.job.end ? 'Build shop: building' : 'Build shop', '#2d6cdf'];
+  if (d.hosp > now()) return [`In the hospital, back in ${fmtT((d.hosp - now()) / 1000)}`, '#e0473a'];
   if (d.raceCd > now()) return ['Resting after a race', '#8b5cf6'];
   if (d.type === 'desk') return ['At the front desk', '#16a383'];
   return ['Nothing', '#9aa3b2'];
@@ -3500,7 +3507,7 @@ function collectJob(i) {
 /* ---- every bay has its own worker. Bay 1 is the best bay and takes the first customer; later cars go to bays 2, 3... */
 const workerScore = (id) => { const d = crewDef(id); if (!d || !d.st) return 0; return d.st.wrench + d.st.style * 0.7 + d.st.speed * 0.6 + (d.leg ? 25 : 0); };
 const isLoaf = (id) => { const d = S && S.staff && S.staff[id]; return !!(d && d.loaf); };
-const bayCrewPool = () => S.crew.filter((id) => { const d = crewDef(id); return d && d.type !== 'desk' && !d.loaf && id !== S.twirl && !(S.cs && S.cs.crew === id) && pbOf(id) < 0 && !bsOf(id); });
+const bayCrewPool = () => S.crew.filter((id) => { const d = crewDef(id); return d && d.type !== 'desk' && !d.loaf && !(d.hosp > now()) && id !== S.twirl && !(S.cs && S.cs.crew === id) && pbOf(id) < 0 && !bsOf(id); });
 const bayOf = (id) => (S && S.bays ? S.bays.findIndex((b) => b.crew === id) : -1);
 function autoAssign(force) {
   if (!S.autoSort && !force) return false;
@@ -6013,7 +6020,7 @@ function upgView() {
       const end = own ? '<span class="tag x">Owned</span>' : next ? (lock ? `<span class="tag t">Lv ${t.l}</span>` : `<button class="btn sm" data-act="buyUpg" data-a="${br.id}"><span class="tag c">${fmt(t.c)}</span></button>`) : `<span class="tag t">${lock ? `Lv ${t.l}` : fmt(t.c)}</span>`;
       return `<div class="node ${own ? 'own' : next ? 'next' : 'later'}"><i class="pip"></i><span class="mid"><b>${esc(t.name)}</b><small>${esc(desc)}</small></span><span class="end">${end}</span></div>`;
     }).join('')}</div>`;
-  }).join('')}${wzTree()}${garageTree()}${comfortTree()}<div class="sec">Get more customers</div>${adsView()}`;
+  }).join('')}${wzTree()}${garageTree()}${comfortTree()}${secTree()}<div class="sec">Get more customers</div>${adsView()}`;
 }
 // customer comfort: the old waiting-area steps, bought here one at a time. Each step means bigger tips on crew jobs.
 function comfortTree() {
@@ -8603,7 +8610,7 @@ $('#goalBtn').onclick = () => { AU.init(); AU.click(); openGoals(); };
 $('#menuBtn').onclick = () => {
   AU.init(); AU.click();
   modal(`<h3>Lugnut Lane</h3><p>Level ${S.level} · ${S.stats.jobs} jobs done · $${fmt(S.stats.earned)} earned${S.minis ? ` · ${S.minis} mini car${S.minis === 1 ? '' : 's'} found` : ''}</p>
-  <div class="acts menuSw"><button class="btn ghost sm" data-act="toggleMute">Sound ${S.muted ? 'off' : 'on'}</button><button class="btn ghost sm" data-act="toggleVoice">Voices ${S.voice === false ? 'off' : 'on'}</button><button class="btn ghost sm" data-act="gfx">${GFX.level === 'low' ? 'Detail low' : 'Detail high'}</button></div>
+  <div class="acts menuSw"><button class="btn ghost sm" data-act="toggleMute">Sound ${S.muted ? 'off' : 'on'}</button><button class="btn ghost sm" data-act="toggleVoice">Voices ${S.voice === false ? 'off' : 'on'}</button><button class="btn ghost sm" data-act="gfx">${GFX.level === 'low' ? 'Detail low' : 'Detail high'}</button><button class="btn ghost sm" data-act="robTog">Robberies ${robState().on ? 'on' : 'off'}</button></div>
   <label class="musicSl">🎵 Shop music<input type="range" min="0" max="100" step="5" value="${Math.round(MUSIC.level() * 100)}" data-music><small>${MUSIC.level() ? Math.round(MUSIC.level() * 100) + '%' : 'Off'}</small></label>
   <label class="musicSl">🔊 Sound effects<input type="range" min="0" max="100" step="5" value="${Math.round((Number.isFinite(S.sfx) ? S.sfx : 1) * 100)}" data-sfx><small>${S.sfx === 0 ? 'Off' : Math.round((Number.isFinite(S.sfx) ? S.sfx : 1) * 100) + '%'}</small></label>
   <div class="acts" style="flex-direction:column"><button class="btn ghost wide" data-act="howTo">How to play</button><button class="btn ghost wide" data-act="wnAll">Update history</button>${window.LUGNUT_NET ? `<button class="btn ghost wide" data-act="myName">My name for friends</button>` : ''}<button class="btn red wide" data-act="resetAsk">Start over</button><button class="btn wide" data-act="closeModal">Done</button></div>`);
@@ -9033,7 +9040,7 @@ async function startRace0(tier, opts = {}) {
   if (!RACE.scene) buildRaceScene();
   const me = S.cars.find((c) => c.uid === S.activeCar); const md = carDef(me.id); const ms = carStats(me);
   const rtype = typeOfTier(tier), myFit = carFit(me, rtype);
-  let drv = S.driver; if (drv !== 'you' && (!crewDef(drv) || crewDef(drv).raceCd > now() || crewBusy(drv) === 'trip')) { if (drv !== 'you') toast(`${crewDef(drv) ? crewDef(drv).name.split(' ')[0] + ' is resting' : 'No driver'}, so you're driving.`); drv = 'you'; }
+  let drv = S.driver; if (drv !== 'you' && (!crewDef(drv) || crewDef(drv).raceCd > now() || crewBusy(drv) === 'trip' || crewBusy(drv) === 'hosp')) { if (drv !== 'you') toast(`${crewDef(drv) ? crewDef(drv).name.split(' ')[0] + ' is resting' : 'No driver'}, so you're driving.`); drv = 'you'; }
   const dMult = driverMult(drv); if (drv !== 'you') takeCrew(drv); if (drv !== 'you') { S.staff[drv].raceCd = now() + RACE_REST; saveSoon(); }
   // opponent
   // rivals are matched near your car's PI, inside the tier's band
@@ -10751,6 +10758,218 @@ function santaStart() {
   SANTA.dropX = clamp(camState.target.x + (Math.random() * 6 - 3), -12, 13);
   toast('Ho ho ho! Santa is flying over your shop.', 'good'); santaJingle();
 }
+/* ------------------------------------------------------------------ robberies: cartoon robbers hit the shop now and then (off unless you turn them on in the menu)
+   Jordan's design (Dec 10): workers put their hands up, you lose some cash, now and then a worker gets hurt and goes to the hospital for a while
+   or is gone for good, an ambulance comes, and security guards stop robberies for a bounty. Everything here changes only your own save. */
+const GUARD_TIERS = [
+  { name: 'Night watchman', l: 3, c: 6000, stop: 0.6, desc: 'Stops 6 in 10 robberies. Each one he stops pays a bounty.' },
+  { name: 'Two guards', l: 8, c: 25000, stop: 0.85, desc: 'Stops most robberies. Each one stopped pays a bounty.' },
+  { name: 'Full security team', l: 15, c: 80000, stop: 1, desc: 'Stops every robbery. Each one stopped pays a bounty.' },
+];
+const ROB_HOSP = 20 * 60 * 1000; // a hurt worker is out this long
+const ROB = { ev: null, guards: [], gKey: '', t: 0, hospT: 0 };
+function robState() {
+  if (!S.rob || typeof S.rob !== 'object') S.rob = {};
+  const r = S.rob; r.on = !!r.on; r.next = Number(r.next) || 0; r.g = clamp(Math.floor(Number(r.g) || 0), 0, GUARD_TIERS.length);
+  for (const k of ['n', 'stopped', 'lost', 'bounty']) r[k] = Math.max(0, Math.floor(Number(r[k]) || 0));
+  return r;
+}
+const robBounty = () => 500 + S.level * 60;
+const robLoss = () => (S.coins < 200 ? 0 : Math.min(Math.round(S.coins * rand(0.05, 0.1)), 2000 + S.level * 400));
+ACTS.robTog = () => {
+  const r = robState(); r.on = !r.on; if (r.on && r.next < now() + 5 * 60e3) r.next = now() + rand(8, 15) * 60e3;
+  AU.click(); saveSoon(); toast(r.on ? 'Robberies are on. Guards in Store › Upgrades stop them for a bounty.' : 'Robberies are off.', r.on ? 'bad' : 'good'); $('#menuBtn').click();
+};
+function secTree() {
+  const r = robState(), n = r.g;
+  return `<div class="tree"><div class="treeHead"><span class="ic">${ICON.star}</span><span class="mid"><b>Security</b><small>${r.on ? `Bounty $${fmt(robBounty())} for each robbery stopped${r.stopped ? ` · ${r.stopped} stopped so far` : ''}` : 'Robberies are off. Turn them on in the menu.'}</small></span><span class="tag x">${n}/${GUARD_TIERS.length}</span></div>${GUARD_TIERS.map((t, k) => {
+    if (k < n || k > n + 1) return '';
+    const next = k === n, lock = t.l > S.level;
+    const end = next ? (lock ? `<span class="tag t">Lv ${t.l}</span>` : `<button class="btn sm" data-act="buyGuard" data-a="${k}"><span class="tag c">${fmt(t.c)}</span></button>`) : `<span class="tag t">${lock ? `Lv ${t.l}` : fmt(t.c)}</span>`;
+    return `<div class="node ${next ? 'next' : 'later'}"><i class="pip"></i><span class="mid"><b>${esc(t.name)}</b><small>${esc(t.desc)}</small></span><span class="end">${end}</span></div>`;
+  }).join('')}</div>`;
+}
+ACTS.buyGuard = (k) => {
+  const r = robState(); k = +k; const t = GUARD_TIERS[k]; if (!t || k !== r.g) return;
+  if (t.l > S.level) { toast(`Unlocks at level ${t.l}`, 'bad'); AU.error(); return; }
+  if (!spend(t.c)) return;
+  r.g = k + 1; AU.buy(); toast(`${t.name} hired! They stand by the front door.`, 'good'); robGuards(); renderSheet(); saveSoon();
+};
+// the robbers, the guards and the ambulance crew are the same cartoon people as the workers, dressed for the part
+function robberChar() {
+  const ch = makeChar(pick(['character-male-a', 'character-male-c', 'character-male-e', 'character-female-b']), 2.25, '#2a2f3a', { hat: 'beanie', c: '#1f2633' });
+  const ink = new THREE.MeshStandardMaterial({ color: '#111318', roughness: 0.5 }), white = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 });
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.158, 0.158, 0.075, 22, 1, true), ink); band.position.y = 0.135; band.scale.set(1, 1, 1.02); ch.head.add(band);
+  for (const x of [-0.052, 0.052]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8), white); e.position.set(x, 0.137, 0.158); e.scale.set(1, 1.2, 0.5); ch.head.add(e); const p = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), ink); p.position.set(x, 0.137, 0.17); ch.head.add(p); }
+  for (let k = 0; k < 3; k++) { const s = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.018, 6, 22), white); s.rotation.x = Math.PI / 2; s.position.y = 0.08 + k * 0.09; s.scale.set(1.15, 0.85, 1); ch.torso.add(s); } // the striped shirt
+  if (ch.tool) ch.tool.visible = false;
+  const sack = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10), new THREE.MeshStandardMaterial({ color: '#c8a46a', roughness: 0.9 })); sack.position.set(0, -0.12, 0.02); sack.scale.set(1, 1.15, 1); sack.visible = false; ch.hand.add(sack); ch.sack = sack;
+  ch.noTool = true; return ch;
+}
+function guardChar(i) {
+  const ch = makeChar(['character-male-b', 'character-female-c', 'character-male-d'][i % 3], 2.3, '#2f4f8f', { hat: 'cap', c: '#1b2a4d' });
+  const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.012, 6), new THREE.MeshStandardMaterial({ color: '#ffd23f', metalness: 0.5, roughness: 0.3 }));
+  badge.rotation.x = Math.PI / 2; badge.position.set(-0.07, 0.3, 0.14); ch.torso.add(badge);
+  if (ch.tool) ch.tool.visible = false; ch.noTool = true; return ch;
+}
+const guardSpot = (i) => new THREE.Vector3(DOOR_X + 1.3 + i * 0.9, 0, SHOP_Z1 + 1.1);
+function robGuards() {
+  const n = robState().g, key = String(n);
+  if (!GFX.booted || key === ROB.gKey) return; ROB.gKey = key;
+  while (ROB.guards.length > n) freeChar(ROB.guards.pop());
+  while (ROB.guards.length < n) { const ch = guardChar(ROB.guards.length); ch.obj.position.copy(guardSpot(ROB.guards.length)); ch.obj.rotation.y = 0.2; world.add(ch.obj); ROB.guards.push(ch); }
+}
+function robReady() {
+  return GFX.booted && S.crew.length && S.level >= 2 && camState.scene === 'shop' && !RACE.active && !MG.active && !NET.visit && !PV && $('#modal').hidden && $('#sheet').hidden && !document.hidden && !document.body.classList.contains('previewing');
+}
+function robVan(paint, extra) {
+  const car = makeCar('van', { paint, rims: 'black', ride: 'stock' }); world.add(car.root);
+  if (extra) extra(car); return car;
+}
+function robAmbulance(car) {
+  const red = new THREE.MeshStandardMaterial({ color: '#e23b3b', roughness: 0.5, emissive: '#e23b3b', emissiveIntensity: 0.2 });
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.16, 0.3), red); bar.position.set(0, 2.05, 0.3); car.root.add(bar); car.bar = bar;
+  for (const s of [-1, 1]) {
+    const a = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.5, 0.14), red), b = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.14, 0.5), red);
+    a.position.set(s * 0.95, 1.25, -0.4); b.position.set(s * 0.95, 1.25, -0.4); car.root.add(a, b);
+  }
+}
+const ROAD = (x) => new THREE.Vector3(x, 0, 8.75);
+// start a robbery now (force skips the checks, for testing)
+async function robStart(force, o = {}) {
+  if (ROB.ev) return false;
+  const r = robState(); if (!force && (!r.on || !robReady())) return false;
+  ROB.ev = { phase: 'drive', t: 0 }; r.next = now() + rand(40, 80) * 60e3; saveSoon();
+  await need(['car:van']);
+  const stop = 'stop' in o ? !!o.stop && r.g > 0 : r.g > 0 && Math.random() < GUARD_TIERS[r.g - 1].stop;
+  const pool = S.crew.filter((id) => !busyFor(id) && crewChars[id] && crewChars[id].obj.visible && !(crewDef(id).hosp > now()));
+  const hurt = !stop && pool.length && S.crew.length >= 2 && ('hurt' in o ? o.hurt : Math.random() < 0.15) ? pick(pool) : null;
+  const gone = !!hurt && S.crew.length >= 3 && !crewDef(hurt).leg && !crewDef(hurt).hersho && ('gone' in o ? o.gone : Math.random() < 0.2);
+  const ev = ROB.ev = { phase: 'drive', t: 0, stop, hurt, gone, loss: stop ? 0 : robLoss(), robbers: [], van: null };
+  AU.tone(660, 0.18, 'square', 0.06); AU.tone(520, 0.18, 'square', 0.06, 0.2); AU.tone(660, 0.18, 'square', 0.06, 0.4);
+  toast('Robbers are pulling up to the shop!', 'bad');
+  const park = new THREE.Vector3(DOOR_X - 2.2, 0, 7.5);
+  ev.van = robVan('#1f2633');
+  if (camState.scene === 'shop') camFocus(new THREE.Vector3(DOOR_X - 1.2, 0, 5.2), innerWidth / innerHeight < 0.8 ? 1.45 : 1.3);
+  driveAlong(ev.van.root, [ROAD(-42), ROAD(DOOR_X - 8), new THREE.Vector3(DOOR_X - 4.5, 0, 8.2), park], { speed: 14, car: ev.van, face: true, onDone: () => robInside(ev) });
+  return true;
+}
+function robInside(ev) {
+  if (ROB.ev !== ev) return;
+  ev.phase = 'walk';
+  const n = 2;
+  for (let i = 0; i < n; i++) {
+    const ch = robberChar(); ch.obj.position.set(DOOR_X - 2.2 + i * 0.7, 0, 6.6); world.add(ch.obj); ev.robbers.push(ch);
+    const spot = new THREE.Vector3(DOOR_X - 1.2 - i * 1.3, 0, 2.6 - i * 0.4);
+    walkTo(ch, new THREE.Vector3(DOOR_X + (i ? 0.4 : -0.4), 0, SHOP_Z1 + 0.6), () => walkTo(ch, spot, () => { ch.at = true; turnTo(ch, Math.PI * 0.85); if (ev.robbers.every((c) => c.at)) robHold(ev); }));
+    for (const m of movers) if (m.obj === ch.obj) m.speed = 3.4;
+  }
+}
+// everyone in the shop puts their hands up
+function robHands(on) { for (const id in crewChars) { const ch = crewChars[id]; if (ch && ch.toon) ch.robUp = on; } appCharsEach((ch) => { if (ch.toon) ch.robUp = on; }); }
+function appCharsEach(f) { try { for (const k in appChars) f(appChars[k]); } catch (e) { /* none */ } }
+function robHold(ev) {
+  if (ROB.ev !== ev || ev.phase !== 'walk') return;
+  ev.phase = 'hold'; ev.t = 0; robHands(true);
+  const lead = ev.robbers[0]; floatText(lead.obj.position.clone().setY(2.6), 'Hands up!', '#ffd23a'); AU.oof && AU.oof();
+  if (ev.stop) setTimeout(() => robStopped(ev), 1600);
+  else setTimeout(() => robGrab(ev), 1800);
+}
+function robGrab(ev) {
+  if (ROB.ev !== ev) return;
+  ev.robbers.forEach((c) => { if (c.sack) c.sack.visible = true; });
+  if (ev.loss > 0) { S.coins -= ev.loss; bumpHud(); floatText(ev.robbers[0].obj.position.clone().setY(2.4), `-$${fmt(ev.loss)}`, '#ff6a5a'); AU.error(); }
+  else floatText(ev.robbers[0].obj.position.clone().setY(2.4), 'Only pocket lint?!', '#fff');
+  const r = robState(); r.n++; r.lost += ev.loss; saveSoon();
+  if (ev.hurt) setTimeout(() => robShot(ev), 1100); else setTimeout(() => robLeave(ev), 1300);
+}
+function robShot(ev) {
+  if (ROB.ev !== ev) return;
+  const ch = crewChars[ev.hurt]; const at = ch ? ch.obj.position.clone() : ev.robbers[0].obj.position.clone();
+  floatText(at.clone().setY(2.9), 'BANG!', '#ffd23a'); AU.noise(0.35, 0.5, 900); buzz([80, 40, 80]);
+  if (ch) { ch.robUp = false; ch.robDown = true; ch.downK = ch.downK || 0.001; }
+  setTimeout(() => robLeave(ev), 900);
+}
+function robLeave(ev) {
+  if (ROB.ev !== ev) return;
+  ev.phase = 'leave';
+  let back = 0;
+  ev.robbers.forEach((ch, i) => {
+    ch.at = false;
+    walkTo(ch, new THREE.Vector3(DOOR_X + (i ? 0.4 : -0.4), 0, SHOP_Z1 + 0.6), () => walkTo(ch, new THREE.Vector3(DOOR_X - 2.2 + i * 0.6, 0, 6.6), () => { ch.obj.visible = false; if (++back === ev.robbers.length) robDriveOff(ev); }));
+    for (const m of movers) if (m.obj === ch.obj) m.speed = 4.6;
+  });
+  if (!ev.hurt) setTimeout(() => robHands(false), 1200);
+}
+function robDriveOff(ev) {
+  if (ROB.ev !== ev) return;
+  driveAlong(ev.van.root, [ev.van.root.position.clone(), new THREE.Vector3(DOOR_X + 1, 0, 8.3), ROAD(DOOR_X + 8), ROAD(50)], { speed: 16, car: ev.van, onDone: () => { disposeCar(ev.van); ev.van = null; } });
+  ev.robbers.forEach(freeChar); ev.robbers = [];
+  if (ev.hurt) robAmbulanceIn(ev); else robDone(ev);
+}
+function robStopped(ev) {
+  if (ROB.ev !== ev) return;
+  ev.phase = 'stopped';
+  floatText(ev.robbers[0].obj.position.clone().setY(2.6), 'STOP! Security!', '#5fd4ff'); AU.tone(880, 0.1, 'square', 0.07); AU.tone(1320, 0.12, 'square', 0.07, 0.1);
+  ROB.guards.forEach((g, i) => { walkTo(g, new THREE.Vector3(DOOR_X - 0.6 + i * 0.8, 0, 3.4), () => turnTo(g, Math.PI)); for (const m of movers) if (m.obj === g.obj) m.speed = 4.2; });
+  ev.robbers.forEach((c) => { c.robUp = true; });
+  setTimeout(() => {
+    if (ROB.ev !== ev) return; robHands(false);
+    const b = robBounty(); addCoins(b, { x: innerWidth / 2, y: innerHeight * 0.4 }); AU.bigCoin && AU.bigCoin();
+    const r = robState(); r.n++; r.stopped++; r.bounty += b; ev.bounty = b; saveSoon();
+    ev.robbers.forEach((c) => { c.robUp = false; }); robLeave(ev);
+    setTimeout(() => { ROB.guards.forEach((g, i) => walkTo(g, guardSpot(i), () => { g.obj.rotation.y = 0.2; })); }, 1500);
+  }, 1900);
+}
+function robAmbulanceIn(ev) {
+  const ch = crewChars[ev.hurt];
+  const amb = robVan('#ffffff', robAmbulance); ev.amb = amb; AU.tone(960, 0.25, 'sine', 0.05); AU.tone(760, 0.25, 'sine', 0.05, 0.3); AU.tone(960, 0.25, 'sine', 0.05, 0.6);
+  const park = new THREE.Vector3(DOOR_X + 1.5, 0, 7.4);
+  driveAlong(amb.root, [ROAD(-24), ROAD(DOOR_X - 5), new THREE.Vector3(DOOR_X - 1.5, 0, 8.2), park], { speed: 16, car: amb, face: true, onDone: () => {
+    setTimeout(() => {
+      if (ch) { ch.robDown = false; ch.obj.visible = false; }
+      robHands(false);
+      driveAlong(amb.root, [amb.root.position.clone(), new THREE.Vector3(DOOR_X + 4, 0, 8.4), ROAD(DOOR_X + 10), ROAD(50)], { speed: 16, car: amb, onDone: () => { disposeCar(amb); ev.amb = null; } });
+      robHurt(ev); robDone(ev);
+    }, 1600);
+  } });
+}
+function robHurt(ev) {
+  const id = ev.hurt, d = crewDef(id); if (!d) return; ev.name = d.name;
+  if (ev.gone) { const ch = crewChars[id]; if (ch) { delete crewChars[id]; freeChar(ch); } ACTS.fireYes(id); }
+  else { d.hosp = now() + ROB_HOSP; takeCrew(id); if (S.driver === id) S.driver = 'you'; autoAssign(); }
+  saveSoon();
+}
+function robDone(ev) {
+  setTimeout(() => {
+    if (ROB.ev === ev) ROB.ev = null; if (camState.scene === 'shop') camBack();
+    const first = ev.name ? esc(ev.name.split(' ')[0]) : '';
+    const body = ev.stop ? `<div class="burst">★</div><h3>Robbery stopped!</h3><p>Your security sent the robbers running. Bounty: <b>+$${fmt(ev.bounty || 0)}</b>.</p>`
+      : `<div class="burst">!</div><h3>The shop got robbed</h3><p>${ev.loss ? `They got away with <b>$${fmt(ev.loss)}</b>.` : 'They got away with nothing. Your till was empty.'}</p>${ev.hurt ? (ev.gone ? `<p>${first} got hurt and won't be coming back to the shop.</p>` : `<p>${first} got hurt and went to the hospital. They'll be back in about ${Math.round(ROB_HOSP / 60000)} minutes.</p>`) : ''}${robState().g ? '' : '<p class="note">Hire security in Store › Upgrades to stop robbers and earn a bounty.</p>'}`;
+    queueModal(() => modal(`${body}<div class="acts"><button class="btn" data-act="closeModal">OK</button></div>`));
+  }, ev.hurt ? 300 : 1500);
+}
+function robTick(dt) {
+  if (!GFX.booted || !S) return;
+  robGuards();
+  const r = robState();
+  if ((ROB.t -= dt) <= 0) {
+    ROB.t = 5;
+    if (r.on && !ROB.ev && r.next && now() >= r.next && robReady()) robStart();
+    // hurt workers stay out of sight until they're back from the hospital
+    for (const id of S.crew) {
+      const d = crewDef(id), ch = crewChars[id]; if (!d || !d.hosp) continue;
+      if (d.hosp > now()) { if (ch && ch.obj.visible && !(ROB.ev && ROB.ev.hurt === id)) ch.obj.visible = false; }
+      else { d.hosp = 0; if (ch) { ch.obj.visible = true; ch.obj.position.set(DOOR_X, 0, SHOP_Z1 + 1.2); ch.robDown = false; sendCrewHome(id); } autoAssign(); toast(`${d.name.split(' ')[0]} is back from the hospital.`, 'good'); saveSoon(); }
+    }
+  }
+  for (const id in crewChars) { // knocked over: lying flat on the floor until the ambulance takes them
+    const ch = crewChars[id]; if (!ch || !ch.root || !ch.toon || (!ch.robDown && !ch.downK)) continue;
+    const want = ch.robDown ? 1 : 0; ch.downK += (want - ch.downK) * Math.min(1, dt * 8); if (!ch.robDown && ch.downK < 0.01) ch.downK = 0;
+    ch.root.rotation.x = -Math.PI / 2 * ch.downK; ch.root.position.y = 0.18 * ch.downK;
+  }
+}
+
 function santaTick(dt) {
   if (!S || !GFX.booted) return;
   if (!winterSeason()) { if (SANTA.g) SANTA.g.visible = false; if (SANTA.L) SANTA.L.show = false; return; }
@@ -10826,7 +11045,7 @@ function frame() {
   requestAnimationFrame(frame);
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05);
   snowTick(dt);
-  santaTick(dt); xmasTick(dt);
+  santaTick(dt); xmasTick(dt); robTick(dt);
   tick += Math.min(raw, 1); slowT += Math.min(raw, 1); // shop logic runs on the real clock, so a slow phone still fills bays every second
   if (MG.active && (MG.kind === 'sprint' || MG.kind === 'barn') && MG.update) { MG.update(dt); draw(MG.scene, MG.cam); return; }
   if (RACE.active && R) {
@@ -11050,6 +11269,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261218n', name: 'Robbery Update', d: 'Dec 13', items: ['Robbers can now hit the shop: everyone puts their hands up, you lose some cash, and a worker can get hurt. They\'re off unless you turn them on in the menu.', 'A hurt worker goes to the hospital in an ambulance for about 20 minutes, and now and then one doesn\'t come back.', 'Hire security in Store › Upgrades. Guards stand by the front door, stop robbers and earn you a bounty.'] },
   { v: '20261218m', name: 'Pink Slip Update', d: 'Dec 13', items: ['Race a friend live for pink slips: pick Pink slips when you challenge them, and the winner keeps the loser\'s race car.', 'You bet the car you race with, and your other cars are safe. You need at least 2 cars to bet one.', 'If either of you leaves before the finish, nothing changes hands.'] },
   { v: '20261218l', name: 'Circuit Update', d: 'Dec 13', items: ['Circuit races: two laps with corners. Tap DOWNSHIFT right at the corner to keep your speed, then shift back up.', 'Three new circuit races in Daily and Cash runs: Lugnut Loop (level 4), Harbor Hairpins (level 12) and Grand Prix Night (level 20).', 'Cars lean through the turns, and your best circuit time is kept on its own.'] },
   { v: '20261218k', name: 'Garage Decor Update', d: 'Dec 13', items: ['The Neon tab in My Cars is now Decor, and it has floors and walls for your garage too.', 'Try a checkered floor, epoxy, diamond plate, brick, mint, subway tile or charcoal stripes in your garage before you buy.', 'Any floor or wall you already bought for the shop is free in your garage.'] },
