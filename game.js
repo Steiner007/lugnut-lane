@@ -11,9 +11,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218o';
-import * as RP from './race.js?v=20261218o';
-import { US_STATES } from './usmap.js?v=20261218o';
+} from './data.js?v=20261218p';
+import * as RP from './race.js?v=20261218p';
+import { US_STATES } from './usmap.js?v=20261218p';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -11505,6 +11505,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261218p', name: 'Zone Takeover', d: 'Dec 13', items: ['The Race button opens a map of the 50 states. Pick your home state, then take it from the racer who holds it.', 'The best time holds a zone. Take one and the states next to it open up. Racers get tougher the farther you go, from easy to boss.', 'Friends see your zones and can race your time to take them. You get a note when one does.', 'Every zone you hold pays cash once a day. The Redline 100 and Daily races are in their own tabs.'] },
   { v: '20261218o', name: 'Redline Top 50', d: 'Dec 13', items: ['The Redline 100 is complete: 50 new racers, #50 to #1, in five new tiers that open at levels 32, 40, 50, 62 and 75.', 'Each new boss can drop a stronger black market part: Plasma Coil, Warp Turbo, Fusion Core and Nova Stack.', 'Max Redline waits at #1. Beat him for the Redline Crown (+30% power) and 50 gems.'] },
   { v: '20261218n', name: 'Robbery Update', d: 'Dec 13', items: ['Robbers can now hit the shop: everyone puts their hands up, you lose some cash, and a worker can get hurt. They\'re off unless you turn them on in the menu.', 'A hurt worker goes to the hospital in an ambulance for about 20 minutes, and now and then one doesn\'t come back.', 'Hire security in Store › Upgrades. Guards stand by the front door, stop robbers and earn you a bounty.'] },
   { v: '20261218m', name: 'Pink Slip Update', d: 'Dec 13', items: ['Race a friend live for pink slips: pick Pink slips when you challenge them, and the winner keeps the loser\'s race car.', 'You bet the car you race with, and your other cars are safe. You need at least 2 cars to bet one.', 'If either of you leaves before the finish, nothing changes hands.'] },
