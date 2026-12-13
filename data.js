@@ -182,6 +182,7 @@ export const PARTS = {
   hood:    [{ id: 'none', name: 'Stock', price: 0, l: 1 }, { id: 'vents', name: 'Hood vents', price: 600, l: 2 }, { id: 'scoop', name: 'Hood scoop', price: 900, l: 3 }, { id: 'bulge', name: 'Power bulge', price: 1100, l: 4 }, { id: 'blower', name: 'Supercharger', price: 3500, l: 7 }],
   decal:   [{ id: 'none', name: 'None', price: 0, l: 1 }, { id: 'num', name: 'Race number', price: 500, l: 1 }, { id: 'flames', name: 'Flames', price: 900, l: 2 }, { id: 'checker', name: 'Checkered band', price: 800, l: 3 }, { id: 'bolt', name: 'Lightning bolt', price: 900, l: 4 }],
   lights:  [{ id: 'none', name: 'Stock', price: 0, l: 1 }, { id: 'fog', name: 'Fog lights', price: 500, l: 2 }, { id: 'halo', name: 'Halo lights', price: 900, l: 3 }, { id: 'led', name: 'LED grille bar', price: 1200, l: 5 }],
+  fun:     [{ id: 'none', name: 'None', price: 0, l: 1 }, { id: 'eyes', name: 'Googly eyes', price: 800, l: 2 }, { id: 'fin', name: 'Shark fin', price: 1500, l: 3 }, { id: 'horns', name: 'Longhorns', price: 1800, l: 3 }, { id: 'duck', name: 'Giant rubber duck', price: 2500, l: 4 }, { id: 'rockets', name: 'Rocket boosters', price: 6000, l: 6 }, { id: 'tub', name: 'Hot tub', price: 9000, l: 9 }],
 };
 export const PART_COLORS = [{ id: 'body', name: 'Body color' }, { id: '#1b1d22', name: 'Carbon' }, { id: '#f5f5f5', name: 'White' }, { id: '#ffc21a', name: 'Yellow' }, { id: '#e84a3c', name: 'Red' }, { id: '#d8f0ff', name: 'Chrome' }];
 export const SMOKES = ['#d9dde4', '#ff5a5a', '#5ab4ff', '#7dff8a', '#ffd84a', '#c27dff', '#ff8ad8'];
@@ -218,6 +219,7 @@ export const FINISHES = [
   { id: 'metal',  name: 'Metallic', price: 2000, l: 4, r: 0.3,  m: 0.65, cc: 0.7, score: 7 },
   { id: 'pearl',  name: 'Pearl',    price: 4500, l: 6, r: 0.28, m: 0.25, cc: 1,   ir: 1, score: 10 },
   { id: 'chrome', name: 'Chrome',   price: 8000, l: 9, r: 0.1,  m: 0.82, cc: 0.5, score: 13 },
+  { id: 'shift',  name: 'Color shift', price: 10000, l: 10, r: 0.14, m: 0.78, cc: 1, ir: 1, wide: true, score: 14 },
   { id: 'gold',   name: 'Gold',     price: 0,    l: 1, r: 0.22, m: 0.62, cc: 0.8, score: 15, rare: true },
   { id: 'prism',  name: 'Prism',    price: 0,    l: 1, r: 0.12, m: 0.7,  cc: 1,   ir: 1, wide: true, score: 18, rare: true },
   { id: 'inferno', name: 'Inferno',  price: 0,    l: 1, r: 0.18, m: 0.55, cc: 1,   ir: 1, score: 16, rare: true, rl: true }, // Redline exclusive
@@ -772,6 +774,7 @@ export const WSZ_FX = {
   stock: { cost: 0,   d: {} },
   big:   { cost: 450, d: { offroad: 0.03, street: -0.01, drift: -0.02 } },
   huge:  { cost: 900, d: { offroad: 0.06, street: -0.03, drift: -0.05 } },
+  monster: { cost: 2500, d: { offroad: 0.09, street: -0.06, drift: -0.08 } },
 };
 // Wheel sizes: how big the wheels are, separate from ride height. s scales the wheel.
 export const WHEEL_SIZES = [
@@ -780,6 +783,7 @@ export const WHEEL_SIZES = [
   { id: 'stock', name: 'Stock', s: 1 },
   { id: 'big',   name: 'Big',   s: 1.12 },
   { id: 'huge',  name: 'Huge',  s: 1.24 },
+  { id: 'monster', name: 'Monster truck', s: 1.55, l: 5 }, // garage only, not on the build line
 ];
 // The build shop: pick a blueprint, pick parts, pay, and the shop builds it piece by piece.
 // You start with basic parts (a junk motor, tiny wheels, stock rims) and each finished build unlocks better ones.

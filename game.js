@@ -12,9 +12,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218x';
-import * as RP from './race.js?v=20261218x';
-import { US_STATES } from './usmap.js?v=20261218x';
+} from './data.js?v=20261218y';
+import * as RP from './race.js?v=20261218y';
+import { US_STATES } from './usmap.js?v=20261218y';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -1232,7 +1232,7 @@ function styleCar(car, o) {
     car.wheels.forEach((w) => { w.rotation.order = 'ZYX'; w.userData.cz = (w.position.x > 0 ? 1 : -1) * ca; w.rotation.z = w.userData.cz; }); }
   const lift = ride.y + (car.wheels[0] ? car.wheels[0].userData.y0 * (ws - 1) : 0);
   car.bodyParts.forEach((p) => { p.position.y = p.userData.y0 + lift; });
-  const pk = [o.paint, o.livery, o.stripeCol, o.spoiler, o.spoilerCol, o.roof, o.roofCol, o.exhaust, o.bumper, o.bumperCol, o.plate, o.hood, o.hoodCol, o.decal, o.decalCol, o.num, o.lights, o.roofTone].join('|');
+  const pk = [o.paint, o.livery, o.stripeCol, o.spoiler, o.spoilerCol, o.roof, o.roofCol, o.exhaust, o.bumper, o.bumperCol, o.plate, o.hood, o.hoodCol, o.decal, o.decalCol, o.num, o.lights, o.roofTone, o.fun].join('|');
   if (car.partsKey !== pk) { car.partsKey = pk; try { buildParts(car, o); } catch (e) { console.warn('parts', e); } }
   if (car.parts) car.parts.position.y = lift;
   if (o.glow) {
@@ -1351,9 +1351,11 @@ function decalGeo(s, sideSign, y, h, z0, z1) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
+const FLAMES = new Set(); // rocket booster flames: they flicker every frame
+function flameTick() { if (!FLAMES.size) return; const t = performance.now() / 1000; let k = 0; for (const m of FLAMES) { k++; m.scale.set(1, 0.75 + 0.35 * Math.abs(Math.sin(t * 23 + k * 1.7)) + Math.random() * 0.15, 1); } }
 function buildParts(car, o) {
-  if (car.parts) { car.holder.remove(car.parts); car.parts.traverse((m) => { if (m.isMesh && m.geometry) { m.geometry.dispose(); if (m.userData.own) m.material.dispose(); } }); car.parts = null; }
-  const want = ['livery', 'spoiler', 'roof', 'exhaust', 'bumper', 'hood', 'decal', 'lights'].some((k) => o[k] && o[k] !== 'none') || o.plate || o.roofTone;
+  if (car.parts) { car.holder.remove(car.parts); car.parts.traverse((m) => { FLAMES.delete(m); if (m.isMesh && m.geometry) { m.geometry.dispose(); if (m.userData.own) m.material.dispose(); } }); car.parts = null; }
+  const want = ['livery', 'spoiler', 'roof', 'exhaust', 'bumper', 'hood', 'decal', 'lights', 'fun'].some((k) => o[k] && o[k] !== 'none') || o.plate || o.roofTone;
   if (!want) return;
   const s = carShape(car.model), grp = new THREE.Group(); car.parts = grp; car.holder.add(grp);
   const paint = o.paint || '#5b8def', pc = (k) => (o[k] && o[k] !== 'body' ? o[k] : paint);
@@ -1397,6 +1399,56 @@ function buildParts(car, o) {
   if (o.exhaust === 'dual') { tip(-W * 0.3, 0.05); tip(W * 0.3, 0.05); }
   if (o.exhaust === 'quad') for (const x of [-W * 0.34, -W * 0.22, W * 0.22, W * 0.34]) tip(x, 0.045);
   if (o.exhaust === 'cannon') tip(0, 0.1);
+  // wild add-ons (Jordan's idea list, Dec 13)
+  if (o.fun && o.fun !== 'none') {
+    const G3 = (x, y, z, parent = grp) => { const q = new THREE.Group(); q.position.set(x, y, z); parent.add(q); return q; };
+    const m3 = (geo, m, x, y, z, parent) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.castShadow = true; parent.add(q); return q; };
+    if (o.fun === 'eyes') {
+      const zE = bx.max.z - Math.min(0.4, L * 0.14);
+      for (const sx of [-1, 1]) {
+        const x = sx * W * 0.2, y = (s.topAt(x, zE) ?? s.frontY) + 0.01, e = G3(x, y, zE); e.rotation.x = 0.75;
+        m3(new THREE.CylinderGeometry(0.15, 0.15, 0.06, 22), partMat('#ffffff'), 0, 0.03, 0, e);
+        m3(new THREE.CylinderGeometry(0.075, 0.075, 0.03, 18), partMat('#111318'), sx * 0.04, 0.07, 0.03, e);
+      }
+    }
+    if (o.fun === 'fin') {
+      const sh = new THREE.Shape(); sh.moveTo(0.34, 0); sh.lineTo(-0.2, 0); sh.quadraticCurveTo(-0.2, 0.24, -0.34, 0.46); sh.quadraticCurveTo(0.04, 0.3, 0.34, 0);
+      const f = add(new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false }), partMat('#6b7886'), 0.025, ry - 0.01, rz); f.rotation.y = -Math.PI / 2;
+    }
+    if (o.fun === 'horns') {
+      const zH = bx.max.z - 0.12, yH = (s.topAt(0, zH) ?? s.frontY) + 0.03, hn = partMat('#efe4c8');
+      add(B(0.22, 0.1, 0.12), partMat('#5a3a22'), 0, yH + 0.05, zH);
+      for (const sx of [-1, 1]) { const h1 = add(new THREE.ConeGeometry(0.06, W * 0.55, 12), hn, sx * (0.11 + W * 0.27), yH + 0.08, zH); h1.rotation.z = -sx * (Math.PI / 2 - 0.25); }
+    }
+    if (o.fun === 'duck') {
+      const r = Math.min(W * 0.27, 0.32), yl = partMat('#ffd21f'), dk = G3(0, ry + r * 0.78, rz);
+      m3(new THREE.SphereGeometry(r, 18, 14), yl, 0, 0, 0, dk).scale.set(1, 0.8, 1.25);
+      m3(new THREE.SphereGeometry(r * 0.62, 18, 14), yl, 0, r * 0.9, r * 0.6, dk);
+      m3(new THREE.ConeGeometry(r * 0.3, r * 0.5, 12), yl, 0, r * 0.25, -r * 1.25, dk).rotation.x = -Math.PI / 2 - 0.5;
+      const bk = m3(B(r * 0.5, r * 0.16, r * 0.42), partMat('#ff8a2b'), 0, r * 0.82, r * 1.2, dk); bk.rotation.x = 0.15;
+      for (const sx of [-1, 1]) m3(new THREE.SphereGeometry(r * 0.09, 10, 8), partMat('#111318'), sx * r * 0.3, r * 1.08, r * 1.02, dk);
+    }
+    if (o.fun === 'rockets') {
+      const len = Math.min(0.95, L * 0.32), zc = bx.min.z + len * 0.42, sil = partMat('#d8f0ff'), red = partMat('#e84a3c'), fo = partMat('#ff8a2b', 'lamp'), fy = partMat('#ffe14a', 'lamp');
+      for (const sx of [-1, 1]) {
+        const x = sx * W * 0.3, y = Math.max(bx.min.y + s.H * 0.45, (s.topAt(x, zc) ?? s.trunkY) + 0.13), rk = G3(x, y, zc); rk.userData.rocket = 1;
+        m3(new THREE.CylinderGeometry(0.11, 0.11, len, 16), sil, 0, 0, 0, rk).rotation.x = Math.PI / 2;
+        m3(new THREE.ConeGeometry(0.11, 0.24, 16), red, 0, 0, len / 2 + 0.12, rk).rotation.x = Math.PI / 2;
+        m3(new THREE.CylinderGeometry(0.13, 0.09, 0.1, 16), partMat('#2b2f38'), 0, 0, -len / 2 - 0.04, rk).rotation.x = Math.PI / 2;
+        for (const a of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) { const fn = m3(B(0.02, 0.12, 0.18), red, Math.sin(a) * 0.15, Math.cos(a) * 0.15, -len / 2 + 0.1, rk); fn.rotation.z = a; }
+        const f1 = m3(new THREE.ConeGeometry(0.1, 0.42, 14), fo, 0, 0, -len / 2 - 0.3, rk); f1.rotation.x = -Math.PI / 2; f1.userData.flame = 1; FLAMES.add(f1);
+        const f2 = m3(new THREE.ConeGeometry(0.06, 0.26, 12), fy, 0, 0, -len / 2 - 0.22, rk); f2.rotation.x = -Math.PI / 2; f2.userData.flame = 1; FLAMES.add(f2);
+      }
+    }
+    if (o.fun === 'tub') {
+      const tl = Math.min(0.85, L * 0.3), zt = bx.min.z + tl / 2 + 0.06, yt = (s.topAt(0, zt) ?? s.trunkY) - 0.02, tw = W * 0.8, th = 0.24, wd = partMat('#8a5a33');
+      for (const sx of [-1, 1]) add(B(0.06, th, tl), wd, sx * (tw / 2 - 0.03), yt + th / 2, zt);
+      for (const sz of [-1, 1]) add(B(tw, th, 0.06), wd, 0, yt + th / 2, zt + sz * (tl / 2 - 0.03));
+      add(B(tw - 0.1, 0.03, tl - 0.1), partMat('#3fd2ff', 'lamp'), 0, yt + th - 0.07, zt);
+      add(new THREE.SphereGeometry(0.06, 12, 10), partMat('#ffd21f'), tw * 0.2, yt + th - 0.03, zt - tl * 0.15);
+      for (const sx of [-1, 1]) add(B(0.08, 0.04, 0.08), partMat('#d8f0ff'), sx * tw * 0.33, yt + th + 0.02, zt + tl / 2 - 0.03);
+    }
+  }
   // bumpers
   const bm = partMat(pc('bumperCol')), fz = bx.max.z;
   if (o.bumper === 'splitter') add(B(W * 0.98, 0.03, 0.16), partMat('#1b1d22'), 0, bx.min.y + 0.1, fz - 0.02);
@@ -4140,7 +4192,7 @@ function sendCrewHome(id) {
 /* ------------------------------------------------------------------ lot (owned cars) */
 const lotCars = new Map(); // uid -> {car, key}
 const lotLabels = new Map();
-function lotKey(c) { return [c.id, c.paint, c.glow, c.ride, c.rims, c.wsz, c.hood, c.hoodCol, c.decal, c.decalCol, c.num, c.lights, c.finish, c.livery, c.stripeCol, c.spoiler, c.spoilerCol, c.roof, c.roofCol, c.exhaust, c.bumper, c.bumperCol, c.plate, c.finish, c.tint, c.trim, c.hl, c.tl, c.camber, c.roofTone].join('|'); }
+function lotKey(c) { return [c.id, c.paint, c.glow, c.ride, c.rims, c.wsz, c.hood, c.hoodCol, c.decal, c.decalCol, c.num, c.lights, c.finish, c.livery, c.stripeCol, c.spoiler, c.spoilerCol, c.roof, c.roofCol, c.exhaust, c.bumper, c.bumperCol, c.plate, c.finish, c.tint, c.trim, c.hl, c.tl, c.camber, c.roofTone, c.fun].join('|'); }
 function restyleAllCars() { for (const [uid, e] of lotCars) { const c = S.cars.find((x) => x.uid === uid); if (c) styleCar(e.car, c); } }
 function syncLot() {
   if (NET.visit) return;
@@ -5740,7 +5792,7 @@ function carsView(tab) {
       <div class="sec">Underglow <span class="tag c">${cs.glow}</span></div><div class="swatches"><button class="sw none ${!c.glow ? 'on' : ''}" data-act="cos" data-a="glow" data-b="" aria-label="No underglow"></button>${[...GLOWS, ...RL_GLOWS.filter((p) => rlHas('glow:' + p))].map((p) => `<button class="sw ${c.glow === p ? 'on' : ''} ${RL_GLOWS.includes(p) ? 'rlx' : ''}" style="background:${p}" data-act="cos" data-a="glow" data-b="${p}" aria-label="Underglow ${p}"></button>`).join('')}</div>
       <div class="sec">Ride height <span class="tag c">${cs.ride}</span></div><div class="opts">${RIDES.map((r) => `<button class="opt ${c.ride === r.id ? 'on' : ''}" data-act="cos" data-a="ride" data-b="${r.id}">${r.name}</button>`).join('')}</div>
       <div class="sec">Rims <span class="tag c">${cs.rims}</span></div><div class="opts">${RIMS.filter((r) => !r.rl || c.rims === r.id || rlHas('rim:' + r.id)).map((r) => `<button class="opt ${c.rims === r.id ? 'on' : ''} ${r.rl ? 'rlx' : ''}" data-act="cos" data-a="rims" data-b="${r.id}">${r.name}</button>`).join('')}</div>
-      <div class="sec">Wheel size <span class="tag c">${cs.wsz}</span></div><div class="opts">${WHEEL_SIZES.map((r) => `<button class="opt ${(c.wsz || 'stock') === r.id ? 'on' : ''}" data-act="cos" data-a="wsz" data-b="${r.id}">${r.name}</button>`).join('')}</div>
+      <div class="sec">Wheel size <span class="tag c">${cs.wsz}</span></div><div class="opts">${WHEEL_SIZES.filter((r) => !r.l || r.l <= S.level + 2 || c.wsz === r.id).map((r) => `<button class="opt ${(c.wsz || 'stock') === r.id ? 'on' : ''} ${r.l > S.level ? 'lockd' : ''}" data-act="cos" data-a="wsz" data-b="${r.id}">${r.name}${r.l > S.level ? ` · Lv ${r.l}` : ''}</button>`).join('')}</div>
       <div class="sec">Two-tone roof <span class="tag c">${cs.roofTone}</span></div><div class="swatches"><button class="sw none ${!c.roofTone ? 'on' : ''}" data-act="look" data-a="roofTone" data-b="" aria-label="Roof in body color"></button>${ROOF_TONES.map((p) => `<button class="sw ${c.roofTone === p ? 'on' : ''}" style="background:${p}" data-act="look" data-a="roofTone" data-b="${p}" aria-label="Roof ${p}"></button>`).join('')}</div>
       ${[['tint', 'Window tint', TINTS], ['trim', 'Bumpers and trim', TRIMS], ['hl', 'Headlights', HEADLIGHTS], ['tl', 'Tail lights', TAILS], ['camber', 'Camber', CAMBERS]].map(([k, t, L]) => `<div class="sec">${t} <span class="tag c">${cs[k]}</span></div><div class="opts">${L.map((x) => `<button class="opt ${(c[k] || 'stock') === x.id ? 'on' : ''}" data-act="look" data-a="${k}" data-b="${x.id}">${x.c && x.c !== 'body' ? `<i class="dot" style="background:${x.c}"></i>` : ''}${x.name}</button>`).join('')}</div>`).join('')}
       <div class="sec">Tire smoke <span class="tag c">${cs.smoke}</span></div><div class="swatches">${SMOKES.map((p) => `<button class="sw smk ${(c.smoke || SMOKES[0]) === p ? 'on' : ''}" style="background:${p}" data-act="smoke" data-a="${p}" aria-label="Smoke ${p}"></button>`).join('')}</div>
@@ -5759,6 +5811,7 @@ function carsView(tab) {
       <div class="sec">Hood</div>${opts('hood')}${c.hood && c.hood !== 'none' && c.hood !== 'vents' && c.hood !== 'blower' ? cols('hoodCol', 'hood') : ''}
       <div class="sec">Decals</div>${opts('decal')}${c.decal && c.decal !== 'none' ? `<div class="pcols">${['#f5f5f5', '#1b1d22', '#ffc21a', '#ff8a2b', '#e84a3c', '#1fd1b2', '#5b8def', '#ff5fa2'].map((h) => `<button class="sw ${(c.decalCol || (c.decal === 'flames' ? '#ff8a2b' : '#f5f5f5')) === h ? 'on' : ''}" style="background:${h}" data-act="decalCol" data-a="${h}" aria-label="Decal color ${h}"></button>`).join('')}</div>` : ''}${c.decal === 'num' ? `<div class="custom"><input id="numIn" class="plate" maxlength="2" inputmode="numeric" value="${c.num ?? 7}" aria-label="Race number"><button class="btn sm" data-act="carNum">Set number</button></div>` : ''}
       <div class="sec">Light kit</div>${opts('lights')}
+      <div class="sec">Wild add-ons</div>${opts('fun')}
       <div class="sec">License plate <span class="tag c">${cs.plate}</span></div>
       <div class="custom"><input id="plateIn" class="plate" maxlength="7" value="${esc(c.plate || '')}" placeholder="YOUR TXT" autocomplete="off" spellcheck="false"><button class="btn sm" data-act="plate">Set</button>${c.plate ? '<button class="btn sm ghost" data-act="plateOff">Remove</button>' : ''}</div>
       `;
@@ -6256,7 +6309,7 @@ ACTS.customPaint = () => {
 };
 ACTS.pvCancel = () => pvCancel();
 function workWrapActs() { // move the work-bay camera to the part each button changes
-  const F = { part: (k) => ({ spoiler: 'spoiler', roof: 'roof', bumper: 'front', exhaust: 'rear', livery: 'side' })[k], partCol: (k) => ({ spoilerCol: 'spoiler', roofCol: 'roof', bumperCol: 'front' })[k], stripeCol: () => 'side', smoke: () => 'wheelRear', plate: () => 'rear', plateOff: () => 'rear',
+  const F = { part: (k, id) => (k === 'fun' ? ({ eyes: 'front', horns: 'front', fin: 'roof', duck: 'roof', rockets: 'rear', tub: 'rear' })[id] || 'full' : ({ spoiler: 'spoiler', roof: 'roof', bumper: 'front', exhaust: 'rear', livery: 'side' })[k]), partCol: (k) => ({ spoilerCol: 'spoiler', roofCol: 'roof', bumperCol: 'front' })[k], stripeCol: () => 'side', smoke: () => 'wheelRear', plate: () => 'rear', plateOff: () => 'rear',
     cos: (k) => ({ paint: 'full', rims: 'wheel', ride: 'wheel', glow: 'under' })[k], finish: () => 'full', customPaint: () => 'full', upg: (k) => ({ eng: 'engine', tires: 'wheel', gear: 'under', nitro: 'rear' })[k] };
   for (const k in F) { const f = ACTS[k]; if (!f) continue; ACTS[k] = (...a) => { const r = f(...a); if (WORK.on) { const t = F[k](...a); if (t) workFocus(t); } return r; }; }
 }
@@ -6264,7 +6317,7 @@ ACTS.pvBuy = () => pvBuy();
 ACTS.part = (kind, id) => {
   const c = curCar(), p = (PARTS[kind] || []).find((x) => x.id === id); if (!p || (c[kind] || 'none') === id) return;
   if (p.l > S.level) { toast(`${p.name} unlocks at level ${p.l}`, 'bad'); AU.error(); return; }
-  pvStart(c, { [kind]: id === 'none' ? undefined : id }, p.price || 0, id === 'none' ? 'Remove ' + kind : p.name, id !== 'none' ? Math.max(2, Math.round(p.price / 150)) : 0);
+  pvStart(c, { [kind]: id === 'none' ? undefined : id }, p.price || 0, id === 'none' ? 'Remove ' + (kind === 'fun' ? 'add-on' : kind) : p.name, id !== 'none' ? Math.max(2, Math.round(p.price / 150)) : 0);
 };
 ACTS.partCol = (key, val) => { const c = curCar(); if ((c[key] || 'body') === val) return; pvStart(c, { [key]: val === 'body' ? undefined : val }, COSMETIC_COST.partCol, 'Part color'); };
 ACTS.stripeCol = (val) => { const c = curCar(); if ((c.stripeCol || '#f5f5f5') === val) return; pvStart(c, { stripeCol: val }, COSMETIC_COST.stripe, 'Stripe color'); };
@@ -6281,6 +6334,7 @@ ACTS.cos = (kind, val) => {
   const c = S.cars.find((x) => x.uid === carSel);
   const cur = c[kind] || (kind === 'wsz' ? 'stock' : ''); if (cur === (val || '')) return;
   if (kind === 'wsz' && !WHEEL_SIZES.some((w) => w.id === val)) return;
+  if (kind === 'wsz' && (WHEEL_SIZES.find((w) => w.id === val).l || 0) > S.level) { toast(`Monster truck tires unlock at level ${WHEEL_SIZES.find((w) => w.id === val).l}`, 'bad'); AU.error(); return; }
   if (kind === 'rims' && (RIMS.find((r) => r.id === val) || {}).rl && !rlHas('rim:' + val)) return;
   if (kind === 'glow' && RL_GLOWS.includes(val) && !rlHas('glow:' + val)) return;
   if (kind === 'glow' && !val) { c.glow = null; syncLot(); renderSheet(); saveSoon(); return; }
@@ -11764,7 +11818,7 @@ function frame() {
   requestAnimationFrame(frame);
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05);
   snowTick(dt);
-  santaTick(dt); xmasTick(dt); robTick(dt);
+  santaTick(dt); xmasTick(dt); robTick(dt); flameTick();
   tick += Math.min(raw, 1); slowT += Math.min(raw, 1); // shop logic runs on the real clock, so a slow phone still fills bays every second
   if (MG.active && (MG.kind === 'sprint' || MG.kind === 'barn') && MG.update) { MG.update(dt); draw(MG.scene, MG.cam); return; }
   if (RACE.active && R) {
@@ -12073,6 +12127,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261218y', name: 'Wild Add-ons', d: 'Dec 13', items: ['New Wild add-ons in the Parts tab: googly eyes, a shark fin, longhorns, a giant rubber duck, rocket boosters with real flames, and a hot tub on the back.', 'Monster truck tires in Wheel size (level 5). They lift the whole car.', 'New paint finish: Color shift (level 10). It changes color as you turn the car.', 'Like everything else, you preview it on your car first, then buy.'] },
   { v: '20261218x', name: 'Build Orders', d: 'Dec 13', items: ['The Build shop now takes customer orders. Up to 3 wait on the board, each with the car, tires and engine they want.', 'Take an order, build it to their note, and they pay when you hand it over. Paint it the color they asked for and they pay 20% more.', 'You can still build your own cars. Tap Build my own car on the order board.'] },
   { v: '20261218w', name: 'Custom Bays', d: 'Dec 13', items: ['Lugnut Customs can build more than one custom order at a time. Build Custom Bay 2 (level 8) and Custom Bay 3 (level 14) from the Customs menu.', 'The new bays sit in a purple wing next to the shop. When the main bay is busy, the next customer pulls into a free bay, and you can watch the look go on step by step.', 'Tap the cash over a bay to hand the car back. Your Customs worker runs every bay.', 'Fixed: after moving to a bigger shop, cars in Customs now sit inside the building.'] },
   { v: '20261218v', name: 'Parking Garage', d: 'Dec 13', items: ['The waiting area now grows into a real parking garage: a lot with a P sign, then a parking deck, then a parking garage with a stair tower, then the full Drive-In Garage.', 'Each level has concrete walls with an orange stripe, P1 to P4 signs, wheel stops, lights under the decks and a tall blue PARKING sign out front.', 'The car elevator out front got striped posts. Your upgrades and waiting cars stay as they were.'] },
