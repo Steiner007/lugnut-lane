@@ -717,6 +717,12 @@ export const STAFF_TYPES = {
   racer:  { name: 'Racer',             stat: 'drive',  color: '#d8312a', does: 'Drives your races for a power boost, then needs a rest' },
   desk:   { name: 'Hiring specialist', stat: 'scout',  color: '#22b89a', does: 'Sits at the front desk and shows you more about each applicant' },
 };
+// worker personalities: some new hires come with one (Dec 13, Jordan's idea list)
+export const PERSONAS = {
+  speedy: { name: 'Speedy apprentice', col: '#0fa3a0', blurb: 'Less skilled, but works 25% faster on every job.', types: ['mech', 'custom'], lines: ['Done! Wait, was I supposed to tighten that?', 'Zoom zoom!', 'Next car! Next car!', 'I ran here. I run everywhere.', 'Is it lunch yet? No? Okay, faster!'] },
+  grumpy: { name: 'Grumpy engine vet', col: '#8a5a33', blurb: '25% faster on engine work, 25% slower on washes, details and paint. Complains the whole time.', types: ['mech'], lines: ['Back in my day engines had real carburetors.', 'Who put this together? A raccoon?', 'Don\'t touch my wrenches.', 'Hmph. Fine. It runs.', 'I hate cupholders.', 'Kids these days and their touch screens.'] },
+  artist: { name: 'Paint artist', col: '#d6337e', blurb: 'Only works in Customs and the paint booths. Customs jobs go 30% faster and customers rate them higher.', types: ['custom'], lines: ['This car is my canvas.', 'Do you see the brushwork?', 'I don\'t do oil changes.', 'Beautiful. Just beautiful.', 'Every car deserves to be art.'] },
+};
 export const STAT_NAMES = { wrench: 'Wrench', style: 'Style', drive: 'Driving', speed: 'Hustle', scout: 'Scouting' };
 // worker rarity: the tier sets the stat ranges a new hire rolls, so the tier and the stats always match
 export const WRARITY = [

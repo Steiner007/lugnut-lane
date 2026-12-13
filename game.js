@@ -10,11 +10,11 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
-  STICKERS, STK_SLOTS, SPJOBS, CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
+  STICKERS, STK_SLOTS, SPJOBS, PERSONAS, CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261219a';
-import * as RP from './race.js?v=20261219a';
-import { US_STATES } from './usmap.js?v=20261219a';
+} from './data.js?v=20261219b';
+import * as RP from './race.js?v=20261219b';
+import { US_STATES } from './usmap.js?v=20261219b';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -116,6 +116,7 @@ function cleanStaff(x) {
   if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !STAFF_TYPES[x.type]) return null;
   const st = {}; for (const k of STAT_KEYS) st[k] = clamp(Math.round(Number(x.st && x.st[k]) || 0), 0, 100);
   const w = { id: x.id.slice(0, 24), name: String(x.name || 'Worker').slice(0, 40), type: x.type, st, fact: String(x.fact || '').slice(0, 140), leg: !!x.leg, free: !!x.free, wageK: clamp(Number(x.wageK) || 1, 1, 3), color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : '#2d6cdf', model: x.model, hatC: /^#[0-9a-f]{6}$/i.test(x.hatC) ? x.hatC : undefined, raceCd: Number(x.raceCd) || 0, hosp: Number(x.hosp) || 0, loaf: !!x.loaf, hersho: !!(x.hersho || x.loaf), buffed: !!x.buffed, r: Number.isFinite(x.r) ? x.r : 0.5, since: Number(x.since) || 0, car: cleanCareer(x.car) };
+  if (PERSONAS[x.pers] && PERSONAS[x.pers].types.includes(w.type)) w.pers = x.pers;
   if (Number.isFinite(x.ht) && Number.isFinite(x.wt)) { w.ht = clamp(Math.round(x.ht), BODY_H[0], BODY_H[1]); w.wt = clamp(Math.round(x.wt), BODY_W[0], BODY_W[1]); }
   if (Number.isFinite(x.leaves)) { w.leaves = x.leaves; w.arrived = Number(x.arrived) || 0; }
   return finishStaff(w);
@@ -3492,7 +3493,10 @@ const moneyMult = () => (1 + 0.08 * upg('money')) * ((SHOPS[(S && S.shop) || 0] 
 const perk = (n) => upg('hustle') >= n; // hustle tiers 1..5
 const jobSkill = (job) => JOB_SKILL[job.id] || { stat: 'wrench', need: 0, help: 1 };
 function statOf(id, k) { const d = crewDef(id); return d && d.st ? d.st[k] || 0 : 40; }
-const canLead = (id, job) => statOf(id, jobSkill(job).stat) >= jobSkill(job).need;
+const persOf = (id) => { const d = id && S && S.staff && S.staff[id]; return d && d.pers ? d.pers : null; };
+const ENGINE_JOBS = new Set(['oil', 'exhaust', 'turbo', 'rebuild', 'jet', 'hybrid', 'biturbo', 'rocket', 'crash', 'monster', 'brakes']), STYLE_JOBS = new Set(['fresh', 'wash', 'detail', 'paint', 'limo']);
+function persK(id, job) { const p = persOf(id); return p === 'speedy' ? 0.75 : p === 'grumpy' ? (ENGINE_JOBS.has(job.id) ? 0.75 : STYLE_JOBS.has(job.id) ? 1.25 : 1) : 1; }
+const canLead = (id, job) => persOf(id) !== 'artist' && statOf(id, jobSkill(job).stat) >= jobSkill(job).need;
 // how much of the time left one helper leaves: 0.75 for a weak helper down to 0.55 for a great one (Dec 12: helping should clearly speed a job up)
 function helpK(id, stat) { return 1 - (0.25 + 0.15 * Math.min(100, statOf(id, stat)) / 100 + 0.05 * Math.min(100, statOf(id, 'speed')) / 100); }
 // a helper just joined: the bay's timer drops, and a green "-time" floats up over it
@@ -3504,6 +3508,7 @@ function jobDuration(job, crewId, helpers = []) {
   const sk = jobSkill(job), s = Math.min(100, statOf(crewId, sk.stat)), h = Math.min(100, statOf(crewId, 'speed'));
   let k = (1.3 - 0.6 * s / 100) * (1.1 - 0.2 * h / 100);
   for (const a of helpers) k *= helpK(a, sk.stat);
+  k *= persK(crewId, job);
   return Math.max(5, Math.round(job.t * k * speedMult()));
 }
 function jobPay(job, crewId, bonus = 0, pm) { return Math.round(job.c * (1 + crewBonus('coin', [crewId]) + bonus) * moneyMult() * (typeof pm === "number" && pm > 0 ? pm : priceMult(job.id))); }
@@ -3864,7 +3869,7 @@ function collectJob(i) {
 /* ---- every bay has its own worker. Bay 1 is the best bay and takes the first customer; later cars go to bays 2, 3... */
 const workerScore = (id) => { const d = crewDef(id); if (!d || !d.st) return 0; return d.st.wrench + d.st.style * 0.7 + d.st.speed * 0.6 + (d.leg ? 25 : 0); };
 const isLoaf = (id) => { const d = S && S.staff && S.staff[id]; return !!(d && d.loaf); };
-const bayCrewPool = () => S.crew.filter((id) => { const d = crewDef(id); return d && d.type !== 'desk' && !d.loaf && !(d.hosp > now()) && id !== S.twirl && !(S.cs && S.cs.crew === id) && pbOf(id) < 0 && !bsOf(id); });
+const bayCrewPool = () => S.crew.filter((id) => { const d = crewDef(id); return d && d.type !== 'desk' && d.pers !== 'artist' && !d.loaf && !(d.hosp > now()) && id !== S.twirl && !(S.cs && S.cs.crew === id) && pbOf(id) < 0 && !bsOf(id); });
 const bayOf = (id) => (S && S.bays ? S.bays.findIndex((b) => b.crew === id) : -1);
 function autoAssign(force) {
   if (!S.autoSort && !force) return false;
@@ -6654,7 +6659,7 @@ function staffModal(tab = 'hire') {
   else if (tab === 'mgr') body = mgrView();
   else if (tab === 'hire') { S.appsSeen = S.apps.map((a) => a.id); refreshNavDots();
     body = `${full ? `<p class="note">Your crew is full (${crewMax()}). Let someone go to hire.</p>` : hireTimer()}${mgrOn('hire') ? `<p class="note mgrnote">🔍 Your hiring manager shows real stats for ${fmtT(mgrLeft('hire') / 1000)} more.</p>` : S.apps.length ? '<button class="mgrhint" data-act="staffTab" data-a="mgr">🔍 Rent a hiring manager to see every stat up close and get a best pick</button>' : ''}
-    ${S.apps.length ? `<div class="hirelist">${S.apps.slice(0, HIRE_N).map((a) => `<div class="hirecard ${a.leg ? 'legend' : ''} t-${wTier(a).id}" style="--rc:${wTier(a).col}"><img class="av pic" src="${portraitOf(a)}" alt="" style="background:${a.color}"><span class="mid"><b>${a.leg ? '★ ' : ''}${esc(a.name)}</b><small>${tierTag(a)} ${STAFF_TYPES[a.type].name} · $${fmt(a.wage)}/day</small>${statLine(a, true)}${hireExtra(a)}</span><button class="btn sm gold" data-act="hireApp" data-a="${a.id}" ${full ? 'disabled' : ''}><span>Hire</span><span class="tag c">${fmt(fee(a))}</span></button></div>`).join('')}</div>` : '<div class="empty">Nobody is looking for work right now.</div>'}`;
+    ${S.apps.length ? `<div class="hirelist">${S.apps.slice(0, HIRE_N).map((a) => `<div class="hirecard ${a.leg ? 'legend' : ''} t-${wTier(a).id}" style="--rc:${wTier(a).col}"><img class="av pic" src="${portraitOf(a)}" alt="" style="background:${a.color}"><span class="mid"><b>${a.leg ? '★ ' : ''}${esc(a.name)}</b><small>${tierTag(a)} ${STAFF_TYPES[a.type].name} · $${fmt(a.wage)}/day</small>${persTag(a)}${statLine(a, true)}${hireExtra(a)}</span><button class="btn sm gold" data-act="hireApp" data-a="${a.id}" ${full ? 'disabled' : ''}><span>Hire</span><span class="tag c">${fmt(fee(a))}</span></button></div>`).join('')}</div>` : '<div class="empty">Nobody is looking for work right now.</div>'}`;
   } else {
     if (!S.crew.includes(staffPick)) staffPick = S.crew[0];
     const d = crewDef(staffPick), busy = crewBusy(staffPick), cd = d && d.raceCd > now(), total = wagesTotal();
@@ -6662,7 +6667,7 @@ function staffModal(tab = 'hire') {
     <div class="crewActs">${S.crew.map((id) => { const x = crewDef(id); if (!x) return ''; const pic = lazyPic(x); return `<button class="caChip ${id === staffPick ? 'on' : ''}" data-act="staffSee" data-a="${esc(id)}" style="--rc:${wTier(x).col}"><img data-pid="${esc(id)}" class="${pic ? 'in' : ''}" src="${pic || 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='}" alt="" style="background:${x.color}"><b>${x.leg ? '★ ' : ''}${esc(x.name.split(' ')[0])}</b>${actTag(id)}</button>`; }).join('')}</div>
     ${d ? `<div class="idcard" style="--ic:${STAFF_TYPES[d.type].color || d.color}"><div class="idtop"><span>${esc(cleanBrand(S.brand).name)}</span><span>STAFF ID</span></div>
       <div class="idmain"><img class="idpic" src="${portraitOf(d)}" alt="" style="background:${d.color}"><div class="idinfo"><b>${d.leg ? '★ ' : ''}${esc(d.name)}</b><small>${tierTag(d)} ${STAFF_TYPES[d.type].name} <button class="infob" data-act="statHelp" data-a="${d.type}" aria-label="What the stats do">?</button></small><small>${d.free ? 'Works for a share' : `$${fmt(d.wage)} a day`}</small>${actTag(d.id)}</div></div>
-      ${statLine(d, false)}${d.perk !== 'none' && d.v ? `<small class="perk">+${Math.round(d.v * 100)}% ${PERK_TXT[d.perk]}</small>` : ''}<p class="bio">"${esc(d.fact)}"</p></div><button class="btn sm gold ivSee" data-act="idvSee" data-a="${esc(d.id)}">See ${esc(csFirst(d.id))} up close</button>` : ''}
+      ${d.pers ? `<small class="perk">${persTag(d)} ${PERSONAS[d.pers].blurb}</small>` : ''}${statLine(d, false)}${d.perk !== 'none' && d.v ? `<small class="perk">+${Math.round(d.v * 100)}% ${PERK_TXT[d.perk]}</small>` : ''}<p class="bio">"${esc(d.fact)}"</p></div><button class="btn sm gold ivSee" data-act="idvSee" data-a="${esc(d.id)}">See ${esc(csFirst(d.id))} up close</button>` : ''}
     ${d && d.type !== 'desk' && S.level >= ORDER_LEVEL ? (S.cs.crew === d.id ? `<button class="btn sm ghost" data-act="csSet" data-a="|staff">Bring ${esc(csFirst(d.id))} back from the custom shop</button>` : `<button class="btn sm" data-act="csSet" data-a="${esc(d.id)}|staff" ${busy === 'bay' || busy === 'trip' ? 'disabled' : ''}>Put ${esc(csFirst(d.id))} in the custom shop</button>${busy === 'bay' || busy === 'trip' ? '<p class="note">Free once their current job is done.</p>' : ''}`) : ''}
     ${d && S.crew.length > 1 ? (busy === 'trip' ? `<p class="note">${esc(d.name.split(' ')[0])} is on a road trip. You can let them go when they're back.</p>` : `<button class="btn sm ghost letgo" data-act="fireAsk" data-a="${esc(d.id)}">Let ${esc(d.name.split(' ')[0])} go</button>`) : ''}`;
   }
@@ -6744,7 +6749,7 @@ function fillApps() { // keep three people at the desk; a new one walks in for e
 function hireModal() {
   const full = S.crew.length >= crewMax();
   modal(`<h3>Hire</h3>${full ? `<p class="note">Your crew is full (${crewMax()}). Let someone go to hire.</p>` : hireTimer()}
-  <div class="hirelist">${S.apps.slice(0, HIRE_N).map((a) => `<div class="hirecard ${a.leg ? 'legend' : ''} t-${wTier(a).id}" style="--rc:${wTier(a).col}"><span class="av" style="background:${a.color}">${esc(a.name[0])}</span><span class="mid"><b>${a.leg ? '★ ' : ''}${esc(a.name)}</b><small>${tierTag(a)} ${STAFF_TYPES[a.type].name} · $${fmt(a.wage)}/day</small>${statLine(a, true)}${hireExtra(a)}</span><button class="btn sm gold" data-act="hireApp" data-a="${a.id}" ${full ? 'disabled' : ''}><span>Hire</span><span class="tag c">${fmt(fee(a))}</span></button></div>`).join('')}</div>
+  <div class="hirelist">${S.apps.slice(0, HIRE_N).map((a) => `<div class="hirecard ${a.leg ? 'legend' : ''} t-${wTier(a).id}" style="--rc:${wTier(a).col}"><span class="av" style="background:${a.color}">${esc(a.name[0])}</span><span class="mid"><b>${a.leg ? '★ ' : ''}${esc(a.name)}</b><small>${tierTag(a)} ${STAFF_TYPES[a.type].name} · $${fmt(a.wage)}/day</small>${persTag(a)}${statLine(a, true)}${hireExtra(a)}</span><button class="btn sm gold" data-act="hireApp" data-a="${a.id}" ${full ? 'disabled' : ''}><span>Hire</span><span class="tag c">${fmt(fee(a))}</span></button></div>`).join('')}</div>
   <div class="acts"><button class="btn ghost" data-act="myCrew">My crew (${S.crew.length})</button><button class="btn" data-act="closeModal">Done</button></div>`);
 }
 ACTS.myCrew = () => { AU.click(); staffModal('crew'); };
@@ -6815,7 +6820,11 @@ function genApplicant() {
   const spec = STAFF_TYPES[type].stat;
   st[spec] = randi(tier.spec[0], tier.spec[1]);
   let name = staffName(); if (leg) { const [f, ...l] = name.split(' '); name = `${f} "${pick(NICKS)}" ${l.join(' ')}`; }
-  return finishStaff({ id: 'w' + now().toString(36) + randi(10, 99), name, type, st, leg, fact: leg ? pick(LEGEND_FACTS) : pick(FACTS), color: pick(CREW_COLORS), model: freeModel(), hatC: pick(HAT_COLORS), raceCd: 0, r: Math.random(), arrived: now(), leaves: now() + 45 * 60e3 });
+  const pk = Object.keys(PERSONAS).filter((k) => PERSONAS[k].types.includes(type)), pers = pk.length && Math.random() < 0.3 ? pick(pk) : undefined;
+  if (pers === 'speedy') { st.speed = Math.min(100, st.speed + 20); st[spec] = Math.max(5, st[spec] - 8); }
+  if (pers === 'grumpy') { st.wrench = Math.min(100, st.wrench + 12); st.style = Math.max(3, st.style - 10); }
+  if (pers === 'artist') st.style = Math.min(100, st.style + 15);
+  return finishStaff({ id: 'w' + now().toString(36) + randi(10, 99), name, type, st, leg, pers, fact: leg ? pick(LEGEND_FACTS) : pick(FACTS), color: pick(CREW_COLORS), model: freeModel(), hatC: pick(HAT_COLORS), raceCd: 0, r: Math.random(), arrived: now(), leaves: now() + 45 * 60e3 });
 }
 // what you can see before hiring depends on your hiring specialist
 function seenStat(a, k) {
@@ -6955,7 +6964,7 @@ ACTS.appLook = (id) => {
   const t = wTier(a), spec = STAFF_TYPES[a.type].stat, full = S.crew.length >= crewMax(), best = bestApp() === a;
   const bars = STAT_KEYS.filter((k) => k !== 'scout' || a.type === 'desk').map((k) => { const v = Math.round(a.st[k]); return `<div class="lkrow ${k === spec ? 'main' : ''}"><span>${STAT_NAMES[k]}</span><i><b style="width:${clamp(v, 2, 100)}%;background:${k === spec ? t.col : '#7d8796'}"></b></i><em>${gradeOf(v)} · ${v}</em></div>`; }).join('');
   modal(`<div class="staffwin"><div class="look" style="--rc:${t.col}"><img class="lkpic" src="${portraitOf(a)}" alt="" style="background:${a.color}"><h3>${a.leg ? '★ ' : ''}${esc(a.name)}</h3>
-  <p>${tierTag(a)} ${STAFF_TYPES[a.type].name}</p>${best ? `<p class="lkbest"><span class="tag best">Best pick</span> ${esc(appWhy(a))}</p>` : ''}
+  <p>${tierTag(a)} ${STAFF_TYPES[a.type].name}</p>${a.pers ? `<p class="note">${persTag(a)} ${PERSONAS[a.pers].blurb}</p>` : ''}${best ? `<p class="lkbest"><span class="tag best">Best pick</span> ${esc(appWhy(a))}</p>` : ''}
   <div class="lkstats">${bars}</div>
   ${a.perk !== 'none' && a.v ? `<p class="perk">+${Math.round(a.v * 100)}% ${PERK_TXT[a.perk]}</p>` : ''}
   <p class="note">${STAFF_TYPES[a.type].does}. Wage $${fmt(a.wage)} a day.</p><p class="bio">"${esc(a.fact)}"</p></div>
@@ -8242,7 +8251,7 @@ function csPartSecs(k, v) {
   return !v || v === def ? 0 : (CS_TIME[k] && CS_TIME[k][v]) || 30;
 }
 function csWorkMult(id) {
-  if (id && id !== 'you' && crewDef(id)) return (1.3 - 0.6 * Math.min(100, statOf(id, 'style')) / 100) * (1.1 - 0.2 * Math.min(100, statOf(id, 'speed')) / 100) * speedMult();
+  if (id && id !== 'you' && crewDef(id)) return (1.3 - 0.6 * Math.min(100, statOf(id, 'style')) / 100) * (1.1 - 0.2 * Math.min(100, statOf(id, 'speed')) / 100) * speedMult() * (persOf(id) === 'artist' ? 0.7 : persOf(id) === 'speedy' ? 0.75 : 1);
   return 1.35 * speedMult();
 }
 function csSecs(d, id) {
@@ -8251,7 +8260,7 @@ function csSecs(d, id) {
 }
 function csStart(src) {
   const o = ORDERS[src.k], secs = csSecs(src.d, src.by);
-  S.cs.job = { k: src.k, who: src.who, model: src.model, cv: src.cv || '', d: { ...src.d }, sc: orderScore(o, src.d), by: src.by || 'you', h: !!src.h, st: now(), end: now() + secs * 1000, told: false };
+  S.cs.job = { k: src.k, who: src.who, model: src.model, cv: src.cv || '', d: { ...src.d }, sc: Math.min(100, orderScore(o, src.d) + (persOf(src.by) === 'artist' ? 10 : 0)), by: src.by || 'you', h: !!src.h, st: now(), end: now() + secs * 1000, told: false };
   if (src.car && CS3D) csCarIn(src.car); else { if (src.car) disposeCar(src.car); syncCsCar(); }
   saveSoon(); return secs;
 }
@@ -8400,7 +8409,7 @@ function buildXBays() {
 function xbTap(i) { AU.click(); const q = xbList()[i] && xbList()[i].job; if (q && now() >= q.end) ACTS.xbCollect(i); else customsModal(); }
 function xbStart(i, src) {
   const b = S.cs.xb[i], o = ORDERS[src.k], by = src.by || 'you', secs = Math.max(30, Math.round(csSecs(src.d, by) * 1.1)), t = now();
-  b.job = { k: src.k, who: src.who, model: src.model, cv: '', d: { ...src.d }, sc: orderScore(o, src.d), by, h: !!src.h, st: t, end: t + secs * 1000, told: false, fresh: true };
+  b.job = { k: src.k, who: src.who, model: src.model, cv: '', d: { ...src.d }, sc: Math.min(100, orderScore(o, src.d) + (persOf(by) === 'artist' ? 10 : 0)), by, h: !!src.h, st: t, end: t + secs * 1000, told: false, fresh: true };
   saveSoon(); return secs;
 }
 function xbLook(j, t) { // the look goes on step by step, like in the main bay
@@ -10531,7 +10540,22 @@ function emit(pos, kind, col) {
   else { p.sp.material.color.set(Math.random() < 0.5 ? '#ffb347' : '#fff1a0'); p.sp.scale.setScalar(rand(0.1, 0.18)); p.v.set(rand(-1.6, 1.6), rand(1, 2.4), rand(-1.6, 1.6)); p.decay = 2.2; }
 }
 const SUDS_JOBS = new Set(['fresh', 'wash', 'detail', 'paint']);
+const persTag = (w) => (w && w.pers && PERSONAS[w.pers] ? `<span class="tag pers" style="--pc:${PERSONAS[w.pers].col}">${PERSONAS[w.pers].name}</span>` : '');
+function sayBubble(obj, text, col, ms = 3800) { // a speech bubble that follows a worker around for a few seconds
+  const el = document.createElement('div'); el.className = 'psay'; el.style.setProperty('--sc', col || '#1f2633'); el.textContent = text; $('#app').appendChild(el);
+  const t0 = performance.now(), v = new THREE.Vector3();
+  const step = (t) => { const k = (t - t0) / ms; if (k >= 1 || !obj.parent) { el.remove(); return; } obj.getWorldPosition(v); v.y += 2.3; const p = screenOf(v); el.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-100%)`; el.style.opacity = String(k < 0.08 ? k / 0.08 : k > 0.85 ? (1 - k) / 0.15 : 1); requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+let persT = 25;
+function persChat(dt) {
+  if ((persT -= dt) > 0) return; persT = rand(22, 45);
+  if (!GFX.booted || RACE.active || camState.scene === 'cars' || !$('#modal').hidden) return;
+  const ids = S.crew.filter((id) => persOf(id) && crewChars[id] && crewChars[id].obj.visible); if (!ids.length) return;
+  const id = pick(ids), p = PERSONAS[persOf(id)]; sayBubble(crewChars[id].obj, pick(p.lines), p.col);
+}
 function updateFx(dt) {
+  persChat(dt);
   const t = now();
   S.bays.forEach((b, i) => {
     const j = b.job; if (!j || t >= j.end) return; const B = BAYS3D[i]; if (!B.car || [...movers].some((m) => m.obj === B.car.root)) return;
@@ -12228,6 +12252,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261219b', name: 'Worker Personalities', d: 'Dec 13', items: ['Some job seekers now come with a personality. Look for the colored tag when you hire.', 'Speedy Apprentice: works about 25% faster on everything.', 'Grumpy Veteran: a beast on engine work, slower on paint and styling.', 'Paint Artist: only works in Customs and the paint booths, but finishes faster and customers love the results.', 'Every so often your crew says something in a little speech bubble.'] },
   { v: '20261219a', name: 'Special Jobs', d: 'Dec 13', items: ['Now and then a special customer pulls up with a job you can\'t pick from the list.', 'Flooded Car (level 5): it drips lake water the whole time. Wedding Limo Rush (level 7): big tip, but they only wait 4 minutes. Race Car Rebuild (level 10): smoke and sparks.', 'Monster Truck Build (level 12): a rusty clunker comes in, and partway through the job it gets monster truck tires and drives off lifted.', 'They pay more than normal jobs of the same length.'] },
   { v: '20261218z', name: 'Sticker Wraps', d: 'Dec 13', items: ['Stickers in the Parts tab. Pick a spot on the car (hood, roof, trunk, front sides, doors or back sides), then pick a sticker.', 'Twelve to start: Lugnut Oil, Torque Monkey, Sparky Plugs, Gator Grip Tires, Blitz Cola, Big Wrench Co., Turbo Taco, Zoom Juice, a gold star, a lightning bolt, a heart and an eight ball.', 'Each spot holds one sticker, so you can mix brands all over the car. Every brand is made up.'] },
   { v: '20261218y', name: 'Wild Add-ons', d: 'Dec 13', items: ['New Wild add-ons in the Parts tab: googly eyes, a shark fin, longhorns, a giant rubber duck, rocket boosters with real flames, and a hot tub on the back.', 'Monster truck tires in Wheel size (level 5). They lift the whole car.', 'New paint finish: Color shift (level 10). It changes color as you turn the car.', 'Like everything else, you preview it on your car first, then buy.'] },
