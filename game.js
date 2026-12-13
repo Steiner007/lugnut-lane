@@ -12,9 +12,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   STICKERS, STK_SLOTS, SPJOBS, PERSONAS, CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261219j';
-import * as RP from './race.js?v=20261219j';
-import { US_STATES } from './usmap.js?v=20261219j';
+} from './data.js?v=20261219k';
+import * as RP from './race.js?v=20261219k';
+import { US_STATES } from './usmap.js?v=20261219k';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -4058,7 +4058,7 @@ function collectAll() {
   let k = 0;
   S.bays.forEach((b, i) => { if (b && b.cash) { const n = i; setTimeout(() => collectCash(n), 90 * k++); } });
   S.decor.forEach((d) => { if (decorStored(d).n > 0) { const slot = d.slot; setTimeout(() => collectDecor(slot), 90 * k++); } });
-  toast(`Collected $${fmt(total)}`, 'good'); buzz(20);
+  buzz(20);
   setTimeout(syncAllBtn, 90 * k + 50);
 }
 function syncAllBtn() {
@@ -9329,8 +9329,8 @@ function cvRow(x) {
   else if (full) act = `<button class="btn sm gold" data-act="cvClaim" data-a="${x.code}">Collect</button>`;
   else if (ended) act = `<button class="btn sm ghost" data-act="cvDrop" data-a="${x.code}">Remove</button>`;
   else if (t.kind === 'build') act = `<button class="btn sm" data-act="cvSend" data-a="${x.code}">Send a car</button>`;
-  else if (t.kind === 'custom') act = S.order && S.order.cv === x.code ? `<button class="btn sm" data-act="cvBuild" data-a="${x.code}">Build it</button>` : `<span class="tag">Cars arrive out front</span>`;
-  const how = t.kind === 'build' ? `Send: ${[...new Set(t.models)].map((m) => carNameFor(m)).join(', ')}. You get 80% of each car's dealer price back.` : t.kind === 'repair' ? 'Every bay job you finish counts.' : `Their cars pull up out front now and then. Build "${ORDERS[t.order].text}" Parts are free.`;
+  else if (t.kind === 'custom') act = `<button class="btn sm" data-act="cvBuild" data-a="${x.code}">Build one</button>`;
+  const how = t.kind === 'build' ? `Send: ${[...new Set(t.models)].map((m) => carNameFor(m)).join(', ')}. You get 80% of each car's dealer price back.` : t.kind === 'repair' ? 'Every bay job you finish counts.' : `Tap Build one, or tap their car when it pulls up out front. Build "${ORDERS[t.order].text}" Parts are free.`;
   return `<div class="row ${full && !x.claimed ? 'sel' : ''}"><span class="ic">${ICON.car}</span><span class="mid"><b>${esc(t.who)}</b><small>${full ? `<b class="cvDone">Full! Tap Collect for your reward</b>` : ended ? 'Time ran out' : `${total} of ${t.goal} · ${t.goal - total} more needed · ${fmtT(left)} left`}</small>
     <div class="progress"><b style="width:${clamp((total / t.goal) * 100, 0, 100)}%"></b></div>
     <small class="cvPay">Pays everyone $${fmt(Math.round(t.coins * moneyMult()))} + ${esc(cvPerkText(t.perk))}</small>
@@ -9346,7 +9346,7 @@ function cvView() {
   const offer = (t) => {
     const lock = cvLevel(t) > S.level, have = mine.some((x) => x.id === t.id && cvLive(x));
     const what = t.kind === 'build' ? `${t.goal} vehicles (${[...new Set(t.models)].map((m) => carNameFor(m)).join(', ')})` : t.kind === 'repair' ? `${t.goal} bay jobs` : `${t.goal} custom ${carNameFor(ORDERS[t.order].model)}s`;
-    return `<div class="row ${lock ? 'lock' : ''}"><span class="ic">${ICON.car}</span><span class="mid"><b>${esc(t.who)}</b>${lock ? `<small>Opens at level ${cvLevel(t)}</small>` : `<small>${esc(t.ask)}: ${what} in ${t.days === 1 ? '1 day' : t.days + ' days'}</small><small>Pays $${fmt(t.coins)} + ${esc(cvPerkText(t.perk))}</small>`}</span>
+    return `<div class="row ${lock ? 'lock' : ''} cvOffer" data-act="cvPick" data-a="${t.id}"><span class="ic">${ICON.car}</span><span class="mid"><b>${esc(t.who)}</b>${lock ? `<small>Opens at level ${cvLevel(t)}</small>` : `<small>${esc(t.ask)}: ${what} in ${t.days === 1 ? '1 day' : t.days + ' days'}</small><small>Pays $${fmt(t.coins)} + ${esc(cvPerkText(t.perk))}</small>`}</span>
       <span class="end">${lock ? `<span class="tag t">Lv ${cvLevel(t)}</span>` : have ? `<span class="tag">Running</span>` : running ? `<span class="tag">1 at a time</span>` : `<button class="btn sm red" data-act="cvStart" data-a="${t.id}">Start</button>`}</span></div>`;
   };
   const inv = (S.cvInv || []).filter((x) => !S.cv.list.some((c) => c.code === x.code));
@@ -9360,14 +9360,23 @@ function cvView() {
 }
 // you start one convoy at a time; convoys you joined from a friend's code don't count
 const cvOwnRunning = () => S.cv.list.filter((x) => x.owner !== false && !x.claimed && (now() < x.end || cvFull(x))).length;
+ACTS.cvPick = (id) => {
+  const t = cvTpl(id); if (!t) return;
+  if (cvLevel(t) > S.level) { toast(`The ${t.who} convoy opens at level ${cvLevel(t)}.`); AU.error(); return; }
+  if (S.cv.list.some((x) => x.id === t.id && cvLive(x))) { toast(`${t.who} is already running. It's at the top under Your convoys.`); return; }
+  ACTS.cvStart(id);
+};
 ACTS.cvStart = async (id) => {
   const t = cvTpl(id); if (!t || cvLevel(t) > S.level) return;
   if (cvOwnRunning()) { toast('Finish or collect your convoy first. You can start one at a time, and still join friends\' convoys.', 'bad'); AU.error(); return; }
   const x = { code: cvCodeNew(), id, start: now(), end: now() + t.days * 86400000, mine: 0, claimed: false, owner: true };
+  if (!NET.ready) x.solo = true;
+  S.cv.list.push(x); saveSoon(); AU.buy(); cvRefresh();
+  // Dec 13 fix (Jordan: "I can't select a convoy"): the shared copy used to be written first, and a slow or blocked connection left the tap doing nothing
   if (NET.ready) {
-    try { await NET.db.doc(`convoys/${x.code}`).set({ id, start: x.start, end: x.end, by: NET.me }); } catch (e) { x.solo = true; }
-  } else x.solo = true;
-  S.cv.list.push(x); saveSoon(); AU.buy(); cvWatch(x); cvRefresh();
+    const w = NET.db.doc(`convoys/${x.code}`).set({ id, start: x.start, end: x.end, by: NET.me });
+    Promise.race([w, new Promise((_, no) => setTimeout(() => no(new Error('slow')), 8000))]).then(() => cvWatch(x)).catch(() => { x.solo = true; saveSoon(); cvRefresh(); });
+  }
   toast(`${t.who} convoy started!`, 'good');
 };
 // invite a friend straight from the game: it rides on your shared garage card, like a helping hand
@@ -9427,7 +9436,8 @@ ACTS.cvSendCar = (a) => {
 };
 ACTS.cvBuild = async (code) => {
   const x = S.cv.list.find((q) => q.code === code); if (!x || !cvLive(x)) return; const t = cvTpl(x.id), o = ORDERS[t.order];
-  if (!S.order || S.order.cv !== code) { toast(`${t.who}'s cars pull up out front on their own. Tap one when it arrives.`); return; }
+  if (S.cs.job && xbFree() < 0) { toast('Every custom bay is busy. Collect a finished car first.', 'bad'); AU.error(); return; }
+  closeSheet();
   await need(['car:' + o.model]);
   if (orderWait) orderWait.root.visible = false;
   orderCtx = { code, id: t.id, k: t.order };
@@ -9439,10 +9449,13 @@ ACTS.cvBuild = async (code) => {
 };
 function cvDeliverCustom() {
   const ctx = orderCtx; orderCtx = null; const o = ORDERS[ctx.k];
-  if (S.cs.job) { orderCtx = ctx; toast('The custom shop is busy. Collect the car inside first.', 'bad'); AU.error(); return; }
-  if (S.order && S.order.cv === ctx.code) { S.order = null; S.orderNext = now() + 90000; }
+  const xi = S.cs.job ? xbFree() : -1;
+  if (S.cs.job && xi < 0) { orderCtx = ctx; toast('Every custom bay is busy. Collect a finished car first.', 'bad'); AU.error(); return; }
+  const fromOrder = S.order && S.order.cv === ctx.code;
+  if (fromOrder) { S.order = null; S.orderNext = now() + 90000; }
   closeSheet();
-  const car = orderCar; orderCar = null; if (orderWait) { disposeCar(orderWait); orderWait = null; } syncOrderCar();
+  const car = orderCar; orderCar = null; if (fromOrder && orderWait) { disposeCar(orderWait); orderWait = null; } else if (orderWait) orderWait.root.visible = true; syncOrderCar();
+  if (xi >= 0) { if (car) disposeCar(car); const secs = xbStart(xi, { k: ctx.k, who: cvTpl(ctx.id).who, model: o.model, cv: ctx.code, d: orderDraft, by: csCrew() || 'you', h: true }); AU.click(); toast(`It went into custom bay ${xi + 2}. Ready in ${fmtT(secs)}.`, 'good'); return; }
   const secs = csStart({ k: ctx.k, who: cvTpl(ctx.id).who, model: o.model, cv: ctx.code, d: orderDraft, by: csCrew() || 'you', h: true, car });
   AU.click(); toast(`It went into the shop. Ready in ${fmtT(secs)}.`, 'good');
 }
@@ -12531,6 +12544,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261219k', name: 'Convoy Fix', d: 'Dec 13', items: ['Tapping a convoy on the board starts it right away, even on a slow connection.', 'Custom convoys have a Build one button, so you don\'t wait for a car to pull up.', 'No more pop-up when you collect money.'] },
   { v: '20261219j', name: 'Spring Cleaning', d: 'Dec 13', items: ['The game loads a little lighter: old code and unused models are gone.', 'A big round of bot tests ran with no errors.'] },
   { v: '20261219i', name: 'Customs Bays Fixed', d: 'Dec 13', items: ['Lugnut Customs and its bays are one room now, with no wall between them.', 'The bays have their own parking lot out front, with a lane painted to each door.', 'Bays you haven\'t built yet have their door shut, with the level they open at on the door.', 'A worker stands in every busy bay and works on the car.'] },
   { v: '20261219h', name: 'Bigger Customs', d: 'Dec 13', items: ['Lugnut Customs is one big building now, with room for four more custom bays. Bays you haven\'t built yet stand empty with their level on the wall.', 'The trees are out of Lugnut Builds, and line workers stand at every station and work while a car is built.', 'Build orders read like the customer asks, with a picture of the car they want. A sign over the build shop shows how many orders are waiting.', 'Riders sit on motorcycles and dirt bikes when they drive.', 'Music keeps playing in the garage.'] },
