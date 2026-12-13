@@ -136,6 +136,10 @@ export const CARS = [
   { id: 'bigfrank', cat: 'classic', rarity: 'epic', name: 'Big Frank', model: 'hotdog', price: 48000, l: 13, hp: 240, seats: 4, trip: 0.4, paint: '#d8312a', blurb: 'A hot dog on wheels. Everyone waves. Road trips pay 40% more.' },
   { id: 'shard', cat: 'offroad', rarity: 'epic', name: 'Shard Pickup', model: 'shardtruck', price: 88000, l: 18, hp: 660, seats: 5, paint: '#c9cfd6', blurb: 'Drawn with a ruler. Built like a vault.' },
   { id: 'vulcano', cat: 'drift', rarity: 'legendary', name: 'Toro Vulcano V12', model: 'supercar', price: 185000, l: 22, hp: 870, seats: 2, paint: '#8fd11f', blurb: 'Doors go up, chins drop.' },
+  { id: 'peapod', cat: 'street', rarity: 'common', name: 'Peapod Bubble', model: 'microcar', price: 1800, l: 2, hp: 70, seats: 2, paint: '#a6e22e', blurb: 'Parks anywhere. Sometimes indoors.' },
+  { id: 'sandflea', cat: 'offroad', rarity: 'rare', name: 'Sandflea Dune Buggy', model: 'buggy', price: 15000, l: 7, hp: 310, seats: 2, paint: '#ff8a2b', blurb: 'Weighs about as much as a couch. Flies off every dune.' },
+  { id: 'brainfreeze', cat: 'classic', rarity: 'rare', name: 'Brain Freeze Truck', model: 'icecream', price: 21000, l: 8, hp: 160, seats: 2, trip: 0.35, paint: '#5bc8f5', blurb: 'Plays one song, forever. Road trips pay 35% more.' },
+  { id: 'wanderloaf', cat: 'classic', rarity: 'rare', name: 'Wanderloaf Camper', model: 'camper', price: 19000, l: 8, hp: 135, seats: 4, trip: 0.45, paint: '#1fd1b2', blurb: 'Kitchen, bed and a surfboard. Road trips pay 45% more.' },
   { id: 'megamauler', cat: 'offroad', rarity: 'legendary', name: 'Mega Mauler', model: 'truck',          price: 320000, l: 38, hp: 1000, seats: 3, paint: '#ff4f00', blurb: 'Tires as tall as you. Crushes small cars for breakfast.' },
 ];
 
@@ -155,7 +159,7 @@ export const BINDER_CATS = [
 export const BINDER_PAY = { common: { c: 15000, g: 0 }, rare: { c: 40000, g: 5 }, epic: { c: 100000, g: 15 }, legendary: { c: 250000, g: 40 } };
 export const BINDER_SECTION = { g: 50 };
 
-export const CUSTOMER_MODELS = ['sedan', 'taxi', 'hatchback-sports', 'van', 'suv', 'sedan-sports', 'suv-luxury', 'truck', 'delivery', 'police', 'evsedan', 'streetbike', 'hotdog'];
+export const CUSTOMER_MODELS = ['sedan', 'taxi', 'hatchback-sports', 'van', 'suv', 'sedan-sports', 'suv-luxury', 'truck', 'delivery', 'police', 'evsedan', 'streetbike', 'hotdog', 'microcar', 'icecream', 'camper'];
 
 export const PAINTS = ['#e84a3c', '#b3001b', '#ff8a2b', '#ffc21a', '#e8e15a', '#a6e22e', '#3fae49', '#1f6b3a', '#1fd1b2', '#5bc8f5', '#5b8def', '#2d3a8c', '#14213d', '#8b5cf6', '#4b1d6b', '#ff5fa2', '#ffb3c7', '#f5f5f5', '#e9dfc7', '#9aa3ad', '#4a4f57', '#1b1d22', '#7a4b2a', '#c9a227', '#6b8e23', '#ff4f00'];
 export const PAINT_NAMES = { '#e84a3c': 'Red', '#ff8a2b': 'Orange', '#ffc21a': 'Yellow', '#3fae49': 'Green', '#1fd1b2': 'Teal', '#5b8def': 'Sky blue', '#2d3a8c': 'Navy', '#8b5cf6': 'Purple', '#ff5fa2': 'Pink', '#f5f5f5': 'White', '#9aa3ad': 'Silver', '#1b1d22': 'Black', '#7a4b2a': 'Brown', '#c9a227': 'Gold' };
@@ -687,6 +691,7 @@ export const MODEL_FIT = {
   'suv-luxury': ['ok', 'great', 'poor'], 'garbage-truck': ['poor', 'ok', 'poor'], ambulance: ['ok', 'ok', 'poor'],
   firetruck: ['poor', 'ok', 'poor'], race: ['great', 'poor', 'great'], 'race-future': ['great', 'poor', 'ok'],
   schoolbus: ['poor', 'poor', 'poor'], partybus: ['poor', 'ok', 'poor'], limo: ['ok', 'poor', 'poor'],
+  icecream: ['poor', 'poor', 'poor'], buggy: ['poor', 'great', 'great'], microcar: ['ok', 'poor', 'ok'], camper: ['poor', 'ok', 'poor'],
   supercar: ['great', 'poor', 'great'], evsedan: ['great', 'poor', 'ok'], shardtruck: ['ok', 'great', 'poor'], streetbike: ['great', 'poor', 'ok'], dirtbike: ['poor', 'great', 'ok'], hotdog: ['ok', 'poor', 'poor'],
 };
 export const fitFor = (model, type) => { const f = MODEL_FIT[model]; return f ? f[['street', 'offroad', 'drift'].indexOf(type)] || 'ok' : 'ok'; };

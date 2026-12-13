@@ -12,9 +12,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   STICKERS, STK_SLOTS, SPJOBS, PERSONAS, CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261219c';
-import * as RP from './race.js?v=20261219c';
-import { US_STATES } from './usmap.js?v=20261219c';
+} from './data.js?v=20261219d';
+import * as RP from './race.js?v=20261219d';
+import { US_STATES } from './usmap.js?v=20261219d';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -1019,6 +1019,74 @@ const PROC = {
     for (const sx of [-1, 1]) { P.push(procGeo(PBox(0.05, 0.22, 0.6), PC.glass, [sx * 0.66, 0.9, 0.9])); P.push(procGeo(PBox(0.14, 0.06, 0.04), PC.light, [sx * 0.3, 0.6, 1.62])); P.push(procGeo(PBox(0.14, 0.06, 0.04), PC.tail, [sx * 0.3, 0.6, -1.62])); }
     P.push(procGeo(PBox(0.94, 0.14, 2.8), PC.paint, [0, 0.3, 0])); // the car under the hot dog takes the paint
     for (const sx of [-1, 1]) P.push(procGeo(PBox(0.04, 0.08, 2.2), PC.paint, [sx * 0.68, 0.58, 0]));
+    return P;
+  } },
+  // more rides (Dec 13, Jordan's idea list): an ice cream truck, a dune buggy, a bubble car and a camper van
+  'car:icecream': { wheels: [[0.6, 1.02, 1.05], [0.6, -1.02, 1.05]], parts: () => {
+    const P = [];
+    P.push(procGeo(profGeo([[-1.5, 0.24], [-1.5, 1.55], [0.55, 1.55], [0.82, 1.06], [1.5, 0.88], [1.56, 0.3], [1.44, 0.22], [-1.4, 0.22]], 1.5), PC.paint));
+    P.push(procGeo(PBox(1.36, 0.012, 0.5), PC.glass, [0, 1.3, 0.7], [-1.05, 0, 0])); // windshield
+    P.push(procGeo(PBox(1.4, 0.08, 3.0), PC.white, [0, 0.62, -0.02])); // white belt line
+    for (const sx of [-1, 1]) {
+      P.push(procGeo(PBox(0.03, 0.3, 0.42), PC.glass, [sx * 0.76, 1.2, 0.5]));
+      P.push(procGeo(PBox(0.24, 0.05, 0.05), PC.light, [sx * 0.48, 0.6, 1.53]));
+      P.push(procGeo(PBox(0.22, 0.07, 0.04), PC.tail, [sx * 0.52, 0.66, -1.52]));
+    }
+    P.push(procGeo(PBox(0.03, 0.5, 1.15), PC.dark, [0.76, 1.08, -0.55])); // serving window
+    P.push(procGeo(PBox(0.16, 0.06, 1.2), PC.white, [0.84, 0.82, -0.55])); // counter
+    for (let k = 0; k < 6; k++) P.push(procGeo(PBox(0.42, 0.03, 0.21), k % 2 ? PC.white : PC.paint2, [0.94, 1.43, -1.07 + k * 0.21], [0, 0, -0.38])); // striped awning
+    P.push(procGeo(PCyl(0.26, 0.03, 0.72, 14), PC.bun, [0, 1.92, -0.55])); // the giant cone on the roof
+    P.push(procGeo(PSph(0.3), PC.white, [0, 2.32, -0.55]));
+    P.push(procGeo(PSph(0.22), PC.paint2, [0, 2.56, -0.55]));
+    P.push(procGeo(PSph(0.07), PC.tail, [0, 2.8, -0.55])); // cherry
+    P.push(procGeo(PCyl(0.05, 0.05, 0.3), PC.grey, [0, 1.7, -0.55]));
+    return P;
+  } },
+  'car:buggy': { wheels: [[0.66, 0.96, 1.0], [0.66, -0.86, 1.3]], parts: () => {
+    const P = [];
+    P.push(procGeo(profGeo([[-1.1, 0.3], [-1.15, 0.62], [-0.4, 0.66], [0.2, 0.6], [1.15, 0.5], [1.26, 0.34], [1.1, 0.26], [-1.0, 0.26]], 1.1), PC.paint));
+    for (const sx of [-1, 1]) {
+      P.push(procGeo(PBox(0.36, 0.08, 0.42), PC.dark, [sx * 0.24, 0.7, -0.3])); // seats
+      P.push(procGeo(PBox(0.36, 0.4, 0.08), PC.dark, [sx * 0.24, 0.9, -0.52], [-0.15, 0, 0]));
+      P.push(PRod([sx * 0.5, 0.62, -0.62], [sx * 0.44, 1.36, -0.42], 0.035, PC.trim)); // roll cage
+      P.push(PRod([sx * 0.5, 0.58, 0.32], [sx * 0.44, 1.32, -0.04], 0.035, PC.trim));
+      P.push(PRod([sx * 0.44, 1.36, -0.42], [sx * 0.44, 1.32, -0.04], 0.035, PC.trim));
+      P.push(procGeo(PBox(0.14, 0.08, 0.06), PC.light, [sx * 0.32, 0.5, 1.2]));
+      P.push(procGeo(PBox(0.12, 0.06, 0.04), PC.tail, [sx * 0.38, 0.5, -1.13]));
+      P.push(PRod([sx * 0.16, 0.7, -1.05], [sx * 0.2, 0.95, -1.3], 0.04, PC.grey)); // exhaust pipes
+    }
+    P.push(PRod([-0.44, 1.36, -0.42], [0.44, 1.36, -0.42], 0.035, PC.trim), PRod([-0.44, 1.32, -0.04], [0.44, 1.32, -0.04], 0.035, PC.trim));
+    P.push(procGeo(PBox(0.8, 0.06, 0.06), PC.light, [0, 1.38, -0.02])); // light bar
+    P.push(procGeo(PBox(0.62, 0.36, 0.4), PC.grey, [0, 0.72, -0.92])); // engine out back
+    P.push(PRod([-0.5, 0.6, 1.2], [0.5, 0.6, 1.2], 0.04, PC.dark)); // nudge bar
+    return P;
+  } },
+  'car:microcar': { wheels: [[0.5, 0.56, 0.8], [0.5, -0.56, 0.8]], parts: () => {
+    const P = [];
+    P.push(procGeo(PSph(0.6, 20, 14), PC.paint, [0, 0.68, 0], [0, 0, 0], [1.05, 0.85, 1.45]));
+    P.push(procGeo(PBox(0.72, 0.012, 0.38), PC.glass, [0, 1.02, 0.6], [-0.95, 0, 0]));
+    for (const sx of [-1, 1]) {
+      P.push(procGeo(PBox(0.02, 0.22, 0.56), PC.glass, [sx * 0.55, 0.96, 0.02], [0, 0, sx * 0.45]));
+      P.push(procGeo(PSph(0.075, 10, 8), PC.light, [sx * 0.3, 0.66, 0.84]));
+      P.push(procGeo(PSph(0.06, 10, 8), PC.tail, [sx * 0.3, 0.7, -0.84]));
+    }
+    P.push(procGeo(PBox(1.0, 0.07, 0.07), PC.trim, [0, 0.42, 0.82]), procGeo(PBox(1.0, 0.07, 0.07), PC.trim, [0, 0.42, -0.82]));
+    return P;
+  } },
+  'car:camper': { wheels: [[0.62, 1.05, 1.0], [0.62, -1.05, 1.0]], parts: () => {
+    const P = [];
+    P.push(procGeo(profGeo([[-1.6, 0.25], [-1.6, 0.95], [1.56, 0.95], [1.62, 0.6], [1.55, 0.25]], 1.5), PC.paint));
+    P.push(procGeo(profGeo([[-1.6, 0.95], [-1.58, 1.58], [1.2, 1.6], [1.5, 1.3], [1.58, 0.95]], 1.5), PC.white));
+    P.push(procGeo(PBox(1.2, 0.012, 0.42), PC.glass, [0, 1.3, 1.4], [-0.7, 0, 0]));
+    for (const sx of [-1, 1]) {
+      P.push(procGeo(PBox(0.02, 0.3, 2.1), PC.glass, [sx * 0.76, 1.26, -0.25]));
+      P.push(procGeo(PSph(0.09, 10, 8), PC.light, [sx * 0.48, 0.7, 1.6]));
+      P.push(procGeo(PBox(0.12, 0.2, 0.04), PC.tail, [sx * 0.58, 0.72, -1.61]));
+    }
+    P.push(procGeo(PBox(1.52, 0.08, 0.1), PC.trim, [0, 0.36, 1.6]), procGeo(PBox(1.52, 0.08, 0.1), PC.trim, [0, 0.36, -1.62]));
+    for (const z of [-0.9, 0.6]) P.push(PRod([-0.6, 1.72, z], [0.6, 1.72, z], 0.03, PC.trim), PRod([-0.55, 1.6, z], [-0.55, 1.72, z], 0.03, PC.trim), PRod([0.55, 1.6, z], [0.55, 1.72, z], 0.03, PC.trim)); // roof rack
+    P.push(procGeo(PCap(0.2, 2.1), PC.paint2, [0, 1.8, -0.15], [Math.PI / 2, 0, 0], [1.5, 1, 0.25])); // surfboard
+    P.push(procGeo(PCyl(0.24, 0.24, 0.12, 16), PC.dark, [0, 0.62, -1.66], [Math.PI / 2, 0, 0])); // spare tire
     return P;
   } },
 };
@@ -8169,7 +8237,7 @@ function orderRow() {
   const o = ORDERS[S.order.k];
   return `<div class="sec">Custom order</div><button class="row sel" data-act="orderOpen"><span class="ic">${ICON.person}</span><span class="mid"><b>${esc(o.who)} wants a custom ${carNameFor(o.model)}</b><small>"${esc(o.text)}"</small></span><span class="end"><span class="tag c">Up to $${fmt(orderPay(100))}</span></span></button>`;
 }
-const carNameFor = (m) => ({ delivery: 'delivery van', 'garbage-truck': 'garbage truck', taxi: 'taxi', tractor: 'tractor', police: 'police car', ambulance: 'ambulance', firetruck: 'fire truck', truck: 'truck', 'sedan-sports': 'sports sedan', 'hatchback-sports': 'hot hatch', van: 'van', 'suv-luxury': 'luxury SUV', sedan: 'sedan', suv: 'SUV', supercar: 'supercar', evsedan: 'electric car', shardtruck: 'steel pickup', streetbike: 'motorcycle', dirtbike: 'dirt bike', hotdog: 'hot dog car' })[m] || 'car';
+const carNameFor = (m) => ({ delivery: 'delivery van', 'garbage-truck': 'garbage truck', taxi: 'taxi', tractor: 'tractor', police: 'police car', ambulance: 'ambulance', firetruck: 'fire truck', truck: 'truck', 'sedan-sports': 'sports sedan', 'hatchback-sports': 'hot hatch', van: 'van', 'suv-luxury': 'luxury SUV', sedan: 'sedan', suv: 'SUV', supercar: 'supercar', evsedan: 'electric car', shardtruck: 'steel pickup', streetbike: 'motorcycle', dirtbike: 'dirt bike', hotdog: 'hot dog car', icecream: 'ice cream truck', buggy: 'dune buggy', microcar: 'bubble car', camper: 'camper van' })[m] || 'car';
 const orderPay = (score) => Math.round((450 + S.level * 120) * SHOPS[S.shop].pay * (0.3 + score / 100 * 1.2) / 10) * 10;
 ACTS.orderOpen = async () => {
   if (!S.order) return; const o = ORDERS[S.order.k];
@@ -12282,6 +12350,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261219d', name: 'Four New Rides', d: 'Dec 13', items: ['Peapod Bubble (level 2): a tiny egg-shaped car that parks anywhere.', 'Sandflea Dune Buggy (level 7): roll cage, big back tires, great off road.', 'Wanderloaf Camper (level 8): two-tone camper van with a surfboard on the roof. Road trips pay 45% more.', 'Brain Freeze Truck (level 8): an ice cream truck with a giant cone on top. Road trips pay 35% more.', 'You\'ll also see bubble cars, camper vans and ice cream trucks pull in as customers.'] },
   { v: '20261219c', name: 'More Moves', d: 'Dec 13', items: ['Hydraulics (level 6) in Ride height. Your car sits low and hops and rocks on its own when it\'s parked.', 'Engine jobs now throw real grinder sparks in bursts, with a little grinder hiss.', 'Workers give a cheer when you pick up a finished car, then head off.'] },
   { v: '20261219b', name: 'Worker Personalities', d: 'Dec 13', items: ['Some job seekers now come with a personality. Look for the colored tag when you hire.', 'Speedy Apprentice: works about 25% faster on everything.', 'Grumpy Veteran: a beast on engine work, slower on paint and styling.', 'Paint Artist: only works in Customs and the paint booths, but finishes faster and customers love the results.', 'Every so often your crew says something in a little speech bubble.'] },
   { v: '20261219a', name: 'Special Jobs', d: 'Dec 13', items: ['Now and then a special customer pulls up with a job you can\'t pick from the list.', 'Flooded Car (level 5): it drips lake water the whole time. Wedding Limo Rush (level 7): big tip, but they only wait 4 minutes. Race Car Rebuild (level 10): smoke and sparks.', 'Monster Truck Build (level 12): a rusty clunker comes in, and partway through the job it gets monster truck tires and drives off lifted.', 'They pay more than normal jobs of the same length.'] },
