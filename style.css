@@ -1340,3 +1340,5 @@ body.visiting #inboxBtn{top:calc(var(--st) + 168px)}
 .menuBox{background:rgba(31,38,51,.06);border-radius:14px;padding:8px 10px 4px;margin:8px 0}.menuLbl{font-weight:800;font-size:14px;margin:0 0 6px}.menuBox .songPick{margin-bottom:2px}.menuBox .musicSl{margin:4px 0 0}
 .menuGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 4px}.menuGrid .btn{width:100%;padding:11px 6px;font-size:14px;white-space:nowrap}
 .setList{margin:6px 0 8px}.setRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 2px;border-bottom:1.5px solid rgba(31,38,51,.08)}.setRow:last-child{border-bottom:0}.setRow b{font-size:15px}.setRow .btn{min-width:70px}
+
+.stks{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}.stk{width:56px;height:56px;border-radius:12px;border:3px solid #d6dbe4;background:#f4f6fa;padding:3px;display:grid;place-items:center;cursor:pointer}.stk.wd{width:92px}.stk img{max-width:100%;max-height:100%;display:block}.stk.on{border-color:#2d6cdf;background:#e6efff}.stk.none{font:900 12px Nunito,sans-serif;color:#5b6475}

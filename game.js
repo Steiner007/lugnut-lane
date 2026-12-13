@@ -10,11 +10,11 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
-  CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
+  STICKERS, STK_SLOTS, CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261218y';
-import * as RP from './race.js?v=20261218y';
-import { US_STATES } from './usmap.js?v=20261218y';
+} from './data.js?v=20261218z';
+import * as RP from './race.js?v=20261218z';
+import { US_STATES } from './usmap.js?v=20261218z';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -292,6 +292,7 @@ function sanitize(s) {
   for (const c of s.cars) {
     if (c.finish && !FINISHES.some((f) => f.id === c.finish)) c.finish = 'gloss';
     for (const k of Object.keys(PARTS)) if (c[k] && !PARTS[k].some((p) => p.id === c[k])) delete c[k];
+    if (c.stk !== undefined) { const o = {}; if (c.stk && typeof c.stk === 'object') for (const sl of STK_SLOTS) if (STICKERS.some((x) => x.id === c.stk[sl.id])) o[sl.id] = c.stk[sl.id]; if (Object.keys(o).length) c.stk = o; else delete c.stk; }
     if (c.plate) c.plate = String(c.plate).toUpperCase().replace(/[^A-Z0-9 -]/g, '').slice(0, 7) || undefined;
     if (c.rims && !RIMS.some((r) => r.id === c.rims)) c.rims = 'stock';
   }
@@ -1232,7 +1233,7 @@ function styleCar(car, o) {
     car.wheels.forEach((w) => { w.rotation.order = 'ZYX'; w.userData.cz = (w.position.x > 0 ? 1 : -1) * ca; w.rotation.z = w.userData.cz; }); }
   const lift = ride.y + (car.wheels[0] ? car.wheels[0].userData.y0 * (ws - 1) : 0);
   car.bodyParts.forEach((p) => { p.position.y = p.userData.y0 + lift; });
-  const pk = [o.paint, o.livery, o.stripeCol, o.spoiler, o.spoilerCol, o.roof, o.roofCol, o.exhaust, o.bumper, o.bumperCol, o.plate, o.hood, o.hoodCol, o.decal, o.decalCol, o.num, o.lights, o.roofTone, o.fun].join('|');
+  const pk = [o.paint, o.livery, o.stripeCol, o.spoiler, o.spoilerCol, o.roof, o.roofCol, o.exhaust, o.bumper, o.bumperCol, o.plate, o.hood, o.hoodCol, o.decal, o.decalCol, o.num, o.lights, o.roofTone, o.fun, stkKey(o)].join('|');
   if (car.partsKey !== pk) { car.partsKey = pk; try { buildParts(car, o); } catch (e) { console.warn('parts', e); } }
   if (car.parts) car.parts.position.y = lift;
   if (o.glow) {
@@ -1355,7 +1356,7 @@ const FLAMES = new Set(); // rocket booster flames: they flicker every frame
 function flameTick() { if (!FLAMES.size) return; const t = performance.now() / 1000; let k = 0; for (const m of FLAMES) { k++; m.scale.set(1, 0.75 + 0.35 * Math.abs(Math.sin(t * 23 + k * 1.7)) + Math.random() * 0.15, 1); } }
 function buildParts(car, o) {
   if (car.parts) { car.holder.remove(car.parts); car.parts.traverse((m) => { FLAMES.delete(m); if (m.isMesh && m.geometry) { m.geometry.dispose(); if (m.userData.own) m.material.dispose(); } }); car.parts = null; }
-  const want = ['livery', 'spoiler', 'roof', 'exhaust', 'bumper', 'hood', 'decal', 'lights', 'fun'].some((k) => o[k] && o[k] !== 'none') || o.plate || o.roofTone;
+  const want = ['livery', 'spoiler', 'roof', 'exhaust', 'bumper', 'hood', 'decal', 'lights', 'fun'].some((k) => o[k] && o[k] !== 'none') || o.plate || o.roofTone || stkKey(o);
   if (!want) return;
   const s = carShape(car.model), grp = new THREE.Group(); car.parts = grp; car.holder.add(grp);
   const paint = o.paint || '#5b8def', pc = (k) => (o[k] && o[k] !== 'body' ? o[k] : paint);
@@ -1489,8 +1490,69 @@ function buildParts(car, o) {
     if (o.lights === 'halo') for (const sx of [-1, 1]) { const y = bx.min.y + s.H * 0.42; add(new THREE.TorusGeometry(0.07, 0.014, 8, 20), partMat('#e8f6ff', 'lamp'), sx * W * 0.31, y, fz(sx * W * 0.31, y)); }
     if (o.lights === 'led') { const y = bx.min.y + s.H * 0.3, z = Math.max(fz(-W * 0.28, y), fz(0, y), fz(W * 0.28, y)); add(B(W * 0.6, 0.03, 0.025), partMat('#3fa8ff', 'lamp'), 0, y, z); }
   }
+  if (o.stk) stkParts(s, o, add);
   // plate
   if (o.plate) { const pl = add(new THREE.PlaneGeometry(0.34, 0.17), new THREE.MeshStandardMaterial({ map: plateTex(o.plate), roughness: 0.5 }), 0, bx.min.y + s.H * 0.3, s.rearZ - 0.012, true); pl.rotation.y = Math.PI; pl.castShadow = false; }
+}
+
+/* ---- stickers: made-up brands you place yourself, one per spot */
+const stkKey = (o) => (o.stk ? STK_SLOTS.map((sl) => o.stk[sl.id] || '').join(',') : '');
+const STK_CV = new Map(), STK_MAT = new Map();
+function stkCanvas(id) {
+  if (STK_CV.has(id)) return STK_CV.get(id);
+  const st = STICKERS.find((x) => x.id === id), w = st.w ? 512 : 256, h = 256, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d'), ink = '#1f2633';
+  const outline = () => { g.lineJoin = 'round'; g.lineWidth = 22; g.strokeStyle = '#ffffff'; g.stroke(); g.fillStyle = st.bg; g.fill(); g.lineWidth = 7; g.strokeStyle = ink; g.stroke(); };
+  g.beginPath();
+  if (st.sh === 'oval') g.ellipse(w / 2, h / 2, w / 2 - 16, h / 2 - 16, 0, 0, Math.PI * 2);
+  else if (st.sh === 'rect') g.roundRect(14, 30, w - 28, h - 60, 26);
+  else if (st.sh === 'badge') { g.moveTo(30, 30); g.lineTo(w - 30, 30); g.lineTo(w - 30, h - 80); g.lineTo(w / 2, h - 16); g.lineTo(30, h - 80); g.closePath(); }
+  else if (st.sh === 'round' || st.sh === 'eight') g.arc(w / 2, h / 2, h / 2 - 16, 0, Math.PI * 2);
+  else if (st.sh === 'star') for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 50 : 112; g[i ? 'lineTo' : 'moveTo'](w / 2 + Math.cos(a) * r, h / 2 + 8 + Math.sin(a) * r); }
+  else if (st.sh === 'bolt') { const P = [[150, 14], [62, 140], [118, 140], [92, 242], [196, 104], [136, 104], [176, 14]]; P.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.closePath(); }
+  else if (st.sh === 'heart') { g.moveTo(128, 226); g.bezierCurveTo(20, 150, 10, 60, 74, 40); g.bezierCurveTo(108, 30, 124, 56, 128, 70); g.bezierCurveTo(132, 56, 148, 30, 182, 40); g.bezierCurveTo(246, 60, 236, 150, 128, 226); g.closePath(); }
+  if (st.sh === 'badge') { g.closePath(); }
+  outline();
+  if (st.sh === 'eight') { g.beginPath(); g.arc(w / 2, h / 2, 54, 0, Math.PI * 2); g.fillStyle = '#ffffff'; g.fill(); g.fillStyle = ink; g.font = '400 80px Bungee, Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('8', w / 2, h / 2 + 6); }
+  if (st.t) {
+    const lines = st.t, top = st.sh === 'badge' ? h * 0.36 : h * 0.37, gap = st.sh === 'badge' ? h * 0.27 : h * 0.3;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    lines.forEach((tx, i) => { let fs = i ? 64 : 70; g.font = `400 ${fs}px Bungee, Impact, sans-serif`; const mw = (st.w ? w * 0.8 : w * 0.72) * (st.sh === 'badge' ? 0.85 : 1), tw = g.measureText(tx).width; if (tw > mw) { fs = Math.floor(fs * mw / tw); g.font = `400 ${fs}px Bungee, Impact, sans-serif`; }
+      g.lineWidth = 9; g.strokeStyle = st.fg === '#ffffff' || st.fg === '#ffe14a' || st.fg === '#a6ff4d' || st.fg === '#a6e22e' || st.fg === '#ff8a2b' ? ink : '#ffffff'; g.strokeText(tx, w / 2, top + i * gap); g.fillStyle = st.fg; g.fillText(tx, w / 2, top + i * gap); });
+  }
+  STK_CV.set(id, cv); return cv;
+}
+function stkMat(id) {
+  if (STK_MAT.has(id)) return STK_MAT.get(id);
+  const t = new THREE.CanvasTexture(stkCanvas(id)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const m = new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.05, roughness: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  STK_MAT.set(id, m); return m;
+}
+const STK_URL = new Map(); function stkURL(id) { if (!STK_URL.has(id)) STK_URL.set(id, stkCanvas(id).toDataURL()); return STK_URL.get(id); }
+function stkParts(s, o, add) {
+  const bx = s.box, L = s.L, W = s.W;
+  for (const sl of STK_SLOTS) {
+    const id = o.stk[sl.id], st = STICKERS.find((x) => x.id === id); if (!st) continue;
+    const a = st.w ? 2 : 1, mt = stkMat(id);
+    if (sl.id === 'fender' || sl.id === 'door' || sl.id === 'quarter') {
+      const z = sl.id === 'fender' ? bx.max.z - L * 0.2 : sl.id === 'door' ? (s.roofZ0 + s.roofZ1) / 2 : bx.min.z + L * 0.2, y = bx.min.y + s.H * (sl.id === 'door' ? 0.38 : 0.44);
+      const h = Math.min(s.H * 0.24, 0.3) * (a > 1 ? 1 : 1.15), w = Math.min(h * a, L * 0.3), hh = w / a;
+      for (const sg of [-1, 1]) { const x = sg < 0 ? s.sideAt(y, z) - 0.016 : -s.sideAt(y, z) + 0.016; const m = add(new THREE.PlaneGeometry(w, hh), mt, x, y, z); m.rotation.y = sg < 0 ? -Math.PI / 2 : Math.PI / 2; m.castShadow = false; }
+    } else {
+      const z = sl.id === 'roof' ? (s.roofZ0 + s.roofZ1) / 2 : sl.id === 'hood' ? s.roofZ1 + (bx.max.z - s.roofZ1) * 0.55 : bx.min.z + Math.max(0.2, (s.roofZ0 - bx.min.z) * 0.45);
+      const yA = s.topAt(0, z - 0.14), yB = s.topAt(0, z + 0.14), y0 = s.topAt(0, z); if (y0 === null || yA === null || yB === null) continue;
+      const hh0 = Math.min(W * 0.34, 0.34), w = Math.min(hh0 * a, W * 0.78), hh = w / a;
+      const m = add(new THREE.PlaneGeometry(w, hh), mt, 0, Math.max(yA, yB, y0) + 0.014, z); m.rotation.set(-Math.PI / 2 + Math.atan2(yA - yB, 0.28), 0, Math.PI); m.castShadow = false;
+    }
+  }
+}
+let STK_SLOT = 'door';
+function stkView(c) {
+  const on = c.stk || {}, cur = on[STK_SLOT] || '';
+  return `<div class="sec">Stickers <span class="tag c">${COSMETIC_COST.sticker}</span></div>
+    <div class="opts">${STK_SLOTS.map((sl) => `<button class="opt ${STK_SLOT === sl.id ? 'on' : ''}" data-act="stkSlot" data-a="${sl.id}">${sl.name}${on[sl.id] ? ' ●' : ''}</button>`).join('')}</div>
+    <div class="stks"><button class="stk none ${!cur ? 'on' : ''}" data-act="stk" data-a="" aria-label="No sticker">None</button>${STICKERS.map((st) => `<button class="stk ${st.w ? 'wd' : ''} ${cur === st.id ? 'on' : ''}" data-act="stk" data-a="${st.id}" title="${esc(st.name)}" aria-label="${esc(st.name)}"><img src="${stkURL(st.id)}" alt=""></button>`).join('')}</div>
+    <p class="note">Pick a spot, then a sticker. Each spot holds one, so you can mix brands all over the car.</p>`;
 }
 
 // take a car out of the world and free what it alone owns (its shadow, glow and add-on parts). The body and wheels
@@ -4192,7 +4254,7 @@ function sendCrewHome(id) {
 /* ------------------------------------------------------------------ lot (owned cars) */
 const lotCars = new Map(); // uid -> {car, key}
 const lotLabels = new Map();
-function lotKey(c) { return [c.id, c.paint, c.glow, c.ride, c.rims, c.wsz, c.hood, c.hoodCol, c.decal, c.decalCol, c.num, c.lights, c.finish, c.livery, c.stripeCol, c.spoiler, c.spoilerCol, c.roof, c.roofCol, c.exhaust, c.bumper, c.bumperCol, c.plate, c.finish, c.tint, c.trim, c.hl, c.tl, c.camber, c.roofTone, c.fun].join('|'); }
+function lotKey(c) { return [c.id, c.paint, c.glow, c.ride, c.rims, c.wsz, c.hood, c.hoodCol, c.decal, c.decalCol, c.num, c.lights, c.finish, c.livery, c.stripeCol, c.spoiler, c.spoilerCol, c.roof, c.roofCol, c.exhaust, c.bumper, c.bumperCol, c.plate, c.finish, c.tint, c.trim, c.hl, c.tl, c.camber, c.roofTone, c.fun, stkKey(c)].join('|'); }
 function restyleAllCars() { for (const [uid, e] of lotCars) { const c = S.cars.find((x) => x.uid === uid); if (c) styleCar(e.car, c); } }
 function syncLot() {
   if (NET.visit) return;
@@ -5812,6 +5874,7 @@ function carsView(tab) {
       <div class="sec">Decals</div>${opts('decal')}${c.decal && c.decal !== 'none' ? `<div class="pcols">${['#f5f5f5', '#1b1d22', '#ffc21a', '#ff8a2b', '#e84a3c', '#1fd1b2', '#5b8def', '#ff5fa2'].map((h) => `<button class="sw ${(c.decalCol || (c.decal === 'flames' ? '#ff8a2b' : '#f5f5f5')) === h ? 'on' : ''}" style="background:${h}" data-act="decalCol" data-a="${h}" aria-label="Decal color ${h}"></button>`).join('')}</div>` : ''}${c.decal === 'num' ? `<div class="custom"><input id="numIn" class="plate" maxlength="2" inputmode="numeric" value="${c.num ?? 7}" aria-label="Race number"><button class="btn sm" data-act="carNum">Set number</button></div>` : ''}
       <div class="sec">Light kit</div>${opts('lights')}
       <div class="sec">Wild add-ons</div>${opts('fun')}
+      ${stkView(c)}
       <div class="sec">License plate <span class="tag c">${cs.plate}</span></div>
       <div class="custom"><input id="plateIn" class="plate" maxlength="7" value="${esc(c.plate || '')}" placeholder="YOUR TXT" autocomplete="off" spellcheck="false"><button class="btn sm" data-act="plate">Set</button>${c.plate ? '<button class="btn sm ghost" data-act="plateOff">Remove</button>' : ''}</div>
       `;
@@ -6309,11 +6372,19 @@ ACTS.customPaint = () => {
 };
 ACTS.pvCancel = () => pvCancel();
 function workWrapActs() { // move the work-bay camera to the part each button changes
-  const F = { part: (k, id) => (k === 'fun' ? ({ eyes: 'front', horns: 'front', fin: 'roof', duck: 'roof', rockets: 'rear', tub: 'rear' })[id] || 'full' : ({ spoiler: 'spoiler', roof: 'roof', bumper: 'front', exhaust: 'rear', livery: 'side' })[k]), partCol: (k) => ({ spoilerCol: 'spoiler', roofCol: 'roof', bumperCol: 'front' })[k], stripeCol: () => 'side', smoke: () => 'wheelRear', plate: () => 'rear', plateOff: () => 'rear',
+  const F = { part: (k, id) => (k === 'fun' ? ({ eyes: 'front', horns: 'front', fin: 'roof', duck: 'roof', rockets: 'rear', tub: 'rear' })[id] || 'full' : ({ spoiler: 'spoiler', roof: 'roof', bumper: 'front', exhaust: 'rear', livery: 'side' })[k]), partCol: (k) => ({ spoilerCol: 'spoiler', roofCol: 'roof', bumperCol: 'front' })[k], stripeCol: () => 'side', stkSlot: (id) => ({ hood: 'front', roof: 'roof', trunk: 'rear', fender: 'side', door: 'side', quarter: 'side' })[id], stk: () => ({ hood: 'front', roof: 'roof', trunk: 'rear', fender: 'side', door: 'side', quarter: 'side' })[STK_SLOT], smoke: () => 'wheelRear', plate: () => 'rear', plateOff: () => 'rear',
     cos: (k) => ({ paint: 'full', rims: 'wheel', ride: 'wheel', glow: 'under' })[k], finish: () => 'full', customPaint: () => 'full', upg: (k) => ({ eng: 'engine', tires: 'wheel', gear: 'under', nitro: 'rear' })[k] };
   for (const k in F) { const f = ACTS[k]; if (!f) continue; ACTS[k] = (...a) => { const r = f(...a); if (WORK.on) { const t = F[k](...a); if (t) workFocus(t); } return r; }; }
 }
 ACTS.pvBuy = () => pvBuy();
+ACTS.stkSlot = (id) => { if (!STK_SLOTS.some((x) => x.id === id)) return; STK_SLOT = id; AU.click(); renderSheet(); };
+ACTS.stk = (id) => {
+  const c = curCar(); if (!c) return; const cur = (c.stk || {})[STK_SLOT] || '';
+  if (id === cur) return; if (id && !STICKERS.some((x) => x.id === id)) return;
+  const n = { ...(c.stk || {}) }; if (id) n[STK_SLOT] = id; else delete n[STK_SLOT];
+  const st = STICKERS.find((x) => x.id === id), sn = STK_SLOTS.find((x) => x.id === STK_SLOT).name;
+  pvStart(c, { stk: Object.keys(n).length ? n : undefined }, id ? COSMETIC_COST.sticker : 0, id ? `${st.name} sticker` : `No sticker on ${sn.toLowerCase()}`);
+};
 ACTS.part = (kind, id) => {
   const c = curCar(), p = (PARTS[kind] || []).find((x) => x.id === id); if (!p || (c[kind] || 'none') === id) return;
   if (p.l > S.level) { toast(`${p.name} unlocks at level ${p.l}`, 'bad'); AU.error(); return; }
@@ -10775,6 +10846,7 @@ function cleanCar(x) {
   { const nn = Math.floor(Number(x.num)); if (nn >= 0 && nn <= 99) c.num = nn; }
   for (const [k, L] of [['tint', TINTS], ['trim', TRIMS], ['hl', HEADLIGHTS], ['tl', TAILS], ['camber', CAMBERS]]) { const v = inList(x[k], L); if (v && v !== 'stock') c[k] = v; }
   if (ROOF_TONES.includes(x.roofTone)) c.roofTone = x.roofTone;
+  if (x.stk && typeof x.stk === 'object') { const o = {}; for (const sl of STK_SLOTS) if (STICKERS.some((q) => q.id === x.stk[sl.id])) o[sl.id] = x.stk[sl.id]; if (Object.keys(o).length) c.stk = o; }
   if (typeof x.plate === 'string') { const p = x.plate.toUpperCase().replace(/[^A-Z0-9 -]/g, '').slice(0, 7); if (p) c.plate = p; }
   for (const k of ['eng', 'tires', 'gear', 'nitro']) c[k] = clamp(Math.floor(Number(x[k]) || 0), 0, 5);
   if (TTYPES[x.ttype]) c.ttype = x.ttype;
@@ -12127,6 +12199,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261218z', name: 'Sticker Wraps', d: 'Dec 13', items: ['Stickers in the Parts tab. Pick a spot on the car (hood, roof, trunk, front sides, doors or back sides), then pick a sticker.', 'Twelve to start: Lugnut Oil, Torque Monkey, Sparky Plugs, Gator Grip Tires, Blitz Cola, Big Wrench Co., Turbo Taco, Zoom Juice, a gold star, a lightning bolt, a heart and an eight ball.', 'Each spot holds one sticker, so you can mix brands all over the car. Every brand is made up.'] },
   { v: '20261218y', name: 'Wild Add-ons', d: 'Dec 13', items: ['New Wild add-ons in the Parts tab: googly eyes, a shark fin, longhorns, a giant rubber duck, rocket boosters with real flames, and a hot tub on the back.', 'Monster truck tires in Wheel size (level 5). They lift the whole car.', 'New paint finish: Color shift (level 10). It changes color as you turn the car.', 'Like everything else, you preview it on your car first, then buy.'] },
   { v: '20261218x', name: 'Build Orders', d: 'Dec 13', items: ['The Build shop now takes customer orders. Up to 3 wait on the board, each with the car, tires and engine they want.', 'Take an order, build it to their note, and they pay when you hand it over. Paint it the color they asked for and they pay 20% more.', 'You can still build your own cars. Tap Build my own car on the order board.'] },
   { v: '20261218w', name: 'Custom Bays', d: 'Dec 13', items: ['Lugnut Customs can build more than one custom order at a time. Build Custom Bay 2 (level 8) and Custom Bay 3 (level 14) from the Customs menu.', 'The new bays sit in a purple wing next to the shop. When the main bay is busy, the next customer pulls into a free bay, and you can watch the look go on step by step.', 'Tap the cash over a bay to hand the car back. Your Customs worker runs every bay.', 'Fixed: after moving to a bigger shop, cars in Customs now sit inside the building.'] },

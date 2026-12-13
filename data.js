@@ -184,9 +184,25 @@ export const PARTS = {
   lights:  [{ id: 'none', name: 'Stock', price: 0, l: 1 }, { id: 'fog', name: 'Fog lights', price: 500, l: 2 }, { id: 'halo', name: 'Halo lights', price: 900, l: 3 }, { id: 'led', name: 'LED grille bar', price: 1200, l: 5 }],
   fun:     [{ id: 'none', name: 'None', price: 0, l: 1 }, { id: 'eyes', name: 'Googly eyes', price: 800, l: 2 }, { id: 'fin', name: 'Shark fin', price: 1500, l: 3 }, { id: 'horns', name: 'Longhorns', price: 1800, l: 3 }, { id: 'duck', name: 'Giant rubber duck', price: 2500, l: 4 }, { id: 'rockets', name: 'Rocket boosters', price: 6000, l: 6 }, { id: 'tub', name: 'Hot tub', price: 9000, l: 9 }],
 };
+// Stickers: made-up brands and shapes. w: wide sticker. You pick where each one goes.
+export const STICKERS = [
+  { id: 'lugoil',  name: 'Lugnut Oil',       t: ['LUGNUT', 'OIL'], sh: 'oval',  bg: '#ffc21a', fg: '#1f2633', w: 1 },
+  { id: 'monkey',  name: 'Torque Monkey',    t: ['TORQUE', 'MONKEY'], sh: 'rect', bg: '#1f2633', fg: '#ff8a2b', w: 1 },
+  { id: 'sparky',  name: 'Sparky Plugs',     t: ['SPARKY', 'PLUGS'], sh: 'rect', bg: '#e84a3c', fg: '#ffffff', w: 1 },
+  { id: 'gator',   name: 'Gator Grip Tires', t: ['GATOR', 'GRIP'], sh: 'rect',  bg: '#1f6b3a', fg: '#a6e22e', w: 1 },
+  { id: 'blitz',   name: 'Blitz Cola',       t: ['BLITZ', 'COLA'], sh: 'oval',  bg: '#b3001b', fg: '#ffffff', w: 1 },
+  { id: 'wrench',  name: 'Big Wrench Co.',   t: ['BIG', 'WRENCH'], sh: 'badge', bg: '#2d6cdf', fg: '#ffffff', w: 1 },
+  { id: 'taco',    name: 'Turbo Taco',       t: ['TURBO', 'TACO'], sh: 'round', bg: '#ff8a2b', fg: '#ffe14a' },
+  { id: 'zoom',    name: 'Zoom Juice',       t: ['ZOOM', 'JUICE'], sh: 'round', bg: '#8b5cf6', fg: '#a6ff4d' },
+  { id: 'star',    name: 'Gold star',        sh: 'star',  bg: '#ffc21a' },
+  { id: 'bolt',    name: 'Lightning',        sh: 'bolt',  bg: '#ffe14a' },
+  { id: 'heart',   name: 'Heart',            sh: 'heart', bg: '#ff5fa2' },
+  { id: 'eight',   name: 'Eight ball',       sh: 'eight', bg: '#1b1d22' },
+];
+export const STK_SLOTS = [{ id: 'hood', name: 'Hood' }, { id: 'roof', name: 'Roof' }, { id: 'trunk', name: 'Trunk' }, { id: 'fender', name: 'Front sides' }, { id: 'door', name: 'Doors' }, { id: 'quarter', name: 'Back sides' }];
 export const PART_COLORS = [{ id: 'body', name: 'Body color' }, { id: '#1b1d22', name: 'Carbon' }, { id: '#f5f5f5', name: 'White' }, { id: '#ffc21a', name: 'Yellow' }, { id: '#e84a3c', name: 'Red' }, { id: '#d8f0ff', name: 'Chrome' }];
 export const SMOKES = ['#d9dde4', '#ff5a5a', '#5ab4ff', '#7dff8a', '#ffd84a', '#c27dff', '#ff8ad8'];
-export const COSMETIC_COST = { paint: 150, glow: 800, ride: 300, rims: 400, wsz: 350, custom: 400, stripe: 150, partCol: 200, smoke: 500, plate: 100, tint: 250, trim: 250, hl: 150, tl: 150, camber: 300, roofTone: 300 };
+export const COSMETIC_COST = { paint: 150, glow: 800, ride: 300, rims: 400, wsz: 350, custom: 400, stripe: 150, partCol: 200, smoke: 500, plate: 100, tint: 250, trim: 250, hl: 150, tl: 150, camber: 300, roofTone: 300, sticker: 200 };
 // more ways to make a car yours (Dec 12): window tint, trim, light colors, wheel camber and a two-tone roof
 export const TINTS = [
   { id: 'stock', name: 'Stock' }, { id: 'light', name: 'Light smoke', c: '#5c6270' }, { id: 'dark', name: 'Dark', c: '#2c2f36' }, { id: 'limo', name: 'Limo', c: '#111216' },
