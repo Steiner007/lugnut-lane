@@ -664,6 +664,11 @@ export const PERKS = [
   { id: 'hands', name: 'Quick Hands', desc: 'Jobs finish 15% faster, for good' },
   { id: 'cash',  name: 'Big Tickets', desc: 'Jobs pay 15% more, for good' },
   { id: 'keep',  name: 'Car Collector', desc: 'Keep one extra car every time you move' },
+  // Dec 14 (Jordan: "More prestige options when you prestige")
+  { id: 'xp',    name: 'Fast Learner', desc: 'Earn 20% more XP, for good' },
+  { id: 'start', name: 'Head Start', desc: 'Start every new shop with $25,000 more' },
+  { id: 'crew',  name: 'Loyal Crew', desc: 'Your best worker follows you every time you move' },
+  { id: 'race',  name: 'Racing Pedigree', desc: 'Races pay 25% more, for good' },
 ];
 
 /* ---------------- custom orders: vague requests, build to match */
@@ -759,6 +764,23 @@ export const CONVOYS = [
   { id: 'blackout',kind: 'custom', l: 2, who: 'Night Owl Security',  order: 0, ask: 'wants plain black trucks for the night shift', goal: 5, days: 3, coins: 5000, xp: 260, perk: { part: 'ghost' } },
   { id: 'clubcars',kind: 'custom', l: 3, who: 'Fairway Country Club', order: 1, ask: 'wants classy sport sedans for valet', goal: 5, days: 7, coins: 8000, xp: 380, perk: { car: 'zippa' } },
   { id: 'redwing', kind: 'custom', l: 4, who: 'Redline Rally Team',  order: 2, ask: 'wants loud red hot hatches with big wings', goal: 6, days: 7, coins: 9500, xp: 420, perk: { part: 'twinshot' } },
+  // Dec 14 (Jordan: "We need more convoy options and harder ones with bigger rewards")
+  { id: 'school',  kind: 'build',  l: 8, who: 'Maple County Schools', ask: 'needs buses for the new school year', models: ['schoolbus'], goal: 4, days: 3, coins: 16000, xp: 650, perk: { gems: 8 } },
+  { id: 'icecream',kind: 'build',  l: 8, who: 'Sweet Street Treats',  ask: 'is opening ice cream routes all over town', models: ['icecream', 'van'], goal: 5, days: 3, coins: 13000, xp: 520, perk: { gems: 7 } },
+  { id: 'pizza',   kind: 'repair', l: 2, who: 'Rocket Pizza',         ask: 'needs its delivery cars fixed before the game tonight', goal: 15, days: 1, coins: 3000, xp: 170, perk: { gems: 3 } },
+  { id: 'movie',   kind: 'repair', l: 4, who: 'Backlot Studios',      ask: 'smashed up its stunt cars filming', goal: 60, days: 3, coins: 8000, xp: 400, perk: { gems: 8 } },
+  { id: 'beach',   kind: 'custom', l: 5, who: 'Sunny Shores Surf Shop', order: 3, ask: 'wants bright beach vans for surf lessons', goal: 5, days: 3, coins: 7000, xp: 340, perk: { gems: 6 } },
+  { id: 'grandma', kind: 'custom', l: 5, who: 'Golden Years Club',   order: 5, ask: 'wants cool grandma cars in purple and pink', goal: 5, days: 3, coins: 6500, xp: 320, perk: { part: 'feather' } },
+  // hard convoys: big goals, short clocks, big pay. One of each kind shows on the board each day from level 10.
+  { id: 'h-city',   hard: 1, kind: 'build',  l: 12, who: 'Mayor\'s Office',      ask: 'is replacing every city truck at once', models: ['garbage-truck', 'firetruck', 'ambulance', 'police'], goal: 10, days: 3, coins: 60000, xp: 2200, perk: { gems: 25 } },
+  { id: 'h-film',   hard: 1, kind: 'build',  l: 16, who: 'Big Screen Pictures', ask: 'needs fast cars for a heist movie', models: ['supercar', 'sedan-sports', 'race', 'vette'], goal: 6, days: 3, coins: 90000, xp: 3000, perk: { car: 'riptide-z' } },
+  { id: 'h-party',  hard: 1, kind: 'build',  l: 12, who: 'Mega Fest',           ask: 'needs a fleet for a three-day music festival', models: ['partybus', 'limo', 'camper', 'icecream'], goal: 8, days: 3, coins: 70000, xp: 2500, perk: { part: 'turbo' } },
+  { id: 'h-storm',  hard: 1, kind: 'repair', l: 10, who: 'Storm Relief Team',   ask: 'brought in every car the storm wrecked', goal: 80, days: 1, coins: 30000, xp: 1500, perk: { gems: 20 } },
+  { id: 'h-rally',  hard: 1, kind: 'repair', l: 14, who: 'Cross Country Rally', ask: 'needs a week of nonstop pit work', goal: 300, days: 7, coins: 120000, xp: 4500, perk: { part: 'stage3' } },
+  { id: 'h-race',   hard: 1, kind: 'repair', l: 12, who: 'Speedway 500',        ask: 'needs the whole field fixed before race day', goal: 140, days: 3, coins: 65000, xp: 2600, perk: { gems: 30 } },
+  { id: 'h-wed',    hard: 1, kind: 'custom', l: 12, who: 'Royal Wedding Co.',   order: 14, ask: 'wants a whole parade of white wedding cars', goal: 10, days: 3, coins: 60000, xp: 2300, perk: { car: 'corrida-s' } },
+  { id: 'h-drift',  hard: 1, kind: 'custom', l: 12, who: 'Tokyo Night Drift',   order: 16, ask: 'wants a full team of slammed drift cars', goal: 10, days: 3, coins: 55000, xp: 2200, perk: { part: 'blower' } },
+  { id: 'h-mean',   hard: 1, kind: 'custom', l: 10, who: 'Iron Rangers',        order: 19, ask: 'wants a pack of mean matte black trucks', goal: 8, days: 3, coins: 45000, xp: 1900, perk: { gems: 20 } },
 ];
 
 // ---- workers: types, stats and repair skill (all names and facts are original)

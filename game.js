@@ -12,9 +12,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   STICKERS, STK_SLOTS, SPJOBS, PERSONAS, CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, RIM_STYLES, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261219s';
-import * as RP from './race.js?v=20261219s';
-import { US_STATES } from './usmap.js?v=20261219s';
+} from './data.js?v=20261219t';
+import * as RP from './race.js?v=20261219t';
+import { US_STATES } from './usmap.js?v=20261219t';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -328,7 +328,7 @@ function sanitize(s) {
   const cv = s.cv && typeof s.cv === 'object' ? s.cv : {};
   s.cv = { list: Array.isArray(cv.list) ? cv.list.filter((x) => x && typeof x.code === 'string' && /^[A-Z0-9]{6}$/.test(x.code) && CONVOYS.some((t) => t.id === x.id) && Number.isFinite(x.end)).map((x) => ({ ...x, mine: clamp(Math.floor(num(x.mine, 0)), 0, 99999) })).slice(0, 12) : [], done: Array.isArray(cv.done) ? cv.done.filter((c) => typeof c === 'string').slice(-60) : [], seen: typeof cv.seen === 'string' ? cv.seen : '' };
   s.shop = clamp(Math.floor(num(s.shop, 0)), 0, SHOPS.length - 1);
-  s.moves = clamp(Math.floor(num(s.moves, 0)), 0, 99);
+  s.moves = clamp(Math.floor(num(s.moves, 0)), 0, 99); s.legend = clamp(Math.floor(num(s.legend, 0)), 0, 99);
   s.prH = (Array.isArray(s.prH) ? s.prH : []).filter((h) => h && typeof h === 'object').slice(0, s.moves).map((h, i) => ({ n: i + 1, at: num(h.at, 0), lv: clamp(Math.floor(num(h.lv, 0)), 0, 100), shop: clamp(Math.floor(num(h.shop, i + 1)), 0, 99), perk: typeof h.perk === 'string' ? h.perk : '' }));
   while (s.prH.length < s.moves) { const i = s.prH.length; s.prH.push({ n: i + 1, at: 0, lv: 0, shop: i + 1, perk: (Array.isArray(s.perks) && s.perks[i]) || '' }); } s.perks = Array.isArray(s.perks) ? s.perks.filter((p) => PERKS.some((x) => x.id === p)) : [];
   const u = s.upg && typeof s.upg === 'object' ? s.upg : {}; s.upg = {}; for (const br of SHOP_TREE) s.upg[br.id] = clamp(Math.floor(num(u[br.id], 0)), 0, br.tiers.length);
@@ -3903,9 +3903,10 @@ function lerpAngle(a, b, t) { let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math
 function crewBonus(perk, ids) { return ids.reduce((s, id) => { const c = crewDef(id); return s + (c && c.perk === perk ? c.v : 0); }, 0); }
 const upg = (id) => (S.upg && S.upg[id]) || 0;
 const hasPerk = (id) => !!(S && S.perks && S.perks.includes(id));
-const speedMult = () => (1 - 0.1 * upg('speed')) * (hasPerk('hands') ? 0.85 : 1);
+const legendN = () => (S && S.legend) || 0; // Legend moves: the endgame prestige once you run the biggest shop
+const speedMult = () => (1 - 0.1 * upg('speed')) * (hasPerk('hands') ? 0.85 : 1) * Math.pow(0.95, Math.min(legendN(), 10));
 const vetBonus = () => Math.max(0, ((S && S.level) || 1) - VET_FROM) * 0.01; // veteran pay: +1% per level past 30
-const moneyMult = () => (1 + 0.08 * upg('money')) * ((SHOPS[(S && S.shop) || 0] || SHOPS[0]).pay) * (hasPerk('cash') ? 1.15 : 1) * (1 + vetBonus());
+const moneyMult = () => (1 + 0.08 * upg('money')) * ((SHOPS[(S && S.shop) || 0] || SHOPS[0]).pay) * (hasPerk('cash') ? 1.15 : 1) * (1 + vetBonus()) * (1 + 0.1 * legendN());
 const perk = (n) => upg('hustle') >= n; // hustle tiers 1..5
 const jobSkill = (job) => JOB_SKILL[job.id] || { stat: 'wrench', need: 0, help: 1 };
 function statOf(id, k) { const d = crewDef(id); return d && d.st ? d.st[k] || 0 : 40; }
@@ -4104,6 +4105,7 @@ function spendGems(n) {
 }
 function addXp(n, at) {
   if (S.level >= MAX_LEVEL) return;
+  if (hasPerk('xp')) n = Math.round(n * 1.2);
   S.xp += n;
   if (at) floatText(at, `+${n} XP`, '#7ef0cf');
   const from = S.level;
@@ -4212,7 +4214,7 @@ function syncPrHud() {
 function openPrestige() {
   const n = S.moves || 0, H = S.prH || [], nx = SHOPS[S.shop + 1];
   const rows = H.slice().reverse().map((h) => { const pk = PERKS.find((x) => x.id === h.perk), sh = SHOPS[h.shop];
-    return `<div class="row prRow"><span class="ic">${prBadge(h.n, 34)}</span><span class="mid"><b>Prestige ${h.n}${sh ? ` · ${esc(sh.name)}` : ''}</b><small>${[pk ? `${esc(pk.name)}: ${esc(pk.desc)}` : '', h.lv ? `Moved at level ${h.lv}` : '', h.at ? new Date(h.at).toLocaleDateString() : ''].filter(Boolean).join(' · ') || 'Moved up a shop'}</small></span></div>`; }).join('');
+    return `<div class="row prRow"><span class="ic">${prBadge(h.n, 34)}</span><span class="mid"><b>Prestige ${h.n}${sh ? ` · ${esc(sh.name)}` : ''}</b><small>${[pk ? `${esc(pk.name)}: ${esc(pk.desc)}` : h.perk === 'legend' ? 'Legend star' : '', h.lv ? `Moved at level ${h.lv}` : '', h.at ? new Date(h.at).toLocaleDateString() : ''].filter(Boolean).join(' · ') || 'Moved up a shop'}</small></span></div>`; }).join('');
   modal(`<div class="prTop">${n ? prBadge(n, 64) : '<div class="burst">0</div>'}</div><h3>${n ? `Prestige ${n}` : 'No prestige yet'}</h3><p>${n ? `You're at level ${S.level} in ${esc(SHOPS[S.shop].name)}. Friends rank by prestige first, then level.` : 'Move up to a new shop to prestige. You start over at level 1 and earn a badge.'}</p>
   ${rows ? `<div class="list">${rows}</div>` : ''}
   ${nx ? `<div class="row prNext"><span class="ic">${prBadge(n + 1, 34)}</span><span class="mid"><b>Next: Prestige ${n + 1}</b><small>Move up to ${esc(nx.name)} from Store, Move up.</small></span></div>` : ''}
@@ -4506,7 +4508,7 @@ function autoTick() {
     }
   }
   S.bays.forEach((b) => { const j = b.job; if (j && j.helpers && j.helpers.length) { const hd = j.hd || (j.hd = []); j.helpers.forEach((h) => { if (!hd.includes(h)) hd.push(h); }); } });
-  for (const c of S.cars) if (!S.got.includes(c.id)) { S.got.push(c.id); bndNotice(c.id); }
+  for (const c of S.cars) if (!S.got.includes(c.id)) { S.got.push(c.id); bndNotice(c.id); if (GFX.booted) bndPop(c.id); }
   syncLoafCorner();
   autoHelpTick();
   csTick();
@@ -6795,6 +6797,26 @@ function bndNotice(id) { // a new car just filled a page
   const d = carDef(id); if (!d || !S.bnd) return; const cat = carCat(d);
   if (bndFull(cat, d.rarity) && !S.bnd.p[bndKey(cat, d.rarity)]) toast(`${BINDER_CATS.find((x) => x.id === cat).name} ${RARITY[d.rarity].name} page is full! Collect it in My Cars › Binder`, 'good');
 }
+/* a brand new car for the binder (Dec 14, Jordan: "When you get a car to fill the collection book that you didn't already have it
+   should pop up with the book and that car animating into the book"). The book opens on that car's page and the car drops into its slot. */
+const BND_Q = [];
+function bndPop(id) { if (!carDef(id) || BND_Q.includes(id)) return; BND_Q.push(id); if (BND_Q.length === 1) setTimeout(() => queueModal(bndPopShow), 900); }
+function bndPopShow() {
+  const id = BND_Q[0]; const d = carDef(id); if (!d) { BND_Q.shift(); return; }
+  const cat = carCat(d), C = BINDER_CATS.find((c) => c.id === cat) || BINDER_CATS[0], l = bndCars(cat, d.rarity), k = l.findIndex((x) => x.id === id);
+  const n = l.filter((x) => bndHave(x.id)).length, all = CARS.filter((x) => bndHave(x.id)).length, full = n === l.length;
+  const slots = l.slice(0, 9).map((x, i) => `<div class="bpSlot ${x.id === id ? 'new' : bndHave(x.id) ? 'have' : ''}">${i === k ? '' : bndSvg(x, bndHave(x.id))}</div>`).join('');
+  modal(`<div class="bpBook" style="--bc:${C.col};--rc:${RARITY[d.rarity].col}"><div class="bpCover"><b>Car Binder</b></div>
+      <div class="bpPage l"><b>${esc(C.name)}</b><small>${esc(RARITY[d.rarity].name)} page</small><div class="bpCount">${n}/${l.length}</div>${full ? '<i class="bpFull">Page full!</i>' : ''}</div>
+      <div class="bpPage r"><div class="bpGrid">${slots}</div></div>
+      <div class="bpFly" style="--k:${Math.min(k, 8)}">${bndSvg(d, true)}</div></div>
+    <h3>New in your binder</h3><p><b>${esc(d.name)}</b> ${rarTag(d)}</p><p class="note">${all} of ${CARS.length} cars collected${full ? `. The ${esc(C.name)} ${esc(RARITY[d.rarity].name)} page is full, so collect its reward in the binder` : ''}.</p>
+    <div class="acts"><button class="btn ghost" data-act="bndPopOk">Nice</button><button class="btn" data-act="bndPopOpen" data-a="${cat}">Open binder</button></div>`);
+  requestAnimationFrame(() => { const bk = $('#modalCard .bpBook'), f = $('#modalCard .bpFly'), t = $('#modalCard .bpSlot.new') || $('#modalCard .bpPage.r'); if (!bk || !f || !t) return; const B = bk.getBoundingClientRect(), T = t.getBoundingClientRect(); f.style.setProperty('--fx', Math.round(T.left + T.width / 2 - B.left - (f.offsetLeft + f.offsetWidth / 2))); f.style.setProperty('--fy', Math.round(T.top + T.height / 2 - B.top - (f.offsetTop + f.offsetHeight / 2))); f.addEventListener('animationend', () => { if (t.classList.contains('bpSlot')) { t.innerHTML = f.innerHTML; t.classList.add('land'); f.style.visibility = 'hidden'; } }, { once: true }); });
+  AU.click(); setTimeout(() => { if (AU.bigCoin) AU.bigCoin(); }, 1550);
+}
+ACTS.bndPopOk = () => { BND_Q.shift(); closeModal(); if (BND_Q.length) setTimeout(() => queueModal(bndPopShow), 300); };
+ACTS.bndPopOpen = (cat) => { BND_Q.length = 0; closeModal(); if (BINDER_CATS.some((x) => x.id === cat)) bndCat = cat; openCars(); setTimeout(() => { if (UI.view && UI.view.title === 'My Cars') { UI.view.tab = 'binder'; renderSheet(); } }, 60); };
 async function grantCar(id, how) {
   const d = carDef(id);
   if (S.cars.length >= maxCars()) { const v = Math.round(d.price * 0.5); addCoins(v, { x: innerWidth / 2, y: innerHeight / 2 }); toast(`Lot is full (${maxCars()} cars). Sold the ${d.name} for $${fmt(v)}.`, 'bad'); return; }
@@ -7921,8 +7943,69 @@ function raceView(tab) {
     <div class="sec">Races</div>
     <div class="list">${(open.length > 5 && !rcShowAll ? open.slice(-5) : open).map((t) => rcRow(t, car, away)).join('')}${open.length > 5 ? `<button class="btn ghost wide sm" data-act="rcAll">${rcShowAll ? 'Hide the easier races' : `Show ${open.length - 5} easier race${open.length - 5 > 1 ? 's' : ''}`}</button>` : ''}
     ${nextLock ? `<div class="row lock rcRow">${rcIcon(nextLock.type || 'street')}<span class="mid"><b>${esc(nextLock.name)}</b><small>Opens at level ${nextLock.l}${locked.length > 1 ? ` · ${locked.length - 1} more after that` : ''}</small></span><span class="end"><span class="tag t">Lv ${nextLock.l}</span></span></div>` : ''}</div>
+    ${crewSection(away)}
     ${driverRow()}
     ${S.stats.races >= 5 ? '' : `<div class="rcHow"><b>How to race</b> Tap GAS on green, then SHIFT in the green zone. The thin blue band gives a boost. Jump the light and you lose. Green fit means your car suits the race type.</div>`}`;
+}
+/* Crew races (Dec 14, Jordan: "Add a crew races option you pick 3 cars and then race those 3 against the AIs 3 one at a time best out of the 3").
+   Pick three of your cars, a rival crew is matched car for car, and you race them one at a time. Two wins takes it. One fuel for the whole series. */
+const CREW_L = 4, CREW_CREWS = ['Night Owls', 'Torque Sisters', 'Rust Bucket Gang', 'Chrome Kings', 'Gravel Rats', 'Big Sky Boys', 'Neon Dogs', 'Pit Crew Pirates'];
+let crewPick = [], CR = null;
+const crewTier = () => ({ id: 'crew', type: 'street', name: 'Crew Race', purse: 0, xp: 0, fee: 0, gems: 0, ai: [0.15, 0.31, 0.66], pi: [0, 99999] });
+function crewOk() { crewPick = crewPick.filter((u) => S.cars.some((c) => c.uid === u) && !carBusy(u)); return crewPick; }
+function crewSection(away) {
+  if (S.level < CREW_L) return `<div class="row lock rcRow"><span class="rcType" style="--rt:#e2483d">${ICON.star}</span><span class="mid"><b>Crew Race</b><small>Opens at level ${CREW_L}</small></span></div>`;
+  const ok = S.cars.filter((c) => !carBusy(c.uid)), pk = crewOk();
+  if (ok.length < 3) return `<div class="sec">Crew Race</div><p class="note">Pick 3 of your cars and race a rival crew, one car at a time. Best of 3 wins. You need 3 cars at home to enter${S.cars.length >= 3 ? ' (some are out on trips)' : ''}.</p>`;
+  const avg = pk.length ? Math.round(pk.reduce((t, u) => t + carStats(S.cars.find((c) => c.uid === u)).pi, 0) / pk.length) : 0;
+  return `<div class="sec">Crew Race</div><p class="note">Pick 3 of your cars. A rival crew brings 3 matched cars and you race them one at a time. Win 2 and the crew pays out. Uses 1 fuel for the whole series.</p>
+    <div class="crewPick">${[...ok].sort((a, b) => carStats(b).pi - carStats(a).pi).map((c) => { const n = pk.indexOf(c.uid); return `<button class="opt ${n >= 0 ? 'on' : ''}" data-act="crewTog" data-a="${c.uid}">${n >= 0 ? `<b class="cn">${n + 1}</b>` : ''}${esc(carDef(c.id).name)} <small>PI ${carStats(c).pi}</small></button>`; }).join('')}</div>
+    <div class="row rcRow"><span class="rcType" style="--rt:#e2483d">${ICON.star}</span><span class="mid"><b>${pk.length === 3 ? 'Your crew is ready' : `Pick ${3 - pk.length} more`}</b><small>${pk.length === 3 ? `Pays about $${fmt(crewPurse(avg))} if you win 2 of 3` : 'Tap cars above in the order you want them to race'}</small></span><span class="end"><button class="btn sm" data-act="crewGo" ${pk.length === 3 && !away ? '' : 'disabled'}>Race</button></span></div>`;
+}
+const crewPurse = (pi) => Math.round((400 + pi * 3.2) / 50) * 50;
+ACTS.crewTog = (u) => { u = Number(u); const k = crewPick.indexOf(u); if (k >= 0) crewPick = crewPick.filter((x) => x !== u); else if (crewPick.length < 3) crewPick.push(u); else crewPick = [...crewPick.slice(1), u]; AU.click(); renderSheet(); };
+function crewRival(c) { // a rival car close to yours: pick a body near your car's PI, then add engine levels until it's matched
+  const st = carStats(c), aim = st.pi * rand(0.95, 1.07); let best = null, bd = 1e9;
+  for (const d of CARS.filter((x) => !x.special && x.id !== c.id)) for (let e = 0; e <= 5; e++) { const look = { id: d.id, eng: e, tires: c.tires || 0, gear: c.gear || 0, nitro: c.nitro ? 1 : 0 }; const dd = Math.abs(carStats(look).pi - aim); if (dd < bd) { bd = dd; best = look; } }
+  return { ...best, paint: pick(PAINTS.filter((p) => p !== c.paint)), rims: pick(['black', 'chrome', 'gold']), ride: pick(['stock', 'lowered']) };
+}
+ACTS.crewGo = () => {
+  if (raceBusy || crewOk().length !== 3) return;
+  if (fuelNow().n < 1) { toast(`Out of race fuel. +1 in ${fmtT(fuelNext())}`, 'bad'); AU.error(); return; }
+  S.fuel.n--; if (S.fuel.n === FUEL_MAX - 1) S.fuel.last = now();
+  const cars = [...crewPick], name = pick(CREW_CREWS), who = [...RIVALS].sort(() => Math.random() - 0.5).slice(0, 3);
+  CR = { cars, name, opp: cars.map((u, i) => ({ look: crewRival(S.cars.find((c) => c.uid === u)), name: `${who[i] || 'Rival'} (${name})` })), i: 0, res: [] };
+  CR.opp.forEach((o) => (o.pi = carStats(o.look).pi));
+  closeSheet(); crewIntro();
+};
+function crewIntro() {
+  const rows = CR.cars.map((u, i) => { const c = S.cars.find((x) => x.uid === u), o = CR.opp[i]; return `<div class="crewVs"><span>${i + 1}</span><b>${esc(carDef(c.id).name)}<small>PI ${carStats(c).pi}</small></b><i>vs</i><b>${esc(carDef(o.look.id).name)}<small>PI ${o.pi}</small></b></div>`; }).join('');
+  modal(`<h3>Crew race: the ${esc(CR.name)}</h3><p class="note">Three races, one car each. Win 2 to take the series.</p>${rows}<div class="acts"><button class="btn" data-act="crewNext">Start race 1</button></div>`);
+  $('#modal').dataset.lock = '1';
+}
+async function crewRun() {
+  const u = CR.cars[CR.i], c = S.cars.find((x) => x.uid === u); if (!c) { CR = null; return; }
+  await need(['car:' + carDef(CR.opp[CR.i].look.id).model]);
+  startRace(crewTier(), { crew: true, carUid: u, opp: CR.opp[CR.i] });
+}
+ACTS.crewNext = () => { if (!CR || raceBusy) return; delete $('#modal').dataset.lock; closeModal(); if (R) $('#rBtn').style.visibility = ''; crewRun(); };
+function crewRes(win, reason, et, opEt) {
+  CR.res.push(win); CR.i++;
+  const w = CR.res.filter(Boolean).length, l = CR.res.length - w, done = w >= 2 || l >= 2 || CR.i >= 3;
+  const score = CR.res.map((x) => `<span class="cdot ${x ? 'w' : 'l'}">${x ? 'W' : 'L'}</span>`).join('') + '<span class="cdot"></span>'.repeat(3 - CR.res.length);
+  const line = reason === 'jump' ? 'Jump start. That one goes to them.' : `${win ? 'You took it' : 'They took it'}${et && opEt && opEt < 90 ? ` · ${et.toFixed(2)}s to ${opEt.toFixed(2)}s` : ''}`;
+  if (!done) {
+    const nc = S.cars.find((x) => x.uid === CR.cars[CR.i]);
+    modal(`<h3>Crew ${w} - ${l} ${esc(CR.name)}</h3><div class="crewScore">${score}</div><p>${line}</p><p class="note">Next up: your ${esc(carDef(nc.id).name)} against their ${esc(carDef(CR.opp[CR.i].look.id).name)}.</p><div class="acts"><button class="btn" data-act="crewNext">Race ${CR.i + 1}</button></div>`);
+    return;
+  }
+  const won = w >= 2, avg = Math.round(CR.cars.reduce((t, u) => { const c = S.cars.find((x) => x.uid === u); return t + (c ? carStats(c).pi : 0); }, 0) / 3);
+  const purse = won ? crewPurse(avg) * (w === 3 ? 1.5 : 1) : 0, gems = won && w === 3 ? 1 : 0;
+  S.stats.races++; if (won) S.stats.wins++; S.stats.crewWins = (S.stats.crewWins || 0) + (won ? 1 : 0);
+  R.reward = { purse: Math.round(purse), xp: won ? 60 + Math.round(avg / 12) : 20, gems, bet: 0 };
+  modal(`<h3>${won ? `Your crew wins ${w} - ${l}!` : `The ${esc(CR.name)} win ${l} - ${w}`}</h3><div class="crewScore">${score}</div><p>${line}</p>${won ? `<div class="big">+$${fmt(R.reward.purse)}</div>${gems ? '<p class="note"><b>Clean sweep: +1 gem</b></p>' : ''}` : '<p class="note">Change up your three cars and try again.</p>'}<div class="acts"><button class="btn" data-act="raceLeave">Back to garage</button></div>`);
+  if (won) { confetti(40); AU.levelUp(); }
+  CR = null;
 }
 function friendRaceSection() {
   if (!NET.ready && !NET.roomReady) return `<div class="empty">Online play isn't on right now, or you're offline. When it is, friends who are playing show up here for live races, and you can race the cars in their garages.</div>`;
@@ -8845,13 +8928,32 @@ function carValue(c) {
 }
 function moveView() {
   const cur = SHOPS[S.shop], nx = SHOPS[S.shop + 1];
-  if (!nx) return `<div class="empty">You run ${esc(cur.name)}, the biggest shop in town. More shops are coming.</div>`;
+  if (!nx) return legendView(cur);
   const ready = S.level >= nx.l && S.coins >= nx.cost;
   return `<div class="row sel"><span class="ic">${ICON.bay}</span><span class="mid"><b>Now: ${esc(cur.name)}</b><small>Shop ${S.shop + 1} · ${S.cars.length}/${maxCars()} cars${S.perks.length ? ' · perks: ' + S.perks.map((p) => PERKS.find((x) => x.id === p).name).join(', ') : ''}</small></span></div>
   <div class="row"><span class="ic">${ICON.star}</span><span class="mid"><b>Next: ${esc(nx.name)}</b><small>A bigger shop with room for ${shopBays(S.shop + 1)} bays and ${shopCrew(S.shop + 1)} crew, customers pay ${Math.round(nx.pay * 100 - 100)}% more, and you pick a new perk.</small><small>Needs level ${nx.l} and $${fmt(nx.cost)}${ready ? '.' : ` (you have level ${S.level} and $${fmt(S.coins)}).`}</small></span></div>
   <p class="note">Moving starts you over at level 1 with one bay and Dex: cash, upgrades, lot and lounge upgrades, decor, crew, and the custom and build shops all reset. You keep your perks, gems, ${BL_NAME} wins, black market parts, Redline exclusives and ${keepN()} of your cars. Big Lou buys the rest. Running jobs and trips are cancelled.</p>
   <button class="btn wide ${ready ? 'gold' : ''}" data-act="moveStart" ${ready ? '' : 'disabled'}>Move to ${esc(nx.name)}</button>`;
 }
+/* Legend moves (Dec 14, Jordan: "Make the feature that keeps someone prestiging like the end game feature"). Once you run the biggest
+   shop you can keep starting it over. Each Legend move adds a Legend star for good: +10% pay and 5% faster jobs per star (speed caps at 10),
+   plus a perk if any are left. It costs more each time. */
+const legendNeed = () => ({ l: 20 + Math.min(legendN(), 10) * 2, c: Math.round(1e6 * (1 + 0.5 * legendN())) });
+function legendView(cur) {
+  const n = legendN(), need = legendNeed(), ready = S.level >= need.l && S.coins >= need.c;
+  const stars = n ? `<span class="lgStars">${'★'.repeat(Math.min(n, 10))}${n > 10 ? ` ×${n}` : ''}</span>` : '';
+  return `<div class="row sel"><span class="ic">${ICON.star}</span><span class="mid"><b>Now: ${esc(cur.name)} ${stars}</b><small>The biggest shop in town${n ? ` · ${n} Legend star${n > 1 ? 's' : ''}: +${n * 10}% pay, ${Math.round((1 - Math.pow(0.95, Math.min(n, 10))) * 100)}% faster jobs` : ''}${S.perks.length ? ' · perks: ' + S.perks.map((p) => (PERKS.find((x) => x.id === p) || { name: p }).name).join(', ') : ''}</small></span></div>
+  <div class="row lgRow"><span class="ic">${ICON.bolt}</span><span class="mid"><b>Legend move ${n + 1}</b><small>Start ${esc(cur.name)} over and earn a Legend star for good: +10% pay on everything and jobs 5% faster, stacking every time.${PERKS.some((p) => !S.perks.includes(p.id) || p.id === 'keep') ? ' You also pick a perk.' : ''}</small><small>Needs level ${need.l} and $${fmt(need.c)}</small></span></div>
+  <p class="note">A Legend move starts you over at level 1, like any move. You keep your perks, Legend stars, gems, ${BL_NAME} wins, black market parts, Redline exclusives and ${keepN()} of your cars. Your cars go to auction first.</p>
+  <button class="btn wide ${ready ? 'gold' : ''}" data-act="legendStart" ${ready ? '' : 'disabled'}>Make Legend move ${n + 1}</button>`;
+}
+ACTS.legendStart = () => {
+  const need = legendNeed(); if (SHOPS[S.shop + 1] || S.level < need.l || S.coins < need.c) return;
+  moveCtx = { perk: null, keep: [S.activeCar], legend: true };
+  const opts = PERKS.filter((p) => !(S.perks.includes(p.id) && p.id !== 'keep'));
+  closeSheet();
+  modal(`<h3>Legend move ${legendN() + 1}</h3><p>Pick a perk to take with you. Perks stay for good.</p><div class="list">${opts.map((p) => `<button class="row" data-act="movePerk" data-a="${p.id}"><span class="ic">${ICON.bolt}</span><span class="mid"><b>${esc(p.name)}</b><small>${esc(p.desc)}</small></span></button>`).join('')}<button class="row" data-act="movePerk" data-a="none"><span class="ic">${ICON.star}</span><span class="mid"><b>Just the Legend star</b><small>No new perk this time</small></span></button></div><div class="acts"><button class="btn ghost" data-act="closeModal">Not yet</button></div>`);
+};
 ACTS.moveStart = () => {
   const nx = SHOPS[S.shop + 1]; if (!nx || S.level < nx.l || S.coins < nx.cost) return;
   moveCtx = { perk: null, keep: [S.activeCar] };
@@ -8859,7 +8961,7 @@ ACTS.moveStart = () => {
   closeSheet();
   modal(`<h3>Pick a perk for the new shop</h3><p>Perks stay with you for good.</p><div class="list">${opts.map((p) => `<button class="row" data-act="movePerk" data-a="${p.id}"><span class="ic">${ICON.bolt}</span><span class="mid"><b>${esc(p.name)}</b><small>${esc(p.desc)}</small></span></button>`).join('')}</div><div class="acts"><button class="btn ghost" data-act="closeModal">Not yet</button></div>`);
 };
-ACTS.movePerk = (id) => { moveCtx.perk = id; AU.click(); moveKeepModal(); };
+ACTS.movePerk = (id) => { if (id !== 'none' && !PERKS.some((p) => p.id === id)) return; moveCtx.perk = id; AU.click(); moveKeepModal(); };
 /* Prestige test for an old prestige (Dec 12, Jordan: "when I load and say, would you like to prestige and then run the prestige").
    A save whose only prestige came from before the history was kept (Jordan's) is asked once on load. Yes runs the real
    prestige: perk, keep a car, Big Lou buys the rest, fresh start at level 1. It stays Prestige 1 in the same shop, and the
@@ -8891,8 +8993,12 @@ ACTS.moveKeep = (uid) => {
   AU.click(); moveKeepModal();
 };
 ACTS.moveGo = async () => {
-  const redo = !!moveCtx.redo && S.moves === 1;
-  const nx = redo ? SHOPS[S.shop] : SHOPS[S.shop + 1]; if (!nx || !moveCtx.keep.length || !moveCtx.perk) return;
+  const redo = !!moveCtx.redo && S.moves === 1, leg = !!moveCtx.legend && !SHOPS[S.shop + 1];
+  const nx = redo || leg ? SHOPS[S.shop] : SHOPS[S.shop + 1]; if (!nx || !moveCtx.keep.length || !moveCtx.perk) return;
+  if (leg) { const need = legendNeed(); if (S.level < need.l || S.coins < need.c) return; }
+  const newPerk = moveCtx.perk === 'none' ? [] : [moveCtx.perk];
+  const loyal = (hasPerk('crew') || moveCtx.perk === 'crew') ? S.crew.filter((id) => id !== 'dex' && crewDef(id) && crewDef(id).st).sort((a, b) => STAT_KEYS.reduce((t, k) => t + (crewDef(b).st[k] || 0), 0) - STAT_KEYS.reduce((t, k) => t + (crewDef(a).st[k] || 0), 0))[0] : null;
+  const loyalDef = loyal ? JSON.parse(JSON.stringify(S.staff[loyal])) : null;
   closeModal();
   const sell = S.cars.filter((c) => !moveCtx.keep.includes(c.uid));
   const boost = await runDeal(sell, await runAuction(sell));
@@ -8900,11 +9006,13 @@ ACTS.moveGo = async () => {
   const keep = S.cars.filter((c) => moveCtx.keep.includes(c.uid));
   const fit = {}; for (const c of keep) if (S.bm.fit[c.uid]) fit[c.uid] = S.bm.fit[c.uid];
   Object.assign(S, {
-    coins: 300 + boost, ...(redo
-      ? { perks: [...S.perks.slice(0, -1), moveCtx.perk], prH: [...(S.prH || []).slice(0, -1), { n: 1, at: now(), lv: S.level, shop: S.shop, perk: moveCtx.perk }] }
-      : { shop: S.shop + 1, perks: [...S.perks, moveCtx.perk], moves: (S.moves || 0) + 1, prH: [...(S.prH || []), { n: (S.moves || 0) + 1, at: now(), lv: S.level, shop: S.shop + 1, perk: moveCtx.perk }] }), justMoved: true, prV: 2, cars: keep, activeCar: keep[0].uid,
+    coins: 300 + boost + ((hasPerk('start') || moveCtx.perk === 'start') ? 25000 : 0), ...(redo
+      ? { perks: [...S.perks.slice(0, -1), ...newPerk], prH: [...(S.prH || []).slice(0, -1), { n: 1, at: now(), lv: S.level, shop: S.shop, perk: moveCtx.perk }] }
+      : leg ? { legend: legendN() + 1, perks: [...S.perks, ...newPerk], moves: (S.moves || 0) + 1, prH: [...(S.prH || []), { n: (S.moves || 0) + 1, at: now(), lv: S.level, shop: S.shop, perk: newPerk[0] || 'legend' }] }
+      : { shop: S.shop + 1, perks: [...S.perks, ...newPerk], moves: (S.moves || 0) + 1, prH: [...(S.prH || []), { n: (S.moves || 0) + 1, at: now(), lv: S.level, shop: S.shop + 1, perk: moveCtx.perk }] }), justMoved: true, prV: 2, cars: keep, activeCar: keep[0].uid,
     ...prestigeReset(),
   });
+  if (loyal && loyalDef) { S.crew = ['dex', loyal]; S.staff[loyal] = loyalDef; delete S.staff[loyal].raceCd; }
   S.bm.fit = fit;
   save(); noSave = true; location.reload();
 };
@@ -10099,8 +10207,10 @@ const CV = { totals: {}, roster: {}, subs: {}, pushing: {}, again: {} };
 function cvCodeNew() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 6; i++) c += A[randi(0, A.length - 1)]; return c; }
 function cvOffers() { // the same three offers for everyone on a given day: one build, one repair, one custom
   let h = 0; for (const ch of todayStr()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return ['build', 'repair', 'custom'].map((k) => { const pool = CONVOYS.filter((t) => t.kind === k); h = (h * 1103515245 + 12345) >>> 0; return pool[(h >>> 8) % pool.length]; });
+  const day = (hard) => ['build', 'repair', 'custom'].map((k) => { const pool = CONVOYS.filter((t) => t.kind === k && !t.hard === !hard); h = (h * 1103515245 + 12345) >>> 0; return pool[(h >>> 8) % pool.length]; });
+  return [...day(false), ...(S.level >= CV_HARD_L ? day(true) : [])]; // Dec 14: three hard convoys join the board from level 10
 }
+const CV_HARD_L = 10;
 const cvTotal = (x) => Math.max(x.mine, CV.totals[x.code] || 0);
 const cvFull = (x) => cvTotal(x) >= cvTpl(x.id).goal;
 const cvLive = (x) => !x.claimed && now() < x.end && !cvFull(x);
@@ -10176,7 +10286,8 @@ function cvView() {
   return `${invHtml}${mine.length ? `<div class="sec">Your convoys</div><div class="list">${mine.map(cvRow).join('')}</div>` : ''}
   <div class="sec">Convoy board · today</div>
   <p class="note">Big jobs with a deadline. You can run one convoy of your own at a time${NET.ready ? ', and join as many of your friends\' convoys as you like. When a convoy fills up, everyone on the team collects the same reward' : ''}.</p>
-  <div class="list">${[...offers].sort((a, b) => (cvLevel(a) > S.level) - (cvLevel(b) > S.level) || (cvLevel(a) > S.level ? cvLevel(a) - cvLevel(b) : 0)).map(offer).join('')}</div>
+  <div class="list">${[...offers].filter((t) => !t.hard).sort((a, b) => (cvLevel(a) > S.level) - (cvLevel(b) > S.level) || (cvLevel(a) > S.level ? cvLevel(a) - cvLevel(b) : 0)).map(offer).join('')}</div>
+  ${S.level >= CV_HARD_L ? `<div class="sec">Hard convoys · today</div><p class="note">Bigger jobs, tight deadlines and much bigger pay. Bring friends.</p><div class="list cvHard">${offers.filter((t) => t.hard).sort((a, b) => cvLevel(a) - cvLevel(b)).map(offer).join('')}</div>` : `<p class="note">Hard convoys with much bigger rewards open at level ${CV_HARD_L}.</p>`}
   ${NET.ready ? `<div class="sec">Team up</div><button class="btn wide ghost" data-act="cvJoinAsk">Join a friend's convoy with a code</button>` : ''}`;
 }
 // you start one convoy at a time; convoys you joined from a friend's code don't count
@@ -11046,7 +11157,7 @@ function rivalHp(opi, t, g, n, tier) { const m = S.stats.races < 3 ? 1 : clamp(R
 async function startRace0(tier, opts = {}) {
   if (PV) pvCancel(true);
   if (!RACE.scene) buildRaceScene();
-  const me = S.cars.find((c) => c.uid === S.activeCar); const md = carDef(me.id); const ms = carStats(me);
+  const me = S.cars.find((c) => c.uid === (opts.carUid || S.activeCar)) || S.cars.find((c) => c.uid === S.activeCar); const md = carDef(me.id); const ms = carStats(me);
   const rtype = typeOfTier(tier), myFit = carFit(me, rtype);
   let drv = S.driver; if (drv !== 'you' && (!crewDef(drv) || crewDef(drv).raceCd > now() || crewBusy(drv) === 'trip' || crewBusy(drv) === 'hosp')) { if (drv !== 'you') toast(`${crewDef(drv) ? crewDef(drv).name.split(' ')[0] + ' is resting' : 'No driver'}, so you're driving.`); drv = 'you'; }
   const dMult = driverMult(drv); if (drv !== 'you') takeCrew(drv); if (drv !== 'you') { S.staff[drv].raceCd = now() + RACE_REST; saveSoon(); }
@@ -11067,7 +11178,7 @@ async function startRace0(tier, opts = {}) {
     zone: opts.zone ? { ...opts.zone } : null, slip: opts.live && opts.slip ? { look: opts.slip, uid: me.uid } : null, live: opts.live ? { ...opts.live } : null, cash: !!opts.cash && !opts.bl && !opts.live, wager: opts.opp && !opts.bl ? wagerOk(opts.wager) : 0,
     oppName: bl ? `#${bl.rank} ${bl.name}` : opts.opp ? opts.opp.name : pick(RIVALS), oppPi: opi, jump: false, greenAt: 0, result: null, msgT: 0,
   };
-  R.me.harder = tier.harder || 1; RP.newZone(R.me); RP.newZone(R.op);
+  R.me.harder = tier.harder || 1; RP.newZone(R.me); RP.newZone(R.op); R.crew = !!opts.crew; if (R.crew) R.oppName = opts.opp.name;
   raceEvents();
   R.op.react = rand(R.op.ai[0], R.op.ai[1]); if (R.zone) R.op.react = 0.25;
   if (RACE.smoke) RACE.smoke.forEach((p) => p.sp.material.color.set(me.smoke || '#d9dde4'));
@@ -11424,7 +11535,7 @@ function finishRace(reason) {
   if (win && t.id === 'legend') S.stats.legendWins = (S.stats.legendWins || 0) + 1;
   if (win && t.id === 'live') S.stats.liveWins = (S.stats.liveWins || 0) + 1;
   if (R.live) { if (reason === 'jump') { R.jump = true; liveReport(); } else liveReport(); }
-  if (win) { S.stats.wins++; purse = R.cash ? cashPay(t) : t.purse; }
+  if (win) { S.stats.wins++; purse = R.cash ? cashPay(t) : t.purse; if (hasPerk('race')) purse = Math.round(purse * 1.25); }
   if (R.zone && reason !== 'jump') znResult(win, me.et);
   if (R.drv && R.drv !== 'you' && reason !== 'jump') { wCarAdd(R.drv, 'r'); if (win) { wCarAdd(R.drv, 'rw'); wCarAdd(R.drv, 'm', purse); } }
   // best time on the 1 km track, from any clean finish (the old quarter-mile and half-mile bests stay in the save but are no longer shown)
@@ -11434,6 +11545,7 @@ function finishRace(reason) {
   let frostGem = 0; if (win && t.id === 'frost' && !R.cash && S.frostDay !== todayStr()) { S.frostDay = todayStr(); frostGem = 1; } // holiday race: one gem a day
   R.reward = R.cash ? { purse, xp: win ? Math.round(t.xp * 0.25) : 0, gems: 0 } : { purse, xp: win ? t.xp : Math.round(t.xp * 0.25), gems: win ? t.gems + frostGem : 0 };
   R.reward.bet = R.wager ? (win ? R.wager : -R.wager) : 0;
+  if (R.crew) { R.reward = { purse: 0, xp: 0, gems: 0, bet: 0 }; if (win) S.stats.wins--; S.stats.races--; } // the crew series pays once at the end
   if (R.slip && !R.slip.res) slipSettle(win && op.finished, reason === 'jump' || (me.finished && op.finished && !win));
   setTimeout(() => {
     if (!R) return;
@@ -11445,6 +11557,7 @@ function finishRace(reason) {
     setTimeout(() => {
       if (!R || !RACE.active) return;
       $('#modal').dataset.lock = '1';
+      if (R.crew) { crewRes(win && reason !== 'jump', reason, me.et, opEt); return; }
       const perfect = me.shifts.filter((s) => s === 'Elite').length;
       const blWin = win && R.bl && reason !== 'jump';
       if (blWin) { S.bl.beaten[R.bl.rank] = true; S.bl.wins[R.bl.rank] = (S.bl.wins[R.bl.rank] || 0) + 1; if (R.bl.rank === 1 && !S.bm.owned.includes('crown')) { S.bm.owned.push('crown'); S.gems += 50; bumpHud(); setTimeout(() => { confetti(80); toast('You beat Max Redline! The Redline Crown (+30% power) and 50 gems are yours.', 'good'); }, 400); } saveSoon(); }
@@ -13302,7 +13415,7 @@ async function boot() {
   if (!checkDaily(lines) && lines.length) {
     modal(`<h3>Welcome back!</h3><p>While you were away (${fmtT(away / 1000)}):</p><ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul><div class="acts"><button class="btn" data-act="closeModal">Let's go</button></div>`);
   }
-  if (S.justMoved) { const sh = SHOPS[S.shop]; delete S.justMoved; modal(`<div class="burst">${S.shop + 1}</div><h3>Welcome to ${esc(sh.name)}</h3><p>A fresh start at level 1 with one bay and Dex. Customers here pay ${Math.round(sh.pay * 100 - 100)}% more, and your perks${S.perks.length ? ` (${S.perks.map((p) => PERKS.find((x) => x.id === p).name).join(', ')})` : ''} came with you.</p><div class="acts"><button class="btn" data-act="closeModal">Open the doors</button></div>`); }
+  if (S.justMoved) { const sh = SHOPS[S.shop]; delete S.justMoved; modal(`<div class="burst">${S.shop + 1}</div><h3>Welcome to ${esc(sh.name)}</h3><p>A fresh start at level 1 with one bay and Dex. Customers here pay ${Math.round(sh.pay * 100 - 100)}% more, and your perks${S.perks.length ? ` (${S.perks.map((p) => PERKS.find((x) => x.id === p).name).join(', ')})` : ''} came with you.${legendN() ? ` You now hold ${legendN()} Legend star${legendN() > 1 ? 's' : ''}: +${legendN() * 10}% pay for good.` : ''}${S.crew.length > 1 && crewDef(S.crew[1]) ? ` ${esc(crewDef(S.crew[1]).name.split(' ')[0])} came along too.` : ''}</p><div class="acts"><button class="btn" data-act="closeModal">Open the doors</button></div>`); }
   else if (S.moves > 0 && S.prV !== 2) modal(`<div class="burst">${S.shop + 1}</div><h3>Start ${esc(SHOPS[S.shop].name)} fresh?</h3><p>Moving to a new shop now starts you over at level 1: one bay, just Dex, no upgrades, and the custom and build shops locked until you level up again, and cash back to $300. You keep your perks, the higher customer pay, your cars, gems and ${BL_NAME} wins.</p><p class="note">You moved here before this change, so it's your call. This can't be undone.</p><div class="list"><button class="row" data-act="prFix"><span class="mid"><b>Fix my level</b><small>Drop to level ${bayLevel(S.bays.length)}, the lowest that still opens your ${S.bays.length} ${S.bays.length === 1 ? 'bay' : 'bays'}. You keep your bays and crew. Upgrades, lot, lounge, decor and cash ($300) start over, and the custom and build shops lock again until you reach their levels.</small></span></button>
   <button class="row" data-act="prFresh"><span class="mid"><b>Start fresh</b><small>Level 1, one bay, just Dex, cash back to $300.</small></span></button>
   <button class="row" data-act="prKeep"><span class="mid"><b>Keep my run</b><small>Leave everything as it is.</small></span></button></div>`);
@@ -13508,6 +13621,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261219t', name: 'Crew Races', d: 'Dec 14', items: ['Crew races: pick 3 cars and race a rival crew, best of 3', 'More convoys, plus 3 hard convoys a day with much bigger pay from level 10', 'New cars fly into your binder when you get them', 'Legend moves: keep prestiging at the biggest shop for stacking pay', 'Four new prestige perks'] },
   { v: '20261219s', name: 'Robbery Shootout', d: 'Dec 14', items: ['Robbers shoot it out with the cops, and a worker can get hurt or quit', 'Buy an alarm and a steel safe in Security', 'Five new cars: a wedge supercar, a V8 coupe, a tank, a goat and a cow', 'Rim styles: five spoke, mesh, deep dish, turbine, wire and spinners', 'Barn finds can now turn up the tank and the farm cars'] },
   { v: '20261219r', name: 'Real Auction', d: 'Dec 14', items: ['When you prestige, every car you sell goes up for auction one at a time: bids climb, the gavel drops, and you see what each one sold for. Big Lou then offers to double the total.', 'Barn finds turn up better cars: epic and legendary finds are much more common, and after two rares in a row the next search is epic or better.', 'Every car now shows its top speed, 0 to 60 time and a rating out of 100. My Cars lists your cars best first, numbered.', 'Customs and the build shop each take up to three helpers on top of the main worker. They stand at the car and work it, and each one makes builds about 13% faster.', 'On the build line, only the hands at the car work it. The others wait at their stations and watch it come.'] },
   { v: '20261219q', name: 'Customs Parking', d: 'Dec 14', items: ['Lugnut Customs has its own parking deck with a spiral ramp out back. When a custom order is already waiting, up to three more customers drive up the ramp and park on the deck. Each one comes down to the lot when it frees up. Tap the deck to see who is waiting.', 'The custom shop front is cleaned up: no more light bar and door frame floating in front of the car.', 'Collect all now also picks up finished custom cars (every custom bay) and finished build orders.', 'Gem prices show a real gem again.', 'The Race menu has a Casino tab in place of Games. Tap Sprint, car shows and cash runs are gone.', 'The rent-by-the-hour helpers are gone. Staff > Managers now explains what each shop manager does and how much they boost it.', 'Cars heading up the parking garage ramp drive on a paved lane, not the grass.', 'The build orders sign fits its words.'] },
