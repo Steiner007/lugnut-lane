@@ -556,6 +556,8 @@ body.racing #rotBtn{display:none}
 .bubble.cash{width:auto;height:auto;border-radius:14px;background:#4cc276;padding:4px 10px 4px 6px;display:flex;align-items:center;gap:4px;font:400 15px Bungee,sans-serif;color:#0e3a20}
 .bubble.cash svg{width:26px;height:26px}
 .lab.cashtag{cursor:pointer}
+.lab.robtag{display:flex;flex-direction:column;align-items:center;gap:2px}
+.lab.robtag small{font:400 11px Bungee,sans-serif;color:#fff;text-shadow:0 1px 0 #14161c,0 0 4px #14161c}
 
 /* hands-on jobs: canvases stacked on top of each other */
 #diy .dcan{position:relative;width:min(94vw,560px);aspect-ratio:2/1;touch-action:none;cursor:none}
@@ -1403,3 +1405,10 @@ small.spd{color:#0f8a6e;font-weight:700}
 .triLegs span b{font-size:12px}.triLegs span small{font-size:10px}
 .triLegs i{font-style:normal;font-weight:900}
 .vehShot{display:block;width:100%;max-width:360px;margin:0 auto 6px}
+
+/* fully maxed car (Dec 14) */
+.tag.maxd{background:linear-gradient(90deg,#ffd34d,#ff9f1a);color:#3a2200;border-color:#14161c}
+.maxban{display:flex;flex-direction:column;gap:2px;background:linear-gradient(90deg,#ffe58a,#ffb84d);border:3px solid var(--ink);border-radius:14px;padding:8px 12px;margin:6px 0 8px;text-align:left}
+.maxban b{font:400 16px Bungee,sans-serif;color:#3a2200}
+.maxban small{font-weight:700;color:#4a3410}
+.maxnote{margin:2px 0 6px}

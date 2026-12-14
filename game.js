@@ -12,9 +12,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   STICKERS, STK_SLOTS, SPJOBS, PERSONAS, CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, RIM_STYLES, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261219v';
-import * as RP from './race.js?v=20261219v';
-import { US_STATES } from './usmap.js?v=20261219v';
+} from './data.js?v=20261219w';
+import * as RP from './race.js?v=20261219w';
+import { US_STATES } from './usmap.js?v=20261219w';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -277,7 +277,7 @@ function sanitize(s) {
   if (!s.cars.length) s.cars = f.cars;
   s.got = [...new Set([...(Array.isArray(s.got) ? s.got.filter((id) => typeof id === 'string' && carDef(id)) : []), ...s.cars.map((c) => c.id)])]; // every car you've ever had, for the collection
   { const b = s.bnd && typeof s.bnd === 'object' ? s.bnd : {}, ok = (o) => { const r = {}; if (o && typeof o === 'object') for (const k of Object.keys(o)) if (/^[a-z]+(-[a-z]+)?$/.test(k) && o[k]) r[k] = 1; return r; }; s.bnd = { p: ok(b.p), s: ok(b.s) }; }
-  for (const c of s.cars) for (const k of ['eng', 'tires', 'gear', 'nitro']) c[k] = clamp(Math.floor(num(c[k], 0)), 0, 5);
+  for (const c of s.cars) for (const k of ['eng', 'tires', 'gear', 'nitro']) c[k] = clamp(Math.floor(num(c[k], 0)), 0, { eng: 15, tires: 6, gear: 6, nitro: 5 }[k]);
   for (const c of s.cars) { for (const [k, L] of [['tint', TINTS], ['trim', TRIMS], ['hl', HEADLIGHTS], ['tl', TAILS], ['camber', CAMBERS], ['rst', RIM_STYLES]]) if (c[k] !== undefined && !L.some((x) => x.id === c[k])) delete c[k]; if (c.roofTone !== undefined && !ROOF_TONES.includes(c.roofTone)) delete c.roofTone; }
   for (const c of s.cars) { if (c.num !== undefined) { const nn = Math.floor(Number(c.num)); if (nn >= 0 && nn <= 99) c.num = nn; else delete c.num; } for (const k of ['hoodCol', 'decalCol']) if (c[k] !== undefined && !/^#[0-9a-f]{6}$/i.test(c[k])) delete c[k];
     if (!WHEEL_SIZES.some((w) => w.id === c.wsz) || c.wsz === 'stock') delete c.wsz; if (c.built) c.built = 1; else delete c.built; if (c.ttype !== undefined && !TTYPES[c.ttype]) delete c.ttype; }
@@ -1673,6 +1673,38 @@ function rimDeco(car, st, rm) {
 }
 function rimSpinTick(dt) { if (!RIM_SPIN.size) return; for (const car of RIM_SPIN) { if (!car.root.parent) { RIM_SPIN.delete(car); continue; } car.wheels.forEach((w) => { const sp = w.userData.rd && w.userData.rd.userData.spin; if (sp) sp.rotation.x -= dt * 2.2; }); } }
 function flameTick() { if (!FLAMES.size) return; const t = performance.now() / 1000; let k = 0; for (const m of FLAMES) { k++; m.scale.set(1, 0.75 + 0.35 * Math.abs(Math.sin(t * 23 + k * 1.7)) + Math.random() * 0.15, 1); } }
+// nitrous flames: two flickering cones out the back of a race car, shown only while its nitrous burns
+function nosFlames(car) {
+  if (!car || !car.holder || car.nos) return;
+  let sh = null; try { sh = carShape(car.model); } catch (e) { sh = null; }
+  const W = sh ? sh.W : 1.6, rz = sh ? sh.rearZ : -2, by = sh ? sh.box.min.y + Math.min(0.16, sh.H * 0.15) + 0.05 : 0.3;
+  const g = new THREE.Group(); g.visible = false; car.holder.add(g); car.nos = g;
+  const mo = new THREE.MeshBasicMaterial({ color: '#ff6a10', transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false });
+  const my = new THREE.MeshBasicMaterial({ color: '#ffe24a', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false });
+  const mb = new THREE.MeshBasicMaterial({ color: '#4fc3ff', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false });
+  [mo, my, mb].forEach((m) => { m.depthWrite = true; m.userData.toonP = 1; m.userData.outlineParameters = { visible: false }; });
+  g.userData.mats = [mo, my, mb];
+  if (!nosFlames.tex) { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x2 = cv.getContext('2d'), gr = x2.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,235,120,0.95)'); gr.addColorStop(0.3, 'rgba(255,150,30,0.75)'); gr.addColorStop(0.65, 'rgba(255,70,10,0.3)'); gr.addColorStop(1, 'rgba(255,60,0,0)');
+    x2.fillStyle = gr; x2.fillRect(0, 0, 64, 64); nosFlames.tex = new THREE.CanvasTexture(cv); }
+  const ms = new THREE.SpriteMaterial({ map: nosFlames.tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }); ms.userData.toonP = 1; ms.userData.outlineParameters = { visible: false }; g.userData.mats.push(ms);
+  for (const x of [-W * 0.3, W * 0.3]) {
+    const add = (geo, m, len) => { const c = new THREE.Mesh(geo, m); c.rotation.x = -1.5; geo.translate(0, len / 2, 0); c.position.set(x, by, rz - 0.02); g.add(c); return c; };
+    add(new THREE.ConeGeometry(0.22, 1.25, 14), mo, 1.25);
+    add(new THREE.ConeGeometry(0.14, 0.8, 12), my, 0.8);
+    add(new THREE.ConeGeometry(0.09, 0.3, 10), mb, 0.3);
+    const sp = new THREE.Sprite(ms); sp.position.set(x, by + 0.08, rz - 0.3); sp.scale.setScalar(0.55); sp.userData.glow = 1; g.add(sp);
+  }
+}
+function nosFlameTick(car, on) {
+  if (!car || !car.nos) return; const g = car.nos; g.visible = !!on; if (!on) return;
+  const t = performance.now() / 1000; let k = 0;
+  for (const c of g.children) { k++; const f = 0.7 + 0.45 * Math.abs(Math.sin(t * 31 + k * 2.1)) + Math.random() * 0.25; if (c.userData.glow) c.scale.setScalar(0.4 + f * 0.2); else c.scale.set(1 + Math.random() * 0.15, f, 1 + Math.random() * 0.15); }
+}
+function nosFlameFree(car) {
+  if (!car || !car.nos) return; const g = car.nos; if (g.parent) g.parent.remove(g);
+  g.children.forEach((c) => { if (!c.isSprite) c.geometry.dispose(); }); (g.userData.mats || []).forEach((m) => m.dispose()); car.nos = null;
+}
 function buildParts(car, o) {
   if (car.parts) { car.holder.remove(car.parts); car.parts.traverse((m) => { FLAMES.delete(m); if (m.isMesh && m.geometry) { m.geometry.dispose(); if (m.userData.own) m.material.dispose(); } }); car.parts = null; }
   const want = ['livery', 'spoiler', 'roof', 'exhaust', 'bumper', 'hood', 'decal', 'lights', 'fun'].some((k) => o[k] && o[k] !== 'none') || o.plate || o.roofTone || stkKey(o);
@@ -1877,7 +1909,7 @@ function stkView(c) {
 // take a car out of the world and free what it alone owns (its shadow, glow and add-on parts). The body and wheels
 // share their geometry with the loaded model, so those stay.
 function disposeCar(car) {
-  if (!car) return; if (car.root.parent) car.root.parent.remove(car.root);
+  if (!car) return; nosFlameFree(car); if (car.root.parent) car.root.parent.remove(car.root);
   if (car.freed) return; car.freed = true; BIKERS.delete(car);
   if (car.shadow) { car.shadow.geometry.dispose(); car.shadow.material.dispose(); }
   if (car.glow) { car.glow.geometry.dispose(); car.glow.material.dispose(); }
@@ -4243,8 +4275,22 @@ function pickLead(job) { // the free worker best at this repair who is allowed t
 const BM_POWER = { feather: 1.05, ram: 1.06, block: 1.08, turbo: 1.1, stage3: 1.12, blower: 1.14, hyper: 1.16, quad: 1.18, ion: 1.2, plasma: 1.22, warp: 1.24, fusion: 1.26, nova: 1.28, crown: 1.3 };
 function bmOf(c) { return (c && c.uid && S && S.bm && S.bm.fit[c.uid]) || null; }
 const tierOf = (id) => TIERS.find((t) => carDef(id).hp < t.max);
+/* Dec 14 (Jordan: "when you prestige ... the highest is changed ... it starts at a higher amount immediately but then maybe more
+   upgrades can be added"): every prestige makes every car a little stronger from stock and opens more upgrade stages, so a car that was
+   maxed is not maxed any more. Redline 100 racers you haven't beaten get tougher with each prestige to match. */
+const PR_UP = { eng: 2, tires: 1, gear: 1, nitro: 1 }, UP_CAP = { eng: 15, tires: 6, gear: 6, nitro: 5 };
+function prN() { return Math.max(0, Math.floor((S && S.moves) || 0)); }
+function upMax(u) { return Math.min(UP_CAP[u.id] || u.max, u.max + (PR_UP[u.id] || 0) * prN()); }
+function prBoost() { return 1 + 0.08 * prN(); }
+function maxBanner(c) { // Dec 14 (Jordan: "i've already maxed out my car but i don't know if i have or haven't")
+  const done = UPGRADES.reduce((t, u) => t + Math.min(c[u.id] || 0, upMax(u)), 0), all = UPGRADES.reduce((t, u) => t + upMax(u), 0), P = prN();
+  const nxt = UPGRADES.filter((u) => upMax(u) < (UP_CAP[u.id] || u.max)).map((u) => `${u.name.split(' ')[0]} +${PR_UP[u.id]}`).join(', ');
+  if (carMaxed(c)) return `<div class="maxban"><b>★ Fully maxed${P ? ` for Prestige ${P}` : ''}</b><small>${nxt ? `Every upgrade is at the top. Prestige to open more stages (${nxt}), and every car starts 8% stronger.` : 'Every upgrade is at the very top. Nothing left to add.'}</small></div>`;
+  return `<p class="note maxnote">${done} of ${all} upgrade stages done${P ? ` (Prestige ${P} max)` : ''}. Fill every bar to max this car out.</p>`;
+}
+function carMaxed(c) { return !!c && UPGRADES.every((u) => (c[u.id] || 0) >= upMax(u)); }
 function carStats(c) {
-  const d = carDef(c.id); const hp = d.hp * (1 + 0.12 * c.eng) * (BM_POWER[bmOf(c)] || 1);
+  const d = carDef(c.id); const hp = d.hp * (1 + 0.12 * c.eng) * (BM_POWER[bmOf(c)] || 1) * prBoost();
   const pi = Math.round(hp * 0.9 + 80 + c.tires * 20 + c.gear * 15 + c.nitro * 30);
   // plain numbers for comparing cars (Dec 14, Jordan: "Show top speed of car and like more understandable things")
   const top = Math.round(60 + hp * 0.16 + (c.gear || 0) * 5 + (c.nitro || 0) * 4);
@@ -6665,7 +6711,7 @@ function focusCar() {
 }
 function carCard(c) {
   const d = carDef(c.id), st = carStats(c);
-  return `<div class="carhead"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span><div class="mid"><b>${esc(d.name)} ${rarTag(d)}${c.built ? ' <span class="tag built">Built by you</span>' : ''}</b><small class="spd">${spdTxt(st)} · Rating ${st.score}/100</small><small>${st.tier.t}-tier · PI ${st.pi} · ${Math.round(st.hp)} hp${bmOf(c) ? ' · ' + BLACK_MARKET[bmOf(c)].name : ''}${carBusy(c.uid) ? ' · on a trip' : ''}</small><small class="fits">${fitChips(c)}</small></div>
+  return `<div class="carhead"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span><div class="mid"><b>${esc(d.name)} ${rarTag(d)}${c.built ? ' <span class="tag built">Built by you</span>' : ''}${carMaxed(c) ? ' <span class="tag maxd">★ MAXED</span>' : ''}</b><small class="spd">${spdTxt(st)} · Rating ${st.score}/100</small><small>${st.tier.t}-tier · PI ${st.pi} · ${Math.round(st.hp)} hp${bmOf(c) ? ' · ' + BLACK_MARKET[bmOf(c)].name : ''}${carBusy(c.uid) ? ' · on a trip' : ''}</small><small class="fits">${fitChips(c)}</small></div>
   <div class="carnav"><button class="btn ghost sm" data-act="carPrev">‹</button><button class="btn ghost sm" data-act="carNext">›</button></div></div>`;
 }
 const rarTag = (d) => (d.rarity && d.rarity !== 'common' ? `<span class="rar" style="--rc:${RARITY[d.rarity].col}">${RARITY[d.rarity].name}</span>` : '');
@@ -6674,7 +6720,7 @@ function carsView(tab) {
   const d = carDef(c.id);
   if (tab === 'garage') {
     const best = [...S.cars].sort((a, b) => carStats(b).pi - carStats(a).pi), rankOf = (u) => best.findIndex((x) => x.uid === u) + 1;
-    return `${S.cars.length > 1 ? `<p class="note">Rating is out of 100 and counts power, grip, shifting and nitro. #1 is your best car overall.</p>` : ''}<div class="list">${best.map((x) => { const xd = carDef(x.id), st = carStats(x); return `<button class="row ${x.uid === carSel ? 'sel' : ''}" data-act="selCar" data-a="${x.uid}"><span class="ic"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span></span><span class="mid"><b>${S.cars.length > 1 ? `<span class="rk">#${rankOf(x.uid)}</span> ` : ''}${esc(xd.name)} ${rarTag(xd)}</b><small class="spd">${spdTxt(st)} · Rating ${st.score}</small><small>PI ${st.pi} · ${xd.seats} seat${xd.seats === 1 ? '' : 's'}${carBusy(x.uid) ? ' · on a trip' : ''}${x.finish && x.finish !== 'gloss' ? ` · ${finishDef(x.finish).name}` : ''}</small></span><span class="end">${x.uid === S.activeCar ? '<span class="tag x">Race car</span>' : ''}<span class="sw" style="width:22px;height:22px;border-radius:7px;background:${x.paint}"></span></span></button>`; }).join('')}</div>
+    return `${S.cars.length > 1 ? `<p class="note">Rating is out of 100 and counts power, grip, shifting and nitro. #1 is your best car overall.</p>` : ''}<div class="list">${best.map((x) => { const xd = carDef(x.id), st = carStats(x); return `<button class="row ${x.uid === carSel ? 'sel' : ''}" data-act="selCar" data-a="${x.uid}"><span class="ic"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span></span><span class="mid"><b>${S.cars.length > 1 ? `<span class="rk">#${rankOf(x.uid)}</span> ` : ''}${esc(xd.name)} ${rarTag(xd)}${carMaxed(x) ? ' <span class="tag maxd">★ MAXED</span>' : ''}</b><small class="spd">${spdTxt(st)} · Rating ${st.score}</small><small>PI ${st.pi} · ${xd.seats} seat${xd.seats === 1 ? '' : 's'}${carBusy(x.uid) ? ' · on a trip' : ''}${x.finish && x.finish !== 'gloss' ? ` · ${finishDef(x.finish).name}` : ''}</small></span><span class="end">${x.uid === S.activeCar ? '<span class="tag x">Race car</span>' : ''}<span class="sw" style="width:22px;height:22px;border-radius:7px;background:${x.paint}"></span></span></button>`; }).join('')}</div>
       <div class="acts" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">${c.uid !== S.activeCar ? `<button class="btn" data-act="setActive">Use for racing</button>` : ''}${(S.fav || S.activeCar) !== c.uid ? `<button class="btn ghost" data-act="favCar" data-a="${c.uid}">Make favorite</button>` : ''}<button class="btn ghost" data-act="carPhoto">Photo</button>${S.cars.length > 1 && !carBusy(c.uid) ? `<button class="btn ghost" data-act="sellCar">Sell for $${fmt(Math.round(d.price * 0.5))}</button>` : ''}</div>
       ${S.cars.length > LOT.length ? `<p class="note">Your lot shows ${LOT.length} cars. The rest wait in storage.</p>` : ''}`;
   }
@@ -6716,10 +6762,10 @@ function carsView(tab) {
   if (tab === 'perf') {
     const st = carStats(c);
     const bar = (lbl, v, max, txt) => `<div class="stat"><span>${lbl}</span><i><b style="width:${clamp(v / max * 100, 3, 100)}%"></b></i><span>${txt}</span></div>`;
-    return carCard(c) + bar('Top speed', st.top, 290, st.top + ' mph') + bar('0-60', 15 - st.z60, 13.1, st.z60 + 's') + bar('Power', st.hp, 1400, Math.round(st.hp)) + bar('Launch', 1 + c.tires, 4, ['Stock', 'Grippy', 'Sticky', 'Glue'][c.tires]) + bar('Shifting', 1 + c.gear, 4, ['Stock', 'Quick', 'Sharp', 'Pro'][c.gear]) + bar('PI', st.pi, 1300, st.pi) +
-      `<div class="sec">Upgrades</div>` + UPGRADES.map((u) => {
-        const lv = c[u.id], maxed = lv >= u.max, cost = upgradeCost(c, u);
-        return `<div class="upg"><div class="mid"><b>${u.name}</b><br><small class="note">${u.desc}</small><div class="pips">${Array.from({ length: u.max }, (_, k) => `<i class="${k < lv ? 'on' : ''}"></i>`).join('')}</div></div>${maxed ? '<span class="tag x">Maxed</span>' : `<button class="btn sm" data-act="upg" data-a="${u.id}"><span class="tag c">${fmt(cost)}</span></button>`}</div>`;
+    return carCard(c) + bar('Top speed', st.top, 290, st.top + ' mph') + bar('0-60', 15 - st.z60, 13.1, st.z60 + 's') + bar('Power', st.hp, 1400, Math.round(st.hp)) + bar('Launch', 1 + c.tires, 7, ['Stock', 'Grippy', 'Sticky', 'Glue', 'Super glue', 'Velcro', 'Magnet'][c.tires] || 'Magnet') + bar('Shifting', 1 + c.gear, 7, ['Stock', 'Quick', 'Sharp', 'Pro', 'Pro+', 'Race', 'Pro race'][c.gear] || 'Pro race') + bar('PI', st.pi, 1300, st.pi) +
+      `<div class="sec">Upgrades</div>${maxBanner(c)}` + UPGRADES.map((u) => {
+        const lv = c[u.id], um = upMax(u), maxed = lv >= um, cost = upgradeCost(c, u);
+        return `<div class="upg"><div class="mid"><b>${u.name}</b><br><small class="note">${u.desc}</small><div class="pips">${Array.from({ length: um }, (_, k) => `<i class="${k < lv ? 'on' : ''}"></i>`).join('')}</div></div>${maxed ? '<span class="tag x">Maxed</span>' : `<button class="btn sm" data-act="upg" data-a="${u.id}"><span class="tag c">${fmt(cost)}</span></button>`}</div>`;
       }).join('') + bmView(c);
   }
   if (tab === 'binder') return binderView();
@@ -7282,8 +7328,8 @@ ACTS.look = (kind, val) => {
 };
 ACTS.upg = (id) => {
   const c = S.cars.find((x) => x.uid === carSel), u = UPGRADES.find((x) => x.id === id);
-  if (c[id] >= u.max) return; const cost = upgradeCost(c, u), pi0 = carStats(c).pi;
-  pvStart(c, { [id]: c[id] + 1 }, cost, `${u.name} ${c[id] + 1}/${u.max}`, Math.round(cost / 60));
+  if (c[id] >= upMax(u)) return; const cost = upgradeCost(c, u), pi0 = carStats(c).pi;
+  pvStart(c, { [id]: c[id] + 1 }, cost, `${u.name} ${c[id] + 1}/${upMax(u)}`, Math.round(cost / 60));
   if (PV) { PV.label += ` · PI ${pi0}→${carStats(c).pi}`; pvBar(); }
 };
 ACTS.buyCar = (id) => {
@@ -8850,7 +8896,7 @@ const blHp0 = (b) => (b.rank <= 50 ? 1740 + (50 - b.rank) * 15.2 : carDef(b.car)
 const blRest = (b) => 80 + b.tires * 20 + b.gear * 15 + b.nitro * 30;
 // each tier's racers get tougher as the number drops: the tier keeps its spread of power, handed out in rank order (bosses stay on top)
 for (const T of BL_TIERS.slice(1)) { const hps = T.map(blHp0).sort((x, y) => x - y); [...T].sort((x, y) => y.rank - x.rank).forEach((b, i) => { b.hpMul = hps[i] / blHp0(b); }); }
-const blHp = (b) => Math.round(blHp0(b) * (b.hpMul || 1));
+const blHp = (b) => Math.round(blHp0(b) * (b.hpMul || 1) * (1 + 0.15 * prN()));
 const blPi = (b) => Math.round(blHp(b) * 0.9 + blRest(b));
 let blShowOld = false;
 ACTS.blOld = () => { blShowOld = !blShowOld; AU.click(); renderSheet(); };
@@ -10382,11 +10428,16 @@ function csinSpot(st) {
 }
 // where the camera looks from for each step, in the car's frame (front is +z, the open side of the shop is -x)
 function csinShot(st, wide) {
+  const r = csinShot0(st, wide), d = csinDims(), k = clamp(Math.max(d.L / 1.3, d.H / 1.3), 1, 1.9) * (wide ? 1 : 1.1);
+  if (k > 1.01) r[1].sub(r[0]).multiplyScalar(k).add(r[0]);
+  return r;
+}
+function csinShot0(st, wide) {
   const { W, L, H } = csinDims(), tall = innerWidth / innerHeight < 0.8, f = tall ? 1.4 : 1, V = (x, y, z) => new THREE.Vector3(x, y, z);
   const s = st && !st.done ? st.steps[st.i] : null;
   if (!CSIN.car) return [V(0, 0.8, -2), V(-8.5 * f, 5.2, 8.5 * f)];
   if (wide || !s) return [V(0, H * 0.45, 0), V((-W - 4.6) * f, H + 2.6, (L + 3.6) * f)];
-  if (s.k === 'paint') return [V(-W * 0.6, H * 0.5, L * 0.1), V((-W - 3.6) * f, H + 1.4, (-L - 1.6) * f)];
+  if (s.k === 'paint') return [V(-W * 0.4, H * 0.5, L * 0.1), V((-W - 3.4) * f, H + 2.4, (-L - 2.2) * f)];
   if (s.k === 'rims') { const w = csinWheel(); return [V(w.x - 0.25, 0.55, w.z - 0.1), V(w.x - 2.4 * f, 1.35, w.z + 2.1 * f)]; }
   if (s.k === 'spoiler') return [V(0, H * 0.85, -L * 0.75), V((-W - 2.2) * f, H + 1.7, (-L - 2.4) * f)];
   if (s.k === 'ride') return [V(0, 1.0, 0), V((-W - 4.2) * f, 1.1, 1.8 * f)];
@@ -10426,7 +10477,7 @@ function csinTick(dt) {
   for (const q of CSIN.puffs) { if (q.life <= 0) continue; q.life -= dt * 0.9; q.sp.position.addScaledVector(q.v, dt); q.v.multiplyScalar(1 - dt * 1.5); q.sp.scale.setScalar(0.3 + (1 - q.life) * 0.9); q.sp.material.opacity = Math.max(0, q.life) * 0.55; if (q.life <= 0) q.sp.visible = false; }
   // camera: a close look at the part being worked on, with a step back now and then to see the shop
   const P = csinPanelH(), W = innerWidth, H = innerHeight;
-  CSIN.cam.aspect = W / (H + P); CSIN.cam.setViewOffset(W, H + P, 0, P, W, H); CSIN.cam.updateProjectionMatrix();
+  CSIN.cam.aspect = W / (H + P); CSIN.cam.fov = clamp(2 * Math.atan(Math.tan(0.28) / CSIN.cam.aspect) * 180 / Math.PI, 40, 78); CSIN.cam.setViewOffset(W, H + P, 0, P, W, H); CSIN.cam.updateProjectionMatrix(); // a tall phone gets a wider lens so the whole car fits above the panel
   const wide = !s || !CSIN.working || (CSIN.t % 12) >= 8.5;
   const [look, eye] = csinShot(st, wide); look.y += CSIN.lift * (s && s.up ? 0.3 : 1); eye.y += s && s.up ? 0 : CSIN.lift * 0.6;
   if (!CSIN.drag) { CSIN.idleT += dt; if (CSIN.idleT > 6) CSIN.yaw *= Math.pow(0.6, dt); }
@@ -11589,6 +11640,7 @@ async function startRace0(tier, opts = {}) {
   disposeCar(RACE.myCar); disposeCar(RACE.opCar);
   RACE.myCar = makeCar(md.model, me); RACE.opCar = makeCar(oppDef.model, look || (bl ? { paint: bl.paint, rims: 'black', ride: 'lowered', glow: bl.boss ? '#ff3df2' : null } : null) || { paint: pick(PAINTS.filter((p) => p !== me.paint)), rims: pick(['black', 'chrome', 'gold']), glow: Math.random() < 0.4 ? pick(GLOWS) : null });
   [RACE.myCar, RACE.opCar].forEach((c, i) => { c.root.rotation.y = Math.PI / 2; c.root.position.set(-0.6, 0, i === 0 ? 2.2 : -2.2); RACE.scene.add(c.root); });
+  nosFlames(RACE.myCar); nosFlames(RACE.opCar);
   RACE.bulbs.forEach((b) => (b.m.emissiveIntensity = 0));
   AU.whoosh(); await wipe();
   RACE.active = true; document.body.classList.add('racing');
@@ -11868,6 +11920,7 @@ function updateRace(dt) {
   const posX = (r) => (r.cx != null && !(R.live && r === op) ? r.cx : r.x), velOf = (r) => (r.cx != null && !(R.live && r === op) ? r.cv : r.v);
   const placeCar = (c, r, z) => { const wx = -0.6 + posX(r) * SCALE, y = airOf(r, wx); c.root.position.set(wx, y, z); c.spin += velOf(r) * SCALE * dt / 0.3; const squat = r.launched && r.t < 0.6 ? 0.06 : 0, pitch = r.air ? 0.22 * (1 - 2 * clamp((R.t - r.air.t0) / r.air.dur, 0, 1)) * Math.min(1, r.air.h) : 0; c.holder.rotation.z = lerp(c.holder.rotation.z, squat + pitch, r.air ? 0.35 : 0.2); let yaw = 0; if (r.sway) { const k = (R.t - r.sway.t0) / 0.9; if (k >= 1) r.sway = null; else yaw = 0.32 * r.sway.k * Math.sin(k * Math.PI * 2) * (1 - k); } c.root.rotation.y = Math.PI / 2 + yaw; };
   placeCar(RACE.myCar, me, 2.2); placeCar(RACE.opCar, op, -2.2);
+  nosFlameTick(RACE.myCar, me.nitroT > 0 && !me.finished); nosFlameTick(RACE.opCar, op.nitroT > 0 && !op.finished);
   if (R.veh) [RACE.myCar, RACE.opCar].forEach((c, i) => { const b = Math.sin(R.t * (R.veh === 'boat' ? 5 : 1.8) + i * 1.7); c.root.position.y = R.veh === 'boat' ? -0.16 + b * 0.05 : 2.6 + b * 0.22; });
   const puff = (r, z) => { const p = RACE.smoke[RACE.smokeI++ % RACE.smoke.length]; p.life = 1; p.sp.visible = true; p.sp.position.set(-0.6 + r.x * SCALE - 1.1, 0.3, z + rand(-0.5, 0.5)); p.sp.scale.setScalar(0.6); };
   [[me, 2.2], [op, -2.2]].forEach(([r, z]) => { if (R.veh !== 'plane' && r.launched && r.t < 1.1 - r.tires * 0.15 && Math.random() < 0.8) puff(r, z); });
@@ -13229,7 +13282,7 @@ const SNOW = { cv: null, cx: null, flakes: [], w: 0, h: 0, shown: false, pref: '
 // snow is always on in the winter season (Dec 12: Jordan asked to drop the on/off switch)
 SNOW.season = winterSeason();
 function snowTick(dt) {
-  const want = SNOW.season && SNOW.pref === 'on' && (!RACE.active || (R && R.tier && R.tier.id === 'frost')) && !MG.active && (RACE.active || camState.scene === 'shop'); // not over the car garage view
+  const want = SNOW.season && SNOW.pref === 'on' && (!RACE.active || (R && R.tier && R.tier.id === 'frost')) && !MG.active && !CSIN.on && (RACE.active || camState.scene === 'shop'); // not over the car garage view
   if (!want) { if (SNOW.shown) { SNOW.cv.style.display = 'none'; SNOW.shown = false; } return; }
   if (!SNOW.cv) {
     SNOW.cv = document.createElement('canvas'); SNOW.cv.id = 'snow'; SNOW.cx = SNOW.cv.getContext('2d');
@@ -13315,11 +13368,11 @@ const GUARD_TIERS = [
   { name: 'Full security team', l: 15, c: 80000, stop: 1, desc: 'Stops every robbery. Each one stopped pays a bounty.' },
 ];
 const ROB_HOSP = 20 * 60 * 1000; // a hurt worker is out this long
-const ROB = { ev: null, guards: [], gKey: '', t: 0, hospT: 0, fx: [] };
+const ROB = { ev: null, guards: [], gKey: '', t: 0, hospT: 0, fx: [], bodies: [] };
 function robState() {
   if (!S.rob || typeof S.rob !== 'object') S.rob = {};
   const r = S.rob; r.on = !!r.on; r.next = Number(r.next) || 0; r.g = clamp(Math.floor(Number(r.g) || 0), 0, GUARD_TIERS.length);
-  for (const k of ['n', 'stopped', 'lost', 'bounty']) r[k] = Math.max(0, Math.floor(Number(r[k]) || 0));
+  for (const k of ['n', 'stopped', 'lost', 'bounty', 'pend', 'dead']) r[k] = Math.max(0, Math.floor(Number(r[k]) || 0));
   r.alarm = !!r.alarm; r.safe = !!r.safe;
   if (!r.set) { r.set = 1; if (!r.on && !r.next) { r.on = true; r.next = now() + rand(3, 6) * 60e3; } } // robberies come on by themselves once; a save that switched them off stays off
   return r;
@@ -13449,7 +13502,7 @@ async function robStart(force, o = {}) {
   const pool = S.crew.filter((id) => !busyFor(id) && crewChars[id] && crewChars[id].obj.visible && !(crewDef(id).hosp > now()) && sceneOf(crewChars[id].obj.position) === 'shop');
   const hitP = stop ? 0.08 : r.g ? 0.12 : 0.2;
   const hurt = pool.length && S.crew.length >= 2 && ('hurt' in o ? o.hurt : Math.random() < hitP) ? pick(pool) : null;
-  const gone = !!hurt && S.crew.length >= 3 && !crewDef(hurt).leg && !crewDef(hurt).hersho && ('gone' in o ? o.gone : Math.random() < 0.2);
+  const gone = !!hurt && S.crew.length >= 3 && !crewDef(hurt).leg && !crewDef(hurt).hersho && ('gone' in o ? o.gone : Math.random() < 0.35);
   const loss0 = stop ? 0 : robLoss(), loss = r.safe ? Math.round(loss0 / 2) : loss0;
   const ev = ROB.ev = { phase: 'drive', t: 0, stop, caught, hurt, gone, loss, robbers: [], cops: [], van: null, cop: null };
   ev.save = !stop && !caught && r.g ? Math.round(ev.loss * [0.5, 0.7, 0.9][r.g - 1]) : 0; // a guard who can't stop them still gets some back
@@ -13546,25 +13599,75 @@ function robShot(ev, from) {
   if (ROB.ev !== ev || !ev.hurt) return;
   const ch = crewChars[ev.hurt]; const at = ch ? ch.obj.position.clone() : ev.robbers[0].obj.position.clone();
   if (from) robFire(from, at.clone().setY(1.1), 0.05);
-  floatText(at.clone().setY(2.9), 'Ouch!', '#ffd23a'); buzz([80, 40, 80]);
+  floatText(at.clone().setY(2.9), ev.gone ? 'Man down!' : 'Ouch!', ev.gone ? '#ff6a5a' : '#ffd23a'); buzz([80, 40, 80]);
   if (ch) { ch.robUp = false; ch.robDown = true; ch.downK = ch.downK || 0.001; }
 }
-// the cops win: the robbers go down, get cuffed and ride off in the back of the cruiser. You get your cash back and a bounty
+/* the cops win (Dec 14, Jordan: "they should either die or be arrested ... tap their bodies"): some robbers get shot down where they
+   stand and the rest put their hands up, get cuffed and ride off in the cruiser. The cash and the bounty are split between them: the
+   cuffed robbers' share is paid at once, and each downed robber keeps theirs on them until you tap them. Cartoon style, no blood. */
 function robArrest(ev) {
   if (ROB.ev !== ev) return;
-  ev.phase = 'stopped'; ev.robbers.forEach((c) => { c.aim = false; c.robDown = false; c.robUp = true; if (c.gun) c.gun.visible = false; if (c.sack) c.sack.visible = false; });
-  ev.cops.forEach((c) => { c.aim = false; }); ROB.guards.forEach((g) => { g.aim = false; });
-  floatText(ev.robbers[0].obj.position.clone().setY(2.6), 'BUSTED!', '#7fb2ff'); AU.levelUp && AU.levelUp();
+  ev.phase = 'stopped';
+  const all = ev.robbers.slice(), n = all.length || 1;
+  let dead = all.filter(() => Math.random() < 0.55); if (!dead.length && all.length) dead = [pick(all)];
+  if (dead.length === all.length && all.length > 1 && Math.random() < 0.5) dead.pop();
+  const alive = all.filter((c) => !dead.includes(c));
+  alive.forEach((c) => { c.aim = false; c.robDown = false; c.robUp = true; if (c.gun) c.gun.visible = false; if (c.sack) c.sack.visible = false; });
+  dead.forEach((c) => { c.aim = false; });
+  ev.robbers = alive;
+  dead.forEach((c, k) => setTimeout(() => robDie(ev, c), 100 + k * 280));
+  const lead = (alive[0] || all[0]).obj.position.clone().setY(2.6);
+  floatText(lead, alive.length ? 'BUSTED!' : 'Down!', '#7fb2ff'); AU.levelUp && AU.levelUp();
+  ev.cops.forEach((c) => { c.aim = !!dead.length; }); ROB.guards.forEach((g) => { g.aim = !!dead.length && !!g.gun; });
   setTimeout(() => {
     if (ROB.ev !== ev) return; if (!ev.hurt) robHands(false);
-    const b = robBounty(), back = ev.loss || 0; addCoins(b + back, { x: innerWidth / 2, y: innerHeight * 0.4 }); AU.bigCoin && AU.bigCoin();
+    ev.cops.forEach((c) => { c.aim = false; }); ROB.guards.forEach((g) => { g.aim = false; });
+    const b = robBounty(), back = ev.loss || 0, total = b + back, each = Math.round(total / n), now0 = Math.max(0, total - each * dead.length);
+    if (now0 > 0) { addCoins(now0, { x: innerWidth / 2, y: innerHeight * 0.4 }); AU.bigCoin && AU.bigCoin(); }
+    dead.forEach((c) => robBodyCash(c, each));
     const r = robState(); if (!ev.stop) { r.lost = Math.max(0, r.lost - back); } else r.n++;
-    r.stopped++; r.bounty += b; ev.bounty = b; ev.back = back; saveSoon();
+    r.stopped++; r.bounty += b; ev.bounty = b; ev.back = back; ev.left = each * dead.length; ev.downN = dead.length; ev.cuffN = alive.length; saveSoon();
     let inCar = 0; const car = ev.cop, door = car.root.position.clone().add(new THREE.Vector3(-1.2, 0, -0.2));
-    ev.robbers.forEach((c, i) => { walkTo(c, new THREE.Vector3(DOOR_X + (i % 2 ? 0.4 : -0.4), 0, SHOP_Z1 + 0.6), () => walkTo(c, door, () => { c.obj.visible = false; if (++inCar === ev.robbers.length) robCopsLeave(ev, false); })); for (const m of movers) if (m.obj === c.obj) m.speed = 3; });
+    if (!alive.length) setTimeout(() => { if (ROB.ev === ev) robCopsLeave(ev, false); }, 1600);
+    alive.forEach((c, i) => { walkTo(c, new THREE.Vector3(DOOR_X + (i % 2 ? 0.4 : -0.4), 0, SHOP_Z1 + 0.6), () => walkTo(c, door, () => { c.obj.visible = false; if (++inCar === alive.length) robCopsLeave(ev, false); })); for (const m of movers) if (m.obj === c.obj) m.speed = 3; });
     ev.cops.forEach((c, i) => walkTo(c, door.clone().add(new THREE.Vector3(i ? 1.2 : -0.4, 0, 0.6)), () => { c.obj.visible = false; }));
     ROB.guards.forEach((g, i) => { g.aim = false; walkTo(g, guardSpot(i), () => { g.obj.rotation.y = 0.2; g.aim = false; if (g.gun) g.gun.visible = false; }); });
-  }, 1500);
+  }, 1700);
+}
+// a robber is shot down: a cop or a guard fires, they drop flat with their sack, and they stay where they fell until you tap them
+function robDie(ev, c) {
+  if (!c || c.freed) return;
+  const shooters = [...(ev.cops || []), ...ROB.guards.filter((g) => g.gun)].filter((x) => x.obj.visible);
+  const sh = shooters.length ? pick(shooters) : null;
+  if (sh) { sh.aim = true; sh.obj.rotation.y = Math.atan2(c.obj.position.x - sh.obj.position.x, c.obj.position.z - sh.obj.position.z); robFire(sh, c.obj.position.clone().setY(1.1), 0.02); }
+  c.aim = false; c.robUp = false; c.robDown = true; c.downK = c.downK || 0.001; c.cur = 'idle'; c.play && c.play('idle');
+  for (const m of [...movers]) if (m.obj === c.obj) movers.delete(m);
+  if (c.gun) c.gun.visible = false; if (c.sack) c.sack.visible = true;
+  floatText(c.obj.position.clone().setY(2.2), 'X_X', '#ffffff'); AU.noise(0.12, 0.35, 260); buzz(30);
+  if (!ROB.bodies.some((x) => x.ch === c)) ROB.bodies.push({ ch: c, amt: 0, L: null, t: now(), fade: 0 });
+}
+function robBodyCash(c, amt) {
+  const B = ROB.bodies.find((x) => x.ch === c); if (!B || B.fade) return;
+  B.amt = Math.max(0, Math.round(amt)); B.t = now();
+  B.L = makeLabel('cashtag robtag', () => robTapBody(B));
+  B.L.pos.copy(c.obj.position).setY(1.15);
+  B.L.set(`<div class="bubble cash">${ICON.coin}<b>$${fmt(B.amt)}</b></div><small>Tap</small>`);
+  const r = robState(); r.pend += B.amt; saveSoon();
+}
+function robTapBody(B, auto) {
+  if (!B || B.fade || !B.L) return;
+  const r = robState(); r.pend = Math.max(0, r.pend - B.amt);
+  const sp = GFX.booted ? screenOf(B.ch.obj.position.clone().setY(1)) : null;
+  if (B.amt > 0) { addCoins(B.amt, auto ? null : sp || { x: innerWidth / 2, y: innerHeight * 0.45 }); r.lost = Math.max(0, r.lost - B.amt); }
+  if (!auto) { AU.coin(); buzz(12); floatText(B.ch.obj.position.clone().setY(1.8), `+$${fmt(B.amt)}`, '#7dff9a'); }
+  B.L.remove(); B.L = null; B.fade = 1; B.s0 = B.ch.obj.scale.x || 1; saveSoon();
+  return B.amt;
+}
+// pending cash on downed robbers from before a reload: the police drop it off
+function robPendPay() {
+  const r = robState(); if (!r.pend || ROB.bodies.length) return;
+  const c = r.pend; r.pend = 0; addCoins(c); saveSoon();
+  setTimeout(() => toast(`The police dropped off $${fmt(c)} you left on the robbers.`, 'good'), 2500);
 }
 function robCopsLeave(ev, chase) {
   const car = ev.cop; if (!car) return;
@@ -13578,6 +13681,12 @@ function disposeCarLater(ev) { if (ev.van) { const v = ev.van; ev.van = null; dr
 function robLeave(ev) {
   if (ROB.ev !== ev) return;
   ev.phase = 'leave';
+  const shooters = [...(ev.cops || []), ...ROB.guards.filter((g) => g.gun)];
+  if (shooters.length && ev.robbers.length >= 2 && ev.loss > 0 && Math.random() < 0.6) {
+    const c = ev.robbers[ev.robbers.length - 1], share = Math.round((ev.loss - (ev.save || 0)) / ev.robbers.length);
+    ev.robbers = ev.robbers.slice(0, -1); ev.shotOne = share;
+    setTimeout(() => { robDie(ev, c); setTimeout(() => robBodyCash(c, share), 900); }, 700);
+  }
   if (ev.cop) { const door = ev.cop.root.position.clone(); ev.cops.forEach((c, i) => { c.aim = false; walkTo(c, door.clone().add(new THREE.Vector3(i ? 0.9 : -0.9, 0, -0.9)), () => { c.obj.visible = false; }); }); }
   let back = 0;
   ev.robbers.forEach((ch, i) => {
@@ -13620,7 +13729,7 @@ function robAmbulanceIn(ev) {
 }
 function robHurt(ev) {
   const id = ev.hurt, d = crewDef(id); if (!d) return; ev.name = d.name;
-  if (ev.gone) { const ch = crewChars[id]; if (ch) { delete crewChars[id]; freeChar(ch); } ACTS.fireYes(id); }
+  if (ev.gone) { const ch = crewChars[id]; if (ch) { delete crewChars[id]; freeChar(ch); } ACTS.fireYes(id); robState().dead++; }
   else { d.hosp = now() + ROB_HOSP; takeCrew(id); if (S.driver === id) S.driver = 'you'; autoAssign(); }
   saveSoon();
 }
@@ -13628,10 +13737,11 @@ function robDone(ev) {
   setTimeout(() => {
     if (ROB.ev === ev) { ROB.ev = null; clearInterval(ev.siren); } if (camState.scene === 'shop') camBack();
     const first = ev.name ? esc(ev.name.split(' ')[0]) : '';
-    const hurtTxt = ev.hurt ? (ev.gone ? `<p>A stray shot hit ${first}. They're OK, but they won't be coming back to the shop.</p>` : `<p>A stray shot knocked ${first} down. They're at the hospital and back in ${Math.round(ROB_HOSP / 60000)} minutes.</p>`) : '';
-    const body = ev.bounty ? `<div class="burst">★</div><h3>${ev.stop ? 'Robbery stopped!' : 'Robbers busted!'}</h3><p>${ev.stop ? 'Your security held them off until the police got there.' : 'The police won the shootout and took the robbers away.'} ${ev.back ? `You got your <b>$${fmt(ev.back)}</b> back, plus` : 'Bounty:'} <b>+$${fmt(ev.bounty)}</b>${ev.back ? ' bounty' : ''}.</p>${hurtTxt}`
+    const hurtTxt = ev.hurt ? (ev.gone ? `<p>A stray shot hit ${first}. They didn't make it. The crew will miss them.</p>` : `<p>A stray shot knocked ${first} down. They're at the hospital and back in ${Math.round(ROB_HOSP / 60000)} minutes.</p>`) : '';
+    const body = ev.bounty ? `<div class="burst">★</div><h3>${ev.stop ? 'Robbery stopped!' : 'Robbers busted!'}</h3><p>${ev.stop ? 'Your security held them off until the police got there.' : 'The police won the shootout and took the robbers away.'} ${ev.left ? `Your <b>$${fmt(ev.back)}</b> plus the <b>+$${fmt(ev.bounty)}</b> bounty is yours. <b>$${fmt(Math.max(0, ev.back + ev.bounty - ev.left))}</b> is already in the register.` : `${ev.back ? `You got your <b>$${fmt(ev.back)}</b> back, plus` : 'Bounty:'} <b>+$${fmt(ev.bounty)}</b>${ev.back ? ' bounty' : ''}.`}</p>${hurtTxt}`
       : `<div class="burst">!</div><h3>The robbers got away</h3><p>${ev.save ? `Your guard got <b>$${fmt(ev.save)}</b> back. They got away with <b>$${fmt(ev.loss - ev.save)}</b>.` : ev.loss ? `They got away with <b>$${fmt(ev.loss)}</b>.` : 'They got away with nothing. Your till was empty.'} The police are chasing them.</p>${hurtTxt}<p class="note">Guards, an alarm and a safe in Store › Upgrades help next time.</p>`;
-    queueModal(() => modal(`${body}<div class="acts"><button class="btn" data-act="closeModal">OK</button></div>`));
+    const downTxt = ev.downN ? `<p>${ev.downN === 1 ? 'One robber' : ev.downN + ' robbers'} went down${ev.cuffN ? ` and ${ev.cuffN} got cuffed` : ''}. Tap ${ev.downN === 1 ? 'the robber' : 'them'} on the floor to grab the <b>$${fmt(ev.left)}</b> they had on them.</p>` : ev.shotOne ? `<p>The police dropped one robber as they ran. Tap them on the sidewalk to grab <b>$${fmt(ev.shotOne)}</b> back.</p>` : '';
+    queueModal(() => modal(`${body}${downTxt}<div class="acts"><button class="btn" data-act="closeModal">OK</button></div>`));
   }, ev.hurt ? 300 : 1500);
 }
 function robTick(dt) {
@@ -13653,6 +13763,13 @@ function robTick(dt) {
     for (const c of [...(ROB.ev.robbers || []), ...(ROB.ev.cops || []), ...ROB.guards]) if (c.kick) c.kick = Math.max(0, c.kick - dt * 7);
     const cop = ROB.ev.cop; if (cop && cop.lights) { const on = Math.floor(performance.now() / 160) % 2; cop.lights[0].material.emissiveIntensity = on ? 2.2 : 0.1; cop.lights[1].material.emissiveIntensity = on ? 0.1 : 2.2; }
   } else if (ROB.guards.length) for (const g of ROB.guards) if (g.kick) g.kick = 0;
+  if (!ROB.pendDone) { ROB.pendDone = true; robPendPay(); }
+  for (let k = ROB.bodies.length - 1; k >= 0; k--) {
+    const B = ROB.bodies[k], ch = B.ch;
+    if (ch.root) { ch.downK = Math.min(1, (ch.downK || 0) + (1 - (ch.downK || 0)) * Math.min(1, dt * 9)); ch.root.rotation.x = -Math.PI / 2 * ch.downK; ch.root.position.y = 0.18 * ch.downK; }
+    if (B.L) { B.L.show = camState.scene === 'shop' && !RACE.active && !NET.visit; if (now() - B.t > 120e3) { const c = robTapBody(B, true); if (c) toast(`The police bagged the $${fmt(c)} left on a robber for you.`, 'good'); } }
+    if (B.fade) { B.fade -= dt * 1.6; ch.obj.scale.setScalar(Math.max(0.01, B.fade) * (B.s0 || 1)); if (B.fade <= 0) { freeChar(ch); ROB.bodies.splice(k, 1); } }
+  }
   if (ROB.ev) for (const ch of ROB.ev.robbers) { // tackled robbers go down flat for a moment
     if (!ch.root || (!ch.robDown && !ch.downK)) continue;
     const want = ch.robDown ? 1 : 0; ch.downK += (want - ch.downK) * Math.min(1, dt * 9); if (!ch.robDown && ch.downK < 0.01) ch.downK = 0;
@@ -14019,7 +14136,7 @@ function hwGive(q) {
   if (q.id === 'upg') {
     const br = SHOP_TREE.filter((b) => { const t = upgNext(b); return t && t.l <= S.level; });
     if (br.length) { const b = pick(br), t = upgNext(b); ACTS.buyUpg(b.id, 0, 0, 'free'); return { title: `Free upgrade: ${t.name}`, text: `${t.name} was installed in your shop for free.` }; }
-    const car = S.cars.find((c) => c.uid === S.activeCar) || S.cars[0], u = car && UPGRADES.find((x) => (car[x.id] || 0) < x.max);
+    const car = S.cars.find((c) => c.uid === S.activeCar) || S.cars[0], u = car && UPGRADES.find((x) => (car[x.id] || 0) < upMax(x));
     if (u) { car[u.id] = (car[u.id] || 0) + 1; syncLot(); return { title: `Free upgrade: ${u.name}`, text: `Your ${carDef(car.id).name} got a free ${u.name.toLowerCase()} stage.` }; }
     S.coins += 25000; bumpHud(); return { cash: true, title: 'You won $25,000', text: 'Everything is already upgraded, so Sean paid you $25,000 instead.' };
   }
@@ -14050,6 +14167,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261219w', name: 'Endgame', d: 'Dec 14', items: ['Robbers can get shot down by the cops or your guards now. The rest put their hands up and get cuffed. Tap the ones on the floor to grab back the cash they had on them', 'A worker who takes a hit in a robbery can die', 'Every prestige raises the ceiling: each car gets 8% more power, the engine gets 2 more upgrade stages, and tires, gearbox and nitrous get 1 more each. Redline racers you have not beaten yet get tougher too', 'A fully maxed car gets a gold MAXED tag, and its Upgrades tab tells you how many stages are left or what the next prestige opens up', 'Nitrous shoots flames out the back of the car', 'Lugnut Customs: the inside view backs up so you see the whole car and the worker, and snow no longer falls indoors'] },
   { v: '20261219v', name: 'List Check', d: 'Dec 14', items: ['Rented staffing and hiring managers are gone for good. Any time you had left on one was paid back in cash', 'Every shop sheet now says what its manager does and how much it boosts that shop', 'Spare crew run and help in Lugnut Customs on their own, so you see more than one person there', 'Bay workers stay at their own bay and wait for the next car instead of walking across the floor to help and back', 'Collect all now picks up the paint booths too', 'The Move up screen says your other cars go to auction'] },
   { v: '20261219u', name: 'Boats and Planes', d: 'Dec 14', items: ['Boats open at level 10 and planes at level 14, in Race > Boats & Planes', 'Triathlon from level 14: your car, then your boat, then your plane, lowest total time wins', 'New garage looks: wood, tile, carbon and marble floors, new walls, glowing wall trim, and you try each one on before you buy', 'Town has more to look at: a gas station, a car wash, a coffee shop and more detailed houses'] },
   { v: '20261219t', name: 'Crew Races', d: 'Dec 14', items: ['Crew races: pick 3 cars and race a rival crew, best of 3', 'More convoys, plus 3 hard convoys a day with much bigger pay from level 10', 'New cars fly into your binder when you get them', 'Legend moves: keep prestiging at the biggest shop for stacking pay', 'Four new prestige perks'] },
