@@ -10,11 +10,11 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
-  STICKERS, STK_SLOTS, SPJOBS, PERSONAS, CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
+  STICKERS, STK_SLOTS, SPJOBS, PERSONAS, CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, RIM_STYLES, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261219r';
-import * as RP from './race.js?v=20261219r';
-import { US_STATES } from './usmap.js?v=20261219r';
+} from './data.js?v=20261219s';
+import * as RP from './race.js?v=20261219s';
+import { US_STATES } from './usmap.js?v=20261219s';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -278,7 +278,7 @@ function sanitize(s) {
   s.got = [...new Set([...(Array.isArray(s.got) ? s.got.filter((id) => typeof id === 'string' && carDef(id)) : []), ...s.cars.map((c) => c.id)])]; // every car you've ever had, for the collection
   { const b = s.bnd && typeof s.bnd === 'object' ? s.bnd : {}, ok = (o) => { const r = {}; if (o && typeof o === 'object') for (const k of Object.keys(o)) if (/^[a-z]+(-[a-z]+)?$/.test(k) && o[k]) r[k] = 1; return r; }; s.bnd = { p: ok(b.p), s: ok(b.s) }; }
   for (const c of s.cars) for (const k of ['eng', 'tires', 'gear', 'nitro']) c[k] = clamp(Math.floor(num(c[k], 0)), 0, 5);
-  for (const c of s.cars) { for (const [k, L] of [['tint', TINTS], ['trim', TRIMS], ['hl', HEADLIGHTS], ['tl', TAILS], ['camber', CAMBERS]]) if (c[k] !== undefined && !L.some((x) => x.id === c[k])) delete c[k]; if (c.roofTone !== undefined && !ROOF_TONES.includes(c.roofTone)) delete c.roofTone; }
+  for (const c of s.cars) { for (const [k, L] of [['tint', TINTS], ['trim', TRIMS], ['hl', HEADLIGHTS], ['tl', TAILS], ['camber', CAMBERS], ['rst', RIM_STYLES]]) if (c[k] !== undefined && !L.some((x) => x.id === c[k])) delete c[k]; if (c.roofTone !== undefined && !ROOF_TONES.includes(c.roofTone)) delete c.roofTone; }
   for (const c of s.cars) { if (c.num !== undefined) { const nn = Math.floor(Number(c.num)); if (nn >= 0 && nn <= 99) c.num = nn; else delete c.num; } for (const k of ['hoodCol', 'decalCol']) if (c[k] !== undefined && !/^#[0-9a-f]{6}$/i.test(c[k])) delete c[k];
     if (!WHEEL_SIZES.some((w) => w.id === c.wsz) || c.wsz === 'stock') delete c.wsz; if (c.built) c.built = 1; else delete c.built; if (c.ttype !== undefined && !TTYPES[c.ttype]) delete c.ttype; }
   s.build = bldClean(s.build); { const bc = s.build.crew; s.build.crew = typeof bc === 'string' && (s.crew || []).includes(bc) && bc !== s.twirl && !(s.cs && (s.cs.crew === bc || (s.cs.pb || []).some((q) => q.crew === bc))) ? bc : null; }
@@ -1056,6 +1056,92 @@ const PROC = {
     P.push(PRod([-0.5, 0.6, 1.2], [0.5, 0.6, 1.2], 0.04, PC.dark)); // nudge bar
     return P;
   } },
+  // Dec 14 (Jordan: "Add like Lamborghinis, corvettes, tanks, a special like goat car or cow car"): made-up cars in those styles
+  // an extreme wedge: flat nose, sharp cab, hex tail lights, fixed wing
+  'car:wedge': { paintCell: [0, 1], wheels: [[0.44, 0.84, 1.02], [0.46, -0.86, 1.12]], parts: () => {
+    const P = [];
+    P.push(procGeo(profGeo([[-1.38, 0.18], [-1.38, 0.62], [-0.95, 0.7], [-0.42, 0.86], [-0.05, 0.88], [0.62, 0.52], [1.42, 0.34], [1.44, 0.2], [1.25, 0.14], [-1.25, 0.14]], 1.44), PC.paint));
+    P.push(procGeo(profGeo([[-0.66, 0.71], [-0.38, 0.84], [-0.04, 0.85], [0.5, 0.56]], 1.46), PC.glass));
+    P.push(procGeo(PBox(1.22, 0.012, 0.66), PC.glass, [0, 0.72, 0.24], [-0.6, 0, 0]));
+    for (const sx of [-1, 1]) {
+      P.push(procGeo(profGeo([[-0.7, 0.24], [-0.12, 0.24], [-0.42, 0.62]], 0.08), PC.dark, [sx * 0.71, 0, 0]));
+      P.push(procGeo(PBox(0.3, 0.035, 0.08), PC.light, [sx * 0.44, 0.36, 1.38], [-0.3, sx * 0.35, 0]));
+      P.push(procGeo(PCyl(0.09, 0.09, 0.04, 6), PC.tail, [sx * 0.46, 0.5, -1.39], [Math.PI / 2, 0, 0]));
+      P.push(procGeo(PBox(0.05, 0.22, 0.06), PC.dark2, [sx * 0.48, 0.86, -1.18]));
+    }
+    P.push(procGeo(PBox(1.36, 0.05, 0.3), PC.dark2, [0, 0.98, -1.2])); // the wing
+    P.push(procGeo(PBox(0.9, 0.16, 0.05), PC.dark, [0, 0.28, -1.39]));
+    P.push(procGeo(PBox(1.2, 0.04, 0.4), PC.dark, [0, 0.16, 1.2])); // splitter
+    return P;
+  } },
+  // a long-hood, short-tail V8 coupe with a fastback and four round tail lights
+  'car:vette': { paintCell: [0, 1], wheels: [[0.42, 0.9, 1.0], [0.44, -0.84, 1.06]], parts: () => {
+    const P = [];
+    P.push(procGeo(profGeo([[-1.42, 0.2], [-1.44, 0.58], [-1.05, 0.66], [-0.55, 0.98], [-0.1, 1.0], [0.28, 0.72], [1.44, 0.54], [1.5, 0.3], [1.36, 0.18], [-1.3, 0.18]], 1.4), PC.paint));
+    P.push(procGeo(profGeo([[-0.92, 0.7], [-0.52, 0.95], [-0.12, 0.97], [0.2, 0.74]], 1.42), PC.glass));
+    P.push(procGeo(PBox(1.2, 0.012, 0.5), PC.glass, [0, 0.86, 0.12], [-0.85, 0, 0]));
+    P.push(procGeo(PBox(0.5, 0.05, 1.0), PC.paint2, [0, 0.58, 0.9])); // hood bulge
+    for (const sx of [-1, 1]) {
+      P.push(procGeo(PBox(0.32, 0.05, 0.08), PC.light, [sx * 0.46, 0.46, 1.47], [-0.2, sx * 0.2, 0]));
+      for (const k of [0.3, 0.56]) P.push(procGeo(PCyl(0.07, 0.07, 0.04, 12), PC.tail, [sx * k, 0.48, -1.43], [Math.PI / 2, 0, 0]));
+      P.push(procGeo(profGeo([[-0.22, 0.32], [0.18, 0.32], [0.02, 0.52]], 0.06), PC.dark, [sx * 0.69, 0, 0.42])); // side vent
+    }
+    for (const sx of [-0.12, -0.04, 0.04, 0.12]) P.push(procGeo(PCyl(0.035, 0.035, 0.14, 8), PC.trim, [sx, 0.22, -1.48], [Math.PI / 2, 0, 0])); // quad tips
+    return P;
+  } },
+  // a cartoon tank: tracks, a hull, a turret that holds the paint, and a long barrel
+  'car:tank': { paintCell: [0, 1], wheels: [[0.62, 0.95, 0.82], [0.62, 0.32, 0.82], [0.62, -0.32, 0.82], [0.62, -0.95, 0.82]], parts: () => {
+    const P = [];
+    for (const sx of [-1, 1]) { P.push(procGeo(PBox(0.34, 0.5, 2.9), PC.dark, [sx * 0.66, 0.3, 0])); P.push(procGeo(PBox(0.36, 0.08, 2.9), PC.dark2, [sx * 0.66, 0.58, 0])); for (let k = 0; k < 9; k++) P.push(procGeo(PBox(0.37, 0.04, 0.06), PC.grey, [sx * 0.66, 0.56, -1.3 + k * 0.33])); }
+    P.push(procGeo(profGeo([[-1.4, 0.4], [-1.4, 0.82], [1.1, 0.82], [1.45, 0.5], [1.3, 0.4]], 1.0), PC.paint));
+    P.push(procGeo(PCyl(0.55, 0.62, 0.36, 10), PC.paint, [0, 1.0, -0.15]));
+    P.push(procGeo(PBox(0.5, 0.26, 0.5), PC.paint, [0, 1.0, 0.25]));
+    P.push(procGeo(PCyl(0.07, 0.07, 1.7, 10), PC.paint2, [0, 1.02, 1.25], [Math.PI / 2, 0, 0]));
+    P.push(procGeo(PCyl(0.1, 0.1, 0.22, 10), PC.dark, [0, 1.02, 2.08], [Math.PI / 2, 0, 0]));
+    P.push(procGeo(PCyl(0.16, 0.16, 0.1, 10), PC.dark, [0.18, 1.24, -0.3])); // hatch
+    for (const sx of [-1, 1]) P.push(procGeo(PBox(0.12, 0.06, 0.04), PC.light, [sx * 0.36, 0.72, 1.38]));
+    return P;
+  } },
+  // a goat on wheels: shaggy white body takes the paint, a goat head up front with curled horns and a beard
+  'car:goat': { paintCell: [0, 1], wheels: [[0.5, 0.82, 0.95], [0.5, -0.82, 0.95]], parts: () => {
+    const P = [];
+    P.push(procGeo(PCap(0.5, 1.6), PC.paint, [0, 0.82, -0.1], [Math.PI / 2, 0, 0], [1.12, 1, 1]));
+    for (let k = 0; k < 10; k++) P.push(procGeo(PSph(0.2, 8, 6), PC.paint2, [(k % 2 ? 0.42 : -0.42), 0.95 + (k % 3) * 0.08, -0.9 + k * 0.2])); // shaggy tufts
+    P.push(procGeo(PSph(0.34, 14, 10), PC.white, [0, 1.25, 1.12], [0, 0, 0], [0.9, 1, 1.15]));
+    P.push(procGeo(PSph(0.2, 12, 8), PC.white, [0, 1.12, 1.44], [0, 0, 0], [1, 0.9, 1.2])); // snout
+    for (const sx of [-1, 1]) {
+      P.push(procGeo(new THREE.TorusGeometry(0.16, 0.045, 6, 12, Math.PI * 1.3), PC.grey, [sx * 0.2, 1.56, 1.0], [0, Math.PI / 2, -0.4]));
+      P.push(procGeo(PSph(0.1, 8, 6), PC.white, [sx * 0.36, 1.36, 1.08], [0, 0, sx * 0.9], [1.6, 0.6, 0.8])); // floppy ears
+      P.push(procGeo(PSph(0.05, 8, 6), PC.dark, [sx * 0.15, 1.36, 1.38])); // eyes
+      P.push(procGeo(PBox(0.04, 0.22, 0.5), PC.glass, [sx * 0.56, 1.02, 0.1]));
+    }
+    P.push(procGeo(new THREE.ConeGeometry(0.08, 0.26, 8), PC.grey, [0, 0.9, 1.48], [Math.PI, 0, 0])); // beard
+    P.push(procGeo(PSph(0.1, 8, 6), PC.white, [0, 1.08, -1.0])); // tail
+    P.push(procGeo(PBox(1.1, 0.16, 2.6), PC.dark, [0, 0.36, 0]));
+    for (const sx of [-1, 1]) P.push(procGeo(PBox(0.1, 0.05, 0.04), PC.tail, [sx * 0.4, 0.42, -1.3]));
+    return P;
+  } },
+  // a cow on wheels: black and white spots, horns, a pink nose and a cowbell
+  'car:cow': { paintCell: [0, 1], wheels: [[0.52, 0.86, 1.0], [0.52, -0.86, 1.0]], parts: () => {
+    const P = [];
+    P.push(procGeo(PBox(1.2, 0.82, 2.4), PC.white, [0, 0.88, -0.1]));
+    P.push(procGeo(PBox(1.24, 0.14, 2.5), PC.paint, [0, 0.42, -0.1])); // the chassis takes the paint
+    const spots = [[0.61, 1.0, 0.5, 0.36], [0.61, 0.82, -0.5, 0.3], [-0.61, 1.05, 0.1, 0.38], [-0.61, 0.8, -0.8, 0.26], [0.2, 1.3, -0.6, 0.34], [-0.3, 1.3, 0.6, 0.28]];
+    for (const [x, y, z, r] of spots) P.push(procGeo(PSph(r, 12, 8), PC.dark, [x, y, z], [0, 0, 0], [x === 0.2 || x === -0.3 ? 1 : 0.12, x === 0.2 || x === -0.3 ? 0.12 : 1, 1]));
+    P.push(procGeo(PBox(0.74, 0.62, 0.6), PC.white, [0, 1.2, 1.3]));
+    P.push(procGeo(PBox(0.78, 0.3, 0.22), PC.bun, [0, 1.02, 1.64])); // pink nose
+    for (const sx of [-1, 1]) {
+      P.push(procGeo(new THREE.ConeGeometry(0.07, 0.3, 8), PC.white, [sx * 0.32, 1.6, 1.24], [0, 0, -sx * 0.6]));
+      P.push(procGeo(PBox(0.26, 0.08, 0.14), PC.dark, [sx * 0.5, 1.38, 1.2], [0, 0, sx * 0.3])); // ears
+      P.push(procGeo(PSph(0.06, 8, 6), PC.dark, [sx * 0.18, 1.32, 1.61]));
+      P.push(procGeo(PSph(0.035, 6, 4), PC.dark, [sx * 0.14, 1.02, 1.76]));
+      P.push(procGeo(PBox(0.03, 0.26, 0.7), PC.glass, [sx * 0.61, 1.05, 0.55]));
+    }
+    P.push(procGeo(PCyl(0.08, 0.12, 0.16, 10), PC.trim, [0, 0.78, 1.64])); // cowbell
+    P.push(PRod([0, 1.1, -1.3], [0.05, 0.6, -1.55], 0.03, PC.dark)); // tail
+    for (const sx of [-1, 1]) P.push(procGeo(PBox(0.12, 0.06, 0.04), PC.tail, [sx * 0.42, 0.62, -1.31]));
+    return P;
+  } },
   'car:microcar': { wheels: [[0.5, 0.56, 0.8], [0.5, -0.56, 0.8]], parts: () => {
     const P = [];
     P.push(procGeo(PSph(0.6, 20, 14), PC.paint, [0, 0.68, 0], [0, 0, 0], [1.05, 0.85, 1.45]));
@@ -1305,6 +1391,7 @@ function styleCar(car, o) {
   car.wheels.forEach((w) => { w.scale.copy(w.userData.s0).multiplyScalar(ws); w.position.y = w.userData.y0 * ws; });
   { const ca = (CAMBERS.find((x) => x.id === o.camber) || CAMBERS[0]).a; // tops of the wheels lean in
     car.wheels.forEach((w) => { w.rotation.order = 'ZYX'; w.userData.cz = (w.position.x > 0 ? 1 : -1) * ca; w.rotation.z = w.userData.cz; }); }
+  rimDeco(car, o.rst, rimPlain(rim.tint));
   const lift = ride.y + (car.wheels[0] ? car.wheels[0].userData.y0 * (ws - 1) : 0);
   car.lift0 = lift; if (ride.id === 'hydro') { HYDRO.add(car); car.hph = Math.random() * 7; } else if (HYDRO.delete(car)) car.holder.rotation.z = 0;
   car.bodyParts.forEach((p) => { p.position.y = p.userData.y0 + lift; });
@@ -1490,6 +1577,43 @@ function hydroTick() {
     car.holder.rotation.z = rock;
   }
 }
+// rim designs: spokes and rings stuck on the outside face of each wheel, so they roll with it
+const RIM_SPIN = new Set(), rimPlainCache = new Map();
+function rimPlain(tint) { const t = tint === '#ffffff' ? '#c9ced6' : tint; if (!rimPlainCache.has(t)) rimPlainCache.set(t, new THREE.MeshStandardMaterial({ color: new THREE.Color(t), roughness: 0.32, metalness: 0.55 })); return rimPlainCache.get(t); }
+const rimDark = new THREE.MeshStandardMaterial({ color: 0x23252b, roughness: 0.6 });
+function rimBox(w) {
+  if (w.userData.rb) return w.userData.rb;
+  w.updateMatrixWorld(true); const inv = w.matrixWorld.clone().invert(), box = new THREE.Box3(), M = new THREE.Matrix4();
+  w.traverse((m) => { if (m.isMesh && !m.userData.rimDeco) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); box.union(m.geometry.boundingBox.clone().applyMatrix4(M.multiplyMatrices(inv, m.matrixWorld))); } });
+  if (box.isEmpty()) return null;
+  const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+  return (w.userData.rb = { c, r: Math.max(sz.y, sz.z) / 2, x0: box.min.x, x1: box.max.x });
+}
+function rimDeco(car, st, rm) {
+  st = st && st !== 'stock' && RIM_STYLES.some((x) => x.id === st) ? st : null;
+  const key = (st || '') + '|' + rm.uuid; if (car.rimKey === key) return; car.rimKey = key;
+  car.wheels.forEach((w) => { if (w.userData.rd) { w.remove(w.userData.rd); w.userData.rd = null; } });
+  if (!st) { RIM_SPIN.delete(car); return; }
+  car.wheels.forEach((w) => {
+    const b = rimBox(w); if (!b) return;
+    const sgn = Math.sign(w.position.x || 1) * Math.sign((w.userData.s0 || w.scale).x || 1), R = b.r * 0.66;
+    const g = new THREE.Group(); g.position.set(sgn > 0 ? b.x1 + 0.004 : b.x0 - 0.004, b.c.y, b.c.z); g.userData.rimDeco = true;
+    const add = (geo, mat, rx = 0, pos = [0, 0, 0], rot = [0, 0, 0]) => { const m = new THREE.Mesh(geo, mat); m.position.set(...pos); m.rotation.set(...rot); m.rotation.x += rx; m.userData.rimDeco = true; g.add(m); return m; };
+    const spokes = (n, wd, mat, off = 0, len = R, tw = 0) => { for (let k = 0; k < n; k++) { const a = off + (k / n) * Math.PI * 2; add(new THREE.BoxGeometry(0.02, len, wd), mat, a, [0, Math.cos(a) * len / 2, -Math.sin(a) * len / 2], [0, tw, 0]); } };
+    const cap = (r, mat) => add(new THREE.CylinderGeometry(r, r, 0.03, 14), mat, 0, [sgn * 0.01, 0, 0], [0, 0, Math.PI / 2]);
+    const ring = (r, t, mat) => add(new THREE.TorusGeometry(r, t, 6, 24), mat, 0, [0, 0, 0], [0, Math.PI / 2, 0]);
+    if (st === 'five') { spokes(5, R * 0.26, rm); ring(R, R * 0.06, rm); cap(R * 0.22, rimDark); }
+    else if (st === 'mesh') { spokes(9, R * 0.07, rm, 0, R, 0); spokes(9, R * 0.07, rm, 0.35, R, 0); ring(R, R * 0.05, rm); cap(R * 0.18, rm); }
+    else if (st === 'dish') { ring(R * 1.02, R * 0.13, rm); spokes(6, R * 0.14, rimDark, 0, R * 0.7); cap(R * 0.2, rm); }
+    else if (st === 'turbine') { spokes(10, R * 0.22, rm, 0, R, 0.5); cap(R * 0.25, rimDark); }
+    else if (st === 'wire') { spokes(18, R * 0.035, rm, 0, R, 0); spokes(18, R * 0.035, rm, 0.17, R, 0); ring(R, R * 0.04, rm); cap(R * 0.28, rm); }
+    else if (st === 'spin') { const sp = new THREE.Group(); sp.userData.rimDeco = true; g.add(sp); g.userData.spin = sp; const g0 = g; const add2 = (geo, a) => { const m = new THREE.Mesh(geo, rm); m.position.set(sgn * 0.012, Math.cos(a) * R * 0.48, -Math.sin(a) * R * 0.48); m.rotation.x = a; m.userData.rimDeco = true; sp.add(m); };
+      for (let k = 0; k < 3; k++) add2(new THREE.BoxGeometry(0.02, R * 0.95, R * 0.42), (k / 3) * Math.PI * 2); ring(R, R * 0.07, rm); cap(R * 0.2, rimDark); void g0; }
+    w.add(g); w.userData.rd = g;
+  });
+  if (st === 'spin') RIM_SPIN.add(car); else RIM_SPIN.delete(car);
+}
+function rimSpinTick(dt) { if (!RIM_SPIN.size) return; for (const car of RIM_SPIN) { if (!car.root.parent) { RIM_SPIN.delete(car); continue; } car.wheels.forEach((w) => { const sp = w.userData.rd && w.userData.rd.userData.spin; if (sp) sp.rotation.x -= dt * 2.2; }); } }
 function flameTick() { if (!FLAMES.size) return; const t = performance.now() / 1000; let k = 0; for (const m of FLAMES) { k++; m.scale.set(1, 0.75 + 0.35 * Math.abs(Math.sin(t * 23 + k * 1.7)) + Math.random() * 0.15, 1); } }
 function buildParts(car, o) {
   if (car.parts) { car.holder.remove(car.parts); car.parts.traverse((m) => { FLAMES.delete(m); if (m.isMesh && m.geometry) { m.geometry.dispose(); if (m.userData.own) m.material.dispose(); } }); car.parts = null; }
@@ -1908,6 +2032,10 @@ function squat(d) { const c = clamp((2 * LEG - d) / (2 * LEG), 0.2, 1), a = Math
 function toonPose(ch, t) {
   const P = { hy: 0, hx: 0, hz: 0, hyaw: 0, tx: 0.03, tyaw: 0, tz: 0, nx: -0.14, ny: 0, lsx: 0.06, lsz: 0.09, le: -0.18, rsx: 0.06, rsz: -0.09, re: -0.18, ltx: 0, ltz: 0.02, lk: 0.04, rtx: 0, rtz: -0.02, rk: 0.04, sm: 0 };
   const cur = ch.cur, k = cur === 'interact-right' ? poseKind(ch) : null, sw = ch.work.swing || 0, pump = ch.work.pump || 0;
+  if (ch.aim && cur !== 'walk' && !ch.robUp) { // a robbery shootout: gun arm straight out, the other hand steadying it, a kick on each shot
+    const kk = ch.kick || 0; P.rsx = -1.5 - 0.4 * kk; P.rsz = -0.04; P.re = -0.04; P.lsx = -1.3; P.lsz = -0.32; P.le = -0.6; P.tx = 0.02 - 0.05 * kk; P.nx = -0.05;
+    return P;
+  }
   if (ch.robUp && cur !== 'walk') { // a robbery: both hands up, mouth open
     P.lsx = P.rsx = -2.85 + Math.sin(t * 9) * 0.05; P.lsz = 0.3; P.rsz = -0.3; P.le = P.re = -0.45; P.nx = -0.12; P.sm = 1; P.tx = -0.04; P.hy = Math.abs(Math.sin(t * 8)) * 0.012;
     return P;
@@ -4602,7 +4730,7 @@ function sendCrewHome(id) {
 /* ------------------------------------------------------------------ lot (owned cars) */
 const lotCars = new Map(); // uid -> {car, key}
 const lotLabels = new Map();
-function lotKey(c) { return [c.id, c.paint, c.glow, c.ride, c.rims, c.wsz, c.hood, c.hoodCol, c.decal, c.decalCol, c.num, c.lights, c.finish, c.livery, c.stripeCol, c.spoiler, c.spoilerCol, c.roof, c.roofCol, c.exhaust, c.bumper, c.bumperCol, c.plate, c.finish, c.tint, c.trim, c.hl, c.tl, c.camber, c.roofTone, c.fun, stkKey(c)].join('|'); }
+function lotKey(c) { return [c.id, c.paint, c.glow, c.ride, c.rims, c.wsz, c.hood, c.hoodCol, c.decal, c.decalCol, c.num, c.lights, c.finish, c.livery, c.stripeCol, c.spoiler, c.spoilerCol, c.roof, c.roofCol, c.exhaust, c.bumper, c.bumperCol, c.plate, c.finish, c.tint, c.trim, c.hl, c.tl, c.camber, c.rst, c.roofTone, c.fun, stkKey(c)].join('|'); }
 function restyleAllCars() { for (const [uid, e] of lotCars) { const c = S.cars.find((x) => x.uid === uid); if (c) styleCar(e.car, c); } }
 function syncLot() {
   if (NET.visit) return;
@@ -6369,6 +6497,7 @@ function carsView(tab) {
       <div class="sec">Underglow <span class="tag c">${cs.glow}</span></div><div class="swatches"><button class="sw none ${!c.glow ? 'on' : ''}" data-act="cos" data-a="glow" data-b="" aria-label="No underglow"></button>${[...GLOWS, ...RL_GLOWS.filter((p) => rlHas('glow:' + p))].map((p) => `<button class="sw ${c.glow === p ? 'on' : ''} ${RL_GLOWS.includes(p) ? 'rlx' : ''}" style="background:${p}" data-act="cos" data-a="glow" data-b="${p}" aria-label="Underglow ${p}"></button>`).join('')}</div>
       <div class="sec">Ride height <span class="tag c">${cs.ride}</span></div><div class="opts">${RIDES.filter((r) => !r.l || r.l <= S.level + 2 || c.ride === r.id).map((r) => `<button class="opt ${c.ride === r.id ? 'on' : ''} ${r.l > S.level ? 'lockd' : ''}" data-act="cos" data-a="ride" data-b="${r.id}">${r.name}${r.l > S.level ? ` · Lv ${r.l}` : r.c ? ` · $${r.c.toLocaleString()}` : ''}</button>`).join('')}</div>
       <div class="sec">Rims <span class="tag c">${cs.rims}</span></div><div class="opts">${RIMS.filter((r) => !r.rl || c.rims === r.id || rlHas('rim:' + r.id)).map((r) => `<button class="opt ${c.rims === r.id ? 'on' : ''} ${r.rl ? 'rlx' : ''}" data-act="cos" data-a="rims" data-b="${r.id}">${r.name}</button>`).join('')}</div>
+      <div class="sec">Rim style <span class="tag c">${cs.rst}</span></div><div class="opts">${RIM_STYLES.map((x) => `<button class="opt ${(c.rst || 'stock') === x.id ? 'on' : ''} ${(x.l || 0) > S.level ? 'lockd' : ''}" data-act="look" data-a="rst" data-b="${x.id}">${x.name}${(x.l || 0) > S.level ? ` · Lv ${x.l}` : ''}</button>`).join('')}</div>
       <div class="sec">Wheel size <span class="tag c">${cs.wsz}</span></div><div class="opts">${WHEEL_SIZES.filter((r) => !r.l || r.l <= S.level + 2 || c.wsz === r.id).map((r) => `<button class="opt ${(c.wsz || 'stock') === r.id ? 'on' : ''} ${r.l > S.level ? 'lockd' : ''}" data-act="cos" data-a="wsz" data-b="${r.id}">${r.name}${r.l > S.level ? ` · Lv ${r.l}` : ''}</button>`).join('')}</div>
       <div class="sec">Two-tone roof <span class="tag c">${cs.roofTone}</span></div><div class="swatches"><button class="sw none ${!c.roofTone ? 'on' : ''}" data-act="look" data-a="roofTone" data-b="" aria-label="Roof in body color"></button>${ROOF_TONES.map((p) => `<button class="sw ${c.roofTone === p ? 'on' : ''}" style="background:${p}" data-act="look" data-a="roofTone" data-b="${p}" aria-label="Roof ${p}"></button>`).join('')}</div>
       ${[['tint', 'Window tint', TINTS], ['trim', 'Bumpers and trim', TRIMS], ['hl', 'Headlights', HEADLIGHTS], ['tl', 'Tail lights', TAILS], ['camber', 'Camber', CAMBERS]].map(([k, t, L]) => `<div class="sec">${t} <span class="tag c">${cs[k]}</span></div><div class="opts">${L.map((x) => `<button class="opt ${(c[k] || 'stock') === x.id ? 'on' : ''}" data-act="look" data-a="${k}" data-b="${x.id}">${x.c && x.c !== 'body' ? `<i class="dot" style="background:${x.c}"></i>` : ''}${x.name}</button>`).join('')}</div>`).join('')}
@@ -6934,11 +7063,12 @@ ACTS.cos = (kind, val) => {
 };
 ACTS.look = (kind, val) => {
   const c = S.cars.find((x) => x.uid === carSel); if (!c) return;
-  const L = { tint: TINTS, trim: TRIMS, hl: HEADLIGHTS, tl: TAILS, camber: CAMBERS }[kind];
+  const L = { tint: TINTS, trim: TRIMS, hl: HEADLIGHTS, tl: TAILS, camber: CAMBERS, rst: RIM_STYLES }[kind];
+  if (kind === 'rst' && ((L.find((x) => x.id === val) || {}).l || 0) > S.level) { toast(`Spinners unlock at level ${L.find((x) => x.id === val).l}`, 'bad'); AU.error(); return; }
   if (kind === 'roofTone') { if (val && !ROOF_TONES.includes(val)) return; if ((c.roofTone || '') === (val || '')) return; pvStart(c, { roofTone: val || undefined }, val ? COSMETIC_COST.roofTone : 0, val ? 'Two-tone roof' : 'Roof back to body color'); return; }
   if (!L || !L.some((x) => x.id === val) || (c[kind] || 'stock') === val) return;
   const def = L.find((x) => x.id === val);
-  pvStart(c, { [kind]: val === 'stock' ? undefined : val }, val === 'stock' ? 0 : COSMETIC_COST[kind], { tint: 'Window tint', trim: 'Trim', hl: 'Headlights', tl: 'Tail lights', camber: 'Camber' }[kind] + ': ' + def.name);
+  pvStart(c, { [kind]: val === 'stock' ? undefined : val }, val === 'stock' ? 0 : COSMETIC_COST[kind], { tint: 'Window tint', trim: 'Trim', hl: 'Headlights', tl: 'Tail lights', camber: 'Camber', rst: 'Rim style' }[kind] + ': ' + def.name);
 };
 ACTS.upg = (id) => {
   const c = S.cars.find((x) => x.uid === carSel), u = UPGRADES.find((x) => x.id === id);
@@ -9062,7 +9192,7 @@ function orderRow() {
   const o = ORDERS[S.order.k];
   return `<div class="sec">Custom order</div><button class="row sel" data-act="orderOpen"><span class="ic">${ICON.person}</span><span class="mid"><b>${esc(S.order.who)} wants a custom ${carNameFor(S.order.model)}</b><small>"${esc(o.text)}"</small></span><span class="end"><span class="tag c">Up to $${fmt(orderPay(100))}</span></span></button>`;
 }
-const carNameFor = (m) => ({ delivery: 'delivery van', 'garbage-truck': 'garbage truck', taxi: 'taxi', tractor: 'tractor', police: 'police car', ambulance: 'ambulance', firetruck: 'fire truck', truck: 'truck', 'sedan-sports': 'sports sedan', 'hatchback-sports': 'hot hatch', van: 'van', 'suv-luxury': 'luxury SUV', sedan: 'sedan', suv: 'SUV', supercar: 'supercar', evsedan: 'electric car', shardtruck: 'steel pickup', streetbike: 'motorcycle', dirtbike: 'dirt bike', hotdog: 'hot dog car', icecream: 'ice cream truck', buggy: 'dune buggy', microcar: 'bubble car', camper: 'camper van' })[m] || 'car';
+const carNameFor = (m) => ({ delivery: 'delivery van', 'garbage-truck': 'garbage truck', taxi: 'taxi', tractor: 'tractor', police: 'police car', ambulance: 'ambulance', firetruck: 'fire truck', truck: 'truck', 'sedan-sports': 'sports sedan', 'hatchback-sports': 'hot hatch', van: 'van', 'suv-luxury': 'luxury SUV', sedan: 'sedan', suv: 'SUV', supercar: 'supercar', evsedan: 'electric car', shardtruck: 'steel pickup', streetbike: 'motorcycle', dirtbike: 'dirt bike', hotdog: 'hot dog car', icecream: 'ice cream truck', buggy: 'dune buggy', microcar: 'bubble car', camper: 'camper van', wedge: 'supercar', vette: 'sports coupe', tank: 'tank', goat: 'goat car', cow: 'cow car' })[m] || 'car';
 const orderPay = (score) => Math.round((450 + S.level * 120) * SHOPS[S.shop].pay * (0.3 + score / 100 * 1.2) / 10) * 10;
 ACTS.orderOpen = async () => {
   if (!S.order) return; const o = { ...ORDERS[S.order.k], model: S.order.model || ORDERS[S.order.k].model };
@@ -11876,7 +12006,7 @@ function cleanCar(x) {
   for (const k of Object.keys(PARTS)) { const v = inList(x[k], PARTS[k]); if (v && v !== 'none') c[k] = v; }
   for (const k of ['stripeCol', 'spoilerCol', 'roofCol', 'bumperCol', 'smoke', 'hoodCol', 'decalCol']) { const v = x[k] === 'body' ? undefined : hex(x[k]); if (v) c[k] = v; }
   { const nn = Math.floor(Number(x.num)); if (nn >= 0 && nn <= 99) c.num = nn; }
-  for (const [k, L] of [['tint', TINTS], ['trim', TRIMS], ['hl', HEADLIGHTS], ['tl', TAILS], ['camber', CAMBERS]]) { const v = inList(x[k], L); if (v && v !== 'stock') c[k] = v; }
+  for (const [k, L] of [['tint', TINTS], ['trim', TRIMS], ['hl', HEADLIGHTS], ['tl', TAILS], ['camber', CAMBERS], ['rst', RIM_STYLES]]) { const v = inList(x[k], L); if (v && v !== 'stock') c[k] = v; }
   if (ROOF_TONES.includes(x.roofTone)) c.roofTone = x.roofTone;
   if (x.stk && typeof x.stk === 'object') { const o = {}; for (const sl of STK_SLOTS) if (STICKERS.some((q) => q.id === x.stk[sl.id])) o[sl.id] = x.stk[sl.id]; if (Object.keys(o).length) c.stk = o; }
   if (typeof x.plate === 'string') { const p = x.plate.toUpperCase().replace(/[^A-Z0-9 -]/g, '').slice(0, 7); if (p) c.plate = p; }
@@ -12644,11 +12774,12 @@ const GUARD_TIERS = [
   { name: 'Full security team', l: 15, c: 80000, stop: 1, desc: 'Stops every robbery. Each one stopped pays a bounty.' },
 ];
 const ROB_HOSP = 20 * 60 * 1000; // a hurt worker is out this long
-const ROB = { ev: null, guards: [], gKey: '', t: 0, hospT: 0 };
+const ROB = { ev: null, guards: [], gKey: '', t: 0, hospT: 0, fx: [] };
 function robState() {
   if (!S.rob || typeof S.rob !== 'object') S.rob = {};
   const r = S.rob; r.on = !!r.on; r.next = Number(r.next) || 0; r.g = clamp(Math.floor(Number(r.g) || 0), 0, GUARD_TIERS.length);
   for (const k of ['n', 'stopped', 'lost', 'bounty']) r[k] = Math.max(0, Math.floor(Number(r[k]) || 0));
+  r.alarm = !!r.alarm; r.safe = !!r.safe;
   if (!r.set) { r.set = 1; if (!r.on && !r.next) { r.on = true; r.next = now() + rand(3, 6) * 60e3; } } // robberies come on by themselves once; a save that switched them off stays off
   return r;
 }
@@ -12665,8 +12796,17 @@ function secTree() {
     const next = k === n, lock = t.l > S.level;
     const end = next ? (lock ? `<span class="tag t">Lv ${t.l}</span>` : `<button class="btn sm" data-act="buyGuard" data-a="${k}"><span class="tag c">${fmt(t.c)}</span></button>`) : `<span class="tag t">${lock ? `Lv ${t.l}` : fmt(t.c)}</span>`;
     return `<div class="node ${next ? 'next' : 'later'}"><i class="pip"></i><span class="mid"><b>${esc(t.name)}</b><small>${esc(t.desc)}</small></span><span class="end">${end}</span></div>`;
-  }).join('')}</div>`;
+  }).join('')}${[['alarm', 'Alarm system', ROB_ALARM, 'The police get there faster and catch the robbers more often. Caught robbers give your cash back plus the bounty.'], ['safe', 'Steel safe', ROB_SAFE, 'Robbers only get half as much cash.']].map(([k, nm, p, ds]) => {
+    const own = r[k], lock = p.l > S.level;
+    return `<div class="node ${own ? '' : 'next'}"><i class="pip"></i><span class="mid"><b>${nm}</b><small>${ds}</small></span><span class="end">${own ? '<span class="tag x">Owned</span>' : lock ? `<span class="tag t">Lv ${p.l}</span>` : `<button class="btn sm" data-act="robBuy" data-a="${k}"><span class="tag c">${fmt(p.c)}</span></button>`}</span></div>`;
+  }).join('')}<p class="note">Odds the police catch them now: ${Math.round(robCatch(r) * 100)}%.</p></div>`;
 }
+ACTS.robBuy = (k) => {
+  const r = robState(), p = k === 'alarm' ? ROB_ALARM : k === 'safe' ? ROB_SAFE : null; if (!p || r[k]) return;
+  if (p.l > S.level) { toast(`Unlocks at level ${p.l}`, 'bad'); AU.error(); return; }
+  if (!spend(p.c)) return;
+  r[k] = true; AU.buy(); toast(k === 'alarm' ? 'Alarm system installed. The police will come running.' : 'Steel safe installed. Robbers only get half.', 'good'); renderSheet(); saveSoon();
+};
 ACTS.buyGuard = (k) => {
   const r = robState(); k = +k; const t = GUARD_TIERS[k]; if (!t || k !== r.g) return;
   if (t.l > S.level) { toast(`Unlocks at level ${t.l}`, 'bad'); AU.error(); return; }
@@ -12714,33 +12854,80 @@ function robAmbulance(car) {
 }
 const ROAD = (x) => new THREE.Vector3(x, 0, 8.75);
 // start a robbery now (force skips the checks, for testing)
+/* Dec 14 (Jordan: "The robbery animation needs to be way better like actual shooting and cop shoots back and chance to hit the staff and
+   loose a worker" and "Robbery update big time"): the robbers carry guns, the police race in with sirens and there is a real shootout,
+   with muzzle flashes and tracers. A stray shot can drop one of your workers. The cops either catch the robbers and you get your cash back
+   plus a bounty, or the robbers make it to their van and the cops chase them off down the road. Cartoon style, no blood. */
+const ROB_ALARM = { l: 6, c: 15000 }, ROB_SAFE = { l: 10, c: 40000 };
+const robCount = () => 2 + (S.level >= 10 ? 1 : 0) + (S.level >= 20 ? 1 : 0);
+const robCatch = (r) => clamp(0.3 + 0.12 * r.g + (r.alarm ? 0.25 : 0), 0, 0.95);
+function gunMesh() {
+  const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: '#16181d', roughness: 0.45, metalness: 0.4 });
+  const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.24, 0.07), m); barrel.position.set(0, -0.12, 0.02);
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.06, 0.11), m); grip.position.set(0, -0.02, -0.04);
+  g.add(barrel, grip); g.userData.tip = new THREE.Vector3(0, -0.25, 0.02); return g;
+}
+function arm(ch) { if (!ch) return; if (ch.gun) { ch.gun.visible = true; return; } const g = gunMesh(); ch.hand.add(g); ch.gun = g; if (ch.tool) ch.tool.visible = false; }
+function copChar(i) {
+  const ch = makeChar(['character-male-d', 'character-female-b', 'character-male-b'][i % 3], 2.3, '#1d2d55', { hat: 'cap', c: '#10182e' });
+  const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.012, 6), new THREE.MeshStandardMaterial({ color: '#ffd23f', metalness: 0.5, roughness: 0.3 }));
+  badge.rotation.x = Math.PI / 2; badge.position.set(-0.07, 0.3, 0.14); ch.torso.add(badge);
+  if (ch.tool) ch.tool.visible = false; ch.noTool = true; arm(ch); return ch;
+}
+function copCar() {
+  const car = makeCar('police', { paint: '#f5f5f5', rims: 'black', ride: 'stock' }); world.add(car.root);
+  const red = new THREE.MeshStandardMaterial({ color: '#ff2a2a', emissive: '#ff2a2a', emissiveIntensity: 1 }), blue = new THREE.MeshStandardMaterial({ color: '#2a6bff', emissive: '#2a6bff', emissiveIntensity: 1 });
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.08, 0.28), new THREE.MeshStandardMaterial({ color: '#1b1d22' })); base.position.set(0, 1.62, -0.1);
+  const a = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.26), red), b = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.26), blue);
+  a.position.set(-0.25, 1.72, -0.1); b.position.set(0.25, 1.72, -0.1); car.root.add(base, a, b); car.lights = [a, b];
+  const blk = new THREE.MeshStandardMaterial({ color: '#1b1d22', roughness: 0.6 });
+  for (const s of [-1, 1]) { const d = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.38, 1.0), blk); d.position.set(s * 0.97, 0.8, 0.2); car.root.add(d); } // the black doors of a cruiser
+  return car;
+}
+// one shot: a flash at the gun, a tracer to the target and sparks where it lands
+function robFire(ch, to, miss = 0.5) {
+  if (!ch || !ch.obj.visible || !ROB.ev) return;
+  const from = new THREE.Vector3();
+  if (ch.gun) ch.gun.localToWorld(from.copy(ch.gun.userData.tip)); else from.copy(ch.obj.position).setY(1.3);
+  const end = to.clone().add(new THREE.Vector3(rand(-miss, miss), rand(-0.25, 0.35), rand(-miss, miss)));
+  const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.glow, color: '#ffd27a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  flash.position.copy(from); flash.scale.setScalar(0.75); world.add(flash);
+  const len = from.distanceTo(end), tr = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.035, Math.max(0.1, len)), new THREE.MeshBasicMaterial({ color: '#fff3b0', transparent: true, opacity: 0.95, depthWrite: false }));
+  tr.position.copy(from).lerp(end, 0.5); tr.lookAt(end); world.add(tr);
+  ROB.fx.push({ m: flash, t: 0.12, s: 0.75 }, { m: tr, t: 0.18 });
+  for (let k = 0; k < 4; k++) emit(end, 'spark');
+  ch.kick = 1; AU.noise(0.11, 0.32, 1500); AU.tone(110, 0.08, 'square', 0.05);
+}
 async function robStart(force, o = {}) {
   if (ROB.ev) return false;
   const r = robState(); if (!force && (!r.on || !robReady())) return false;
   ROB.ev = { phase: 'drive', t: 0 }; r.next = now() + rand(20, 35) * 60e3; saveSoon();
-  await need(['car:van']);
+  await need(['car:van', 'car:police']);
   const stop = 'stop' in o ? !!o.stop && r.g > 0 : r.g > 0 && Math.random() < GUARD_TIERS[r.g - 1].stop;
-  const pool = S.crew.filter((id) => !busyFor(id) && crewChars[id] && crewChars[id].obj.visible && !(crewDef(id).hosp > now()));
-  const hurt = !stop && !r.g && pool.length && S.crew.length >= 2 && ('hurt' in o ? o.hurt : Math.random() < 0.15) ? pick(pool) : null;
+  const caught = stop || ('caught' in o ? !!o.caught : Math.random() < robCatch(r));
+  const pool = S.crew.filter((id) => !busyFor(id) && crewChars[id] && crewChars[id].obj.visible && !(crewDef(id).hosp > now()) && sceneOf(crewChars[id].obj.position) === 'shop');
+  const hitP = stop ? 0.08 : r.g ? 0.12 : 0.2;
+  const hurt = pool.length && S.crew.length >= 2 && ('hurt' in o ? o.hurt : Math.random() < hitP) ? pick(pool) : null;
   const gone = !!hurt && S.crew.length >= 3 && !crewDef(hurt).leg && !crewDef(hurt).hersho && ('gone' in o ? o.gone : Math.random() < 0.2);
-  const ev = ROB.ev = { phase: 'drive', t: 0, stop, hurt, gone, loss: stop ? 0 : robLoss(), robbers: [], van: null };
-  ev.save = !stop && r.g ? Math.round(ev.loss * [0.5, 0.7, 0.9][r.g - 1]) : 0; // a guard who can't stop them still chases them down and gets some back
+  const loss0 = stop ? 0 : robLoss(), loss = r.safe ? Math.round(loss0 / 2) : loss0;
+  const ev = ROB.ev = { phase: 'drive', t: 0, stop, caught, hurt, gone, loss, robbers: [], cops: [], van: null, cop: null };
+  ev.save = !stop && !caught && r.g ? Math.round(ev.loss * [0.5, 0.7, 0.9][r.g - 1]) : 0; // a guard who can't stop them still gets some back
   AU.tone(660, 0.18, 'square', 0.06); AU.tone(520, 0.18, 'square', 0.06, 0.2); AU.tone(660, 0.18, 'square', 0.06, 0.4);
   toast('Robbers are pulling up to the shop!', 'bad');
   const park = new THREE.Vector3(DOOR_X - 2.2, 0, 7.5);
   ev.van = robVan('#1f2633');
-  if (camState.scene === 'shop') camFocus(new THREE.Vector3(DOOR_X - 1.2, 0, 5.2), innerWidth / innerHeight < 0.8 ? 1.45 : 1.3);
+  if (camState.scene === 'shop') camFocus(new THREE.Vector3(DOOR_X + 0.6, 0, 5.4), innerWidth / innerHeight < 0.8 ? 2.25 : 1.9);
   driveAlong(ev.van.root, [ROAD(-42), ROAD(DOOR_X - 8), new THREE.Vector3(DOOR_X - 4.5, 0, 8.2), park], { speed: 14, car: ev.van, face: true, onDone: () => robInside(ev) });
   return true;
 }
 function robInside(ev) {
   if (ROB.ev !== ev) return;
   ev.phase = 'walk';
-  const n = 2;
+  const n = robCount();
   for (let i = 0; i < n; i++) {
-    const ch = robberChar(); ch.obj.position.set(DOOR_X - 2.2 + i * 0.7, 0, 6.6); world.add(ch.obj); ev.robbers.push(ch);
-    const spot = new THREE.Vector3(DOOR_X - 1.2 - i * 1.3, 0, 2.6 - i * 0.4);
-    walkTo(ch, new THREE.Vector3(DOOR_X + (i ? 0.4 : -0.4), 0, SHOP_Z1 + 0.6), () => walkTo(ch, spot, () => { ch.at = true; turnTo(ch, Math.PI * 0.85); if (ev.robbers.every((c) => c.at)) robHold(ev); }));
+    const ch = robberChar(); arm(ch); ch.obj.position.set(DOOR_X - 2.2 + i * 0.6, 0, 6.6); world.add(ch.obj); ev.robbers.push(ch);
+    const spot = new THREE.Vector3(DOOR_X - 1.6 + (i % 2) * 2.2 - Math.floor(i / 2) * 0.9, 0, 2.6 - Math.floor(i / 2) * 1.1);
+    walkTo(ch, new THREE.Vector3(DOOR_X + (i % 2 ? 0.4 : -0.4), 0, SHOP_Z1 + 0.6), () => walkTo(ch, spot, () => { ch.at = true; turnTo(ch, Math.PI * 0.85); if (ev.robbers.every((c) => c.at)) robHold(ev); }));
     for (const m of movers) if (m.obj === ch.obj) m.speed = 3.4;
   }
 }
@@ -12750,27 +12937,47 @@ function appCharsEach(f) { try { for (const k in appChars) f(appChars[k]); } cat
 function robHold(ev) {
   if (ROB.ev !== ev || ev.phase !== 'walk') return;
   ev.phase = 'hold'; ev.t = 0; robHands(true);
-  const lead = ev.robbers[0]; floatText(lead.obj.position.clone().setY(2.6), 'Hands up!', '#ffd23a'); AU.oof && AU.oof();
-  if (ROB.guards.length) setTimeout(() => robRush(ev), 700);
-  else setTimeout(() => robGrab(ev), 1800);
+  const lead = ev.robbers[0]; lead.aim = true; floatText(lead.obj.position.clone().setY(2.6), 'Hands up!', '#ffd23a'); AU.oof && AU.oof();
+  setTimeout(() => { if (ROB.ev === ev) robFire(lead, lead.obj.position.clone().add(new THREE.Vector3(0, 4.2, 0)), 0.1); }, 400); // a warning shot into the ceiling
+  ev.robbers.forEach((c) => { c.aim = true; });
+  if (ROB.guards.length) setTimeout(() => robRush(ev), 900);
+  else setTimeout(() => robGrab(ev), 1900);
 }
-// Dec 13: the guards run at the robbers. A good enough guard tackles them; otherwise they grab the cash and the guards chase them out
+// the guards draw on the robbers. A good enough guard wins the fight; otherwise the robbers grab the cash anyway
 function robRush(ev) {
   if (ROB.ev !== ev) return;
   const g0 = ROB.guards[0]; if (!g0) { robGrab(ev); return; }
   floatText(g0.obj.position.clone().setY(2.7), 'STOP! Security!', '#5fd4ff'); AU.tone(880, 0.1, 'square', 0.07); AU.tone(1320, 0.12, 'square', 0.07, 0.1);
   let first = true;
   ROB.guards.forEach((g, i) => {
-    const rb = ev.robbers[i % ev.robbers.length], at = rb.obj.position.clone().add(new THREE.Vector3(0.3 - (i % 2) * 0.6, 0, 0.75));
-    walkTo(g, at, () => { turnTo(g, Math.PI); if (!first) return; first = false; if (ev.stop) robTackle(ev); else robGrab(ev); });
+    arm(g); const rb = ev.robbers[i % ev.robbers.length], at = rb.obj.position.clone().add(new THREE.Vector3(0.6 - (i % 2) * 1.2, 0, 2.4));
+    walkTo(g, at, () => { g.aim = true; g.obj.rotation.y = Math.atan2(rb.obj.position.x - g.obj.position.x, rb.obj.position.z - g.obj.position.z);
+      if (!first) return; first = false;
+      robFight(ev, ROB.guards, 1600, () => { if (ev.stop) robTackle(ev); else robGrab(ev); }); });
     for (const m of movers) if (m.obj === g.obj) m.speed = 6.5;
   });
 }
+// a few seconds of shots both ways; a stray one may drop a worker
+function robFight(ev, good, ms, then) {
+  if (ROB.ev !== ev) return;
+  const t0 = performance.now(), bad = ev.robbers.filter((c) => c.obj.visible && !c.robDown);
+  let hurtDone = !ev.hurt || ev.hurtDone;
+  const tick = () => {
+    if (ROB.ev !== ev) return;
+    const e = performance.now() - t0;
+    if (e >= ms) { good.forEach((g) => { g.aim = false; }); then(); return; }
+    const sh = Math.random() < 0.5 ? pick(good) : pick(bad), tgts = sh && good.includes(sh) ? bad : good, tg = tgts.length ? pick(tgts) : null;
+    if (sh && tg) { sh.obj.rotation.y = Math.atan2(tg.obj.position.x - sh.obj.position.x, tg.obj.position.z - sh.obj.position.z); robFire(sh, tg.obj.position.clone().setY(1.2), 0.7); }
+    if (!hurtDone && e > ms * 0.45) { hurtDone = true; ev.hurtDone = true; robShot(ev, bad[0]); }
+    setTimeout(tick, rand(140, 320));
+  };
+  tick();
+}
 function robTackle(ev) {
   if (ROB.ev !== ev) return;
-  ev.robbers.forEach((c) => { c.robUp = false; c.robDown = true; c.downK = c.downK || 0.001; });
+  ev.robbers.forEach((c) => { c.aim = false; c.robUp = false; c.robDown = true; c.downK = c.downK || 0.001; if (c.gun) c.gun.visible = false; });
   floatText(ev.robbers[0].obj.position.clone().setY(2.4), 'TACKLED!', '#5fd4ff'); AU.noise(0.2, 0.4, 300); buzz([60, 30, 60]);
-  setTimeout(() => { if (ROB.ev !== ev) return; ev.robbers.forEach((c) => { c.robDown = false; }); robStopped(ev, true); }, 1500);
+  setTimeout(() => { if (ROB.ev !== ev) return; robCops(ev, () => robArrest(ev)); }, 900);
 }
 function robGrab(ev) {
   if (ROB.ev !== ev) return;
@@ -12778,56 +12985,85 @@ function robGrab(ev) {
   if (ev.loss > 0) { S.coins -= ev.loss; bumpHud(); floatText(ev.robbers[0].obj.position.clone().setY(2.4), `-$${fmt(ev.loss)}`, '#ff6a5a'); AU.error(); }
   else floatText(ev.robbers[0].obj.position.clone().setY(2.4), 'Only pocket lint?!', '#fff');
   const r = robState(); r.n++; r.lost += ev.loss; saveSoon();
-  if (ev.hurt) setTimeout(() => robShot(ev), 1100); else setTimeout(() => robLeave(ev), 1300);
+  setTimeout(() => robCops(ev, () => robFight(ev, [...ev.cops, ...ROB.guards.filter((g) => g.gun)], 3400, () => (ev.caught ? robArrest(ev) : robLeave(ev)))), 700);
 }
-function robShot(ev) {
+// sirens: a cruiser skids up out front and two officers jump out behind its doors
+function robCops(ev, then) {
   if (ROB.ev !== ev) return;
-  const ch = crewChars[ev.hurt]; const at = ch ? ch.obj.position.clone() : ev.robbers[0].obj.position.clone();
-  floatText(at.clone().setY(2.9), 'BANG!', '#ffd23a'); AU.noise(0.35, 0.5, 900); buzz([80, 40, 80]);
-  if (ch) { ch.robUp = false; ch.robDown = true; ch.downK = ch.downK || 0.001; }
-  setTimeout(() => robLeave(ev), 900);
+  ev.cop = copCar(); const car = ev.cop, park = new THREE.Vector3(DOOR_X + 3.6, 0, 7.7);
+  ev.siren = setInterval(() => { if (ROB.ev !== ev) { clearInterval(ev.siren); return; } AU.tone(ev.sirenHi ? 980 : 760, 0.32, 'sine', 0.035); ev.sirenHi = !ev.sirenHi; }, 340);
+  const r = robState();
+  driveAlong(car.root, [ROAD(56), ROAD(DOOR_X + 9), new THREE.Vector3(DOOR_X + 6, 0, 8.4), park], { speed: r.alarm ? 26 : 19, car, face: true, onDone: () => {
+    if (ROB.ev !== ev) return;
+    car.root.rotation.y = -Math.PI / 2; AU.noise(0.25, 0.3, 500);
+    floatText(park.clone().setY(2.6), 'POLICE! Drop it!', '#7fb2ff');
+    for (let i = 0; i < 2; i++) { const c = copChar(i); c.obj.position.set(park.x + (i ? 0.9 : -0.9), 0, park.z - 1.3); c.obj.rotation.y = Math.PI; world.add(c.obj); c.aim = true; ev.cops.push(c); }
+    setTimeout(then, 500);
+  } });
 }
+function robShot(ev, from) {
+  if (ROB.ev !== ev || !ev.hurt) return;
+  const ch = crewChars[ev.hurt]; const at = ch ? ch.obj.position.clone() : ev.robbers[0].obj.position.clone();
+  if (from) robFire(from, at.clone().setY(1.1), 0.05);
+  floatText(at.clone().setY(2.9), 'Ouch!', '#ffd23a'); buzz([80, 40, 80]);
+  if (ch) { ch.robUp = false; ch.robDown = true; ch.downK = ch.downK || 0.001; }
+}
+// the cops win: the robbers go down, get cuffed and ride off in the back of the cruiser. You get your cash back and a bounty
+function robArrest(ev) {
+  if (ROB.ev !== ev) return;
+  ev.phase = 'stopped'; ev.robbers.forEach((c) => { c.aim = false; c.robDown = false; c.robUp = true; if (c.gun) c.gun.visible = false; if (c.sack) c.sack.visible = false; });
+  ev.cops.forEach((c) => { c.aim = false; }); ROB.guards.forEach((g) => { g.aim = false; });
+  floatText(ev.robbers[0].obj.position.clone().setY(2.6), 'BUSTED!', '#7fb2ff'); AU.levelUp && AU.levelUp();
+  setTimeout(() => {
+    if (ROB.ev !== ev) return; if (!ev.hurt) robHands(false);
+    const b = robBounty(), back = ev.loss || 0; addCoins(b + back, { x: innerWidth / 2, y: innerHeight * 0.4 }); AU.bigCoin && AU.bigCoin();
+    const r = robState(); if (!ev.stop) { r.lost = Math.max(0, r.lost - back); } else r.n++;
+    r.stopped++; r.bounty += b; ev.bounty = b; ev.back = back; saveSoon();
+    let inCar = 0; const car = ev.cop, door = car.root.position.clone().add(new THREE.Vector3(-1.2, 0, -0.2));
+    ev.robbers.forEach((c, i) => { walkTo(c, new THREE.Vector3(DOOR_X + (i % 2 ? 0.4 : -0.4), 0, SHOP_Z1 + 0.6), () => walkTo(c, door, () => { c.obj.visible = false; if (++inCar === ev.robbers.length) robCopsLeave(ev, false); })); for (const m of movers) if (m.obj === c.obj) m.speed = 3; });
+    ev.cops.forEach((c, i) => walkTo(c, door.clone().add(new THREE.Vector3(i ? 1.2 : -0.4, 0, 0.6)), () => { c.obj.visible = false; }));
+    ROB.guards.forEach((g, i) => { g.aim = false; walkTo(g, guardSpot(i), () => { g.obj.rotation.y = 0.2; g.aim = false; if (g.gun) g.gun.visible = false; }); });
+  }, 1500);
+}
+function robCopsLeave(ev, chase) {
+  const car = ev.cop; if (!car) return;
+  ev.cops.forEach(freeChar); ev.cops = [];
+  driveAlong(car.root, [car.root.position.clone(), new THREE.Vector3(car.root.position.x - 2, 0, 8.75), ROAD(chase ? DOOR_X - 10 : DOOR_X - 6), ROAD(-60)], { speed: chase ? 24 : 15, car, face: true, onDone: () => { disposeCar(car); if (ev.cop === car) ev.cop = null; clearInterval(ev.siren); } });
+  if (!chase) { ev.robbers.forEach(freeChar); ev.robbers = []; disposeCarLater(ev); if (ev.hurt) robAmbulanceIn(ev); else robDone(ev); }
+}
+// the empty getaway van gets towed off the road out of view
+function disposeCarLater(ev) { if (ev.van) { const v = ev.van; ev.van = null; driveAlong(v.root, [v.root.position.clone(), ROAD(DOOR_X - 6), ROAD(-60)], { speed: 10, car: v, face: true, onDone: () => disposeCar(v) }); } }
+// the robbers get away: they run for the van firing back, and the cruiser chases them down the road
 function robLeave(ev) {
   if (ROB.ev !== ev) return;
   ev.phase = 'leave';
+  if (ev.cop) { const door = ev.cop.root.position.clone(); ev.cops.forEach((c, i) => { c.aim = false; walkTo(c, door.clone().add(new THREE.Vector3(i ? 0.9 : -0.9, 0, -0.9)), () => { c.obj.visible = false; }); }); }
   let back = 0;
   ev.robbers.forEach((ch, i) => {
-    ch.at = false;
-    walkTo(ch, new THREE.Vector3(DOOR_X + (i ? 0.4 : -0.4), 0, SHOP_Z1 + 0.6), () => walkTo(ch, new THREE.Vector3(DOOR_X - 2.2 + i * 0.6, 0, 6.6), () => { ch.obj.visible = false; if (++back === ev.robbers.length) robDriveOff(ev); }));
+    ch.at = false; ch.aim = false;
+    walkTo(ch, new THREE.Vector3(DOOR_X + (i % 2 ? 0.4 : -0.4), 0, SHOP_Z1 + 0.6), () => walkTo(ch, new THREE.Vector3(DOOR_X - 2.2 + i * 0.5, 0, 6.6), () => { ch.obj.visible = false; if (++back === ev.robbers.length) robDriveOff(ev); }));
     for (const m of movers) if (m.obj === ch.obj) m.speed = 4.6;
   });
-  if (ev.save && ev.phase === 'leave' && !ev.chased) {
+  if (ev.save && !ev.chased) {
     ev.chased = true;
-    ROB.guards.forEach((g, i) => { const rb = ev.robbers[i % ev.robbers.length]; walkTo(g, new THREE.Vector3(DOOR_X + (i % 2 ? 0.4 : -0.4), 0, SHOP_Z1 + 0.9), () => walkTo(g, new THREE.Vector3(DOOR_X - 1.6 + i * 0.6, 0, 5.9), () => turnTo(g, Math.PI))); for (const m of movers) if (m.obj === g.obj) m.speed = 5.6; });
+    ROB.guards.forEach((g, i) => { g.aim = false; walkTo(g, new THREE.Vector3(DOOR_X + (i % 2 ? 0.4 : -0.4), 0, SHOP_Z1 + 0.9), () => walkTo(g, new THREE.Vector3(DOOR_X - 1.6 + i * 0.6, 0, 5.9), () => turnTo(g, Math.PI))); for (const m of movers) if (m.obj === g.obj) m.speed = 5.6; });
     setTimeout(() => {
       if (ROB.ev !== ev || !ROB.guards[0]) return;
       addCoins(ev.save, { x: innerWidth / 2, y: innerHeight * 0.4 }); floatText(ROB.guards[0].obj.position.clone().setY(2.7), `Got $${fmt(ev.save)} back!`, '#7dff9a'); AU.coin && AU.coin();
       const r = robState(); r.lost = Math.max(0, r.lost - ev.save); saveSoon();
     }, 1800);
-    setTimeout(() => { ROB.guards.forEach((g, i) => walkTo(g, guardSpot(i), () => { g.obj.rotation.y = 0.2; })); }, 4200);
+    setTimeout(() => { ROB.guards.forEach((g, i) => walkTo(g, guardSpot(i), () => { g.obj.rotation.y = 0.2; g.aim = false; if (g.gun) g.gun.visible = false; })); }, 4200);
   }
   if (!ev.hurt) setTimeout(() => robHands(false), 1200);
 }
 function robDriveOff(ev) {
   if (ROB.ev !== ev) return;
-  driveAlong(ev.van.root, [ev.van.root.position.clone(), new THREE.Vector3(DOOR_X + 1, 0, 8.3), ROAD(DOOR_X + 8), ROAD(50)], { speed: 16, car: ev.van, onDone: () => { disposeCar(ev.van); ev.van = null; } });
+  driveAlong(ev.van.root, [ev.van.root.position.clone(), new THREE.Vector3(DOOR_X - 3, 0, 8.3), ROAD(DOOR_X - 10), ROAD(-60)], { speed: 18, car: ev.van, face: true, onDone: () => { disposeCar(ev.van); ev.van = null; } });
   ev.robbers.forEach(freeChar); ev.robbers = [];
+  setTimeout(() => robCopsLeave(ev, true), 500);
   if (ev.hurt) robAmbulanceIn(ev); else robDone(ev);
 }
-function robStopped(ev, rushed) {
-  if (ROB.ev !== ev) return;
-  ev.phase = 'stopped';
-  if (!rushed) { floatText(ev.robbers[0].obj.position.clone().setY(2.6), 'STOP! Security!', '#5fd4ff'); AU.tone(880, 0.1, 'square', 0.07); AU.tone(1320, 0.12, 'square', 0.07, 0.1);
-  ROB.guards.forEach((g, i) => { walkTo(g, new THREE.Vector3(DOOR_X - 0.6 + i * 0.8, 0, 3.4), () => turnTo(g, Math.PI)); for (const m of movers) if (m.obj === g.obj) m.speed = 4.2; }); }
-  ev.robbers.forEach((c) => { c.robUp = true; });
-  setTimeout(() => {
-    if (ROB.ev !== ev) return; robHands(false);
-    const b = robBounty(); addCoins(b, { x: innerWidth / 2, y: innerHeight * 0.4 }); AU.bigCoin && AU.bigCoin();
-    const r = robState(); r.n++; r.stopped++; r.bounty += b; ev.bounty = b; saveSoon();
-    ev.robbers.forEach((c) => { c.robUp = false; }); robLeave(ev);
-    setTimeout(() => { ROB.guards.forEach((g, i) => walkTo(g, guardSpot(i), () => { g.obj.rotation.y = 0.2; })); }, 1500);
-  }, 1900);
-}
+function robStopped(ev) { robArrest(ev); }
 function robAmbulanceIn(ev) {
   const ch = crewChars[ev.hurt];
   const amb = robVan('#ffffff', robAmbulance); ev.amb = amb; AU.tone(960, 0.25, 'sine', 0.05); AU.tone(760, 0.25, 'sine', 0.05, 0.3); AU.tone(960, 0.25, 'sine', 0.05, 0.6);
@@ -12849,10 +13085,11 @@ function robHurt(ev) {
 }
 function robDone(ev) {
   setTimeout(() => {
-    if (ROB.ev === ev) ROB.ev = null; if (camState.scene === 'shop') camBack();
+    if (ROB.ev === ev) { ROB.ev = null; clearInterval(ev.siren); } if (camState.scene === 'shop') camBack();
     const first = ev.name ? esc(ev.name.split(' ')[0]) : '';
-    const body = ev.stop ? `<div class="burst">★</div><h3>Robbery stopped!</h3><p>Your security tackled the robbers and sent them running. Bounty: <b>+$${fmt(ev.bounty || 0)}</b>.</p>`
-      : `<div class="burst">!</div><h3>The shop got robbed</h3><p>${ev.save ? `Your guard chased them out and got <b>$${fmt(ev.save)}</b> back. They got away with <b>$${fmt(ev.loss - ev.save)}</b>.` : ev.loss ? `They got away with <b>$${fmt(ev.loss)}</b>.` : 'They got away with nothing. Your till was empty.'}</p>${ev.hurt ? (ev.gone ? `<p>${first} got hurt and won't be coming back to the shop.</p>` : `<p>${first} got hurt and went to the hospital. They'll be back in about ${Math.round(ROB_HOSP / 60000)} minutes.</p>`) : ''}${robState().g ? '' : '<p class="note">Hire security in Store › Upgrades to stop robbers and earn a bounty.</p>'}`;
+    const hurtTxt = ev.hurt ? (ev.gone ? `<p>A stray shot hit ${first}. They're OK, but they won't be coming back to the shop.</p>` : `<p>A stray shot knocked ${first} down. They're at the hospital and back in ${Math.round(ROB_HOSP / 60000)} minutes.</p>`) : '';
+    const body = ev.bounty ? `<div class="burst">★</div><h3>${ev.stop ? 'Robbery stopped!' : 'Robbers busted!'}</h3><p>${ev.stop ? 'Your security held them off until the police got there.' : 'The police won the shootout and took the robbers away.'} ${ev.back ? `You got your <b>$${fmt(ev.back)}</b> back, plus` : 'Bounty:'} <b>+$${fmt(ev.bounty)}</b>${ev.back ? ' bounty' : ''}.</p>${hurtTxt}`
+      : `<div class="burst">!</div><h3>The robbers got away</h3><p>${ev.save ? `Your guard got <b>$${fmt(ev.save)}</b> back. They got away with <b>$${fmt(ev.loss - ev.save)}</b>.` : ev.loss ? `They got away with <b>$${fmt(ev.loss)}</b>.` : 'They got away with nothing. Your till was empty.'} The police are chasing them.</p>${hurtTxt}<p class="note">Guards, an alarm and a safe in Store › Upgrades help next time.</p>`;
     queueModal(() => modal(`${body}<div class="acts"><button class="btn" data-act="closeModal">OK</button></div>`));
   }, ev.hurt ? 300 : 1500);
 }
@@ -12870,6 +13107,11 @@ function robTick(dt) {
       else { d.hosp = 0; if (ch) { ch.obj.visible = true; ch.obj.position.set(DOOR_X, 0, SHOP_Z1 + 1.2); ch.robDown = false; sendCrewHome(id); } autoAssign(); toast(`${d.name.split(' ')[0]} is back from the hospital.`, 'good'); saveSoon(); }
     }
   }
+  for (let k = ROB.fx.length - 1; k >= 0; k--) { const f = ROB.fx[k]; f.t -= dt; if (f.m.material) f.m.material.opacity = Math.max(0, f.t * 8); if (f.t <= 0) { world.remove(f.m); f.m.geometry && f.m.geometry !== undefined && f.m.isMesh && f.m.geometry.dispose(); f.m.material.dispose(); ROB.fx.splice(k, 1); } }
+  if (ROB.ev) {
+    for (const c of [...(ROB.ev.robbers || []), ...(ROB.ev.cops || []), ...ROB.guards]) if (c.kick) c.kick = Math.max(0, c.kick - dt * 7);
+    const cop = ROB.ev.cop; if (cop && cop.lights) { const on = Math.floor(performance.now() / 160) % 2; cop.lights[0].material.emissiveIntensity = on ? 2.2 : 0.1; cop.lights[1].material.emissiveIntensity = on ? 0.1 : 2.2; }
+  } else if (ROB.guards.length) for (const g of ROB.guards) if (g.kick) g.kick = 0;
   if (ROB.ev) for (const ch of ROB.ev.robbers) { // tackled robbers go down flat for a moment
     if (!ch.root || (!ch.robDown && !ch.downK)) continue;
     const want = ch.robDown ? 1 : 0; ch.downK += (want - ch.downK) * Math.min(1, dt * 9); if (!ch.robDown && ch.downK < 0.01) ch.downK = 0;
@@ -12957,7 +13199,7 @@ function frame() {
   requestAnimationFrame(frame);
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05);
   snowTick(dt);
-  santaTick(dt); xmasTick(dt); robTick(dt); flameTick(); hydroTick(); riderTick(dt);
+  santaTick(dt); xmasTick(dt); robTick(dt); flameTick(); hydroTick(); rimSpinTick(dt); riderTick(dt);
   tick += Math.min(raw, 1); slowT += Math.min(raw, 1); // shop logic runs on the real clock, so a slow phone still fills bays every second
   if (MG.active && (MG.kind === 'sprint' || MG.kind === 'barn') && MG.update) { MG.update(dt); draw(MG.scene, MG.cam); return; }
   if (RACE.active && R) {
@@ -13266,6 +13508,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261219s', name: 'Robbery Shootout', d: 'Dec 14', items: ['Robbers shoot it out with the cops, and a worker can get hurt or quit', 'Buy an alarm and a steel safe in Security', 'Five new cars: a wedge supercar, a V8 coupe, a tank, a goat and a cow', 'Rim styles: five spoke, mesh, deep dish, turbine, wire and spinners', 'Barn finds can now turn up the tank and the farm cars'] },
   { v: '20261219r', name: 'Real Auction', d: 'Dec 14', items: ['When you prestige, every car you sell goes up for auction one at a time: bids climb, the gavel drops, and you see what each one sold for. Big Lou then offers to double the total.', 'Barn finds turn up better cars: epic and legendary finds are much more common, and after two rares in a row the next search is epic or better.', 'Every car now shows its top speed, 0 to 60 time and a rating out of 100. My Cars lists your cars best first, numbered.', 'Customs and the build shop each take up to three helpers on top of the main worker. They stand at the car and work it, and each one makes builds about 13% faster.', 'On the build line, only the hands at the car work it. The others wait at their stations and watch it come.'] },
   { v: '20261219q', name: 'Customs Parking', d: 'Dec 14', items: ['Lugnut Customs has its own parking deck with a spiral ramp out back. When a custom order is already waiting, up to three more customers drive up the ramp and park on the deck. Each one comes down to the lot when it frees up. Tap the deck to see who is waiting.', 'The custom shop front is cleaned up: no more light bar and door frame floating in front of the car.', 'Collect all now also picks up finished custom cars (every custom bay) and finished build orders.', 'Gem prices show a real gem again.', 'The Race menu has a Casino tab in place of Games. Tap Sprint, car shows and cash runs are gone.', 'The rent-by-the-hour helpers are gone. Staff > Managers now explains what each shop manager does and how much they boost it.', 'Cars heading up the parking garage ramp drive on a paved lane, not the grass.', 'The build orders sign fits its words.'] },
   { v: '20261219p', name: 'More Decor', d: 'Dec 13', items: ['Five new Shop decor pieces in Store > Upgrades: a wacky tube guy, a satellite dish, palm trees, a giant mechanic on the back wall, and your own blimp circling over the shop.', 'Tap any of them to see it on your shop before you buy.', 'Credits are back in Menu > Settings.'] },

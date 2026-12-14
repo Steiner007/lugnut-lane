@@ -140,6 +140,15 @@ export const CARS = [
   { id: 'sandflea', cat: 'offroad', rarity: 'rare', name: 'Sandflea Dune Buggy', model: 'buggy', price: 15000, l: 7, hp: 310, seats: 2, paint: '#ff8a2b', blurb: 'Weighs about as much as a couch. Flies off every dune.' },
   { id: 'brainfreeze', cat: 'classic', rarity: 'rare', name: 'Brain Freeze Truck', model: 'icecream', price: 21000, l: 8, hp: 160, seats: 2, trip: 0.35, paint: '#5bc8f5', blurb: 'Plays one song, forever. Road trips pay 35% more.' },
   { id: 'wanderloaf', cat: 'classic', rarity: 'rare', name: 'Wanderloaf Camper', model: 'camper', price: 19000, l: 8, hp: 135, seats: 4, trip: 0.45, paint: '#1fd1b2', blurb: 'Kitchen, bed and a surfboard. Road trips pay 45% more.' },
+  // Dec 14 (Jordan: "Add like Lamborghinis, corvettes, tanks, a special like goat car or cow car"): made-up names, built from shapes
+  { id: 'corrida', cat: 'drift', rarity: 'legendary', name: 'Corrida V12 Furia', model: 'wedge', price: 260000, l: 28, hp: 1080, seats: 2, paint: '#ff7a00', blurb: 'Flat as a door, loud as a jet. Turns heads two blocks away.' },
+  { id: 'corrida-s', cat: 'drift', rarity: 'epic', name: 'Corrida S', model: 'wedge', price: 120000, l: 19, hp: 760, seats: 2, paint: '#ffd21f', blurb: 'The little brother. Still faster than everything at the gas station.' },
+  { id: 'riptide', cat: 'muscle', rarity: 'epic', name: 'Riptide V8', model: 'vette', price: 82000, l: 16, hp: 690, seats: 2, paint: '#d0141c', blurb: 'Long hood, short tail, all thunder.' },
+  { id: 'riptide-z', cat: 'muscle', rarity: 'legendary', name: 'Riptide Z-Track', model: 'vette', price: 175000, l: 25, hp: 940, seats: 2, paint: '#f2f2f2', finish: 'pearl', blurb: 'Built for the track. Allowed on the street, barely.' },
+  { id: 'mudstomper', cat: 'offroad', rarity: 'legendary', special: 'barn', name: 'Mudstomper Tank', model: 'tank', price: 150000, l: 12, hp: 820, seats: 2, paint: '#8a9b52', finish: 'matte', blurb: 'Found under a tarp behind the barn. Nobody asked where it came from.' },
+  { id: 'billygoat', cat: 'offroad', rarity: 'epic', special: 'barn', name: 'Billy Goat GT', model: 'goat', price: 60000, l: 6, hp: 520, seats: 2, paint: '#f2ece0', blurb: 'Climbs anything. Eats the upholstery.' },
+  { id: 'moomobile', cat: 'classic', rarity: 'epic', special: 'barn', name: 'Moo Mobile', model: 'cow', price: 55000, l: 5, hp: 430, seats: 3, trip: 0.3, paint: '#3a7d2c', blurb: 'Moos at every stop sign. Road trips pay 30% more.' },
+  { id: 'goldenmoo', cat: 'classic', rarity: 'legendary', special: 'barn', name: 'Golden Moo', model: 'cow', price: 120000, l: 10, hp: 700, seats: 3, trip: 0.5, paint: '#ffd04a', finish: 'gold', blurb: 'The cow that laid the golden... wait. Road trips pay 50% more.' },
   { id: 'megamauler', cat: 'offroad', rarity: 'legendary', name: 'Mega Mauler', model: 'truck',          price: 320000, l: 38, hp: 1000, seats: 3, paint: '#ff4f00', blurb: 'Tires as tall as you. Crushes small cars for breakfast.' },
 ];
 
@@ -215,12 +224,14 @@ export const STICKERS = [
 export const STK_SLOTS = [{ id: 'hood', name: 'Hood' }, { id: 'roof', name: 'Roof' }, { id: 'trunk', name: 'Trunk' }, { id: 'fender', name: 'Front sides' }, { id: 'door', name: 'Doors' }, { id: 'quarter', name: 'Back sides' }];
 export const PART_COLORS = [{ id: 'body', name: 'Body color' }, { id: '#1b1d22', name: 'Carbon' }, { id: '#f5f5f5', name: 'White' }, { id: '#ffc21a', name: 'Yellow' }, { id: '#e84a3c', name: 'Red' }, { id: '#d8f0ff', name: 'Chrome' }];
 export const SMOKES = ['#d9dde4', '#ff5a5a', '#5ab4ff', '#7dff8a', '#ffd84a', '#c27dff', '#ff8ad8'];
-export const COSMETIC_COST = { paint: 150, glow: 800, ride: 300, rims: 400, wsz: 350, custom: 400, stripe: 150, partCol: 200, smoke: 500, plate: 100, tint: 250, trim: 250, hl: 150, tl: 150, camber: 300, roofTone: 300, sticker: 200 };
+export const COSMETIC_COST = { paint: 150, glow: 800, ride: 300, rims: 400, wsz: 350, custom: 400, stripe: 150, partCol: 200, smoke: 500, plate: 100, tint: 250, trim: 250, hl: 150, tl: 150, camber: 300, rst: 450, roofTone: 300, sticker: 200 };
 // more ways to make a car yours (Dec 12): window tint, trim, light colors, wheel camber and a two-tone roof
 export const TINTS = [
   { id: 'stock', name: 'Stock' }, { id: 'light', name: 'Light smoke', c: '#5c6270' }, { id: 'dark', name: 'Dark', c: '#2c2f36' }, { id: 'limo', name: 'Limo', c: '#111216' },
   { id: 'blue', name: 'Blue mirror', c: '#3d6fb8' }, { id: 'green', name: 'Green', c: '#2f6e58' }, { id: 'gold', name: 'Gold mirror', c: '#a8862e' }, { id: 'rose', name: 'Rose', c: '#8a3048' },
 ];
+// Dec 14 (Jordan: "Car design additions ideas: style rims"): wheel designs on top of the rim color
+export const RIM_STYLES = [{ id: 'stock', name: 'Plain' }, { id: 'five', name: 'Five spoke' }, { id: 'mesh', name: 'Mesh' }, { id: 'dish', name: 'Deep dish' }, { id: 'turbine', name: 'Turbine' }, { id: 'wire', name: 'Wire' }, { id: 'spin', name: 'Spinners', l: 6 }];
 export const TRIMS = [{ id: 'stock', name: 'Stock gray' }, { id: 'black', name: 'Blacked out', c: '#25272d' }, { id: 'body', name: 'Body color', c: 'body' }, { id: 'gold', name: 'Gold', c: '#d6a838' }, { id: 'white', name: 'White', c: '#f2f2f2' }, { id: 'red', name: 'Red', c: '#d32f2f' }];
 export const HEADLIGHTS = [{ id: 'stock', name: 'Warm' }, { id: 'white', name: 'Bright white', c: '#f4f7ff' }, { id: 'blue', name: 'Ice blue', c: '#9fd0ff' }, { id: 'purple', name: 'Purple', c: '#c9a3ff' }, { id: 'smoke', name: 'Smoked', c: '#6c7380' }];
 export const TAILS = [{ id: 'stock', name: 'Red' }, { id: 'smoke', name: 'Smoked', c: '#4a3236' }, { id: 'clear', name: 'Clear', c: '#f1e6e6' }, { id: 'blue', name: 'Blue', c: '#4d7dff' }, { id: 'amber', name: 'Amber', c: '#ff9a1f' }];
@@ -728,7 +739,7 @@ export const MODEL_FIT = {
   firetruck: ['poor', 'ok', 'poor'], race: ['great', 'poor', 'great'], 'race-future': ['great', 'poor', 'ok'],
   schoolbus: ['poor', 'poor', 'poor'], partybus: ['poor', 'ok', 'poor'], limo: ['ok', 'poor', 'poor'],
   icecream: ['poor', 'poor', 'poor'], buggy: ['poor', 'great', 'great'], microcar: ['ok', 'poor', 'ok'], camper: ['poor', 'ok', 'poor'],
-  supercar: ['great', 'poor', 'great'], evsedan: ['great', 'poor', 'ok'], shardtruck: ['ok', 'great', 'poor'], streetbike: ['great', 'poor', 'ok'], dirtbike: ['poor', 'great', 'ok'], hotdog: ['ok', 'poor', 'poor'],
+  supercar: ['great', 'poor', 'great'], evsedan: ['great', 'poor', 'ok'], shardtruck: ['ok', 'great', 'poor'], streetbike: ['great', 'poor', 'ok'], dirtbike: ['poor', 'great', 'ok'], hotdog: ['ok', 'poor', 'poor'], wedge: ['great', 'poor', 'great'], vette: ['great', 'poor', 'ok'], tank: ['poor', 'great', 'poor'], goat: ['poor', 'great', 'ok'], cow: ['ok', 'ok', 'poor'],
 };
 export const fitFor = (model, type) => { const f = MODEL_FIT[model]; return f ? f[['street', 'offroad', 'drift'].indexOf(type)] || 'ok' : 'ok'; };
 
