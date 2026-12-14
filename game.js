@@ -12,9 +12,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   STICKERS, STK_SLOTS, SPJOBS, PERSONAS, CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261219q';
-import * as RP from './race.js?v=20261219q';
-import { US_STATES } from './usmap.js?v=20261219q';
+} from './data.js?v=20261219r';
+import * as RP from './race.js?v=20261219r';
+import { US_STATES } from './usmap.js?v=20261219r';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -212,6 +212,7 @@ function sanitize(s) {
   s.ads = s.ads && typeof s.ads === 'object' && !Array.isArray(s.ads) ? Object.fromEntries(['flyers', 'radio', 'billboard'].filter((k) => Number.isFinite(s.ads[k])).map((k) => [k, s.ads[k]])) : {};
   s.twirl = typeof s.twirl === 'string' && (s.crew || []).includes(s.twirl) ? s.twirl : null;
   s._xb = s.cs && typeof s.cs === 'object' && Array.isArray(s.cs.xb) ? s.cs.xb : [];
+  s._csHelp = s.cs && typeof s.cs === 'object' && Array.isArray(s.cs.help) ? s.cs.help.slice(0, 6) : [];
   { const c = s.cs && typeof s.cs === 'object' ? s.cs : {}, j = c.job;
     const okJob = j && typeof j === 'object' && Number.isInteger(j.k) && j.k >= 0 && j.k < ORDERS.length && Number.isFinite(j.end) && j.d && typeof j.d === 'object';
     s.cs = { crew: typeof c.crew === 'string' && (s.crew || []).includes(c.crew) && c.crew !== s.twirl ? c.crew : null,
@@ -281,6 +282,12 @@ function sanitize(s) {
   for (const c of s.cars) { if (c.num !== undefined) { const nn = Math.floor(Number(c.num)); if (nn >= 0 && nn <= 99) c.num = nn; else delete c.num; } for (const k of ['hoodCol', 'decalCol']) if (c[k] !== undefined && !/^#[0-9a-f]{6}$/i.test(c[k])) delete c[k];
     if (!WHEEL_SIZES.some((w) => w.id === c.wsz) || c.wsz === 'stock') delete c.wsz; if (c.built) c.built = 1; else delete c.built; if (c.ttype !== undefined && !TTYPES[c.ttype]) delete c.ttype; }
   s.build = bldClean(s.build); { const bc = s.build.crew; s.build.crew = typeof bc === 'string' && (s.crew || []).includes(bc) && bc !== s.twirl && !(s.cs && (s.cs.crew === bc || (s.cs.pb || []).some((q) => q.crew === bc))) ? bc : null; }
+  { // helpers: real crew, nobody twice, nobody who already has a job in either shop
+    const used = new Set([s.cs && s.cs.crew, s.build.crew, s.twirl, ...((s.cs && s.cs.pb) || []).map((q) => q.crew)].filter(Boolean));
+    const ci = Array.isArray(s._csHelp) ? s._csHelp : [], bi = Array.isArray(s.build._help) ? s.build._help : [];
+    const pickH = (L) => L.filter((x) => typeof x === 'string' && (s.crew || []).includes(x) && !used.has(x) && (used.add(x), true)).slice(0, 3);
+    if (s.cs) s.cs.help = pickH(ci); s.build.help = pickH(bi); delete s._csHelp; delete s.build._help;
+  }
   s.nextUid = Math.max(num(s.nextUid, 2), ...s.cars.map((c) => (c.uid || 0) + 1));
   if (!s.cars.some((c) => c.uid === s.activeCar)) s.activeCar = s.cars[0].uid;
   if (s.decorV !== 2) {
@@ -3804,7 +3811,58 @@ function crewBusy(id) {
   if (S.cs && S.cs.crew === id) return 'custom';
   if (pbOf(id) >= 0) return 'custom';
   if (bsOf(id)) return 'custom';
+  if (hlpOf(id)) return 'custom';
   return null;
+}
+/* helpers (Dec 14, Jordan: "Still can only see one person at the style shop also one person at the build shop should show more assigned"):
+   up to HLP_MAX more workers in Customs and in the build shop. They stand around the car and work it, and each one makes the next build faster. */
+const HLP_MAX = 3, HLP_K = 0.15;
+const hlpList = (k) => (S && S[k === 'cs' ? 'cs' : 'build'] && Array.isArray(S[k === 'cs' ? 'cs' : 'build'].help) ? S[k === 'cs' ? 'cs' : 'build'].help : []);
+const hlpOf = (id) => (!id || !S ? null : hlpList('cs').includes(id) ? 'cs' : hlpList('bs').includes(id) ? 'bs' : null);
+const hlpMult = (k) => 1 / (1 + HLP_K * hlpList(k).filter((id) => S.crew.includes(id) && !(crewDef(id) && crewDef(id).hosp > now())).length);
+function hlpSpot(id) {
+  const k = hlpOf(id); if (!k) return null; const n = hlpList(k).indexOf(id);
+  if (k === 'cs') { if (S.level < ORDER_LEVEL) return null; return [new THREE.Vector3(CS_IN.x - 1.45, 0, CS_IN.z - 0.2), new THREE.Vector3(CS_IN.x + 1.45, 0, CS_IN.z - 2.1), new THREE.Vector3(CS_IN.x - 1.45, 0, CS_IN.z - 1.9)][n] || null; }
+  if (S.level < BUILD.level) return null;
+  const f = FUTURE.find((x) => x.kind === 'build'); if (!f) return null;
+  const j = S.build && S.build.job, i = j ? Math.min(4, bldStage(j).i) : 0, x = f.x + BL_ST_X[i], z = f.z + BL_Z;
+  return [new THREE.Vector3(x + 1.15, 0, z + 1.85), new THREE.Vector3(x - 2.55, 0, z + 0.2), new THREE.Vector3(x + 2.55, 0, z + 0.2)][n] || null;
+}
+function hlpWorkTick(k) {
+  for (const id of hlpList(k)) {
+    const ch = crewChars[id], sp = hlpSpot(id); if (!ch || !sp || ch.atBay !== -1 || !ch.obj.visible) continue;
+    if (ch.obj.position.distanceTo(sp) > 0.5 || [...movers].some((m) => m.ch === ch || m.obj === ch.obj)) continue;
+    let busy, tx, tz;
+    if (k === 'cs') { busy = !!(S.cs.job && now() < S.cs.job.end && CS3D && CS3D.car && !CS3D.moving); tx = CS_IN.x; tz = CS_IN.z; }
+    else { const f = FUTURE.find((x) => x.kind === 'build'), j = S.build.job; busy = !!(j && now() < j.end && BLD3D && BLD3D.car); tx = f.x + (BLD3D && BLD3D.car ? BLD3D.car.root.position.x : 0); tz = f.z + BL_Z; }
+    const want = busy ? 'interact-right' : 'idle';
+    if (ch.cur !== want) { endGag2(ch); ch.play(want); }
+    ch.obj.rotation.y = lerpAngle(ch.obj.rotation.y, Math.atan2(tx - ch.obj.position.x, tz - ch.obj.position.z), 0.15);
+  }
+}
+function hlpSet(k, id) {
+  const L = k === 'cs' ? S.cs : S.build; if (!Array.isArray(L.help)) L.help = [];
+  if (L.help.includes(id)) { L.help = L.help.filter((x) => x !== id); if (crewChars[id]) sendCrewHome(id); AU.click(); saveSoon(); return true; }
+  const d = crewDef(id); if (!S.crew.includes(id) || !d || d.type === 'desk' || d.loaf) return false;
+  if (L.help.length >= HLP_MAX) { toast(`${HLP_MAX} helpers is the most here`, 'bad'); AU.error(); return false; }
+  takeCrew(id); const bz = crewBusy(id);
+  if (bz === 'bay') { toast(`${csFirst(id)} is in the middle of a job. Try again when it's done.`, 'bad'); AU.error(); return false; }
+  if (bz === 'trip') { toast(`${csFirst(id)} is on a road trip`, 'bad'); AU.error(); return false; }
+  if (S.twirl === id) { S.twirl = null; if (crewChars[id]) endGag2(crewChars[id]); }
+  if (S.cs.crew === id) S.cs.crew = null;
+  const oi = pbOf(id); if (oi >= 0) S.cs.pb[oi].crew = null;
+  if (S.build.crew === id) S.build.crew = null;
+  const bi = bayOf(id); if (bi >= 0) S.bays[bi].crew = null;
+  L.help.push(id); if (crewChars[id]) sendCrewHome(id);
+  if (S.autoSort) autoAssign(true);
+  AU.click(); toast(`${csFirst(id)} is helping in the ${k === 'cs' ? 'custom shop' : 'build shop'}`, 'good'); saveSoon(); return true;
+}
+function hlpRow(k) {
+  const L = hlpList(k), pool = S.crew.filter((id) => { const d = crewDef(id); return d && d.type !== 'desk' && !d.loaf; });
+  const main = k === 'cs' ? csCrew() : bsCrew();
+  const chips = pool.filter((id) => id !== main).map((id) => { const d = crewDef(id), on = L.includes(id), bz = busyFor(id), bad = !on && ((bz && bz !== 'custom' && bz !== 'twirl') || L.length >= HLP_MAX); return `<button class="chip ${on ? 'on' : ''}" data-act="hlpSet" data-a="${k}|${esc(id)}" ${bad ? 'disabled' : ''}><span class="av" style="background:${d.color}">${esc(d.name[0])}</span>${esc(csFirst(id))}</button>`; }).join('');
+  const pct = Math.round((1 - hlpMult(k)) * 100);
+  return `<div class="sec">Helpers <span class="tag t">${L.length} / ${HLP_MAX}</span></div><p class="note">Helpers work the car with ${main ? esc(csFirst(main)) : 'the main worker'}. Each one makes ${k === 'cs' ? 'custom builds' : 'builds'} about 13% faster${pct ? `. Now: ${pct}% faster` : ''}. They skip bay jobs. Tap again to send one back.</p><div class="seat">${chips || '<span class="note">Hire more crew to add helpers.</span>'}</div>`;
 }
 const bsOf = (id) => !!(id && S && S.build && S.build.crew === id);
 const pbOf = (id) => (id && S && S.cs && Array.isArray(S.cs.pb) ? S.cs.pb.findIndex((b) => b.crew === id) : -1);
@@ -3813,6 +3871,7 @@ const isAuto = (id) => S.bays.some((b) => b.job && (b.job.auto || []).includes(i
 const busyFor = (id) => (isAuto(id) ? null : crewBusy(id));
 function freeCrew() { return S.crew.filter((id) => !busyFor(id)); }
 function takeCrew(id) {
+  for (const k of ['cs', 'build']) if (S[k] && Array.isArray(S[k].help) && S[k].help.includes(id)) S[k].help = S[k].help.filter((x) => x !== id);
   for (let i = 0; i < S.bays.length; i++) {
     const j = S.bays[i].job; if (!j || !(j.helpers || []).includes(id) || j.crew === id) continue; // auto or hand-picked helper: either way they're needed elsewhere now
     const job = jobById(j.id), on = j.helpers || [], rem = Math.max(0, j.end - now()), before = jobDuration(job, j.crew, on);
@@ -3856,6 +3915,8 @@ function crewActivity(id) {
   if (S.cs && S.cs.crew === id) return [S.cs.job && now() < S.cs.job.end ? 'Custom shop: building' : 'Custom shop', '#7c3aed'];
   if (pbOf(id) >= 0) { const b = S.cs.pb[pbOf(id)]; return [b.job && now() < b.job.end ? `Paint booth ${pbOf(id) + 1}: painting` : `Paint booth ${pbOf(id) + 1}`, '#7c3aed']; }
   if (bsOf(id)) return [S.build.job && now() < S.build.job.end ? 'Build shop: building' : 'Build shop', '#2d6cdf'];
+  if (hlpOf(id) === 'cs') return ['Custom shop: helping', '#7c3aed'];
+  if (hlpOf(id) === 'bs') return ['Build shop: helping', '#2d6cdf'];
   if (d.hosp > now()) return [`In the hospital, back in ${fmtT((d.hosp - now()) / 1000)}`, '#e0473a'];
   if (d.raceCd > now()) return ['Resting after a race', '#8b5cf6'];
   if (d.type === 'desk') return ['At the front desk', '#16a383'];
@@ -3873,8 +3934,13 @@ const tierOf = (id) => TIERS.find((t) => carDef(id).hp < t.max);
 function carStats(c) {
   const d = carDef(c.id); const hp = d.hp * (1 + 0.12 * c.eng) * (BM_POWER[bmOf(c)] || 1);
   const pi = Math.round(hp * 0.9 + 80 + c.tires * 20 + c.gear * 15 + c.nitro * 30);
-  return { hp, pi, cls: CLASSES.find((k) => pi < k.max), seats: d.seats, tier: tierOf(c.id) };
+  // plain numbers for comparing cars (Dec 14, Jordan: "Show top speed of car and like more understandable things")
+  const top = Math.round(60 + hp * 0.16 + (c.gear || 0) * 5 + (c.nitro || 0) * 4);
+  const z60 = Math.round(clamp(1.9 + 1300 / (hp + (c.tires || 0) * 25 + 60), 1.9, 14) * 10) / 10;
+  const score = Math.round(clamp(pi / 13, 1, 100));
+  return { hp, pi, top, z60, score, cls: CLASSES.find((k) => pi < k.max), seats: d.seats, tier: tierOf(c.id) };
 }
+const spdTxt = (st) => `Top ${st.top} mph · 0-60 ${st.z60}s`;
 // race types: street, off-road, drift. A car's body fits each one well, OK or poorly (data.js MODEL_FIT)
 const typeOfTier = (t) => (t && t.type && RACE_TYPES[t.type] ? t.type : 'street');
 function fitMult(c, type) { // a built car's tire type and wheel size push its fit up or down (Dec 12)
@@ -4393,6 +4459,7 @@ function crewHomeSpot(id) {
   if (S.cs && S.cs.crew === id && S.level >= ORDER_LEVEL) return CS_DOOR;
   if (pbOf(id) >= 0 && S.level >= ORDER_LEVEL) return pbSpot(pbOf(id));
   if (bsOf(id) && S.level >= BUILD.level && bsSpot()) return bsSpot();
+  { const hs = hlpSpot(id); if (hs) return hs; }
   const bi = bayOf(id); if (bi >= 0 && BAYS3D[bi]) return new THREE.Vector3(BAYS3D[bi].x + 1.6, 0, BAY_Z + 2.3);
   if (isDeskCrew(id)) return DESK_HELP;
   const ch = crewChars[id]; const st = ch && ch.station != null ? ch.station : freeStation(id); if (ch) ch.station = st;
@@ -4403,7 +4470,8 @@ function arriveHome(ch, id, emote, instant) {
   if (isLoaf(id) && ch.atBay === -1 && ch.obj.position.distanceTo(LOAF_SPOT) < 0.5) { ch.obj.rotation.y = LOAF_FACE; ch.play('sit'); ch.loafSit = true; return; }
   if (S.cs && S.cs.crew === id && ch.atBay === -1 && ch.obj.position.distanceTo(CS_DOOR) < 0.5) { ch.obj.visible = true; ch.station = null; return; }
   if (pbOf(id) >= 0 && ch.atBay === -1 && ch.obj.position.distanceTo(pbSpot(pbOf(id))) < 0.5) { ch.obj.visible = true; ch.station = null; return; }
-  if (bsOf(id) && ch.atBay === -1 && bsSpot() && ch.obj.position.distanceTo(bsSpot()) < 0.5) { ch.obj.visible = true; ch.station = null; return; } // on the assembly line (bsWorkTick picks the pose) // inside the custom shop, in view now the roof is off (csWorkTick picks the pose)
+  if (bsOf(id) && ch.atBay === -1 && bsSpot() && ch.obj.position.distanceTo(bsSpot()) < 0.5) { ch.obj.visible = true; ch.station = null; return; }
+  { const hs = hlpSpot(id); if (hs && ch.atBay === -1 && ch.obj.position.distanceTo(hs) < 0.5) { ch.obj.visible = true; ch.station = null; return; } } // on the assembly line (bsWorkTick picks the pose) // inside the custom shop, in view now the roof is off (csWorkTick picks the pose)
   if (S.twirl === id && ch.atBay === -1 && ch.obj.position.distanceTo(TWIRL_SPOT) < 0.5) { if (instant) ch.obj.rotation.y = 0.5; else turnTo(ch, 0.5); startIdleGag(ch, 'twirl'); return; }
   const st = ch.station != null ? STATIONS[ch.station] : null;
   const face = (y) => { if (instant) ch.obj.rotation.y = y; else turnTo(ch, y); };
@@ -5104,6 +5172,7 @@ function bldClean(b) {
   out.ord = (Array.isArray(b.ord) ? b.ord : []).filter((o) => o && typeof o === 'object' && carDef(o.bp) && TTYPES[o.tt] && Number.isFinite(o.exp) && Number.isFinite(o.pay)).slice(0, 3).map((o) => ({ id: String(o.id || '').slice(0, 10) || Math.random().toString(36).slice(2, 8), who: String(o.who || 'A customer').slice(0, 40), bp: o.bp, tt: o.tt, eng: clamp(Math.floor(Number(o.eng) || 0), 0, bldList('engine').length - 1), nit: o.nit ? 1 : 0, paint: /^#[0-9a-f]{6}$/i.test(o.paint) ? o.paint.toLowerCase() : '', pay: clamp(Math.round(o.pay), 0, 1e8), exp: o.exp }));
   out.boNext = Number.isFinite(b.boNext) ? b.boNext : 0; out.boInit = !!b.boInit;
   out.crew = typeof b.crew === 'string' ? b.crew.slice(0, 40) : null;
+  out._help = Array.isArray(b.help) ? b.help.slice(0, 6) : [];
   for (const k of BLD_CATS) out.unl[k] = clamp(Math.floor(Number(b.unl && b.unl[k]) || BUILD.start[k] || 0), BUILD.start[k] || 0, bldList(k).length - 1);
   out.n = Math.max(0, Math.floor(Number(b.n) || 0));
   const j = b.job;
@@ -5410,6 +5479,7 @@ function syncBuild3D() {
   f.fresh.add(car.root); BLD3D.car = car; BLD3D.key = key; BLD3D.stI = i;
   if (car.shadow) car.shadow.visible = i >= 5;
   const bw = S.build.crew; if (bw && crewChars[bw]) sendCrewHome(bw); // the builder walks to the car's new station
+  for (const h of hlpList('bs')) if (crewChars[h]) sendCrewHome(h);
   if (i === 3 || i === 4) AU.ratchet(3);
 }
 // Dec 13 (Jordan: "workers should actually be in there while building"): a hand at every station on the line, working when the car is at
@@ -5481,9 +5551,12 @@ function bhTick() {
   const j = S.build && S.build.job, run = !!(j && t < j.end), at = run && BLD3D && BLD3D.car ? BLD3D.stI : run ? 0 : -1;
   BH.list.forEach((h) => {
     h.ch.obj.visible = true;
-    const want = run && (h.i === at || ((t / 1000 + h.i * 1.7) % 6) < 2.6) ? 'interact-right' : 'idle';
+    // only the hands at the car's station work it; the rest wait at theirs and watch the car come down the line
+    // (Dec 14, Jordan: "lots of people not near the car they are working on")
+    const want = run && h.i === at ? 'interact-right' : 'idle';
     if (h.cur !== want) { h.cur = want; h.ch.play(want); }
-    h.ch.obj.rotation.y = Math.PI;
+    const cx = BLD3D && BLD3D.car && run ? BLD3D.car.root.position.x : BL_ST_X[h.i], dx = cx - h.ch.obj.position.x;
+    h.ch.obj.rotation.y = lerpAngle(h.ch.obj.rotation.y, h.i === at || Math.abs(dx) < 0.8 ? Math.PI : Math.atan2(dx, -0.9), 0.12);
   });
 }
 function bldTick() {
@@ -5512,8 +5585,9 @@ function bsSpot() {
   return new THREE.Vector3(f.x + BL_ST_X[i] - 0.4, 0, f.z + BL_Z + 1.85);
 }
 function bsMult(id) { return id && crewDef(id) ? (1.3 - 0.6 * Math.min(100, statOf(id, 'wrench')) / 100) * (1.1 - 0.2 * Math.min(100, statOf(id, 'speed')) / 100) : 1; }
-const bsSecs = (secs, id) => Math.max(60, Math.round(secs * bsMult(id) * smgrSpeed('build')));
+const bsSecs = (secs, id) => Math.max(60, Math.round(secs * bsMult(id) * smgrSpeed('build') * hlpMult('bs')));
 function bsWorkTick() {
+  hlpWorkTick('bs');
   const id = bsCrew(), ch = id && crewChars[id]; if (!ch || ch.atBay !== -1 || !ch.obj.visible) return;
   const sp = bsSpot(); if (!sp || ch.obj.position.distanceTo(sp) > 0.5 || [...movers].some((m) => m.ch === ch || m.obj === ch.obj)) return;
   const j = S.build.job, busy = !!(j && now() < j.end && BLD3D && BLD3D.car), want = busy ? 'interact-right' : 'idle';
@@ -5523,8 +5597,9 @@ function bsWorkTick() {
 function bsRow(secs) {
   const w = bsCrew(), pool = S.crew.filter((id) => { const d = crewDef(id); return d && d.type !== 'desk' && !d.loaf; });
   const chips = pool.map((id) => { const d = crewDef(id), bz = busyFor(id), bad = (bz && bz !== 'custom' && bz !== 'twirl') || S.cs.crew === id || pbOf(id) >= 0; return `<button class="chip ${w === id ? 'on' : ''}" data-act="bsSet" data-a="${esc(id)}" ${bad ? 'disabled' : ''}><span class="av" style="background:${d.color}">${esc(d.name[0])}</span>${esc(csFirst(id))} <small>${gradeOf(statOf(id, 'wrench'))}</small></button>`; }).join('');
-  return `<div class="sec">Builder</div><p class="note">${w ? `${esc(csFirst(w))} builds it in about <b>${fmtT(bsSecs(secs, w))}</b>. Better Wrench and Speed build faster. The builder skips bay jobs.` : 'Builds need a worker on the line. Pick one to start.'}</p><div class="seat">${chips}${w ? '<button class="chip" data-act="bsSet" data-a="">Nobody</button>' : ''}</div>${bhIds().length ? `<p class="note">Helping on the line: ${bhIds().map((id) => esc(csFirst(id))).join(', ')}. Free workers walk over while a build runs.</p>` : ''}`;
+  return `<div class="sec">Builder</div><p class="note">${w ? `${esc(csFirst(w))} builds it in about <b>${fmtT(bsSecs(secs, w))}</b>. Better Wrench and Speed build faster. The builder skips bay jobs.` : 'Builds need a worker on the line. Pick one to start.'}</p><div class="seat">${chips}${w ? '<button class="chip" data-act="bsSet" data-a="">Nobody</button>' : ''}</div>${bhIds().length ? `<p class="note">Helping on the line: ${bhIds().map((id) => esc(csFirst(id))).join(', ')}. Free workers walk over while a build runs.</p>` : ''}${hlpRow('bs')}`;
 }
+ACTS.hlpSet = (a) => { const [k, id] = String(a).split('|'); hlpSet(k, id); if (k === 'cs') customsModal(); else buildModal(); };
 ACTS.bsSet = (id) => {
   const old = bsCrew();
   if (!id || id === old) S.build.crew = null;
@@ -6272,7 +6347,7 @@ function focusCar() {
 }
 function carCard(c) {
   const d = carDef(c.id), st = carStats(c);
-  return `<div class="carhead"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span><div class="mid"><b>${esc(d.name)} ${rarTag(d)}${c.built ? ' <span class="tag built">Built by you</span>' : ''}</b><small>${st.tier.t}-tier · PI ${st.pi} · ${Math.round(st.hp)} hp${bmOf(c) ? ' · ' + BLACK_MARKET[bmOf(c)].name : ''}${carBusy(c.uid) ? ' · on a trip' : ''}</small><small class="fits">${fitChips(c)}</small></div>
+  return `<div class="carhead"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span><div class="mid"><b>${esc(d.name)} ${rarTag(d)}${c.built ? ' <span class="tag built">Built by you</span>' : ''}</b><small class="spd">${spdTxt(st)} · Rating ${st.score}/100</small><small>${st.tier.t}-tier · PI ${st.pi} · ${Math.round(st.hp)} hp${bmOf(c) ? ' · ' + BLACK_MARKET[bmOf(c)].name : ''}${carBusy(c.uid) ? ' · on a trip' : ''}</small><small class="fits">${fitChips(c)}</small></div>
   <div class="carnav"><button class="btn ghost sm" data-act="carPrev">‹</button><button class="btn ghost sm" data-act="carNext">›</button></div></div>`;
 }
 const rarTag = (d) => (d.rarity && d.rarity !== 'common' ? `<span class="rar" style="--rc:${RARITY[d.rarity].col}">${RARITY[d.rarity].name}</span>` : '');
@@ -6280,7 +6355,8 @@ function carsView(tab) {
   const c = S.cars.find((x) => x.uid === carSel) || S.cars[0]; carSel = c.uid;
   const d = carDef(c.id);
   if (tab === 'garage') {
-    return `<div class="list">${S.cars.map((x) => { const xd = carDef(x.id), st = carStats(x); return `<button class="row ${x.uid === carSel ? 'sel' : ''}" data-act="selCar" data-a="${x.uid}"><span class="ic"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span></span><span class="mid"><b>${esc(xd.name)} ${rarTag(xd)}</b><small>PI ${st.pi} · ${xd.seats} seat${xd.seats === 1 ? '' : 's'}${carBusy(x.uid) ? ' · on a trip' : ''}${x.finish && x.finish !== 'gloss' ? ` · ${finishDef(x.finish).name}` : ''}</small></span><span class="end">${x.uid === S.activeCar ? '<span class="tag x">Race car</span>' : ''}<span class="sw" style="width:22px;height:22px;border-radius:7px;background:${x.paint}"></span></span></button>`; }).join('')}</div>
+    const best = [...S.cars].sort((a, b) => carStats(b).pi - carStats(a).pi), rankOf = (u) => best.findIndex((x) => x.uid === u) + 1;
+    return `${S.cars.length > 1 ? `<p class="note">Rating is out of 100 and counts power, grip, shifting and nitro. #1 is your best car overall.</p>` : ''}<div class="list">${best.map((x) => { const xd = carDef(x.id), st = carStats(x); return `<button class="row ${x.uid === carSel ? 'sel' : ''}" data-act="selCar" data-a="${x.uid}"><span class="ic"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span></span><span class="mid"><b>${S.cars.length > 1 ? `<span class="rk">#${rankOf(x.uid)}</span> ` : ''}${esc(xd.name)} ${rarTag(xd)}</b><small class="spd">${spdTxt(st)} · Rating ${st.score}</small><small>PI ${st.pi} · ${xd.seats} seat${xd.seats === 1 ? '' : 's'}${carBusy(x.uid) ? ' · on a trip' : ''}${x.finish && x.finish !== 'gloss' ? ` · ${finishDef(x.finish).name}` : ''}</small></span><span class="end">${x.uid === S.activeCar ? '<span class="tag x">Race car</span>' : ''}<span class="sw" style="width:22px;height:22px;border-radius:7px;background:${x.paint}"></span></span></button>`; }).join('')}</div>
       <div class="acts" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">${c.uid !== S.activeCar ? `<button class="btn" data-act="setActive">Use for racing</button>` : ''}${(S.fav || S.activeCar) !== c.uid ? `<button class="btn ghost" data-act="favCar" data-a="${c.uid}">Make favorite</button>` : ''}<button class="btn ghost" data-act="carPhoto">Photo</button>${S.cars.length > 1 && !carBusy(c.uid) ? `<button class="btn ghost" data-act="sellCar">Sell for $${fmt(Math.round(d.price * 0.5))}</button>` : ''}</div>
       ${S.cars.length > LOT.length ? `<p class="note">Your lot shows ${LOT.length} cars. The rest wait in storage.</p>` : ''}`;
   }
@@ -6321,7 +6397,7 @@ function carsView(tab) {
   if (tab === 'perf') {
     const st = carStats(c);
     const bar = (lbl, v, max, txt) => `<div class="stat"><span>${lbl}</span><i><b style="width:${clamp(v / max * 100, 3, 100)}%"></b></i><span>${txt}</span></div>`;
-    return carCard(c) + bar('Power', st.hp, 1400, Math.round(st.hp)) + bar('Launch', 1 + c.tires, 4, ['Stock', 'Grippy', 'Sticky', 'Glue'][c.tires]) + bar('Shifting', 1 + c.gear, 4, ['Stock', 'Quick', 'Sharp', 'Pro'][c.gear]) + bar('PI', st.pi, 1300, st.pi) +
+    return carCard(c) + bar('Top speed', st.top, 290, st.top + ' mph') + bar('0-60', 15 - st.z60, 13.1, st.z60 + 's') + bar('Power', st.hp, 1400, Math.round(st.hp)) + bar('Launch', 1 + c.tires, 4, ['Stock', 'Grippy', 'Sticky', 'Glue'][c.tires]) + bar('Shifting', 1 + c.gear, 4, ['Stock', 'Quick', 'Sharp', 'Pro'][c.gear]) + bar('PI', st.pi, 1300, st.pi) +
       `<div class="sec">Upgrades</div>` + UPGRADES.map((u) => {
         const lv = c[u.id], maxed = lv >= u.max, cost = upgradeCost(c, u);
         return `<div class="upg"><div class="mid"><b>${u.name}</b><br><small class="note">${u.desc}</small><div class="pips">${Array.from({ length: u.max }, (_, k) => `<i class="${k < lv ? 'on' : ''}"></i>`).join('')}</div></div>${maxed ? '<span class="tag x">Maxed</span>' : `<button class="btn sm" data-act="upg" data-a="${u.id}"><span class="tag c">${fmt(cost)}</span></button>`}</div>`;
@@ -6334,7 +6410,7 @@ function carsView(tab) {
     return `<div class="sec">Dealer</div><div class="list">${forSale.filter((x, k) => x.l <= S.level || k === firstLock).map((x) => {
       const lock = x.l > S.level, own = S.cars.filter((o) => o.id === x.id).length; const st = carStats({ id: x.id, eng: 0, tires: 0, gear: 0, nitro: 0 });
       const deal = x.id === dailyDeal();
-      return `<div class="row ${lock ? 'lock' : ''} ${deal ? 'sel' : ''}"><span class="ic"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span></span><span class="mid"><b>${esc(x.name)} ${rarTag(x)}${deal ? ' <span class="tag" style="color:var(--red2)">Deal of the day −25%</span>' : ''}</b><small>${lock ? `Level ${x.l}` : esc(x.blurb)}</small><small>${st.tier.t}-tier · PI ${st.pi} · ${x.seats} seat${x.seats === 1 ? '' : 's'}${own ? ` · you own ${own}` : ''}</small></span><span class="end">${lock ? `<span class="tag t">Lv ${x.l}</span>` : `<button class="btn sm" data-act="buyCar" data-a="${x.id}"><span class="tag c">${fmt(carPrice(x))}</span></button>`}</span></div>`;
+      return `<div class="row ${lock ? 'lock' : ''} ${deal ? 'sel' : ''}"><span class="ic"><span class="classb" style="background:${st.cls.col}">${st.cls.c}</span></span><span class="mid"><b>${esc(x.name)} ${rarTag(x)}${deal ? ' <span class="tag" style="color:var(--red2)">Deal of the day −25%</span>' : ''}</b><small>${lock ? `Level ${x.l}` : esc(x.blurb)}</small><small class="spd">${spdTxt(st)} · Rating ${st.score}</small><small>${st.tier.t}-tier · PI ${st.pi} · ${x.seats} seat${x.seats === 1 ? '' : 's'}${own ? ` · you own ${own}` : ''}</small></span><span class="end">${lock ? `<span class="tag t">Lv ${x.l}</span>` : `<button class="btn sm" data-act="buyCar" data-a="${x.id}"><span class="tag c">${fmt(carPrice(x))}</span></button>`}</span></div>`;
     }).join('')}</div>${rareCarsView()}<p class="note">All cars are fictional. Any resemblance to a real car is purely because cars have four wheels.</p>`;
   }
   return '';
@@ -6512,7 +6588,7 @@ function rareCarsView() {
   const specials = CARS.filter((x) => x.special);
   const lockB = S.level < BARN.unlock, wait = barnLeft(), cost = BARN.cost(S.level);
   const owned = specials.filter((x) => ownsCar(x.id)).length;
-  return `<div class="barn"><div class="barnTop"><span class="ic">${ICON.star}</span><span class="mid"><b>Barn Find</b><small>Search old barns for a rare car every ${Math.round(BARN.cooldown / 3600e3)} hours. Odds: Rare ${Math.round(BARN.odds.rare * 100)}% · Epic ${Math.round(BARN.odds.epic * 100)}% · Legendary ${Math.round(BARN.odds.legendary * 100)}%</small></span></div>
+  return `<div class="barn"><div class="barnTop"><span class="ic">${ICON.star}</span><span class="mid"><b>Barn Find</b><small>Search old barns for a rare car every ${Math.round(BARN.cooldown / 3600e3)} hours. Odds: Rare ${Math.round(BARN.odds.rare * 100)}% · Epic ${Math.round(BARN.odds.epic * 100)}% · Legendary ${Math.round(BARN.odds.legendary * 100)}%. After two rares in a row, the next is epic or better</small></span></div>
     ${lockB ? `<span class="tag t">Unlocks at level ${BARN.unlock}</span>` : wait ? `<button class="btn wide" disabled>Next search in ${fmtT(wait / 1000)}</button>` : `<button class="btn wide gold" data-act="barn">Search a barn · <span class="tag c">${fmt(cost)}</span></button>`}</div>
   <div class="sec">Rare cars (${owned}/${specials.length})</div><div class="list">${specials.map((x) => {
     const own = ownsCar(x.id), ready = !own && x.special !== 'barn' && specialReady(x);
@@ -6605,9 +6681,15 @@ ACTS.barn = () => {
   if (S.level < BARN.unlock || barnLeft()) return;
   const cost = BARN.cost(S.level); if (!spend(cost)) return;
   S.barnAt = now(); saveSoon();
-  const r = Math.random(), rarity = r < BARN.odds.legendary ? 'legendary' : r < BARN.odds.legendary + BARN.odds.epic ? 'epic' : 'rare';
+  // better finds (Dec 14, Jordan: "Barn finds don't give good cars often"): better odds, and the third search in a row
+  // without an epic or better is at least epic. A rarity you already own every car of moves up, then down, before cash.
+  const r = Math.random(); let rarity = r < BARN.odds.legendary ? 'legendary' : r < BARN.odds.legendary + BARN.odds.epic ? 'epic' : 'rare';
+  if (rarity === 'rare' && (S.barnDry || 0) >= 2) rarity = Math.random() < 0.25 ? 'legendary' : 'epic';
+  S.barnDry = rarity === 'rare' ? (S.barnDry || 0) + 1 : 0;
+  let found = barnPick(rarity);
+  if (!found) for (const alt of rarity === 'rare' ? ['epic', 'legendary'] : rarity === 'epic' ? ['legendary', 'rare'] : ['epic', 'rare']) { found = barnPick(alt); if (found) { rarity = alt; break; } }
   closeModal(); closeSheet();
-  startBarnScene(barnPick(rarity), rarity, cost);
+  startBarnScene(found, rarity, cost);
 };
 /* ---- Barn Find scene: inside an old barn, tap hay bales out of the way, open the glowing crate, the car rolls out */
 const BARNX = { built: false, scene: null, cam: null };
@@ -8683,7 +8765,7 @@ ACTS.moveGo = async () => {
   const nx = redo ? SHOPS[S.shop] : SHOPS[S.shop + 1]; if (!nx || !moveCtx.keep.length || !moveCtx.perk) return;
   closeModal();
   const sell = S.cars.filter((c) => !moveCtx.keep.includes(c.uid));
-  const boost = await runDeal(sell);
+  const boost = await runDeal(sell, await runAuction(sell));
   await runMoveScene(nx.name, boost, boost);
   const keep = S.cars.filter((c) => moveCtx.keep.includes(c.uid));
   const fit = {}; for (const c of keep) if (S.bm.fit[c.uid]) fit[c.uid] = S.bm.fit[c.uid];
@@ -8724,11 +8806,43 @@ ACTS.prFix = () => {
 };
 function cutLayer() { let el = $('#cut'); if (!el) { el = document.createElement('div'); el.id = 'cut'; document.body.appendChild(el); } el.hidden = false; return el; }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-// Big Lou's deal: take the base offer, or play higher-or-lower for up to double it
-async function runDeal(cars) {
+// the auction: every car you didn't keep comes up one at a time, gets bids, and sells (Dec 14, Jordan: "When I prestige it only auctioned off 1 car")
+async function runAuction(cars) {
+  if (!cars.length) return 0;
+  const el = cutLayer();
+  let total = 0, skip = false;
+  const prices = cars.map((c) => Math.max(50, Math.round((carValue(c) * 0.15 * (0.85 + Math.random() * 0.4)) / 10) * 10));
+  for (let i = 0; i < cars.length; i++) {
+    const c = cars[i], d = carDef(c.id), p = prices[i];
+    if (skip) { total += p; continue; }
+    el.innerHTML = `<div class="auc lot"><h2>Auction</h2><p class="dsub">Lot ${i + 1} of ${cars.length}</p>
+      <div class="lotcar"><span class="dsw big" style="background:${c.paint}"></span><b>${esc(d.name)}</b><small>${tierOf(c.id).t}-tier${c.slip ? ' · pink slip' : ''}</small></div>
+      <div class="lotbid">Bid <b id="aBid">${fmt(Math.round(p * 0.3 / 10) * 10)}</b></div><div class="dmsg" id="aMsg">Bidding opens...</div>
+      <div class="dtot">Sold so far <b>${fmt(total)}</b></div>
+      <div class="dacts">${cars.length > 1 ? `<button class="btn ghost" id="aSkip">Skip to the total</button>` : ''}</div></div>`;
+    const sk = $('#aSkip'); if (sk) sk.addEventListener('click', () => { skip = true; });
+    const steps = 6 + randi(0, 3);
+    for (let k = 1; k <= steps && !skip; k++) {
+      await sleep(cars.length > 6 ? 170 : 260);
+      const b = $('#aBid'); if (b) b.textContent = fmt(Math.round((p * (0.3 + (0.7 * k) / steps)) / 10) * 10);
+      const m = $('#aMsg'); if (m) m.textContent = k === steps ? 'Going once... going twice...' : `Bidder ${randi(2, 40)} raises!`;
+      AU.tone(420 + k * 30, 0.04, 'square', 0.03);
+    }
+    total += p;
+    if (skip) continue;
+    const m = $('#aMsg'); if (m) m.innerHTML = `<b class="sold">SOLD</b> for ${fmt(p)}`;
+    AU.gavel(); buzz(15);
+    await sleep(cars.length > 6 ? 450 : 750);
+  }
+  el.innerHTML = `<div class="auc lot"><h2>Auction done</h2><p class="dsub">${cars.length === 1 ? `Your ${esc(carDef(cars[0].id).name)} sold` : `All ${cars.length} cars sold`}</p><div class="dbigtot">${fmt(total)}</div></div>`;
+  AU.bigCoin(); await sleep(1300);
+  return total;
+}
+// Big Lou's deal: take the auction money, or play higher-or-lower for up to double it
+async function runDeal(cars, sold) {
   const el = cutLayer();
   const worth = cars.reduce((a, c) => a + carValue(c), 0);
-  const V = cars.length ? Math.max(300, Math.round((worth * 0.15) / 50) * 50) : 0;
+  const V = cars.length ? Math.max(300, Math.round((sold || worth * 0.15) / 50) * 50) : 0;
   if (!V) { el.innerHTML = `<div class="auc deal"><h2>Big Lou's Lot</h2><p>No cars to sell this time. You kept them all.</p></div>`; await sleep(1600); return 0; }
   const steps = [1, 2, 4, 8].map((k) => Math.max(10, Math.round((V * k) / 31 / 10) * 10)); steps.push(Math.max(10, V - steps.reduce((a, b) => a + b, 0)));
   const sw = cars.slice(0, 10).map((c) => `<span class="dsw" style="background:${c.paint}"></span>`).join('');
@@ -8739,7 +8853,7 @@ async function runDeal(cars) {
     const draw = (extra = '') => {
       const o = odds(cur);
       el.innerHTML = `<div class="auc deal"><h2>Big Lou's Lot</h2><div class="dcars">${sw}</div>
-        <p class="dsub">${cars.length === 1 ? `Your ${esc(carDef(cars[0].id).name)}` : `Your ${cars.length} cars`} · base offer <b>${fmt(V)}</b></p>
+        <p class="dsub">Auction money <b>${fmt(V)}</b> · Big Lou offers to double it</p>
         <div class="dmain"><div class="dcard" id="dCard">${cur}</div><ol class="dlad">${ladder()}</ol></div>
         <div class="dtot">Payout <b id="dTot">${fmt(V + bonus)}</b>${bonus ? ` <small>(${fmt(V)} + ${fmt(bonus)} bonus)</small>` : ''}</div>
         <div class="dmsg" id="dMsg">${extra}</div>
@@ -9065,7 +9179,7 @@ function csWorkMult(id) {
 }
 function csSecs(d, id) {
   let t = CS_TIME.base; for (const k of ['paint', 'finish', 'rims', 'spoiler', 'ride']) t += csPartSecs(k, d[k]);
-  return Math.max(30, Math.round(t * csWorkMult(id)));
+  return Math.max(30, Math.round(t * csWorkMult(id) * hlpMult('cs')));
 }
 function csStart(src) {
   const o = ORDERS[src.k], secs = csSecs(src.d, src.by);
@@ -9114,6 +9228,7 @@ function csStageTick(j, t) {
   if (!first && GFX.booted && camState.scene === 'shop' && !RACE.active) { AU.ratchet(2); const sp = st.steps[Math.max(0, st.i - (st.f > 0.55 ? 0 : 1))]; if (sp) floatText(CS3D.car.root.position.clone().setY(2.2), sp.tag + ' done', '#e3d4ff'); }
 }
 function csWorkTick() {
+  hlpWorkTick('cs');
   const id = csCrew(), ch = id && crewChars[id]; if (!ch || ch.atBay !== -1 || !ch.obj.visible) return;
   if (ch.obj.position.distanceTo(CS_DOOR) > 0.5 || [...movers].some((m) => m.ch === ch || m.obj === ch.obj)) return;
   const busy = !!(S.cs.job && now() < S.cs.job.end && CS3D.car && !CS3D.moving), want = busy ? 'interact-right' : 'idle';
@@ -9179,6 +9294,7 @@ function customsModal() {
   ${st}
   <div class="sec">Shop worker</div><p class="note">${w ? `${esc(csFirst(w))} builds` : 'A worker here builds'} the looks you pick and skips bay jobs. Better Style and Speed build faster.</p>
   <div class="seat">${chips}<button class="chip ${w ? '' : 'on'}" data-act="csSet" data-a="|shop">Nobody</button></div>
+  ${hlpRow('cs')}
   ${xbSection()}
   ${pbSection()}
   <div class="acts"><button class="btn" data-act="closeModal">Done</button></div>`);
@@ -13150,6 +13266,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261219r', name: 'Real Auction', d: 'Dec 14', items: ['When you prestige, every car you sell goes up for auction one at a time: bids climb, the gavel drops, and you see what each one sold for. Big Lou then offers to double the total.', 'Barn finds turn up better cars: epic and legendary finds are much more common, and after two rares in a row the next search is epic or better.', 'Every car now shows its top speed, 0 to 60 time and a rating out of 100. My Cars lists your cars best first, numbered.', 'Customs and the build shop each take up to three helpers on top of the main worker. They stand at the car and work it, and each one makes builds about 13% faster.', 'On the build line, only the hands at the car work it. The others wait at their stations and watch it come.'] },
   { v: '20261219q', name: 'Customs Parking', d: 'Dec 14', items: ['Lugnut Customs has its own parking deck with a spiral ramp out back. When a custom order is already waiting, up to three more customers drive up the ramp and park on the deck. Each one comes down to the lot when it frees up. Tap the deck to see who is waiting.', 'The custom shop front is cleaned up: no more light bar and door frame floating in front of the car.', 'Collect all now also picks up finished custom cars (every custom bay) and finished build orders.', 'Gem prices show a real gem again.', 'The Race menu has a Casino tab in place of Games. Tap Sprint, car shows and cash runs are gone.', 'The rent-by-the-hour helpers are gone. Staff > Managers now explains what each shop manager does and how much they boost it.', 'Cars heading up the parking garage ramp drive on a paved lane, not the grass.', 'The build orders sign fits its words.'] },
   { v: '20261219p', name: 'More Decor', d: 'Dec 13', items: ['Five new Shop decor pieces in Store > Upgrades: a wacky tube guy, a satellite dish, palm trees, a giant mechanic on the back wall, and your own blimp circling over the shop.', 'Tap any of them to see it on your shop before you buy.', 'Credits are back in Menu > Settings.'] },
   { v: '20261219o', name: 'Guards On Duty', d: 'Dec 13', items: ['Your security guard now runs at the robbers. When they stop the robbery, they tackle the robbers to the floor and you get the bounty.', 'When the robbers get past your guard, the guard chases them out and gets cash back: half with a Night watchman, 70% with Two guards. Nobody on your crew gets hurt while a guard is on duty.'] },

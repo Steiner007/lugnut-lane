@@ -1342,3 +1342,12 @@ body.visiting #inboxBtn{top:calc(var(--st) + 168px)}
 .mghow li{margin:4px 0}
 .bubble.bo{width:auto;height:auto;border-radius:16px;padding:5px 12px 5px 7px;display:flex;align-items:center;gap:6px;white-space:nowrap;font:400 14px Bungee,sans-serif;color:var(--ink)}
 .bubble.bo svg{width:24px;height:24px;flex:none}
+
+.auc.lot .lotcar{display:flex;flex-direction:column;align-items:center;gap:6px;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:14px 22px;color:var(--ink)}
+.auc.lot .lotcar b{font:400 20px Bungee,sans-serif}.auc.lot .lotcar small{opacity:.7}
+.dsw.big{width:64px;height:40px;border-radius:12px}
+.auc.lot .lotbid{font:400 18px Bungee,sans-serif;color:#fff}.auc.lot .lotbid b{color:#ffc533;font-size:30px}
+.auc.lot .sold{color:#ff5a36;font:400 22px Bungee,sans-serif;margin-right:6px}
+
+small.spd{color:#0f8a6e;font-weight:700}
+.rk{display:inline-block;background:var(--ink);color:#ffc533;border-radius:7px;padding:0 5px;font-size:12px;margin-right:2px}

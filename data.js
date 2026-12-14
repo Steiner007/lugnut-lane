@@ -254,7 +254,7 @@ export const FINISHES = [
   { id: 'inferno', name: 'Inferno',  price: 0,    l: 1, r: 0.18, m: 0.55, cc: 1,   ir: 1, score: 16, rare: true, rl: true }, // Redline exclusive
   { id: 'galaxy',  name: 'Galaxy',   price: 0,    l: 1, r: 0.08, m: 0.8,  cc: 1,   ir: 1, wide: true, score: 19, rare: true, rl: true },
 ];
-export const BARN = { cost: (lvl) => 2500 + lvl * 350, cooldown: 4 * 3600e3, odds: { rare: 0.8, epic: 0.17, legendary: 0.03 }, unlock: 3 };
+export const BARN = { cost: (lvl) => 2500 + lvl * 350, cooldown: 4 * 3600e3, odds: { rare: 0.5, epic: 0.36, legendary: 0.14 }, unlock: 3 };
 
 // Garage upgrade tree: three branches, buy tiers in order. Bought with coins.
 export const SHOP_TREE = [
