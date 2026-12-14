@@ -1335,6 +1335,8 @@ body.visiting #inboxBtn{top:calc(var(--st) + 168px)}
 .idcard .perk{font-size:12px}
 .idcard .bio{margin:4px 10px 8px!important;font-size:12px!important}
 .idcard .idpic{width:72px;height:84px}
+.row.mgnote{background:#fff8e6}
+.row.mgnote .ic{font-size:20px}
 .mghow{background:#fff8e6;border:3px solid var(--ink);border-radius:16px;padding:10px 12px;margin:8px 0;text-align:left;font-size:13px;color:#3a4252}
 .mghow>b{font-size:15px;color:var(--ink)}
 .mghow p{margin:6px 0;font-weight:700}
