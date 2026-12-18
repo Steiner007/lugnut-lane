@@ -1453,3 +1453,7 @@ small.spd{color:#0f8a6e;font-weight:700}
 #seatPick .spRow b{font-size:14px}#seatPick .spRow small{font-size:11px;color:#5b6475;font-weight:800}
 #seatPick .spSt{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:11px;color:#5b6475;font-weight:800}#seatPick .spSt b{color:var(--ink);font-size:12px}
 #seatPick .acts{display:flex;justify-content:center;margin-top:8px}
+
+/* Dec 18: tapping a nav ! lands on the thing that lit it */
+.navHot{animation:navHot .45s ease-in-out 5 alternate;box-shadow:0 0 0 4px #ffc533,0 0 18px 4px rgba(255,197,51,.8)!important;border-radius:12px}
+@keyframes navHot{to{transform:scale(1.05)}}

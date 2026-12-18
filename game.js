@@ -12,9 +12,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   STICKERS, STK_SLOTS, SPJOBS, PERSONAS, CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, RIM_STYLES, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261219x';
-import * as RP from './race.js?v=20261219x';
-import { US_STATES } from './usmap.js?v=20261219x';
+} from './data.js?v=20261219y';
+import * as RP from './race.js?v=20261219y';
+import { US_STATES } from './usmap.js?v=20261219y';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -2360,8 +2360,8 @@ function buildWorld() {
   // ground
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ map: TEX.grass, roughness: 1 }));
   grass.rotation.x = -Math.PI / 2; grass.position.y = -0.03; grass.receiveShadow = true; world.add(grass);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(26.2 + XOFF, 11), new THREE.MeshStandardMaterial({ map: TEX.concrete, roughness: 0.75 })); STYLE3D.floor = floor.material;
-  floor.rotation.x = -Math.PI / 2; floor.position.set(2.5 - XOFF / 2, 0.0, -0.95); floor.receiveShadow = true; world.add(floor);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(27.5 + XOFF, 11), new THREE.MeshStandardMaterial({ map: TEX.concrete, roughness: 0.75 })); STYLE3D.floor = floor.material;
+  floor.rotation.x = -Math.PI / 2; floor.position.set(1.85 - XOFF / 2, 0.0, -0.95); floor.receiveShadow = true; world.add(floor);
   const apron = new THREE.Mesh(new THREE.PlaneGeometry(38.3 + XOFF, 3.0), new THREE.MeshStandardMaterial({ map: TEX.apron, roughness: 0.9 }));
   apron.rotation.x = -Math.PI / 2; apron.position.set(5.85 - XOFF / 2, -0.006, 6.0); apron.receiveShadow = true; world.add(apron);
   const street = new THREE.Mesh(new THREE.PlaneGeometry(200, 5.2), new THREE.MeshStandardMaterial({ map: TEX.asphalt, roughness: 0.95 }));
@@ -2383,8 +2383,12 @@ function buildWorld() {
   LANE_M = new THREE.MeshStandardMaterial({ map: TEX.lane, color: shopLook().street, roughness: 0.95 });
   const drive = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 3.2), LANE_M);
   drive.rotation.x = -Math.PI / 2; drive.position.set(20.7, 0.012, 6.0); drive.receiveShadow = true; world.add(drive);
-  { const lx0 = LX(-41), lx1 = 27.45, ln = new THREE.Mesh(new THREE.PlaneGeometry(lx1 - lx0, LANE_Z1 - LANE_Z0), LANE_M);
+  { const lx0 = LX(-60), lx1 = 27.45, ln = new THREE.Mesh(new THREE.PlaneGeometry(lx1 - lx0, LANE_Z1 - LANE_Z0), LANE_M);
     ln.rotation.x = -Math.PI / 2; ln.position.set((lx0 + lx1) / 2, 0.014, (LANE_Z0 + LANE_Z1) / 2); ln.receiveShadow = true; world.add(ln); }
+  { const gx = SHOP_X0 - 1.72, dv = new THREE.Mesh(new THREE.PlaneGeometry(3.2, LANE_Z0 - GD_Z + 2.0), LANE_M); // Dec 18: the drive up to the one garage door
+    dv.rotation.x = -Math.PI / 2; dv.position.set(gx - 0.1, 0.02, (LANE_Z0 + GD_Z - 2.0) / 2 + 0.05); dv.receiveShadow = true; world.add(dv);
+    const ap = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 3.4), LANE_M); ap.rotation.x = -Math.PI / 2; ap.position.set(SHOP_X0 - 0.4, 0.021, GD_Z); world.add(ap);
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), new THREE.MeshBasicMaterial({ map: signTex('TO BAYS', 'rgba(0,0,0,0)', '#f4f1e8', 1024, 256), transparent: true, depthWrite: false })); w.rotation.x = -Math.PI / 2; w.rotation.z = Math.PI / 2; w.position.set(gx, 0.03, 4.0); world.add(w); }
   const lineM = new THREE.MeshBasicMaterial({ color: '#ffffff' });
   for (let k = 0; k <= 3; k++) parkLine(0.2, 4.4, lineM, 16.8 + k * 2.6, 0.028, 1.4);
   parkLine(7.9, 0.2, lineM, 20.7, 0.028, -0.8); // a line across the back of the spots
@@ -2399,8 +2403,8 @@ function buildWorld() {
   [17.6, 21.8].forEach((x) => { const a = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.1), arrowM); a.rotation.x = -Math.PI / 2; a.position.set(x, 0.03, 5.9); world.add(a); });
   const bayWord = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), new THREE.MeshBasicMaterial({ map: signTex('TO BAYS', 'rgba(0,0,0,0)', '#f4f1e8', 1024, 256), transparent: true, depthWrite: false })); bayWord.rotation.x = -Math.PI / 2; bayWord.position.set(23.6, 0.03, 5.9); world.add(bayWord);
   // shop edge: a yellow and black safety strip along the front of the bays
-  const hz = new THREE.Mesh(new THREE.PlaneGeometry(26.2 + XOFF, 0.35), new THREE.MeshStandardMaterial({ map: canvasTex(256, 32, (c, w, h) => { c.fillStyle = '#1f2633'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffc533'; for (let x = -h; x < w + h; x += 32) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + 16, 0); c.lineTo(x + 32, 0); c.lineTo(x + 16, h); c.fill(); } }, [26, 1]), roughness: 0.8 }));
-  hz.rotation.x = -Math.PI / 2; hz.position.set(2.5 - XOFF / 2, 0.024, 4.38); world.add(hz);
+  const hz = new THREE.Mesh(new THREE.PlaneGeometry(27.5 + XOFF, 0.35), new THREE.MeshStandardMaterial({ map: canvasTex(256, 32, (c, w, h) => { c.fillStyle = '#1f2633'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffc533'; for (let x = -h; x < w + h; x += 32) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + 16, 0); c.lineTo(x + 32, 0); c.lineTo(x + 16, h); c.fill(); } }, [26, 1]), roughness: 0.8 }));
+  hz.rotation.x = -Math.PI / 2; hz.position.set(1.85 - XOFF / 2, 0.024, 4.38); world.add(hz);
   // curbs + sidewalk
   const curbM = mat('#e9e4da');
   [[-100, LX(-41)], [27.45, 100]].forEach(([x0, x1]) => box(x1 - x0, 0.14, 0.35, curbM, (x0 + x1) / 2, 0, 7.55, world, false)); // no curb across the drive lane
@@ -2456,7 +2460,7 @@ function buildWorld() {
   }
   const trunkM = mat('#7a4b2a'), leafA = mat('#4fae5a'), leafB = mat('#3f9a4c');
   const treeAt = (x, z, s = 1) => { cyl(0.12 * s, 0.16 * s, 1.2 * s, trunkM, x, 0, z, 6); const c = new THREE.Mesh(new THREE.IcosahedronGeometry(1.0 * s, 0), pick([leafA, leafB])); c.position.set(x, 1.9 * s, z); c.castShadow = true; world.add(c); };
-  [[-24, 15.6], [-30, 16], [22, 15.5], [28, 16.2], [19.5, -4.2], [LX(-26), -10.6], [24, -8.5], [LX(-42.5), -3.5], [LX(-43), 2.6]].forEach(([x, z]) => treeAt(x, z, rand(0.9, 1.3)));
+  [[-24, 15.6], [-30, 16], [22, 15.5], [28, 16.2], [19.5, -4.2], [LX(-26), -13.8], [24, -8.5], [LX(-62.5), -3.5], [LX(-63), 2.6]].forEach(([x, z]) => treeAt(x, z, rand(0.9, 1.3)));
   const bcols = ['#f2b880', '#9ad1d4', '#f4e3b1', '#c6a4e0', '#f08a7e', '#b7d99a'];
   for (let i = 0; i < 9; i++) {
     const x = -40 + i * 10 + rand(-1, 1), h = rand(3, 7), w = rand(6, 8.5);
@@ -2480,7 +2484,7 @@ function buildWorld() {
     box(2.4, 0.08, 0.08, mat('#ffc533'), x, 0.55, BAY_Z + 1.6, locked, false);
     const hb = hitbox(2.8, 2.2, 6.0, new THREE.Vector3(x, 0, BAY_Z + 0.9), { type: 'bay', i });
     const jack = makeJack(); jack.position.set(x + JACK_REST[0], 0, BAY_Z + JACK_REST[1]); world.add(jack);
-    const door = makeDoor(); door.position.set(x, 0, 4.15); world.add(door);
+    const door = makeDoor(); door.position.set(x, 0, 4.15); // Dec 18: kept for old code paths, not shown: the shop has one garage door
     BAYS3D.push({ x, group: g, arms, locked, lift: 0, liftWant: 0, car: null, carKey: '', hb, jack, cyc: 0, door, doorOpen: 0, doorWant: 0 });
   }
   // decor slot hitboxes
@@ -2495,7 +2499,9 @@ function buildWorld() {
 /* ---- shop walls. Every side has a low wall; the part above it hides on the sides that face the camera,
    so the bays always stay in view (a cutaway, like a dollhouse). Turning the camera swaps which sides are cut. */
 const WALLS3D = { back: null, front: null, left: null, right: null, sides: [] };
-let SHOP_X0 = -10.75; const SHOP_X1 = 15.6, SHOP_Z0 = -6.65, SHOP_Z1 = 4.4, WALL_LOW = 1.05, WALL_H = 4.6;
+const GD_Z = 1.95, GDOOR = { door: null, open: 0 }; // the one garage door, in the left end wall
+let SHOP_X0 = -12.05; // Dec 18: 1.3 longer on the left, room to turn in from the one garage door
+ const SHOP_X1 = 15.6, SHOP_Z0 = -6.65, SHOP_Z1 = 4.4, WALL_LOW = 1.05, WALL_H = 4.6;
 const DOOR_X = 13.8; // the people door on the front wall, next to the lounge
 const LANE_Z0 = 5.7, LANE_Z1 = 7.95; // the drive lane in front of the shops (Dec 18), between the sidewalk and the street
 function buildShopWalls() {
@@ -2504,7 +2510,7 @@ function buildShopWalls() {
   const trimM = mat(shopLook().trim), capM = mat('#1f2633'), cutM = mat('#2b3240', { roughness: 0.7 }); STYLE3D.trim = trimM;
   const mk = (name, normal) => { const g = new THREE.Group(); world.add(g); const side = { name, normal, upper: g, cut: false }; WALLS3D[name] = g; WALLS3D.sides.push(side); return side; };
   // a straight wall run from (x0,z0) to (x1,z1), with optional gaps [from,to] along it
-  const run = (side, x0, z0, x1, z1, gaps = [], upperFrom = WALL_LOW) => {
+  const run = (side, x0, z0, x1, z1, gaps = [], upperFrom = WALL_LOW, top = 2.6) => {
     const along = x0 === x1 ? 'z' : 'x', a0 = along === 'x' ? x0 : z0, a1 = along === 'x' ? x1 : z1;
     const pieces = []; let cur = a0; [...gaps].sort((p, q) => p[0] - q[0]).forEach(([g0, g1]) => { if (g0 > cur) pieces.push([cur, g0]); cur = Math.max(cur, g1); }); if (cur < a1) pieces.push([cur, a1]);
     pieces.forEach(([p0, p1]) => {
@@ -2516,19 +2522,21 @@ function buildShopWalls() {
       if (upperFrom < WALL_H) box(w, WALL_H - upperFrom, d, wallM, X, upperFrom, Z, side.upper, false);
     });
     // a gap in the low wall is a doorway: frame it
-    gaps.forEach(([g0, g1]) => { [g0, g1].forEach((g) => { const X = along === 'x' ? g : x0, Z = along === 'x' ? z0 : g; box(0.18, 2.6, 0.5, capM, X, 0, Z, world, true); }); if (upperFrom < WALL_H) { const mid = (g0 + g1) / 2, X = along === 'x' ? mid : x0, Z = along === 'x' ? z0 : mid; box(along === 'x' ? g1 - g0 : 0.4, WALL_H - 2.6, along === 'x' ? 0.4 : g1 - g0, wallM, X, 2.6, Z, side.upper, false); } });
+    gaps.forEach(([g0, g1]) => { [g0, g1].forEach((g) => { const X = along === 'x' ? g : x0, Z = along === 'x' ? z0 : g; box(0.18, top, 0.5, capM, X, 0, Z, world, true); }); if (upperFrom < WALL_H) { const mid = (g0 + g1) / 2, X = along === 'x' ? mid : x0, Z = along === 'x' ? z0 : mid; box(along === 'x' ? g1 - g0 : 0.4, WALL_H - top, along === 'x' ? 0.4 : g1 - g0, wallM, X, top, Z, side.upper, false); } });
   };
   const back = mk('back', new THREE.Vector3(0, 0, -1)), left = mk('left', new THREE.Vector3(-1, 0, 0)), right = mk('right', new THREE.Vector3(1, 0, 0)), front = mk('front', new THREE.Vector3(0, 0, 1));
   run(back, SHOP_X0, SHOP_Z0, SHOP_X1, SHOP_Z0);
-  box(26.8 + XOFF, 0.35, 0.7, capM, 2.5 - XOFF / 2, WALL_H, -6.6, back.upper, false);
-  run(left, SHOP_X0, SHOP_Z0, SHOP_X0, SHOP_Z1, [[1.0, 2.4]]);
+  box(28.1 + XOFF, 0.35, 0.7, capM, 1.85 - XOFF / 2, WALL_H, -6.6, back.upper, false);
+  // Dec 18 (Jordan: "it'd probably be easier if it was just one garage door… it opens and the car just drives through the shop… all the cars come
+  // through one garage door. And then they turn and pull into the bay that they're getting assigned to"): one big door in the end wall,
+  // facing the drive between the shop and Customs; cars drive in along the aisle in front of the bays
+  run(left, SHOP_X0, SHOP_Z0, SHOP_X0, SHOP_Z1, [[GD_Z - 1.75, GD_Z + 1.75]], WALL_LOW, 3.6);
+  { const d = makeDoor(); d.scale.set(1.2, 1.06, 1); d.rotation.y = Math.PI / 2; d.position.set(SHOP_X0 + 0.1, 0, GD_Z); world.add(d); GDOOR.door = d;
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.5), new THREE.MeshStandardMaterial({ map: signTex('SERVICE', '#1f2633', '#ffc533', 512, 100), roughness: 0.6 })); sg.rotation.y = -Math.PI / 2; sg.position.set(SHOP_X0 - 0.24, 3.95, GD_Z); left.upper.add(sg);
+    const sg2 = sg.clone(); sg2.rotation.y = Math.PI / 2; sg2.position.x = SHOP_X0 + 0.24; left.upper.add(sg2); }
   run(right, SHOP_X1, SHOP_Z0, SHOP_X1, SHOP_Z1);
   // front: roll-up doors over the bays, then a wall with the people door by the lounge
-  const doorsEnd = bayX(BAY_SLOTS - 1) + 1.55;
-  run(front, doorsEnd, SHOP_Z1, SHOP_X1, SHOP_Z1, [[DOOR_X - 0.85, DOOR_X + 0.85]]);
-  run(front, SHOP_X0, SHOP_Z1, bayX(0) - 1.5, SHOP_Z1);
-  box(doorsEnd - SHOP_X0, WALL_H - 3.45, 0.4, wallM, (SHOP_X0 + doorsEnd) / 2, 3.45, SHOP_Z1 - 0.15, front.upper, false); // header over the doors
-  box(doorsEnd - SHOP_X0 + 0.2, 0.3, 0.5, trimM, (SHOP_X0 + doorsEnd) / 2, 3.35, SHOP_Z1 - 0.15, front.upper, false);
+  run(front, SHOP_X0, SHOP_Z1, SHOP_X1, SHOP_Z1, [[DOOR_X - 0.85, DOOR_X + 0.85]]); // Dec 18: no door per bay any more, the front is one wall
   // big front windows into the lounge
   const glassM = new THREE.MeshStandardMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.2, depthWrite: false });
   [[9.4, 12.6]].forEach(([w0, w1]) => { const g = new THREE.Mesh(new THREE.BoxGeometry(w1 - w0, 2.3, 0.08), glassM); g.position.set((w0 + w1) / 2, WALL_LOW + 1.25, SHOP_Z1); front.upper.add(g); });
@@ -2676,7 +2684,7 @@ function buildCarsRoomLv(lv) {
    It sits empty while that car is out on a trip. Tap it to open the car. */
 const FPAD = { disc: null, car: null, key: '', uid: null, ring: null };
 function buildFrontPad() {
-  const px = LX(-13.7), pz = 3.75;
+  const px = LX(-22.4), pz = 3.3; // Dec 18: moved onto the Customs lot, the gap by the shop is now the drive to the garage door
   const B = cleanBrand(S && S.brand);
   const base = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.98, 0.22, 40), mat('#1f2633', { roughness: 0.35, metalness: 0.55 })); base.position.set(px, 0.11, pz); base.castShadow = true; base.receiveShadow = true; world.add(base);
   const top = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 0.04, 40), mat('#d9dde4', { roughness: 0.4, metalness: 0.3 })); top.position.set(px, 0.24, pz); top.receiveShadow = true; world.add(top);
@@ -3376,18 +3384,21 @@ const FUTURE = []; // run-down buildings that become your Custom shop and Build 
 let CS3D = null, CS_BAR = null;
 /* Dec 14 (Jordan: "Do the custom shop ramp"): a parking deck behind Lugnut Customs with its own spiral ramp. Custom order customers who
    pull up while the Customs lot is taken wait up there (three spots), then drive down and round to the lot when it frees up. */
-const CSD = { g: null, cars: new Map(), label: null, hb: null, moving: new Set() }, CSD_MAX = 3, CSD_R = 2.0, CSD_T0 = Math.PI / 2, CSD_ZA = -14.4;
-const csdC = () => new THREE.Vector2(LX(-24.0), CSD_ZA - CSD_R);
+const CSD = { g: null, cars: new Map(), label: null, hb: null, moving: new Set() }, CSD_MAX = 3, CSD_R = 2.0, CSD_T0 = Math.PI / 2, CSD_ZA = -6.9;
+// Dec 18 (Jordan: "the custom shop ramp is behind it. I mean, I kind of want it set up next to it, just like the other one"): the deck and its
+// spiral ramp now stand beside Lugnut Customs, on the far side of its bays wing, with a drive up from the street like the main garage's
+const csdC = () => new THREE.Vector2(LX(-53.2), CSD_ZA - CSD_R);
+const csdDX = () => LX(-57.0);
 const csdPt = (th) => { const c = csdC(); return new THREE.Vector3(c.x - CSD_R * Math.cos(th), ((th - CSD_T0) / (Math.PI * 2)) * WZ_H, c.y + CSD_R * Math.sin(th)); };
-const csdSpot = (i) => { const c = CURB[i] || CURB[0]; return new THREE.Vector3(c.x, wzTier().floors * WZ_H, c.z); }; // Dec 18: the roof of the main garage // the opened Customs building: its roll-up door, the car inside and the tag over the door
-const CS_IN = new THREE.Vector3(-20, 0, -2.8), CS_DOOR = new THREE.Vector3(-19.1, 0, -1.6); // where a car sits inside, and where its worker goes in
+const csdSpot = (i) => new THREE.Vector3(LX(-50.6 + clamp(i, 0, 2) * 2.8), WZ_H, -2.9); // the opened Customs building: its roll-up door, the car inside and the tag over the door
+const CS_IN = new THREE.Vector3(-20, 0, -5.8), CS_DOOR = new THREE.Vector3(-19.1, 0, -4.6); // where a car sits inside, and where its worker goes in
 // paint booths beside the main lift (Dec 12, Jordan: more bays and workers in the custom shop, paint jobs go there)
-const PB_DX = 2.9, PB_Z = -3.4, PB_MAX = 2;
+const PB_DX = 2.9, PB_Z = -6.4, PB_MAX = 2;
 const PB_PRICES = [{ c: 8000, l: 6 }, { c: 30000, l: 12 }];
 const XB_MAX = 4, XB_PRICES = [{ c: 15000, l: 8 }, { c: 45000, l: 14 }, { c: 90000, l: 22 }, { c: 160000, l: 30 }]; // more custom bays, in the big wing of Lugnut Customs (Dec 13: four, in one building)
-const xbIn = (i) => new THREE.Vector3(LX(-27.4 - i * 3.4), 0, -2.8);
+const xbIn = (i) => new THREE.Vector3(LX(-27.4 - i * 3.4), 0, -5.8);
 const pbIn = (i) => new THREE.Vector3(CS_IN.x + (i ? PB_DX : -PB_DX), 0, PB_Z);
-const pbSpot = (i) => new THREE.Vector3(CS_IN.x + (i ? 1.45 : -1.45), 0, i ? -3.6 : -1.3);
+const pbSpot = (i) => new THREE.Vector3(CS_IN.x + (i ? 1.45 : -1.45), 0, i ? -6.6 : -4.3);
 // the build shop's assembly line (Dec 12, Jordan: a long building with an assembly line, and builds need a worker), in the building's own space
 const BL_ST_X = [-6, -3, 0, 3, 6], BL_Z = -1.3, BL_DONE = new THREE.Vector3(0, 0, 1.7);
 const FUTURE_FX = []; // paint mist and welding sparks inside the opened shops
@@ -3410,7 +3421,7 @@ function buildTown() {
   const sideM = mat('#d8d2c6'), curbM = mat('#e9e4da'), fenceM = mat('#3a4150', { roughness: 0.6, metalness: 0.3 });
   // sidewalks that wrap the shop's block, so the town sits outside them
   const hedgeM = mat('#4f9a52', { roughness: 0.9 });
-  [LX(-13.9), 25.6].forEach((hx) => { const L = hx < 0; const h1 = box(0.8, 0.75, L ? 9.2 : 12.6, hedgeM, hx, 0, L ? -3.6 : -1.9, world, false); if (!L) { HEDGE_R.push(h1); h1.visible = wzTier().floors < 2 && !(S && S.level >= ORDER_LEVEL); } box(0.2, 0.16, L ? 9.1 : 13.4, curbM, hx + (L ? 0.55 : -0.55), 0, L ? -3.75 : -1.6, world, false); });
+  [LX(-13.9), 25.6].forEach((hx) => { const L = hx < 0; const h1 = box(0.8, 0.75, L ? 7.6 : 12.6, hedgeM, hx, 0, L ? -4.4 : -1.9, world, false); if (!L) { HEDGE_R.push(h1); h1.visible = wzTier().floors < 2 && !(S && S.level >= ORDER_LEVEL); } box(0.2, 0.16, L ? 9.1 : 13.4, curbM, hx + (L ? 0.55 : -0.55), 0, L ? -3.75 : -1.6, world, false); });
   buildFrontPad();
   box(40.6 + XOFF, 0.12, 2.2, sideM, 6.5 - XOFF / 2, 0, -8.0, world, false);
   // back alley fence between the shop and the houses behind it
@@ -3436,15 +3447,15 @@ function buildTown() {
   const skyC = ['#9fb3c8', '#8ea4bb', '#b3c2d3', '#a7b6c9'];
   // a skyline on every side, far out; the side nearest the camera hides so the towers never block the shop
   [[new THREE.Vector3(0, 0, -1), (k) => [-70 + k * 9.5, rand(-52, -42)]], [new THREE.Vector3(0, 0, 1), (k) => [-70 + k * 9.5, rand(44, 54)]],
-   [new THREE.Vector3(-1, 0, 0), (k) => [rand(-66, -56), -60 + k * 8]], [new THREE.Vector3(1, 0, 0), (k) => [rand(62, 72), -60 + k * 8]]].forEach(([n, at]) => {
+   [new THREE.Vector3(-1, 0, 0), (k) => [LX(rand(-94, -84)), -60 + k * 8]], [new THREE.Vector3(1, 0, 0), (k) => [rand(62, 72), -60 + k * 8]]].forEach(([n, at]) => {
     const g = n.z < 0 ? housesG : new THREE.Group(); if (g !== housesG) { world.add(g); WALLS3D.sides.push({ name: 'sky', normal: n, upper: g, cut: false }); }
     for (let k = 0; k < 16; k++) { const [x, z] = at(k), h = rand(10, 26), w = rand(5, 8); box(w, h, 6, mat(pick(skyC), { roughness: 1 }), x + rand(-2, 2), 0, z, g, false); }
   });
   // across the street: a row of shops, an original burger place and a little park, behind the far sidewalk
   const shops = [
     { x: -39, w: 6, c: '#7a5236', name: 'GRIND COFFEE', sc: '#e9a23b' },
-    { x: -30, w: 7, c: '#f08a7e', name: 'BOLT HARDWARE', sc: '#2d6cdf' },
-    { x: -21.5, w: 6, c: '#9ad1d4', name: 'SUDS LAUNDRY', sc: '#22b89a' },
+    { x: -30, w: 7, c: '#3b4a5e', name: 'TUNE-UP SHOP', sc: '#e9a23b', tune: 1 }, // Dec 18: your own cars' tune-up shop, with a parts shop counter inside
+    { x: -21.5, w: 6, c: '#e8eef5', name: 'LUGNUT MOTORS', sc: '#d8312a', dealer: 1 }, // Dec 18: a car shop you can walk into (the dealer)
     { x: 15.5, w: 6.5, c: '#f4e3b1', name: 'PEARL DINER', sc: '#d8312a' },
     { x: 24, w: 6, c: '#2a2140', name: 'LUCKY LUG CASINO', sc: '#d4a017', casino: 1 },
   ];
@@ -3456,6 +3467,28 @@ function buildTown() {
     box(o.w - 1.6, 1.3, 0.05, mat('#cfe8ff', { roughness: 0.1 }), o.x, 0.5, z - 2.02, world, false);
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(o.w - 1, 0.7), new THREE.MeshStandardMaterial({ map: signTex(o.name, '#f4f1e8', o.sc, 1024, 180), roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0 })); sg.material.emissiveMap = sg.material.map; lamps.push({ m: sg.material, on: 0.6, off: 0, street: true }); sg.position.set(o.x, 2.75, z - 2.03); sg.rotation.y = Math.PI; world.add(sg);
     storeLight(o.x, z - 2.05, o.w, -1, world, 3.05);
+    if (o.tune) {
+      hitbox(o.w, h + 2, 4, new THREE.Vector3(o.x, 0, z), { type: 'tuneup' });
+      // inside the window: a lift with a car shape on it, and the PARTS SHOP counter with shelves of parts
+      box(2.2, 0.08, 1.2, mat('#5a5f6b'), o.x - 1.4, 0.55, z - 1.2, world, false); box(1.8, 0.45, 0.9, mat('#d8312a'), o.x - 1.4, 0.63, z - 1.2, world, false);
+      box(2.0, 0.75, 0.6, mat('#8a5a33'), o.x + 1.5, 0, z - 1.5, world, false);
+      [0.9, 1.35].forEach((y) => box(2.0, 0.06, 0.4, mat('#c9ced6'), o.x + 1.5, y, z - 0.9, world, false));
+      [['#2d6cdf', -0.6], ['#e9a23b', 0], ['#22b89a', 0.6]].forEach(([c, dx]) => { box(0.3, 0.3, 0.3, mat(c), o.x + 1.5 + dx, 0.96, z - 0.9, world, false); box(0.25, 0.25, 0.25, mat(c), o.x + 1.5 - dx, 1.41, z - 0.9, world, false); });
+      const ps = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.4), new THREE.MeshStandardMaterial({ map: signTex('PARTS SHOP', '#1f2430', '#ffcf3d', 512, 110), roughness: 0.6 }));
+      ps.position.set(o.x + 1.5, 1.2, z - 1.79); ps.rotation.y = Math.PI; world.add(ps);
+    }
+    if (o.tune || o.dealer) { // a rooftop sign that faces the shop's camera, since the storefront faces the street
+      const rs = new THREE.Group(); rs.position.set(o.x, h + 0.25, z + 0.6); world.add(rs);
+      const txt = o.tune ? 'TUNE-UP + PARTS' : 'LUGNUT MOTORS', bg = o.tune ? '#1f2430' : '#d8312a', fg = o.tune ? '#ffcf3d' : '#ffffff';
+      const bm = new THREE.Mesh(new THREE.PlaneGeometry(o.w - 0.8, 1.2), new THREE.MeshStandardMaterial({ map: signTex(txt, bg, fg, 1024, 200), roughness: 0.5, emissive: '#ffffff', emissiveIntensity: 0, side: THREE.DoubleSide }));
+      bm.position.y = 1.0; rs.add(bm); bm.material.emissiveMap = bm.material.map; lamps.push({ m: bm.material, on: 0.5, off: 0, street: true });
+      [-1, 1].forEach((k) => box(0.12, 0.9, 0.12, mat('#5a5f6b'), k * (o.w / 2 - 0.9), 0, 0, rs, false));
+    }
+    if (o.dealer) {
+      hitbox(o.w, h + 2, 4, new THREE.Vector3(o.x, 0, z), { type: 'dealer' });
+      // two showroom cars behind the glass
+      [-1.2, 1.2].forEach((dx, k) => { box(1.7, 0.45, 0.9, mat(k ? '#2d6cdf' : '#ffcf3d'), o.x + dx, 0.15, z - 1.2, world, false); box(0.9, 0.3, 0.8, mat('#cfe8ff', { roughness: 0.1 }), o.x + dx, 0.6, z - 1.2, world, false); });
+    }
     if (o.casino) {
       hitbox(o.w, h + 2, 4, new THREE.Vector3(o.x, 0, z), { type: 'casino' });
       // a rooftop marquee that faces the shop's camera, with bulbs that chase around it
@@ -3495,7 +3528,7 @@ function buildTown() {
     [[-2.2, -1.2], [2.2, -1.2], [-2.2, 1.8], [2.2, 1.8]].forEach(([dx, dz]) => { box(1.4, 0.12, 0.45, mat('#8a5a33'), x + dx, 0.42, z + dz, world, false); box(1.4, 0.4, 0.08, mat('#8a5a33'), x + dx, 0.5, z + dz + 0.22, world, false); box(0.1, 0.42, 0.4, fenceM, x + dx - 0.6, 0, z + dz, world, false); box(0.1, 0.42, 0.4, fenceM, x + dx + 0.6, 0, z + dz, world, false); });
   }
   // future shops on each side of the block
-  FUTURE.push(makeFutureShop('custom', LX(-20), -4.2, 9, 8, 0)); // set back from the street so it has its own customer lot
+  FUTURE.push(makeFutureShop('custom', LX(-20), -5.7, 9, 11, 0)); // Dec 18: 3 deeper at the back, so cars drive in the one door and along an aisle to their bay; // set back from the street so it has its own customer lot
   FUTURE.push(makeFutureShop('build', 36, -1.6, 16, 8, 0));
   townDetail(housesG, HOUSES, shops);
   buildXBays();
@@ -3607,10 +3640,10 @@ function livenStreet(sideM, fenceM) {
   }
   // planters with small trees along the near sidewalk
   const potM = mat('#b8743f'), leafM = [mat('#5bb35e'), mat('#46a352')], trunkM = mat('#7a4b2a');
-  [LX(-45), 29, 43].forEach((x) => { box(1.1, 0.5, 1.1, potM, x, 0, 6.0, world, false); cyl(0.08, 0.1, 1.0, trunkM, x, 0.5, 6.0, 6); const c = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8, 0), leafM[(x / 7 | 0) & 1]); c.position.set(x, 1.9, 6.0); c.castShadow = true; world.add(c); });
+  [LX(-63), 29, 43].forEach((x) => { box(1.1, 0.5, 1.1, potM, x, 0, 6.0, world, false); cyl(0.08, 0.1, 1.0, trunkM, x, 0.5, 6.0, 6); const c = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8, 0), leafM[(x / 7 | 0) & 1]); c.position.set(x, 1.9, 6.0); c.castShadow = true; world.add(c); });
   // flower boxes along the sidewalk, clear of where cars back out
   const fl = ['#ff6b8a', '#ffc533', '#ffffff', '#b07cff'];
-  [LX(-46.6), 40].forEach((x) => { box(1.6, 0.45, 0.7, mat('#5a5f6b'), x, 0, 6.6, world, false); for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 0), mat(fl[k % 4])); f.position.set(x - 0.6 + k * 0.3, 0.55, 6.6 + (k % 2 ? 0.12 : -0.12)); world.add(f); } });
+  [LX(-64.6), 40].forEach((x) => { box(1.6, 0.45, 0.7, mat('#5a5f6b'), x, 0, 6.6, world, false); for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 0), mat(fl[k % 4])); f.position.set(x - 0.6 + k * 0.3, 0.55, 6.6 + (k % 2 ? 0.12 : -0.12)); world.add(f); } });
   // benches on the near sidewalk facing the street
   const benchM = mat('#8a5a33');
   [[LX(-32.5), 6.0], [32.5, 6.0], [-10, 14.0]].forEach(([x, z], i) => { if (i === 0) return; const back = i < 2 ? -0.22 : 0.22; box(1.5, 0.1, 0.45, benchM, x, 0.42, z, world, false); box(1.5, 0.4, 0.08, benchM, x, 0.5, z + back, world, false); [-0.65, 0.65].forEach((q) => box(0.08, 0.42, 0.4, fenceM, x + q, 0, z, world, false)); });
@@ -3627,7 +3660,7 @@ function livenStreet(sideM, fenceM) {
   [[LX(-38), 5.15], [-18.5, 14.0], [12.8, 14.0]].forEach(([x, z]) => cyl(0.25, 0.22, 0.75, mat('#3f8a55'), x, 0, z, 10));
   // a hedge line and a couple of trees behind the new shops so they sit in their own plots
   const hedgeM = mat('#4f9a52', { roughness: 0.9 });
-  box(10, 0.75, 0.8, hedgeM, LX(-20), 0, -9.0, world, false); box(17, 0.75, 0.8, hedgeM, 36, 0, -7.0, world, false);
+  box(10, 0.75, 0.8, hedgeM, LX(-20), 0, -12.0, world, false); box(17, 0.75, 0.8, hedgeM, 36, 0, -7.0, world, false);
 }
 function makeFutureShop(kind, x, z, w, d, face) {
   const info = FUTURE_INFO[kind];
@@ -3873,6 +3906,11 @@ function makeDoor() {
   return g;
 }
 function updateDoors(dt) {
+  if (GDOOR.door) { // open while any car is on its way in or out
+    const want = BAYS3D.some((B) => B.incoming || B.leaving) ? 1 : 0;
+    GDOOR.open += Math.sign(want - GDOOR.open) * Math.min(Math.abs(want - GDOOR.open), dt * 0.9);
+    const pnl = GDOOR.door.userData.panel, k = 1 - GDOOR.open; pnl.scale.y = Math.max(0.03, k); pnl.visible = k > 0.03;
+  }
   BAYS3D.forEach((B, i) => {
     const owned = i < S.bays.length, busy = owned && (S.bays[i].job || B.leaving || B.incoming);
     B.doorWant = busy ? 1 : 0;
@@ -4491,6 +4529,13 @@ function toast(msg, kind = '') {
 const bayLabels = [];
 const crewChars = {}; // id -> char
 let nextBayFrom = null; // where the next car pulling into a bay starts (a customer parking spot)
+// Dec 18: the drive up to the one garage door runs between the shop and Customs; inside, cars follow the aisle along the bays and turn in
+const gdX = () => SHOP_X0 - 1.72;
+function gdIn(bx, laneZ = 6.6) { // from the drive lane (moving west) to the turn into the bay at x bx
+  const gx = gdX(), ax = Math.max(bx - 2.2, SHOP_X0 + 0.6);
+  return [new THREE.Vector3(gx + 1.6, 0, laneZ), new THREE.Vector3(gx + 0.2, 0, laneZ - 0.6), new THREE.Vector3(gx, 0, 5.0), new THREE.Vector3(gx, 0, GD_Z + 1.5), new THREE.Vector3(gx + 0.6, 0, GD_Z + 0.2), new THREE.Vector3(SHOP_X0 + 0.2, 0, GD_Z),
+    ...(ax > SHOP_X0 + 0.7 ? [new THREE.Vector3(ax, 0, GD_Z)] : []), new THREE.Vector3(bx - 0.75, 0, GD_Z - 0.55), new THREE.Vector3(bx, 0, 0.0)];
+}
 function syncBay(i, animate) {
   const B = BAYS3D[i], owned = i < S.bays.length, job = owned && S.bays[i].job;
   B.locked.visible = !owned;
@@ -4506,7 +4551,7 @@ function syncBay(i, animate) {
       if (animate && nextBayFrom && nextBayFrom.deckF) { // off an upper deck: round and down the ramp, down the side lane and along the drive lane
         const f = nextBayFrom.deckF, sp = new THREE.Vector3(nextBayFrom.x, f * WZ_H, nextBayFrom.deckZ ?? 1.4); nextBayFrom = null; B.incoming = car;
         car.root.position.copy(sp); car.root.rotation.y = Math.PI;
-        const tail = [new THREE.Vector3(25.95, 0, 4.6), new THREE.Vector3(25.0, 0, 6.2), new THREE.Vector3(22.5, 0, 6.55), new THREE.Vector3(B.x + 2.4, 0, 6.6), new THREE.Vector3(B.x, 0, 4.6), new THREE.Vector3(B.x, 0, 2), end];
+        const tail = [new THREE.Vector3(25.95, 0, 4.6), new THREE.Vector3(25.0, 0, 6.2), new THREE.Vector3(22.5, 0, 6.55), ...gdIn(B.x, 6.6), end];
         const plen = tail.reduce((a, p, k) => a + (k ? p.distanceTo(tail[k - 1]) : 0), 0) + f * Math.PI * 2 * RAMP_R + 16;
         if (now() - job.start < 1500) job.end += Math.round((plen / 5) * 1000);
         deckOut(car, sp, tail, () => { if (B.incoming === car) B.incoming = null; });
@@ -4515,7 +4560,7 @@ function syncBay(i, animate) {
         car.root.position.copy(from); car.root.rotation.y = Math.PI;
         const sx = from.x + 2; // back out, swinging the nose round to face the shop
         const leg1 = [from.clone(), new THREE.Vector3(from.x, 0, 3.8), new THREE.Vector3(from.x + 0.3, 0, 5.4), new THREE.Vector3(from.x + 1, 0, 6.2), new THREE.Vector3(sx, 0, 6.45)];
-        const leg2 = [new THREE.Vector3(sx, 0, 6.45), new THREE.Vector3(from.x - 1, 0, 6.55), new THREE.Vector3(B.x + 2.4, 0, 6.6), new THREE.Vector3(B.x, 0, 4.6), new THREE.Vector3(B.x, 0, 2), end];
+        const leg2 = [new THREE.Vector3(sx, 0, 6.45), new THREE.Vector3(from.x - 1, 0, 6.55), ...gdIn(B.x, 6.6), end];
         const plen = (pts) => pts.reduce((a, p, k) => a + (k ? p.distanceTo(pts[k - 1]) : 0), 0);
         // the job clock waits for the car: it starts once the car is parked in the bay
         if (now() - job.start < 1500) job.end += Math.round((plen(leg1) / 4 + plen(leg2) / 10) * 1000);
@@ -4525,7 +4570,7 @@ function syncBay(i, animate) {
       } else if (animate) {
         B.incoming = car;
         car.root.position.set(-42, 0, 8.75); car.root.rotation.y = Math.PI / 2;
-        driveAlong(car.root, [new THREE.Vector3(-42, 0, 8.75), new THREE.Vector3(B.x - 5, 0, 8.75), new THREE.Vector3(B.x - 1.2, 0, 7.6), new THREE.Vector3(B.x, 0, 5.6), new THREE.Vector3(B.x, 0, 2), end], { speed: 9, car, onDone: () => { if (B.incoming === car) B.incoming = null; } });
+        const gx = gdX(); driveAlong(car.root, [new THREE.Vector3(-42, 0, 8.75), new THREE.Vector3(gx - 4.5, 0, 8.75), new THREE.Vector3(gx - 1.4, 0, 7.9), ...gdIn(B.x).slice(2), end], { speed: 9, car, onDone: () => { if (B.incoming === car) B.incoming = null; } });
       } else { car.root.position.copy(end); car.root.rotation.y = Math.PI; }
     }
   }
@@ -4534,9 +4579,12 @@ function leaveBay(i, car) {
   const B = BAYS3D[i]; B.leaving = car;
   const x = B.x;
   car.holder.position.y = 0;
-  driveAlong(car.root, [new THREE.Vector3(x, 0, BAY_Z), new THREE.Vector3(x, 0, 3.2), new THREE.Vector3(x - 0.5, 0, 5.6), new THREE.Vector3(x - 2.4, 0, 6.7), new THREE.Vector3(x - 3.6, 0, 6.8)], {
+  // back out into the aisle, nose to the door, then out the one garage door, down the drive and away down the street
+  const ax = Math.min(x + 1.9, 8.2);
+  driveAlong(car.root, [new THREE.Vector3(x, 0, BAY_Z), new THREE.Vector3(x, 0, 0.2), new THREE.Vector3(x + 0.7, 0, 1.55), new THREE.Vector3(ax, 0, GD_Z + 0.05)], {
     speed: 4.2, reverse: true, car, onDone: () => {
-      driveAlong(car.root, [new THREE.Vector3(x - 3.6, 0, 6.8), new THREE.Vector3(x - 1, 0, 7.6), new THREE.Vector3(x + 3, 0, 8.75), new THREE.Vector3(48, 0, 8.75)], { speed: 10, car, onDone: () => { disposeCar(car); if (B.leaving === car) B.leaving = null; } });
+      const gx = gdX();
+      driveAlong(car.root, [new THREE.Vector3(ax, 0, GD_Z + 0.05), new THREE.Vector3(x, 0, GD_Z), new THREE.Vector3(SHOP_X0 + 0.4, 0, GD_Z), new THREE.Vector3(gx + 0.5, 0, GD_Z + 0.35), new THREE.Vector3(gx, 0, GD_Z + 1.6), new THREE.Vector3(gx, 0, 5.4), new THREE.Vector3(gx - 0.8, 0, 7.4), new THREE.Vector3(gx - 3.2, 0, 8.75), new THREE.Vector3(-48, 0, 8.75)], { speed: 8, car, onDone: () => { disposeCar(car); if (B.leaving === car) B.leaving = null; } });
     },
   });
 }
@@ -5076,7 +5124,7 @@ let WZG = null, BILL = null, WZM = null, LANE_M = null;
 function buildWaitZone() {
   if (WZG) { WZG.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); world.remove(WZG); }
   WZG = new THREE.Group(); world.add(WZG);
-  const tier = wzTier(), fl = tier.floors, k = S.wz || 0, csd = !!(S && S.level >= ORDER_LEVEL), parkTop = k === 3 || csd ? fl : fl - 1;
+  const tier = wzTier(), fl = tier.floors, k = S.wz || 0, csd = false /* Dec 18: Customs has its own deck again, beside it */, parkTop = k === 3 || csd ? fl : fl - 1;
   WZG.userData.csd = csd;
   const M = WZM || (WZM = { // one set of materials, reused every time the garage is rebuilt
     col: mat('#c9c4b9'), slab: mat('#b9b4aa'), span: mat('#d8d3c8'), accent: mat('#ff7a1a'), dark: mat('#3b4250'), steel: mat('#5d6675', { roughness: 0.5, metalness: 0.4 }),
@@ -6148,12 +6196,18 @@ document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('clic
   setNav(t);
   if (t === 'cars') openCars();
   if (t === 'modshop') openCars(null, 'shop');
-  if (t === 'reception') openReception();
+  if (t === 'reception') { const hot = legPending(); openReception(); if (hot) navJump('#modal .hirecard.legend'); }
   if (t === 'race') openRace();
-  if (t === 'trips') openTrips();
-  if (t === 'shop') { if (camState.scene !== 'shop') await goScene('shop', { keepCam: true }); if (my !== navSeq) return; openShop(upgAffordable() ? 'upg' : 'decor'); }
+  if (t === 'trips') { openTrips(); navJump('#sheet [data-act="cvClaim"], #sheet [data-act="collectTrip"]'); }
+  if (t === 'shop') { if (camState.scene !== 'shop') await goScene('shop', { keepCam: true }); if (my !== navSeq) return; const hot = upgAffordable() - storeSeenN > 0; openShop(upgAffordable() ? 'upg' : 'decor'); if (hot) navJump('#sheet [data-act="buyUpg"]', (el) => !el.closest('.lock') && upgAffordOk(el.dataset.a)); }
 }));
 let storeSeenN = 0;
+// Dec 18 (Jordan: "when you tap on it, it just automatically goes to the exclamation mark… make it go straight to it and clear it"):
+// the tab opens on the thing that lit the dot, scrolls to it and makes it pulse; opening it clears the dot.
+function navJump(sel, ok = () => true) {
+  setTimeout(() => { const el = [...document.querySelectorAll(sel)].find(ok); if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.remove('navHot'); void el.offsetWidth; el.classList.add('navHot'); setTimeout(() => el.classList.remove('navHot'), 2600); }, 120);
+}
+const upgAffordOk = (id) => { const br = SHOP_TREE.find((b) => b.id === id), t = br && upgNext(br); return !!t && t.l <= S.level && S.coins >= t.c; };
 const legPending = () => !!(S && S.apps.some((a) => a.leg && !(S.appsSeen || []).includes(a.id)));
 function refreshNavDots() {
   const t = now();
@@ -6784,14 +6838,14 @@ function camFocus(p, zoom = 1.6) { panVel.x = panVel.y = 0; camState.want.copy(p
 /* ------------------------------------------------------------------ UI: cars */
 let carSel = null;
 const CAR_TABS = { garage: [['garage', 'My cars'], ['dealer', 'Dealer'], ['binder', 'Binder']], shop: [['style', 'Paint'], ['parts', 'Parts'], ['perf', 'Tune'], ['neon', 'Decor']] };
-async function openCars(uid, mode = 'garage') {
+async function openCars(uid, mode = 'garage', want = null) {
   if (uid) carSel = uid; if (!S.cars.find((c) => c.uid === carSel)) carSel = S.activeCar;
   const same = carMode === mode; carMode = mode;
   setNav(mode === 'shop' ? 'modshop' : 'cars'); const my = ++navSeq;
   if (camState.scene !== 'cars') await goScene('cars');
   if (my !== navSeq) return; // another tab was tapped during the fade
   const tabs = CAR_TABS[mode], keep = same && UI.view && UI.view.title === 'My Cars' && tabs.some((t) => t[0] === UI.view.tab);
-  openSheet('My Cars', (tab) => carsView(tab), { tabs, tab: keep ? UI.view.tab : tabs[0][0], tall: false, label: mode === 'shop' ? 'Mod Shop' : 'My Cars' });
+  openSheet('My Cars', (tab) => carsView(tab), { tabs, tab: want && tabs.some((t) => t[0] === want) ? want : keep ? UI.view.tab : tabs[0][0], tall: false, label: mode === 'shop' ? 'Mod Shop' : 'My Cars' });
   setNav(mode === 'shop' ? 'modshop' : 'cars');
   focusCar(); if (uid) workEnter();
 }
@@ -9863,7 +9917,7 @@ async function runMoveScene(name, total, boost) {
 
 /* ------------------------------------------------------------------ custom orders: build a customer's car to match a vague request */
 let orderCar = null, orderDraft = null, orderHB = null;
-const ORDER_SPOT = new THREE.Vector3(-16.8, 0, 2.4); // the right-hand spot of the Customs lot, clear of its door
+const ORDER_SPOT = new THREE.Vector3(-17.3, 0, 2.4); // the right-hand spot of the Customs lot, clear of its door
 const ORDER_MODELS = new Set(ORDERS.flatMap((o) => [o.model, ...(o.models || [])]));
 const ordModel = (j) => (typeof j.model === 'string' && ORDER_MODELS.has(j.model) ? j.model : ORDERS[j.k].model);
 function rollOrder(cvOk) {
@@ -9911,14 +9965,14 @@ function leaveCustoms(c) {
 /* ---- the Customs parking deck: customers queue up here while the Customs lot is taken ---- */
 function buildCsDeck() {
   const G = new THREE.Group(); world.add(G); CSD.g = G; G.visible = false;
-  return; // Dec 18 (Jordan: "the custom shop ramp is behind it... I kind of want it set up next to it"): custom orders now park on the main garage's roof
-  // eslint-disable-next-line no-unreachable
-  const y = WZ_H, x0 = LX(-24.2), x1 = LX(-13.2), z0 = CSD_ZA - 1.0, z1 = -8.5, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W = x1 - x0, D = z1 - z0, c = csdC();
+  const y = WZ_H, x0 = LX(-53.4), x1 = LX(-42.4), z0 = CSD_ZA - 1.0, z1 = -1.0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W = x1 - x0, D = z1 - z0, c = csdC();
   const M = { col: mat('#c9c4b9'), slab: mat('#b9b4aa'), span: mat('#d8d3c8'), brand: mat('#7c3aed', { roughness: 0.5 }), dark: mat('#3b4250'), stop: mat('#ffc533'), ramp: mat('#a9a49a'), curb: mat('#e9e4da'),
     road: mat('#4a4f5a', { roughness: 0.95 }), line: new THREE.MeshBasicMaterial({ color: '#ffffff' }), light: new THREE.MeshBasicMaterial({ color: '#fff6d8' }), dash: new THREE.MeshBasicMaterial({ color: '#ffd23f' }) };
-  // the back lane the cars use, from off the left edge of town to the foot of the ramp
-  const lane = new THREE.Mesh(new THREE.PlaneGeometry(c.x + 70, 3.0), M.road); lane.rotation.x = -Math.PI / 2; lane.position.set((c.x - 70) / 2, 0.018, CSD_ZA); lane.receiveShadow = true; G.add(lane);
-  for (let x = -66; x < c.x - 2; x += 3) { const d = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.12), M.dash); d.rotation.x = -Math.PI / 2; d.position.set(x, 0.022, CSD_ZA); G.add(d); }
+  // the drive up from the street to the foot of the ramp, in the street's own asphalt
+  const dX = csdDX(), dM = LANE_M || M.road, dz0 = CSD_ZA - 1.4, dz1 = LANE_Z1;
+  const dv = new THREE.Mesh(new THREE.PlaneGeometry(3.0, dz1 - dz0), dM); dv.rotation.x = -Math.PI / 2; dv.position.set(dX, 0.02, (dz0 + dz1) / 2); dv.receiveShadow = true; G.add(dv);
+  const dl = new THREE.Mesh(new THREE.PlaneGeometry(c.x - dX + 0.4, 2.8), dM); dl.rotation.x = -Math.PI / 2; dl.position.set((dX + c.x) / 2, 0.021, CSD_ZA); dl.receiveShadow = true; G.add(dl);
+  const dw = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.8), new THREE.MeshBasicMaterial({ map: signTex('CUSTOMS PARKING', 'rgba(0,0,0,0)', '#f4f1e8', 1024, 240), transparent: true, depthWrite: false })); dw.rotation.x = -Math.PI / 2; dw.rotation.z = Math.PI / 2; dw.position.set(dX, 0.03, 2.0); G.add(dw);
   // the deck: a slab on columns, a purple band round its edge, rails on three sides
   box(W, 0.3, D, M.slab, cx, y - 0.3, cz, G);
   box(W + 0.06, 0.14, 0.06, M.brand, cx, y - 0.2, z1 + 0.02, G, false); box(0.06, 0.14, D + 0.06, M.brand, x1 + 0.02, y - 0.2, cz, G, false); box(W + 0.06, 0.14, 0.06, M.brand, cx, y - 0.2, z0 - 0.02, G, false);
@@ -9927,8 +9981,8 @@ function buildCsDeck() {
   box(0.14, 0.55, D, M.span, x1 - 0.07, y, cz, G, false); box(0.2, 0.1, D + 0.04, M.brand, x1 - 0.07, y + 0.55, cz, G, false);
   const rb = c.x + 3.3; box(x1 - rb, 0.55, 0.14, M.span, (rb + x1) / 2, y, z0 + 0.07, G, false); box(x1 - rb + 0.04, 0.1, 0.2, M.brand, (rb + x1) / 2, y + 0.55, z0 + 0.07, G, false);
   // three spaces facing the aisle, with wheel stops and lines
-  for (let i = 0; i <= CSD_MAX; i++) parkLine(0.12, 4.0, M.line, LX(-21.4 + (i - 0.5) * 2.8), y + 0.012, -10.4, G);
-  for (let i = 0; i < CSD_MAX; i++) { const p = csdSpot(i); box(1.3, 0.12, 0.2, M.stop, p.x, y, -8.95, G, false); }
+  for (let i = 0; i <= CSD_MAX; i++) parkLine(0.12, 4.0, M.line, LX(-50.6 + (i - 0.5) * 2.8), y + 0.012, -2.9, G);
+  for (let i = 0; i < CSD_MAX; i++) { const p = csdSpot(i); box(1.3, 0.12, 0.2, M.stop, p.x, y, -1.45, G, false); }
   // lights on poles at the back corner, and the deck's sign
   for (const x of [x1 - 0.5, cx - 1.2]) { cyl(0.05, 0.05, 2.1, M.dark, x, y, z0 + 0.5, 6, G); box(0.6, 0.1, 0.24, M.light, x, y + 2.1, z0 + 0.6, G, false); }
   const sg = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 0.8), new THREE.MeshStandardMaterial({ map: signTex('CUSTOMS PARKING', '#7c3aed', '#ffffff', 1024, 200), roughness: 0.6 }));
@@ -9957,6 +10011,25 @@ function csdClean() {
   for (const o of S.oq) { if (!Number.isInteger(o.sp) || o.sp < 0 || o.sp >= CSD_MAX || used.has(o.sp)) o.sp = -1; else used.add(o.sp); }
   for (const o of S.oq) if (o.sp < 0) { o.sp = [0, 1, 2].find((i) => !used.has(i)); used.add(o.sp); }
 }
+// Dec 18: up the drive beside Customs, round the spiral to the deck, along the aisle, then back into space p
+function csdUpPath() {
+  const c = csdC(), dX = csdDX(), pts = [new THREE.Vector3(LX(-76), 0, 8.75), new THREE.Vector3(dX - 2.2, 0, 8.75), new THREE.Vector3(dX - 0.3, 0, 7.6), new THREE.Vector3(dX, 0, 5.4), new THREE.Vector3(dX, 0, CSD_ZA + 1.6), new THREE.Vector3(dX + 0.9, 0, CSD_ZA + 0.2), new THREE.Vector3(c.x - 1.2, 0, CSD_ZA)];
+  for (let th = CSD_T0; th <= CSD_T0 + Math.PI * 2 + 1e-6; th += Math.PI / 8) pts.push(csdPt(th));
+  return pts;
+}
+function csdIn(car, p, onDone) {
+  const y = p.y, E = new THREE.Vector3(p.x + 2.4, y, -6.1);
+  driveAlong(car.root, [new THREE.Vector3(csdC().x + 0.8, y, CSD_ZA), new THREE.Vector3(p.x + 0.6, y, -6.5), E], { speed: 4, car, onDone: () =>
+    driveAlong(car.root, [E, new THREE.Vector3(p.x + 0.7, y, -5.1), new THREE.Vector3(p.x, y, -4.0), p.clone()], { speed: 2.6, reverse: true, car, onDone }) });
+}
+function csdOutPath(p, tail) {
+  const c = csdC(), dX = csdDX(), y = p.y, pts = [p.clone(), new THREE.Vector3(p.x, y, -4.7)];
+  if (p.x - 1.2 > c.x + 1.2) pts.push(new THREE.Vector3(p.x - 1.2, y, -6.1));
+  pts.push(new THREE.Vector3(c.x + 0.7, y, CSD_ZA));
+  for (let th = CSD_T0 + Math.PI * 2; th >= CSD_T0 - 1e-6; th -= Math.PI / 8) pts.push(csdPt(th));
+  pts.push(new THREE.Vector3(c.x - 1.2, 0, CSD_ZA), new THREE.Vector3(dX + 0.9, 0, CSD_ZA + 0.2), new THREE.Vector3(dX, 0, CSD_ZA + 1.6), new THREE.Vector3(dX, 0, 5.2), new THREE.Vector3(dX + 1.3, 0, 6.7), ...tail);
+  return pts;
+}
 // another customer pulls up while the lot is taken: up the ramp to a space on the deck
 function csdArrive() {
   const used = new Set(S.oq.map((o) => o.sp)), sp = [0, 1, 2].find((i) => !used.has(i)); if (sp === undefined) return;
@@ -9970,13 +10043,14 @@ function csdDown() {
   if (!car || CSD.moving.has(key) || orderWait || !GFX.booted) { if (car) disposeCar(car); CSD.moving.delete(key); syncOrderCar(true); return; }
   car.model = o.model; orderWait = car; syncOrderCar(false);
   const p = car.root.position.clone(), sp = ORDER_SPOT;
-  // round and down the main ramp, then along the drive lane to the Customs lot
-  deckOut(car, p, [new THREE.Vector3(25.95, 0, 4.6), new THREE.Vector3(25.0, 0, 6.2), new THREE.Vector3(22, 0, 6.7), new THREE.Vector3(sp.x + 3.2, 0, 6.7), new THREE.Vector3(sp.x + 0.5, 0, 5.4), new THREE.Vector3(sp.x, 0, 3.8), sp.clone()], () => {});
+  // out of its space, round and down the spiral, down the drive and along the drive lane to the Customs lot
+  driveAlong(car.root, csdOutPath(p, [new THREE.Vector3(sp.x - 3.2, 0, 6.7), new THREE.Vector3(sp.x - 0.5, 0, 5.4), new THREE.Vector3(sp.x, 0, 3.8), sp.clone()]), { speed: 5, car, onDone: () => {} });
 }
 async function syncCsDeck(fresh) {
   if (!CSD.g) return;
-  CSD.g.visible = false;
-  const on = S.level >= ORDER_LEVEL && !NET.visit, want = new Map((on ? S.oq : []).map((o) => [csdKey(o), o]));
+  const on = S.level >= ORDER_LEVEL && !NET.visit;
+  CSD.g.visible = S.level >= ORDER_LEVEL;
+  const want = new Map((on ? S.oq : []).map((o) => [csdKey(o), o]));
   for (const [k, car] of CSD.cars) if (!want.has(k)) { disposeCar(car); CSD.cars.delete(k); CSD.moving.delete(k); }
   for (const [k, car] of CSD.cars) { const o = want.get(k); if (o && !CSD.moving.has(k)) { const p = csdSpot(o.sp); if (car.root.position.distanceTo(p) > 0.1) { car.root.position.copy(p); car.root.rotation.y = Math.PI; } } } // the garage grew a floor
   CSD.loading ||= new Set();
@@ -9988,9 +10062,9 @@ async function syncCsDeck(fresh) {
     if (CSD.cars.has(k) || !S.oq.some((q) => csdKey(q) === k) || NET.visit) continue;
     const car = makeCar(o.model, { paint: '#9aa3ad' }); car.model = o.model; world.add(car.root); CSD.cars.set(k, car);
     const p = csdSpot(o.sp);
-    if (fresh === o && GFX.booted) { // up the main ramp to the roof, like any other customer
-      const up = rampUpPath(Math.round(p.y / WZ_H)); car.root.position.copy(up[0]); CSD.moving.add(k);
-      driveAlong(car.root, up, { speed: 7, car, face: true, onDone: () => deckIn(car, p, () => CSD.moving.delete(k)) });
+    if (fresh === o && GFX.booted) { // up the drive beside Customs and round its own ramp
+      const up = csdUpPath(); car.root.position.copy(up[0]); CSD.moving.add(k);
+      driveAlong(car.root, up, { speed: 7, car, face: true, onDone: () => csdIn(car, p, () => CSD.moving.delete(k)) });
     } else { car.root.position.copy(p); car.root.rotation.y = Math.PI; }
   }
 }
@@ -9998,16 +10072,15 @@ function csdTick() {
   if (csdClean.of !== S) csdClean();
   const sig = (S.level >= ORDER_LEVEL ? 1 : 0) + '|' + (NET.visit ? 1 : 0) + '|' + wzTier().floors + '|' + S.oq.map(csdKey).join(',');
   if (sig !== csdTick.sig) { csdTick.sig = sig; syncCsDeck(); }
-  if (WZG && GFX.booted && !!WZG.userData.csd !== (S.level >= ORDER_LEVEL)) buildWaitZone(); // Customs just opened: the roof becomes its parking
   if (!CSD.label) CSD.label = makeLabel('', () => csdInfo());
-  const n = S.oq.length; CSD.label.pos.set(20.7, wzTier().floors * WZ_H + 2.4, 0.4);
+  const n = S.oq.length; CSD.label.pos.set(LX(-47.8), WZ_H + 2.4, -2.4);
   CSD.label.show = n > 0 && S.level >= ORDER_LEVEL && !NET.visit && !RACE.active;
   if (n) CSD.label.set(`<div class="sign sm">${n} custom order${n > 1 ? 's' : ''} waiting</div>`);
 }
 function csdInfo() {
   AU.click();
   const rows = S.oq.map((o, i) => `<div class="row"><span class="ic"><b class="rank">${i + 1}</b></span><span class="mid"><b>${esc(o.who)}</b><small>${esc(ORDERS[o.k].text)}</small></span></div>`).join('');
-  modal(`<h3>Waiting on the garage roof</h3><p>These customers want custom work. The next one drives down the ramp to your Customs lot as soon as it's free.</p><div class="list">${rows}</div><div class="acts"><button class="btn" data-act="closeModal">OK</button></div>`);
+  modal(`<h3>Waiting at Customs Parking</h3><p>These customers want custom work. The next one drives down the ramp beside Customs to your Customs lot as soon as it's free.</p><div class="list">${rows}</div><div class="acts"><button class="btn" data-act="closeModal">OK</button></div>`);
 }
 function tapOrderCar() {
   if (!S.order) return; AU.click();
@@ -10115,7 +10188,7 @@ function orderBegin(design, by, auto, let_) {
     if (car) disposeCar(car);
     const secs = xbStart(xi, { k: o.k, who: o.who, model: o.model, d: design, by, h: true });
     AU.click(); toast(`${how ? how + '. ' : ''}${esc(o.who)}'s ${carNameFor(o.model)} is going into custom bay ${xi + 2}. Ready in ${fmtT(secs)}.`, 'good');
-    if (!auto) camFocus(xbIn(xi).clone().setZ(-1.5), innerWidth / innerHeight < 0.8 ? 2.2 : 1.9); return true;
+    if (!auto) camFocus(xbIn(xi).clone().setZ(-4.5), innerWidth / innerHeight < 0.8 ? 2.2 : 1.9); return true;
   }
   const secs = csStart({ k: o.k, who: o.who, model: o.model, d: design, by, h: true, car });
   AU.click(); toast(`${how ? how + '. ' : ''}${by !== 'you' ? who + ' is' : "You're"} building ${esc(o.who)}'s ${carNameFor(o.model)}. Ready in ${fmtT(secs)}.`, 'good');
@@ -10175,7 +10248,7 @@ async function syncCsCar() {
 function csDoorTick(dt) {
   const D = CS3D; if (!D.fresh.visible) return;
   let near = false; for (const k in crewChars) { const c = crewChars[k]; if (c.obj.visible && Math.abs(c.obj.position.x - CS_IN.x) < 2.6 && Math.abs(c.obj.position.z + 0.6) < 1.9) { near = true; break; } }
-  D.want = (S.cs && S.cs.job) || D.moving > 0 || near ? 1 : 0;
+  D.want = (S.cs && S.cs.job) || D.moving > 0 || near || (XB3D.moving || []).some((m) => m > 0) || PB3D.some((P) => P && P.moving > 0) ? 1 : 0; // Dec 18: every car in or out of Customs uses this one door
   if (Math.abs(D.open - D.want) > 0.001) D.open += Math.sign(D.want - D.open) * Math.min(Math.abs(D.want - D.open), dt * 0.9);
   const pnl = D.door.userData.panel, k = 1 - D.open, cut = !!D.gF && !D.gF.visible, ud = D.door.userData; pnl.scale.y = Math.max(0.03, k); pnl.visible = k > 0.03 && !cut; // a cut-away front shows no door at all: a see-through slab looked like a stray beam over the car
   if (CS_BAR) CS_BAR.visible = !cut;
@@ -10276,7 +10349,7 @@ function buildXBays() {
   // Dec 13 (Jordan: "add more bays for the custom shop so make it bigger"): one long wing built onto Lugnut Customs, same walls and trim,
   // with a door for each bay. Bays you haven't built yet stand empty with their level on the wall.
   const g = new THREE.Group(); world.add(g); g.visible = false; XB3D.g = g; XB3D.lanes = []; XB3D.empty = [];
-  const xR = LX(-24.5), xL = LX(-40.0), cx = (xR + xL) / 2, w = xR - xL, cz = -4.2, d = 8.0, H = 4.2, LOWH = 1.05, zb = cz - d / 2, zf = cz + d / 2;
+  const xR = LX(-24.5), xL = LX(-40.0), cx = (xR + xL) / 2, w = xR - xL, cz = -5.7, d = 11.0, H = 4.2, LOWH = 1.05, zb = cz - d / 2, zf = cz + d / 2;
   const wallM = mat('#f4f1e8', { roughness: 0.8 }), brandM = mat('#7c3aed', { roughness: 0.5 }), dark = mat('#2b3240', { roughness: 0.7 }), baseM = mat('#5a6170', { roughness: 0.8 }), yel = mat('#ffc533');
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.3, d - 0.3), new THREE.MeshStandardMaterial({ map: csEpoxy(), roughness: 0.28, metalness: 0.15 })); fl.rotation.x = -Math.PI / 2; fl.position.set(cx - 0.1, 0.025, cz); fl.receiveShadow = true; g.add(fl);
   const side = (n) => { const u = new THREE.Group(); g.add(u); WALLS3D.sides.push({ name: 'xbays' + n.x + n.z, normal: n, upper: u, cut: false }); return u; };
@@ -10288,18 +10361,11 @@ function buildXBays() {
   const stripe = (bw, bd, X, Z) => { box(bw, 0.45, bd, baseM, X, 0, Z, g, false); box(bw, 0.22, bd, brandM, X, 0.7, Z, g, false); };
   wall(w, 0.3, cx, zb + 0.15, gB); stripe(w + 0.06, 0.06, cx, zb - 0.02);
   wall(0.3, d, xL + 0.15, cz, gL); stripe(0.06, d + 0.06, xL - 0.02, cz);
-  // the front: a roll-up doorway for each bay, wall between them
-  const DW = 2.9, lx = []; for (let i = 0; i < XB_MAX; i++) lx.push(xbIn(i).x); lx.sort((p, q) => p - q);
-  let x0 = xL;
-  for (const x of [...lx, null]) {
-    const x1 = x === null ? xR : x - DW / 2;
-    if (x1 - x0 > 0.05) { wall(x1 - x0, 0.3, (x0 + x1) / 2, zf - 0.15, gF); stripe(x1 - x0, 0.06, (x0 + x1) / 2, zf + 0.02); }
-    if (x === null) break;
-    box(DW, H - 3.35, 0.3, wallM, x, 3.35, zf - 0.15, gF, false); box(DW + 0.1, 0.32, 0.4, brandM, x, H - 0.32, zf - 0.15, gF, false);
-    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, DW - 0.1, 12), dark); roll.rotation.z = Math.PI / 2; roll.position.set(x, 3.2, zf - 0.42); gF.add(roll);
-    box(0.12, 0.08, 0.5, yel, x - DW / 2 + 0.3, 0, zf - 0.15, g, false); box(0.12, 0.08, 0.5, yel, x + DW / 2 - 0.3, 0, zf - 0.15, g, false);
-    x0 = x + DW / 2;
-  }
+  // Dec 18 (Jordan: "the bays overlap the design of the shop. It should really be all uniform, just like the main car repair shop" and one garage
+  // door per shop): the front is one plain wall like the main shop's; cars come in through Customs' own door and along the aisle inside
+  const DW = 2.9;
+  wall(w, 0.3, cx, zf - 0.15, gF); stripe(w + 0.06, 0.06, cx, zf + 0.02);
+  { const aM = mat('#ffc533'); box(w - 0.6, 0.02, 0.1, aM, cx, 0.035, -3.05, g, false); } // the aisle's edge line, in front of the bays
   [[xL, zb, gB], [xL, zf, gF]].forEach(([px, pz, u]) => { box(0.45, LOWH + 0.2, 0.45, dark, px, 0, pz, g, false); box(0.45, H - LOWH, 0.45, dark, px, LOWH, pz, u, false); });
   // the name up on the back wall, so it shows over the cut-away front
   const sg = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 0.9), new THREE.MeshStandardMaterial({ map: signTex('LUGNUT CUSTOMS BAYS', '#7c3aed', '#ffffff', 1024, 144), roughness: 0.6, emissive: '#fff', emissiveIntensity: 0 }));
@@ -10307,29 +10373,27 @@ function buildXBays() {
   // the lot out front: the same concrete as Customs' own lot, with a lane painted out of every door to the street
   const lotX0 = xL - 1.2, lotX1 = LX(-25.7), lotZ1 = 5.45, lotM = mat('#c9c3b6', { roughness: 1 }), lineM = new THREE.MeshBasicMaterial({ color: '#ffd21a' });
   const lot = new THREE.Mesh(new THREE.PlaneGeometry(lotX1 - lotX0, lotZ1 - zf + 0.6), lotM); lot.rotation.x = -Math.PI / 2; lot.position.set((lotX0 + lotX1) / 2, 0.012, (zf - 0.6 + lotZ1) / 2); lot.receiveShadow = true; g.add(lot);
-  for (let i = 0; i <= XB_MAX; i++) { const ex = i < XB_MAX ? xbIn(i).x - 1.7 : xbIn(0).x + 1.7, ln = parkLine(0.22, 4.4, lineM, ex, 0.03, zf + 2.4, g); }
-  const stop = parkLine(xbIn(0).x - xbIn(XB_MAX - 1).x + 3.5, 0.22, lineM, (xbIn(0).x + xbIn(XB_MAX - 1).x) / 2, 0.03, zf + 4.6, g); stop.position.set((xbIn(0).x + xbIn(XB_MAX - 1).x) / 2, 0.03, zf + 4.6); g.add(stop);
   const lampM = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#f1e6ff', emissiveIntensity: 1.2 });
   const padOff = mat('#4c4463', { roughness: 0.8 });
   for (let i = 0; i < XB_MAX; i++) {
     const lg = new THREE.Group(); g.add(lg); lg.visible = false; XB3D.lanes.push(lg);
     const x = xbIn(i).x;
-    const pad = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 5.6), new THREE.MeshStandardMaterial({ color: '#d9ccf7', roughness: 0.7 })); pad.rotation.x = -Math.PI / 2; pad.position.set(x, 0.03, -2.9); pad.receiveShadow = true; lg.add(pad);
-    for (const ex of [-1.35, 1.35]) box(0.08, 0.02, 5.6, brandM, x + ex, 0.03, -2.9, lg, false);
-    for (const ex of [-1.3, 1.3]) { box(0.22, 1.6, 0.22, dark, x + ex, 0, -2.9, lg); box(0.5, 0.08, 0.16, yel, x + ex * 0.8, 0.12, -2.9, lg, false); }
-    box(0.12, 0.08, 3.6, lampM, x, 3.6, -3.0, lg, false); for (const hz of [-4.6, -1.4]) box(0.03, 0.45, 0.03, dark, x, 3.65, hz, lg, false);
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 5.6), new THREE.MeshStandardMaterial({ color: '#d9ccf7', roughness: 0.7 })); pad.rotation.x = -Math.PI / 2; pad.position.set(x, 0.03, -5.9); pad.receiveShadow = true; lg.add(pad);
+    for (const ex of [-1.35, 1.35]) box(0.08, 0.02, 5.6, brandM, x + ex, 0.03, -5.9, lg, false);
+    for (const ex of [-1.3, 1.3]) { box(0.22, 1.6, 0.22, dark, x + ex, 0, -5.9, lg); box(0.5, 0.08, 0.16, yel, x + ex * 0.8, 0.12, -5.9, lg, false); }
+    box(0.12, 0.08, 3.6, lampM, x, 3.6, -6.0, lg, false); for (const hz of [-7.6, -4.4]) box(0.03, 0.45, 0.03, dark, x, 3.65, hz, lg, false);
     const nm = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.48), new THREE.MeshStandardMaterial({ map: signTex(`BAY ${i + 2}`, '#1f2633', '#ffc533', 512, 160), roughness: 0.6 })); nm.position.set(x, 2.3, zb + 0.31); lg.add(nm);
     box(0.9, 0.85, 0.45, mat('#d8312a', { roughness: 0.4, metalness: 0.2 }), x + 0.95, 0, zb + 0.55, lg); // a tool chest for each bay
     cyl(0.18, 0.18, 0.7, mat('#9aa3ad', { metalness: 0.5, roughness: 0.4 }), x - 1.0, 0, zb + 0.6, 12, lg);
     // not built yet: a bare floor, two cones and the level it opens at
     const eg = new THREE.Group(); g.add(eg); eg.visible = false; XB3D.empty.push(eg);
-    const ep = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 5.6), padOff); ep.rotation.x = -Math.PI / 2; ep.position.set(x, 0.03, -2.9); eg.add(ep);
+    const ep = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 5.6), padOff); ep.rotation.x = -Math.PI / 2; ep.position.set(x, 0.03, -5.9); eg.add(ep);
     const p = XB_PRICES[i], es = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.6), new THREE.MeshStandardMaterial({ map: signTex(`BAY ${i + 2} · LV ${p ? p.l : '?'}`, '#7c3aed', '#ffffff', 640, 200), roughness: 0.6 })); es.position.set(x, 2.3, zb + 0.31); eg.add(es);
     // shut: the roll-up door is down, with a plate saying when it opens
-    const dr = makeDoor(); dr.scale.x = (DW - 0.1) / 2.8; dr.position.set(x, 0, zf - 0.12); eg.add(dr);
+    { const bm = mat('#ffc533'), bk = mat('#1f2633'); for (const ex of [-1.2, 1.2]) box(0.12, 0.9, 0.12, bk, x + ex, 0, -3.25, eg); for (let k = 0; k < 4; k++) box(0.6, 0.16, 0.08, k % 2 ? bk : bm, x - 0.9 + k * 0.6, 0.72, -3.25, eg, false); } // shut: a barrier across it
     const dpl = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.62), new THREE.MeshStandardMaterial({ map: signTex(`OPENS LV ${p ? p.l : '?'}`, '#1f2633', '#ffc533', 640, 230), roughness: 0.6 }));
-    dpl.position.set(x, 1.55, zf - 0.04); eg.add(dpl);
-    const L = makeLabel('cashtag', () => xbTap(i)); L.pos.set(x, 3.3, -0.3); L.show = false; XB3D.L.push(L);
+    dpl.position.set(x, 1.25, -3.2); eg.add(dpl);
+    const L = makeLabel('cashtag', () => xbTap(i)); L.pos.set(x, 3.3, -3.3); L.show = false; XB3D.L.push(L);
   }
   XB3D.hb = hitbox(w, H, d, new THREE.Vector3(cx, 0, cz), { type: 'xbays' }); XB3D.hb.userData.off = true;
 }
@@ -10356,7 +10420,8 @@ async function xbSyncCar(i) {
   const at = xbIn(i);
   if (jj.fresh && GFX.booted) { // drives in off the street
     delete jj.fresh; const from = new THREE.Vector3(-50, 0, 8.75); car.root.position.copy(from); XB3D.moving[i]++;
-    driveAlong(car.root, [from, new THREE.Vector3(at.x - 4.0, 0, 8.75), new THREE.Vector3(at.x - 0.7, 0, 7.4), new THREE.Vector3(at.x, 0, 5.6), new THREE.Vector3(at.x, 0, 1.0), at.clone()], { speed: 9, car, face: true, onDone: () => { XB3D.moving[i] = Math.max(0, XB3D.moving[i] - 1); car.root.rotation.y = Math.PI; } });
+    const dx = CS_IN.x; // in through Customs' one door, left along the aisle, then into the bay
+    driveAlong(car.root, [from, new THREE.Vector3(dx - 3.6, 0, 8.75), new THREE.Vector3(dx - 0.8, 0, 7.4), new THREE.Vector3(dx, 0, 5.4), new THREE.Vector3(dx, 0, 0.6), new THREE.Vector3(dx - 0.5, 0, -1.1), new THREE.Vector3(dx - 1.8, 0, -1.65), new THREE.Vector3(at.x + 2.0, 0, -1.7), new THREE.Vector3(at.x + 0.6, 0, -2.4), new THREE.Vector3(at.x, 0, -3.6), at.clone()], { speed: 7, car, face: true, onDone: () => { XB3D.moving[i] = Math.max(0, XB3D.moving[i] - 1); car.root.rotation.y = Math.PI; } });
   } else { delete jj.fresh; car.root.position.copy(at); car.root.rotation.y = Math.PI; }
 }
 const XB_HAND = [['character-female-b', 'cap'], ['character-male-c', 'beanie'], ['character-male-e', 'cap'], ['character-female-c', 'band']];
@@ -10417,7 +10482,7 @@ ACTS.xbBuy = () => {
   if (!spend(p.c)) return;
   S.cs.xb.push({ job: null }); xbTick(); AU.levelUp(); confetti(30); closeModal();
   if (!S.order && (S.orderNext || 0) > now() + 45000) S.orderNext = now() + 45000;
-  camFocus(xbIn(n).clone().setZ(-1.5), innerWidth / innerHeight < 0.8 ? 2.2 : 1.9);
+  camFocus(xbIn(n).clone().setZ(-4.5), innerWidth / innerHeight < 0.8 ? 2.2 : 1.9);
   toast(`Custom bay ${n + 2} is built! Now ${n + 2} custom orders can build at the same time.`, 'good'); saveSoon();
 };
 function xbSection() {
@@ -10460,13 +10525,13 @@ async function pbSyncCar(i) {
   const at = pbIn(i);
   if (j.fresh && GFX.booted) { // a new customer drives in through the big door
     delete j.fresh; const from = new THREE.Vector3(CS_IN.x + 7, 0, 6.6); car.root.position.copy(from); P.moving++;
-    driveAlong(car.root, [from, new THREE.Vector3(CS_IN.x + 1.5, 0, 3.2), new THREE.Vector3(CS_IN.x, 0, 1.2), new THREE.Vector3(CS_IN.x + (i ? 1.6 : -1.6), 0, -0.4), new THREE.Vector3(at.x, 0, -1.2), at.clone()], { speed: 5.5, car, face: true, onDone: () => { P.moving = Math.max(0, P.moving - 1); car.root.rotation.y = Math.PI; } });
+    driveAlong(car.root, [from, new THREE.Vector3(CS_IN.x + 1.5, 0, 3.2), new THREE.Vector3(CS_IN.x, 0, 1.2), new THREE.Vector3(CS_IN.x + (i ? 1.6 : -1.6), 0, -1.2), new THREE.Vector3(at.x, 0, -2.6), at.clone()], { speed: 5.5, car, face: true, onDone: () => { P.moving = Math.max(0, P.moving - 1); car.root.rotation.y = Math.PI; } });
   } else { delete j.fresh; car.root.position.copy(at); car.root.rotation.y = Math.PI; }
 }
 function pbLeave(i, car) {
   const P = PB3D[i]; if (P) P.moving++;
   const p = car.root.position.clone();
-  driveAlong(car.root, [p, new THREE.Vector3(p.x, 0, -1.2), new THREE.Vector3(CS_IN.x + (i ? 1.4 : -1.4), 0, -0.2), new THREE.Vector3(CS_IN.x, 0, 1.0)], { speed: 4, reverse: true, car, onDone: () => { if (P) P.moving = Math.max(0, P.moving - 1); car.root.rotation.y = 0; leaveCustoms(car); } });
+  driveAlong(car.root, [p, new THREE.Vector3(p.x, 0, -2.6), new THREE.Vector3(CS_IN.x + (i ? 1.4 : -1.4), 0, -1.0), new THREE.Vector3(CS_IN.x, 0, 1.0)], { speed: 4, reverse: true, car, onDone: () => { if (P) P.moving = Math.max(0, P.moving - 1); car.root.rotation.y = 0; leaveCustoms(car); } });
 }
 function pbTick() {
   if (!S.cs || !Array.isArray(S.cs.pb)) return;
@@ -11433,7 +11498,7 @@ ACTS.claimGoal = (id) => {
 $('#friendsBtn').onclick = () => { AU.init(); AU.click(); openFriends(); };
 $('#revBtn').onclick = () => { AU.init(); AU.click(); openReviews('rev'); };
 bindActions($('#visitBar'));
-$('#goalBtn').onclick = () => { AU.init(); AU.click(); openGoals(); };
+$('#goalBtn').onclick = () => { AU.init(); AU.click(); openGoals(); navJump('#sheet [data-act="claimDq"], #sheet [data-act="claimGoal"], #sheet [data-act="claimDqAll"]'); };
 
 /* ------------------------------------------------------------------ menu / modals */
 /* the Menu (Dec 13, Jordan: "The main menu is cluttered again clean it up"): music, then four big buttons.
@@ -11738,6 +11803,8 @@ function tapAt(x, y) {
   else if (d.type === 'curb') { const c = S.curb.find((k) => k.spot === d.i); if (c) tapCurb(c.key); }
   else if (d.type === 'future') tapFuture(d.kind);
   else if (d.type === 'order') tapOrderCar();
+  else if (d.type === 'tuneup') { AU.click(); openCars(null, 'shop', 'parts'); }
+  else if (d.type === 'dealer') { AU.click(); openCars(null, 'garage', 'dealer'); }
   else if (d.type === 'casino') { if (CASINO_POS) camFocus(CASINO_POS.clone().add(new THREE.Vector3(0, 0, -2)), 1.5); CAS_FLASH = performance.now() + 900; AU.click(); setTimeout(casinoMenu, 380); }
   else if (d.type === 'prank') cleanPranks();
   else if (d.type === 'mini') collectMini();
@@ -14016,8 +14083,8 @@ var inboxBtn = null; // var: toast() can run before this line
 const inboxUnread = () => (S && Array.isArray(S.inbox) ? S.inbox.filter((x) => x.t > (S.inboxSeen || 0)).length : 0) + (S && S.cv ? cvReady() : 0);
 function inboxSync() {
   if (!S || !$('#app')) return;
-  if (!inboxBtn) { inboxBtn = document.createElement('button'); inboxBtn.id = 'inboxBtn'; inboxBtn.className = 'btn sm'; inboxBtn.title = 'Inbox'; inboxBtn.onclick = (e) => { e.stopPropagation(); AU.click(); inboxOpen(); }; $('#app').appendChild(inboxBtn); }
-  const n = inboxUnread(), html = `<svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" fill="#ffc533" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2"/></svg>${n ? `<i class="ibDot">${n > 9 ? '9+' : n}</i>` : ''}`;
+  if (!inboxBtn) { inboxBtn = document.createElement('button'); inboxBtn.id = 'inboxBtn'; inboxBtn.className = 'btn sm'; inboxBtn.title = 'Inbox'; inboxBtn.onclick = (e) => { e.stopPropagation(); AU.click(); inboxGo(); }; $('#app').appendChild(inboxBtn); }
+  const n = inboxUnread(), html = `<svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" fill="#ffc533" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2"/></svg>${n ? '<i class="ibDot">!</i>' : ''}`;
   if (inboxBtn.dataset.h !== html) { inboxBtn.innerHTML = html; inboxBtn.dataset.h = html; }
   inboxBtn.hidden = !!UI.view || RACE.active;
   let rot = false; try { rot = !!(rotBtn && !rotBtn.hidden); } catch (e) { /* not made yet */ }
@@ -14031,6 +14098,11 @@ function inboxView() {
   const seen = S.inboxSeen || 0, list = Array.isArray(S.inbox) ? S.inbox : [];
   const msgs = list.length ? `<div class="list">${list.map((x) => `<div class="row ${x.t > seen ? 'ibNew' : ''}"><span class="mid"><b class="ibMsg">${esc(x.m)}</b><small>${agoTxt(x.t)}</small></span></div>`).join('')}</div>` : `<p class="note">Nothing yet. Good news from your shop shows up here, like unlocks, finished builds and convoys that fill up.</p>`;
   return `${cvHtml}<div class="sec">Recent</div>${msgs}`;
+}
+function inboxGo() { // Dec 18 (Jordan: "when you tap on it, it just automatically goes to the exclamation mark"): a convoy to collect opens there; otherwise the new messages, which then count as read
+  const msgs = Array.isArray(S.inbox) ? S.inbox.filter((x) => x.t > (S.inboxSeen || 0)).length : 0;
+  if (!msgs && S.cv && cvReady()) { S.inboxSeen = now(); ACTS.inboxConvoys(); inboxSync(); return; }
+  inboxOpen();
 }
 function inboxOpen() {
   modal(`<h3>Inbox</h3><div class="ibScroll">${inboxView()}</div><div class="acts"><button class="btn" data-act="closeModal">Done</button></div>`);
@@ -14115,7 +14187,7 @@ function frame() {
 /* ------------------------------------------------------------------ boot */
 async function boot() {
   load();
-  BAY_SLOTS = shopBays(S.shop); XOFF = (BAY_SLOTS - 6) * 3.05; CS_IN.x = -20 - XOFF; CS_DOOR.x = -19.1 - XOFF; ORDER_SPOT.x = -16.8 - XOFF; // a bigger shop for each prestige: set before the world is built
+  BAY_SLOTS = shopBays(S.shop); XOFF = (BAY_SLOTS - 6) * 3.05; // Dec 18: the Customs spots used to move left twice here, which sent custom orders out past the bays wing; a bigger shop for each prestige: set before the world is built
   if (XOFF) { SHOP_X0 -= XOFF; for (const v of [CS_IN, CS_DOOR, ORDER_SPOT, LOAF_SPOT]) v.x -= XOFF; SCENES.shop.x0 -= XOFF; }
   // offline catch-up: drop curbs that expired, bays/decor/trips are timestamp based
   const away = now() - (S.lastSeen || now());
@@ -14351,6 +14423,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261219y', name: 'One Door', d: 'Dec 18', items: ['Your shop has one big garage door on its side. Cars drive up to it, roll through and turn into their bay, and leave the same way. The shop is a bit longer to fit the aisle', 'Lugnut Customs is cleaned up: one garage door, every bay inside the building, a plain front wall, and no more cars or booths sitting on top of each other', 'Customs Parking: a parking ramp right next to Customs, like the one by your main shop. Custom orders wait there now instead of on the garage roof', 'The pale buildings that showed up in the middle of Customs are gone', 'Red dots show ! and tapping one takes you straight to the thing, with a quick flash on it', 'New across the street: the Tune-Up Shop, with a Parts Shop counter inside. Tap it to work on your own cars. Next door, Lugnut Motors opens the Dealer'] },
   { v: '20261219x', name: 'Main Street', d: 'Dec 18', items: ['A drive lane now runs in front of every shop, with the sidewalk kept between it and the doors. Cars no longer drive on the sidewalk or the grass, and the road into the garage matches the street with no line across it', 'Cars waiting on the upper floors drive down the ramp to their bay', 'Custom orders now wait on the roof of your parking garage, up and down the same ramp. The deck behind Customs is gone', 'Customs and its bays wing share one floor and look like one building', 'Your security guards now stand inside the shop. In a robbery the cops come in through the door and the shootout happens inside', 'Staff page: crew grouped by where they work, with the manager on top of each group. Tap Select to let go of several at once, and you stay on the page', 'Picking a worker for a bay: the best free one is marked Suggested, or tap Choose someone else to see everyone', 'Red dots now show ! instead of a number. New hires only light up for a legendary worker, and only until you look', 'New Mods tab for tuning, paint and parts on your own cars', 'Dealer: no legendaries for sale, cars sorted into sections, and cars your convoys need are starred at the top', 'Card packs in the Store: Bronze, Silver, Gold and Diamond. Packs can hold a casino redo token, about 1 in 100', 'Casino: a Use token button on the play again screen lets you redo a lost hand', 'Store upgrades and decor stay on the list after you buy, and the item blinks', 'The Santa event, the snow and the snowmen are gone'] },
   { v: '20261219w', name: 'Endgame', d: 'Dec 14', items: ['Robbers can get shot down by the cops or your guards now. The rest put their hands up and get cuffed. Tap the ones on the floor to grab back the cash they had on them', 'A worker who takes a hit in a robbery can die', 'Every prestige raises the ceiling: each car gets 8% more power, the engine gets 2 more upgrade stages, and tires, gearbox and nitrous get 1 more each. Redline racers you have not beaten yet get tougher too', 'A fully maxed car gets a gold MAXED tag, and its Upgrades tab tells you how many stages are left or what the next prestige opens up', 'Nitrous shoots flames out the back of the car', 'Lugnut Customs: the inside view backs up so you see the whole car and the worker, and snow no longer falls indoors'] },
   { v: '20261219v', name: 'List Check', d: 'Dec 14', items: ['Rented staffing and hiring managers are gone for good. Any time you had left on one was paid back in cash', 'Every shop sheet now says what its manager does and how much it boosts that shop', 'Spare crew run and help in Lugnut Customs on their own, so you see more than one person there', 'Bay workers stay at their own bay and wait for the next car instead of walking across the floor to help and back', 'Collect all now picks up the paint booths too', 'The Move up screen says your other cars go to auction'] },
