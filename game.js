@@ -12,9 +12,9 @@ import {
   JOBS, CARS, CUSTOMER_MODELS, PAINTS, GLOWS, RIDES, RIMS, COSMETIC_COST, UPGRADES, DECOR, BAY_PRICES, DECOR_SLOTS,
   STICKERS, STK_SLOTS, SPJOBS, PERSONAS, CREW, PERK_TXT, TRIPS, TTYPES, WSZ_FX, TINTS, TRIMS, HEADLIGHTS, TAILS, CAMBERS, RIM_STYLES, ROOF_TONES, SHOP_TREE, RARITY, FINISHES, BARN, PARTS, PART_COLORS, SMOKES, RACE_TIERS, RIVALS, MAX_LEVEL, xpNeed, VET_FROM, isMilestone, CLASSES, RACE_TYPES, FIT, fitFor, CONVOYS, STAFF_TYPES, STAT_NAMES, GRADES, JOB_SKILL, FIRST_NAMES, LAST_NAMES, NICKS, FACTS, LEGEND_FACTS,
   BL_NAME, BL_TALK, RL_GLOWS, PAINT_NAMES, BL_TIER1, BL_TIER2, BL_TIER3, BL_TIER4, BL_TIER5, BL_TIER6, BL_TIER7, BL_TIER8, BL_TIER9, BL_TIER10, BL_UNLOCK, BL_UNLOCK2, BL_UNLOCK3, BL_UNLOCK4, BL_UNLOCK5, BL_UNLOCK6, BL_UNLOCK7, BL_UNLOCK8, BL_UNLOCK9, BL_UNLOCK10, BLACK_MARKET, CARD_RULES, TIERS, SHOPS, PERKS, ORDERS, OLD_DECOR_PRICE, WHEEL_SIZES, BUILD, WRARITY, STAT_HELP, CAR_CAT, BINDER_CATS, BINDER_PAY, BINDER_SECTION,
-} from './data.js?v=20261219y';
-import * as RP from './race.js?v=20261219y';
-import { US_STATES } from './usmap.js?v=20261219y';
+} from './data.js?v=20261219z';
+import * as RP from './race.js?v=20261219z';
+import { US_STATES } from './usmap.js?v=20261219z';
 
 /* ------------------------------------------------------------------ utils */
 const $ = (s) => document.querySelector(s);
@@ -7853,31 +7853,52 @@ function freeSlot() { return S.decor.length < DECOR.length ? S.decor.length : -1
    best prizes are just very rare. Cards hold cash, gems, cars, worker upgrades, black market parts, free shop upgrades, free
    tune-up tokens, get-done tokens and legendary workers. A casino redo token is about 1 in 100 packs even at the top tier.
    Everything in a pack is given the moment you pay, so closing the game halfway through the flips loses nothing. */
-const PACKS = [
-  { id: 'bronze', name: 'Bronze Pack', col: '#c9813f', l: 1, cost: 5000, n: 3, odds: [84, 13.5, 2.35, 0.15], redo: 0.001 },
-  { id: 'silver', name: 'Silver Pack', col: '#a9b8c8', l: 4, cost: 25000, n: 4, odds: [64, 28, 7, 1], redo: 0.0025 },
-  { id: 'gold', name: 'Gold Pack', col: '#ffc21a', l: 10, cost: 90000, n: 5, odds: [42, 37, 17, 4], redo: 0.005 },
-  { id: 'diamond', name: 'Diamond Pack', col: '#5fe1ff', l: 18, cost: 300000, n: 5, odds: [22, 40, 28, 10], redo: 0.01 },
+const PACKS = [ // Dec 18 (Jordan): packs lose money on average. You get back about half the price, and about 1 in 4 packs pays more than it cost
+  { id: 'bronze', name: 'Bronze Pack', col: '#c9813f', l: 1, cost: 5000, n: 3, odds: [79.07, 12, 8.04, 0.89], redo: 0.001, best: 1 / 2000 },
+  { id: 'silver', name: 'Silver Pack', col: '#a9b8c8', l: 4, cost: 25000, n: 4, odds: [77.33, 16, 6.03, 0.64], redo: 0.0025, best: 1 / 1000 },
+  { id: 'gold', name: 'Gold Pack', col: '#ffc21a', l: 10, cost: 90000, n: 5, odds: [74.68, 20, 4.8, 0.52], redo: 0.005, best: 1 / 500 },
+  { id: 'diamond', name: 'Diamond Pack', col: '#5fe1ff', l: 18, cost: 300000, n: 5, odds: [74.24, 20, 5.18, 0.58], redo: 0.01, best: 1 / 200 },
 ];
 const PK_R = ['common', 'rare', 'epic', 'legendary'];
 let PK = null;
 function packRoll(p) { let r = Math.random() * 100; for (let i = 0; i < 4; i++) { r -= p.odds[i]; if (r <= 0) return PK_R[i]; } return 'common'; }
+/* Each card first gets a value as a share of the pack's price (the bands below), then a prize worth about that much:
+   cash, gems at the game's own gem swap rate, a car at what it sells for, a shop upgrade at its price, tokens and so on.
+   Commons and rares are small change, an epic card is about the price of the pack, and a legendary card is two to three times it. */
+const PK_BAND = { common: [0.35, 0.75], rare: [1.4, 2.6], epic: [0.9, 1.35], legendary: [1.8, 3.2] };
+const PK_TOK = { done: 8, wup: 15, part: 40, recruit: 25 }; // what a token or perk counts as, in gems
+const carSell = (d) => Math.round(d.price * 0.5); // the same as selling it from My Cars
+function pkValue(c) { // what a card is worth in cash
+  const g = gemCoinRate();
+  if (!c) return 0;
+  if (c.k === 'cash') return c.v; if (c.k === 'gems') return c.v * g;
+  if (c.k === 'car') return carSell(carDef(c.id));
+  if (c.k === 'fup' || c.k === 'cup') return c.val || 0;
+  if (c.k === 'done') return c.v * PK_TOK.done * g;
+  if (c.k === 'wup') return PK_TOK.wup * g; if (c.k === 'part') return PK_TOK.part * g; if (c.k === 'recruit') return PK_TOK.recruit * g;
+  return 0;
+}
 function packCard(p, r) {
-  const k = PACKS.indexOf(p), base = p.cost, cash = (m) => ({ k: 'cash', v: Math.max(500, Math.round(base * m / 50) * 50) });
-  const car = () => { const l = CARS.filter((d) => d.rarity === r && (r === 'legendary' ? d.special !== 'redline' : !d.special)); if (!l.length) return null; const d = pick(l); return { k: 'car', id: d.id, t: d.name, sub: `${RARITY[d.rarity].name} car` }; };
-  const bm = Object.keys(BLACK_MARKET).filter((id) => !S.bm.owned.includes(id));
-  const fup = SHOP_TREE.map((x) => [x, upgNext(x)]).filter(([, t]) => t && t.l <= S.level);
-  const pool = {
-    common: [[5, () => ({ ...cash(rand(0.25, 0.55)), t: 'Cash' })], [3, () => ({ k: 'gems', v: 2 + k * 2, t: 'Gems' })], [3, car]],
-    rare: [[3.5, () => ({ ...cash(rand(0.9, 1.5)), t: 'Cash' })], [2.5, () => ({ k: 'gems', v: 6 + k * 5, t: 'Gems' })], [3, car], [2, () => ({ k: 'wup', t: 'Worker upgrade', sub: 'Raise one stat a full grade' })], [2, () => ({ k: 'done', v: 1, t: 'Get-done token', sub: 'Finish a job or trip right now' })], [2, () => ({ k: 'cup', v: 1, t: 'Free tune-up', sub: 'One car upgrade level, free' })]],
-    epic: [[3, car], [2, () => ({ ...cash(3), t: 'Jackpot' })], [1.5, () => (bm.length ? (() => { const id = pick(bm); return { k: 'part', id, t: BLACK_MARKET[id].name, sub: 'Black market part' }; })() : null)], [2, () => (fup.length ? (() => { const [x, t] = pick(fup); return { k: 'fup', id: x.id, t: 'Free shop upgrade', sub: t.name }; })() : null)], [1.5, () => ({ k: 'done', v: 3, t: '3 get-done tokens', sub: 'Finish jobs or trips right now' })], [1.5, () => ({ k: 'cup', v: 3, t: '3 free tune-ups', sub: 'Three car upgrade levels, free' })], [1.5, () => ({ k: 'gems', v: 20 + k * 12, t: 'Gem stash' })]],
-    legendary: [[4, car], [2.5, () => ({ k: 'recruit', t: 'Legendary worker', sub: 'Waiting at Staff › Hire' })], [1.5, () => ({ k: 'gems', v: 120 + k * 60, t: 'Gem vault' })], [1, () => ({ ...cash(10), t: 'Mega jackpot' })]],
-  };
-  const L = pool[r]; let c = null;
-  for (let tries = 0; !c && tries < 8; tries++) { let roll = Math.random() * L.reduce((a, x) => a + x[0], 0), i = 0; for (; i < L.length - 1; i++) { roll -= L[i][0]; if (roll <= 0) break; } c = L[i][1](); }
-  c = c || { ...cash(1), t: 'Cash' };
+  const base = p.cost, small = r === 'common' || r === 'rare', [a, b] = PK_BAND[r], g = gemCoinRate();
+  const v = Math.max(200, Math.round(base * rand(a, b) * (small ? 0.2 / p.n : 1)));
+  const near = (x, lo = 0.6, hi = 1.4) => x >= v * lo && x <= v * hi;
+  const opts = [[5, () => ({ k: 'cash', v: Math.max(200, Math.round(v / 50) * 50), t: r === 'legendary' ? 'Mega jackpot' : r === 'epic' ? 'Jackpot' : 'Cash' })]];
+  { const n = Math.round(v / g); if (n >= 2 && n <= 500) opts.push([2.5, () => ({ k: 'gems', v: n, t: n >= 100 ? 'Gem vault' : 'Gems' })]); }
+  { const l = CARS.filter((d) => !d.special && d.price > 0 && near(carSell(d), 0.7, 1.3)); if (l.length) opts.push([3, () => { const d = pick(l); return { k: 'car', id: d.id, t: d.name, sub: `${RARITY[d.rarity].name} car` }; }]); }
+  { const f = SHOP_TREE.map((x) => [x, upgNext(x)]).filter(([, t]) => t && t.l <= S.level && near(t.c)); if (f.length) opts.push([2, () => { const [x, t] = pick(f); return { k: 'fup', id: x.id, t: 'Free shop upgrade', sub: t.name, val: t.c }; }]); }
+  { const c = S.cars.find((x) => x.uid === S.activeCar) || S.cars[0], u = UPGRADES.find((x) => x.id === 'eng'); const cc = c && u ? upgradeCost(c, u) : 0; if (cc && near(cc)) opts.push([2, () => ({ k: 'cup', v: 1, t: 'Free tune-up', sub: 'One car upgrade level, free', val: cc })]); }
+  { const n = Math.round(v / (PK_TOK.done * g)); if (n >= 1 && n <= 5 && near(n * PK_TOK.done * g, 0.75, 1.3)) opts.push([2, () => ({ k: 'done', v: n, t: n > 1 ? `${n} get-done tokens` : 'Get-done token', sub: 'Finish a job or trip right now' })]); }
+  if (near(PK_TOK.wup * g)) opts.push([2, () => ({ k: 'wup', t: 'Worker upgrade', sub: 'Raise one stat a full grade' })]);
+  { const bm = Object.keys(BLACK_MARKET).filter((id) => !S.bm.owned.includes(id)); if (bm.length && !small && near(PK_TOK.part * g)) opts.push([1.5, () => { const id = pick(bm); return { k: 'part', id, t: BLACK_MARKET[id].name, sub: 'Black market part' }; }]); }
+  if (r === 'legendary' && near(PK_TOK.recruit * g, 0.4, 2)) opts.push([2, () => ({ k: 'recruit', t: 'Legendary worker', sub: 'Waiting at Staff › Hire' })]);
+  let roll = Math.random() * opts.reduce((x, o) => x + o[0], 0), i = 0; for (; i < opts.length - 1; i++) { roll -= opts[i][0]; if (roll <= 0) break; }
+  const c = opts[i][1]();
   if (c.k === 'cash') c.sub = '$' + fmt(c.v); if (c.k === 'gems') c.sub = `${c.v} gems`;
   c.r = r; return c;
+}
+function packBest() { // the tiny chance at one of the best cars in the game, apart from the Redline prize
+  const l = CARS.filter((d) => d.rarity === 'legendary' && d.special !== 'redline').sort((x, y) => y.price - x.price).slice(0, 3), d = pick(l);
+  return { k: 'car', id: d.id, t: d.name, sub: 'Legendary car', r: 'legendary' };
 }
 function packClaim(c) { // gives the card's prize now and says what you got
   const at = { x: innerWidth / 2, y: innerHeight / 2 };
@@ -7895,7 +7916,7 @@ function packClaim(c) { // gives the card's prize now and says what you got
   }
   if (c.k === 'car') {
     const d = carDef(c.id);
-    if (S.cars.length >= maxCars()) { const v = Math.round(d.price * 0.8); addCoins(v, at); return `Your lot is full, so the ${d.name} sold for $${fmt(v)}`; }
+    if (S.cars.length >= maxCars()) { const v = carSell(d); addCoins(v, at); return `Your lot is full, so the ${d.name} sold for $${fmt(v)}`; }
     S.cars.push({ uid: S.nextUid++, id: d.id, paint: d.paint, finish: d.finish || 'gloss', glow: null, ride: 'stock', rims: 'stock', eng: 0, tires: 0, gear: 0, nitro: 0, ...stockLook(d) });
     need(['car:' + d.model]).then(() => syncLot());
     return `The ${d.name} is in your lot!`;
@@ -7904,7 +7925,7 @@ function packClaim(c) { // gives the card's prize now and says what you got
 }
 const pkPct = (x) => (x >= 1 ? Math.round(x * 10) / 10 : Math.round(x * 100) / 100) + '%';
 function packsView() {
-  return `<p class="note">Open a pack and flip the cards. Any card can be anything, even in a Bronze pack. The best prizes are just very rare.</p>
+  return `<p class="note">Open a pack and flip the cards. Most packs give back less than they cost, about half on average. About 1 in 4 packs pays back more than its price, and the best prizes are very rare.</p>
     <div class="pkTok"><span><b>${tokN('done')}</b>Get-done</span><span><b>${tokN('carUp')}</b>Free tune-up</span><span><b>${tokN('redo')}</b>Casino redo</span></div>
     <div class="list">${PACKS.map((p) => { const lock = p.l > S.level; return `<div class="row pkRow ${lock ? 'lock' : ''}" style="--pc:${p.col}"><span class="ic"><span class="pkMini"></span></span><span class="mid"><b>${p.name}</b><small>${p.n} cards · each card: Epic ${pkPct(p.odds[2])}, Legendary ${pkPct(p.odds[3])}</small><small>Casino redo token: about 1 in ${fmt(Math.round(1 / p.redo))} packs</small></span><span class="end">${lock ? `<span class="tag t">Lv ${p.l}</span>` : `<button class="btn sm gold" data-act="packAsk" data-a="${p.id}"><span class="tag c">${fmt(p.cost)}</span></button>`}</span></div>`; }).join('')}</div>
     <p class="note">Cards can hold cash, gems, cars of every rarity (legendary cars too), worker upgrades, black market parts, free shop upgrades, free tune-ups, get-done tokens, legendary workers and casino redo tokens.</p>`;
@@ -7918,6 +7939,7 @@ ACTS.packOpen = (id) => {
   if (!spend(p.cost)) { closeModal(); return; }
   S.packs = (S.packs || 0) + 1;
   const cards = []; for (let i = 0; i < p.n; i++) cards.push(packCard(p, packRoll(p)));
+  if (Math.random() < p.best) cards[Math.floor(Math.random() * cards.length)] = packBest();
   if (Math.random() < p.redo) cards[Math.floor(Math.random() * cards.length)] = { k: 'redo', t: 'Casino redo', sub: 'Get one casino loss back', r: 'legendary' };
   const msgs = cards.map(packClaim); saveSoon(); refreshNavDots(); if (UI.view && UI.view.title === 'Store') renderSheet();
   PK = { p, cards, msgs, open: [], done: false };
@@ -14423,6 +14445,7 @@ async function checkVersion() {
 setInterval(checkVersion, 5 * 60e3); setTimeout(checkVersion, 20000);
 // a short list of what changed, shown once after each new version loads (the newest first; add one at the top with every release)
 const WHATS_NEW = [
+  { v: '20261219z', name: 'House Edge', d: 'Dec 18', items: ['Card packs now lose money on average. You get back about half the price, and about 1 in 4 packs pays back more than it cost', 'Every card is worth a share of the pack price: cash, gems, cars at what they sell for, shop upgrades and tokens', 'The tiny chance at one of the best cars and the casino redo token odds stay the same', 'If your lot is full, a car from a pack sells for the same price as selling it yourself'] },
   { v: '20261219y', name: 'One Door', d: 'Dec 18', items: ['Your shop has one big garage door on its side. Cars drive up to it, roll through and turn into their bay, and leave the same way. The shop is a bit longer to fit the aisle', 'Lugnut Customs is cleaned up: one garage door, every bay inside the building, a plain front wall, and no more cars or booths sitting on top of each other', 'Customs Parking: a parking ramp right next to Customs, like the one by your main shop. Custom orders wait there now instead of on the garage roof', 'The pale buildings that showed up in the middle of Customs are gone', 'Red dots show ! and tapping one takes you straight to the thing, with a quick flash on it', 'New across the street: the Tune-Up Shop, with a Parts Shop counter inside. Tap it to work on your own cars. Next door, Lugnut Motors opens the Dealer'] },
   { v: '20261219x', name: 'Main Street', d: 'Dec 18', items: ['A drive lane now runs in front of every shop, with the sidewalk kept between it and the doors. Cars no longer drive on the sidewalk or the grass, and the road into the garage matches the street with no line across it', 'Cars waiting on the upper floors drive down the ramp to their bay', 'Custom orders now wait on the roof of your parking garage, up and down the same ramp. The deck behind Customs is gone', 'Customs and its bays wing share one floor and look like one building', 'Your security guards now stand inside the shop. In a robbery the cops come in through the door and the shootout happens inside', 'Staff page: crew grouped by where they work, with the manager on top of each group. Tap Select to let go of several at once, and you stay on the page', 'Picking a worker for a bay: the best free one is marked Suggested, or tap Choose someone else to see everyone', 'Red dots now show ! instead of a number. New hires only light up for a legendary worker, and only until you look', 'New Mods tab for tuning, paint and parts on your own cars', 'Dealer: no legendaries for sale, cars sorted into sections, and cars your convoys need are starred at the top', 'Card packs in the Store: Bronze, Silver, Gold and Diamond. Packs can hold a casino redo token, about 1 in 100', 'Casino: a Use token button on the play again screen lets you redo a lost hand', 'Store upgrades and decor stay on the list after you buy, and the item blinks', 'The Santa event, the snow and the snowmen are gone'] },
   { v: '20261219w', name: 'Endgame', d: 'Dec 14', items: ['Robbers can get shot down by the cops or your guards now. The rest put their hands up and get cuffed. Tap the ones on the floor to grab back the cash they had on them', 'A worker who takes a hit in a robbery can die', 'Every prestige raises the ceiling: each car gets 8% more power, the engine gets 2 more upgrade stages, and tires, gearbox and nitrous get 1 more each. Redline racers you have not beaten yet get tougher too', 'A fully maxed car gets a gold MAXED tag, and its Upgrades tab tells you how many stages are left or what the next prestige opens up', 'Nitrous shoots flames out the back of the car', 'Lugnut Customs: the inside view backs up so you see the whole car and the worker, and snow no longer falls indoors'] },
