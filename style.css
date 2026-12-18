@@ -12,7 +12,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8fd0f5;color:var(--in
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-action:manipulation}
 #app{position:fixed;inset:0;overflow:hidden;width:100%;height:100%;height:100dvh}
 #c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
-#snow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .racing #labels,.racing #hint{display:none}
 
@@ -1412,3 +1411,45 @@ small.spd{color:#0f8a6e;font-weight:700}
 .maxban b{font:400 16px Bungee,sans-serif;color:#3a2200}
 .maxban small{font-weight:700;color:#4a3410}
 .maxnote{margin:2px 0 6px}
+
+/* Dec 18: card packs */
+.pkTok{display:flex;gap:8px;margin:4px 0 10px}.pkTok span{flex:1;display:flex;flex-direction:column;align-items:center;padding:6px 4px;border:2.5px solid var(--ink);border-radius:12px;background:#fff;font-size:11px;font-weight:800;color:#5b6475;box-shadow:0 2px 0 var(--ink)}
+.pkTok b{font-size:18px;color:var(--ink)}
+.pkMini{display:block;width:26px;height:34px;border:2.5px solid var(--ink);border-radius:6px;background:linear-gradient(135deg,var(--pc),#fff 55%,var(--pc));box-shadow:0 2px 0 var(--ink)}
+.pkRow.lock .pkMini{filter:grayscale(1) opacity(.6)}
+.pkArt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;margin:10px auto 6px;width:170px;height:230px;border:4px solid var(--ink);border-radius:18px;background:linear-gradient(140deg,var(--pc) 0%,#fff 48%,var(--pc) 70%,#fff 100%);background-size:220% 220%;box-shadow:0 6px 0 var(--ink);animation:pkShine 2.4s ease-in-out infinite;cursor:pointer;color:var(--ink)}
+.pkArt b{font-size:28px;letter-spacing:2px;text-shadow:0 2px 0 #fff}.pkArt i{font-style:normal;font-weight:900;font-size:12px;letter-spacing:3px}.pkArt small{margin-top:14px;font-weight:900;font-size:12px;background:var(--ink);color:#fff;padding:4px 10px;border-radius:10px}
+.pkArt:active{transform:translateY(3px)}
+.pkArt.tear{animation:pkTear .42s ease-in forwards}
+@keyframes pkShine{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@keyframes pkTear{0%{transform:scale(1)}40%{transform:scale(1.08) rotate(-3deg)}100%{transform:scale(.2) rotate(12deg);opacity:0}}
+.pkCards .pcard{width:30%;max-width:104px}
+.pkMsg{text-align:center;font-weight:800;min-height:2.4em}
+.tag.star{color:#a86d00}
+.casTok{margin:-2px 0 8px}
+
+/* Dec 18: staff list grouped by shop, multi-select, worker picker */
+.stbl tr.grp th,.stbl tr.grp td{background:#1f2633;color:#ffc533;text-transform:uppercase;font-size:12px;letter-spacing:.03em;cursor:default}
+.stbl tr.grp th small{color:#cfd6e2;margin-left:4px}
+.stbl tr.grp th.nm,.stbl tr.sub th.nm{white-space:normal;text-overflow:clip;overflow:visible;line-height:1.2}
+.stbl tr.sub th,.stbl tr.sub td{background:#eef1f6;color:#5b6475;font-size:11px;text-transform:uppercase;padding:4px 8px;cursor:default}
+.stbl tr.pick th,.stbl tr.pick td{background:#ffe9e6}
+.stbl .ck{display:inline-grid;place-items:center;width:18px;height:18px;border:2px solid #1f2633;border-radius:5px;margin-right:5px;vertical-align:middle;font-size:12px;background:#fff;color:#fff}
+.stbl .ck.on{background:var(--red)}
+.stTools{display:flex;align-items:center;gap:8px;justify-content:space-between;margin:0 0 6px}.stTools .note{margin:0;font-size:12px}
+.stBack{margin:0 0 8px}
+.seat .chip.seatHide{display:none}
+.seat .chip.sugg{position:relative;padding-top:14px;border-color:#c98a00;box-shadow:0 0 0 2px #ffc533,0 2px 0 var(--ink)}
+.seat .chip .suggT{position:absolute;top:-9px;left:10px;font-style:normal;font-size:10px;font-weight:900;background:#ffc533;color:#4a3300;border:2px solid var(--ink);border-radius:8px;padding:0 6px;line-height:14px}
+.seat .chip.more{background:#fff;color:var(--ink);border-style:dashed}
+#seatPick{position:fixed;inset:0;z-index:70;background:rgba(20,26,36,.45);display:grid;place-items:center;padding:16px}
+#seatPick .spCard{background:linear-gradient(180deg,#fffdf6,#f4efe3);border:3px solid var(--ink);border-radius:20px;box-shadow:0 6px 0 var(--ink);padding:14px 12px 10px;width:min(100%,360px);max-height:min(80vh,620px);display:flex;flex-direction:column;text-align:center}
+#seatPick h3{font:400 20px/1.1 Bungee,sans-serif;margin:0 0 4px}#seatPick .note{margin:0 0 8px;font-size:12px}
+#seatPick .spList{overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:2px 2px 6px;overscroll-behavior:contain}
+#seatPick .spRow{display:flex;align-items:center;gap:8px;text-align:left;padding:7px 9px;border:2.5px solid var(--ink);border-left:7px solid var(--rc);border-radius:12px;background:#fff;box-shadow:0 2px 0 var(--ink);width:100%}
+#seatPick .spRow.on{background:#e4fbf6}#seatPick .spRow.off{opacity:.45}
+#seatPick .spRow>i{flex:none;width:12px;height:12px;border-radius:50%}
+#seatPick .spRow .mid{flex:1;min-width:0;display:flex;flex-direction:column}
+#seatPick .spRow b{font-size:14px}#seatPick .spRow small{font-size:11px;color:#5b6475;font-weight:800}
+#seatPick .spSt{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:11px;color:#5b6475;font-weight:800}#seatPick .spSt b{color:var(--ink);font-size:12px}
+#seatPick .acts{display:flex;justify-content:center;margin-top:8px}
